@@ -1,6 +1,7 @@
 package com.brumeh.ayaperf
 
 import android.app.Application
+import com.brumeh.ayaperf.device.DeviceReport
 import com.brumeh.ayaperf.device.DeviceRepository
 import com.brumeh.ayaperf.device.HardwareProbe
 import com.brumeh.ayaperf.optimize.MaintenanceRepository
@@ -22,6 +23,8 @@ class AyaPerfApp : Application() {
         private set
     lateinit var shizukuInstaller: ShizukuInstaller
         private set
+    lateinit var deviceReport: DeviceReport
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -31,5 +34,6 @@ class AyaPerfApp : Application() {
         optimizations = OptimizationRepository(this, shell)
         maintenance = MaintenanceRepository(shell)
         shizukuInstaller = ShizukuInstaller(this, shell)
+        deviceReport = DeviceReport(this, shell, devices)
     }
 }

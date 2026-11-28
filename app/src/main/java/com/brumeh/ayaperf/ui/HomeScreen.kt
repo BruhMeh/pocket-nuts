@@ -48,6 +48,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.LaunchedEffect
+import android.content.Intent
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -68,6 +71,14 @@ import com.brumeh.ayaperf.ui.theme.WarnColor
 fun HomeScreen(onOpen: (Screen) -> Unit, vm: HomeViewModel = viewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     val setup by vm.shizukuSetup.collectAsStateWithLifecycle()
+
+    val context = LocalContext.current
+    LaunchedEffect(state.reportIntent) {
+        state.reportIntent?.let { intent ->
+            runCatching { context.startActivity(Intent.createChooser(intent, null)) }
+            vm.reportShown()
+        }
+    }
 
     // Back from the system installer, Shizuku or Settings: re-read what is available.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refresh() }
@@ -94,7 +105,7 @@ fun HomeScreen(onOpen: (Screen) -> Unit, vm: HomeViewModel = viewModel()) {
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                DeviceCard(state)
+                DeviceCard(state, onShareReport = vm::shareReport)
                 BackendsCard(state, onGrantShizuku = vm::requestShizukuPermission) {
                     ShizukuSetup(state, setup, vm)
                 }
@@ -119,8 +130,7 @@ private fun SectionCard(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun DeviceCard(state: HomeState) {
-    val clipboard = LocalClipboardManager.current
+private fun DeviceCard(state: HomeState, onShareReport: () -> Unit) {
     SectionCard(stringResource(R.string.section_device)) {
         val p = state.profile
         Text(p?.name ?: state.info.model, style = MaterialTheme.typography.headlineSmall)
@@ -135,9 +145,22 @@ private fun DeviceCard(state: HomeState) {
                 null,
                 stringResource(if (state.info.isAyaneoFamily) R.string.device_unknown_ayaneo else R.string.device_not_ayaneo),
             )
-            OutlinedButton(onClick = { clipboard.setText(AnnotatedString(state.info.supportReport())) }) {
-                Text(stringResource(R.string.copy_device_info))
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedButton(onClick = onShareReport, enabled = !state.reportBusy) {
+                Text(stringResource(R.string.share_report))
             }
+            if (state.reportBusy) {
+                Spacer(Modifier.width(12.dp))
+                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            }
+        }
+        if (p == null) {
+            Text(
+                stringResource(R.string.share_report_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

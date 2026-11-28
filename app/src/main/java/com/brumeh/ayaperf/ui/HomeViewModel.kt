@@ -1,6 +1,7 @@
 package com.brumeh.ayaperf.ui
 
 import android.app.Application
+import android.content.Intent
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.brumeh.ayaperf.AyaPerfApp
@@ -21,6 +22,9 @@ data class HomeState(
     val backends: BackendsStatus = BackendsStatus(),
     val hardware: HardwareSnapshot? = null,
     val loading: Boolean = true,
+    val reportBusy: Boolean = false,
+    /** Share intent of a freshly generated device report, consumed by the screen. */
+    val reportIntent: Intent? = null,
 )
 
 class HomeViewModel(app: Application) : AndroidViewModel(app) {
@@ -30,8 +34,8 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         HomeState(
             info = deps.devices.info,
             profile = deps.devices.profile,
-            debloatCount = deps.devices.profile
-                ?.let { runCatching { deps.devices.debloatPreset(it) }.getOrNull() }
+            debloatCount = deps.devices.effectiveProfile
+                .let { runCatching { deps.devices.debloatPreset(it) }.getOrNull() }
                 ?.apps?.size,
         ),
     )
@@ -75,4 +79,17 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun openShizuku() = deps.shizukuInstaller.openShizuku()
+
+    fun shareReport() {
+        if (_state.value.reportBusy) return
+        _state.update { it.copy(reportBusy = true) }
+        viewModelScope.launch {
+            val intent = runCatching {
+                deps.deviceReport.shareIntent(deps.deviceReport.generate())
+            }.getOrNull()
+            _state.update { it.copy(reportBusy = false, reportIntent = intent) }
+        }
+    }
+
+    fun reportShown() = _state.update { it.copy(reportIntent = null) }
 }

@@ -17,9 +17,8 @@
     <!-- Home: device -->
     <string name="section_device">Device</string>
     <string name="profile_recognized">Profile recognized: %1$s</string>
-    <string name="device_unknown_ayaneo">Model not registered yet: generic optimizations only</string>
+    <string name="device_unknown_ayaneo">Model not registered yet: using the generic profile (optimizations and a conservative debloat).</string>
     <string name="device_not_ayaneo">This device does not look like an AYANEO</string>
-    <string name="copy_device_info">Copy device info</string>
 
     <!-- Home: system access -->
     <string name="section_access">System access</string>
@@ -194,4 +193,6 @@
     <string name="caution_midi">Bluetooth MIDI devices stop working.</string>
     <string name="caution_workprofile">Work profiles and managed device setup stop working.</string>
     <string name="caution_passpoint">Passpoint (Hotspot 2.0) Wi-Fi sign-up stops working.</string>
+    <string name="share_report">Share device report</string>
+    <string name="share_report_hint">Send this report to the developer so this model gets its own profile.</string>
 </resources>

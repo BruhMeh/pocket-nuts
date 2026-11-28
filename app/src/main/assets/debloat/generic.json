@@ -1,0 +1,27 @@
+{
+  "name": "Generic",
+  "description": "For models without a profile: packages every Brumeh preset removes, minus the protected ones and those with side effects.",
+  "createdDate": 0,
+  "version": "1.0",
+  "apps": [
+    "com.android.dreams.basic",
+    "com.android.egg",
+    "com.android.emergency",
+    "com.android.internal.systemui.navbar.gestural_extra_wide_back",
+    "com.android.internal.systemui.navbar.gestural_narrow_back",
+    "com.android.internal.systemui.navbar.gestural_wide_back",
+    "com.android.music",
+    "com.android.providers.downloads.ui",
+    "com.android.providers.partnerbookmarks",
+    "com.android.sharedstoragebackup",
+    "com.android.theme.font.notoserifsource",
+    "com.android.traceur",
+    "com.android.wallpaperbackup",
+    "com.google.android.apps.nbu.files",
+    "com.google.android.apps.restore",
+    "com.google.android.feedback",
+    "com.google.android.gms.location.history",
+    "com.google.android.onetimeinitializer",
+    "com.google.android.partnersetup"
+  ]
+}

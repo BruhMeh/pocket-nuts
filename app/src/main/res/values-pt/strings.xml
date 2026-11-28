@@ -16,9 +16,8 @@
     <!-- Home: dispositivo -->
     <string name="section_device">Dispositivo</string>
     <string name="profile_recognized">Perfil reconhecido: %1$s</string>
-    <string name="device_unknown_ayaneo">Modelo ainda não cadastrado: só otimizações genéricas</string>
+    <string name="device_unknown_ayaneo">Modelo ainda não cadastrado: usando o perfil genérico (otimizações e um debloat conservador).</string>
     <string name="device_not_ayaneo">Este aparelho não parece ser um AYANEO</string>
-    <string name="copy_device_info">Copiar dados do aparelho</string>
 
     <!-- Home: acesso -->
     <string name="section_access">Acesso ao sistema</string>
@@ -195,4 +194,6 @@
     <string name="caution_midi">Dispositivos MIDI Bluetooth param de funcionar.</string>
     <string name="caution_workprofile">Perfis de trabalho e a configuração de aparelho gerenciado param de funcionar.</string>
     <string name="caution_passpoint">O cadastro em redes Wi-Fi Passpoint (Hotspot 2.0) para de funcionar.</string>
+    <string name="share_report">Compartilhar relatório do aparelho</string>
+    <string name="share_report_hint">Envie este relatório ao desenvolvedor para este modelo ganhar um perfil próprio.</string>
 </resources>

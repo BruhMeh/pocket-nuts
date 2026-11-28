@@ -1,0 +1,64 @@
+package com.brumeh.ayaperf
+
+import com.brumeh.ayaperf.debloat.DebloatRules
+import com.brumeh.ayaperf.device.CantaPreset
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+class GenericProfileTest {
+    private val generic = CantaPreset.parse(File("src/main/assets/debloat/generic.json").readText())
+        .apps.map { it.packageName }
+
+    @Test fun genericPresetIsConservative() {
+        assertTrue(generic.isNotEmpty())
+        generic.forEach { pkg ->
+            assertFalse("$pkg is protected", DebloatRules.isProtected(pkg, "com.brumeh.ayaperf"))
+            assertEquals("$pkg has side effects", null, DebloatRules.caution(pkg))
+        }
+    }
+
+    @Test fun genericPresetOnlyHoldsPackagesEveryPresetRemovesOrSafeExtras() {
+        val presets = File("src/main/assets/debloat").listFiles { f -> f.name != "generic.json" }!!
+            .map { f -> CantaPreset.parse(f.readText()).apps.map { it.packageName }.toSet() }
+        // Each generic package is removed by all presets but at most one.
+        generic.forEach { pkg ->
+            val missing = presets.count { pkg !in it }
+            assertTrue("$pkg missing from $missing presets", missing <= 1)
+        }
+    }
+}
+
+/** AYANEO's Root Script runs a file one line at a time: every line must stand on its own. */
+class CollectorScriptTest {
+    private val lines = File("../device-report/collect_device_report.sh").readLines()
+        .filter { it.isNotBlank() && !it.trimStart().startsWith("#") }
+
+    @Test fun everyLineIsSelfContained() {
+        lines.forEach { l ->
+            assertFalse("indented (block?): $l", l.startsWith(" ") || l.startsWith("\t"))
+            if (Regex("\bfor\b").containsMatchIn(l) || Regex("\bwhile\b").containsMatchIn(l)) {
+                assertTrue("loop not closed: $l", l.contains("done"))
+            }
+            if (Regex("(^|; )if ").containsMatchIn(l)) assertTrue("if not closed: $l", l.contains("fi"))
+            assertFalse("line continuation: $l", l.endsWith("\\"))
+        }
+    }
+
+    @Test fun writesOnlyToTheReportFile() {
+        val out = "/sdcard/Download/ayaperf_device_report.txt"
+        val writes = lines.filter { it.contains(">") && !it.contains("2>/dev/null >") }
+        assertTrue(lines.first().contains("> $out"))
+        writes.flatMap { Regex(">>? (/\\S+)").findAll(it).map { m -> m.groupValues[1] }.toList() }
+            .filter { it != "/dev/null" }
+            .forEach { assertEquals(out, it) }
+    }
+
+    @Test fun collectsNothingPersonal() {
+        val text = lines.joinToString("\n")
+        listOf("ro.serialno", "getprop ro.boot.serialno", "dumpsys account", "list-networks", "list packages -3")
+            .forEach { assertFalse("collects $it", text.contains(it)) }
+    }
+}

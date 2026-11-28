@@ -32,6 +32,11 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+    sourceSets["main"].assets.srcDir("../device-report")
+    androidResources {
+        // device-report/ also holds the PC wrappers and a README for helpers: only the .sh ships.
+        ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~:!*_pc.bat:!*_pc.sh:!*.md"
+    }
     buildFeatures {
         compose = true
         buildConfig = true

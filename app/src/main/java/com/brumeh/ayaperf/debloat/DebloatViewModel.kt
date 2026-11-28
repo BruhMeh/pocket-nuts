@@ -66,7 +66,7 @@ class DebloatViewModel(app: Application) : AndroidViewModel(app) {
                 _state.update { it.copy(loading = false, noAccess = true) }
                 return@launch
             }
-            val preset = deps.devices.profile?.let { deps.devices.debloatPreset(it) }
+            val preset = deps.devices.debloatPreset(deps.devices.effectiveProfile)
             if (preset == null) {
                 _state.update { it.copy(loading = false, entries = emptyList()) }
                 return@launch
