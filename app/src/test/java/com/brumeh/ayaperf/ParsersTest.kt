@@ -97,6 +97,7 @@ class DeviceCatalogTest {
         assertEquals("pocket_dmg", catalog.find(info("PocketDMG"))?.id)
         assertEquals("pocket_vert", catalog.find(info("pocketvert"))?.id)
         assertEquals("pocket_ds", catalog.find(info("PocketDS", "AYANEO_PocketDS"))?.id)
+        assertEquals("pocket_ace", catalog.find(info("PocketACE", "AYANEO_PocketACE"))?.id)
         assertEquals("pocket_vert", catalog.find(info("other", "AYANEO_PocketVERT"))?.id)
         // Same "GT78-VN" identity, told apart by the firmware name.
         assertEquals("konkr_pocket_advance", catalog.find(info("GT78-VN", "GT78-VN", "GT78-VN", "BW03_20260918"))?.id)
