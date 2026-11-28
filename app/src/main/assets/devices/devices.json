@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "profiles": [
+    {
+      "id": "pocket_dmg",
+      "name": "AYANEO Pocket DMG",
+      "match": { "device": ["PocketDMG"], "product": ["AYANEO_PocketDMG"] },
+      "debloatPreset": "debloat/pocket_dmg.json",
+      "fixes": [],
+      "confirmed": true
+    },
+    {
+      "id": "pocket_vert",
+      "name": "AYANEO Pocket VERT",
+      "match": { "device": ["PocketVERT"], "product": ["AYANEO_PocketVERT"] },
+      "debloatPreset": "debloat/pocket_vert.json",
+      "fixes": [],
+      "confirmed": true
+    }
+  ]
+}
