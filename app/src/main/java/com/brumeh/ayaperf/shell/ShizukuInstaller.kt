@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.os.Build
+import com.brumeh.ayaperf.optimize.sq
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -68,20 +69,25 @@ class ShizukuInstaller(
         }
     }
 
-    /** Path of Shizuku's starter binary, or null if Shizuku is not installed. */
-    fun starterPath(): String? = runCatching {
+    /**
+     * Shell command that starts the Shizuku server, or null if Shizuku is not installed.
+     * Shizuku 13.6 ships an extracted `libshizuku.so`; 13.5.x from the Play Store (Pocket Air
+     * Mini) does not extract it and uses the `start.sh` it writes to its Android/data folder.
+     */
+    fun starterCommand(): String? = runCatching {
         val info = context.packageManager.getApplicationInfo(ShizukuShell.SHIZUKU_PACKAGE, 0)
-        File(info.nativeLibraryDir, "libshizuku.so").absolutePath
+        val lib = File(info.nativeLibraryDir, "libshizuku.so")
+        if (lib.exists()) lib.absolutePath else "sh $LEGACY_START_SCRIPT"
     }.getOrNull()
 
     /** The command a PC can run: `adb shell <starter>`. */
-    fun adbCommand(): String? = starterPath()?.let { "adb shell $it" }
+    fun adbCommand(): String? = starterCommand()?.let { "adb shell $it" }
 
     suspend fun startWithRoot(): Boolean {
-        val starter = starterPath() ?: return false
+        val starter = starterCommand() ?: return false
         if (!shell.status.value.hasRoot) return false
         _state.value = ShizukuSetupState.Starting
-        val r = shell.exec(Privilege.ROOT, sq(starter), 60_000)
+        val r = shell.exec(Privilege.ROOT, starter, 60_000)
         _state.value = if (r.ok) ShizukuSetupState.Idle else ShizukuSetupState.Failed(r.output.takeLast(200))
         return r.ok
     }
@@ -191,7 +197,10 @@ class ShizukuInstaller(
     }
 
     companion object {
-        private const val RELEASE_API = "https://api.github.com/repos/RikkaApps/Shizuku/releases/latest"
+        private const val LEGACY_START_SCRIPT =
+            "/storage/emulated/0/Android/data/moe.shizuku.privileged.api/start.sh"
+
+        private const val RELEASE_API ="https://api.github.com/repos/RikkaApps/Shizuku/releases/latest"
 
         /** Signing certificate of Shizuku (CN=Rikka): GitHub release and Play Store build match. */
         const val RIKKA_CERT_SHA256 = "268b5590e868fb08bae7e0ac413564cd1ff88f5ccff74af9dbd0dc918e30db30"
@@ -213,8 +222,5 @@ class ShizukuInstaller(
                 ?.browser_download_url
 
         private fun sha256(bytes: ByteArray): String =
-            MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
-
-        private fun sq(s: String) = "'" + s.replace("'", "'\\''") + "'"
-    }
+            MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }    }
 }

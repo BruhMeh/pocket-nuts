@@ -149,6 +149,30 @@ data class OverlayTweak(val overlay: String, val undoOverlay: String?) : Tweak {
     }
 }
 
+/**
+ * Developer option "Disable HW overlays" = SurfaceFlinger transaction 1008, the part of
+ * screen_refresh_fix.sh that reduces ghosting on the Pocket Air Mini (confirmed by Bruno with
+ * Arkista's Ring on NES). Lost on reboot.
+ *
+ * Read without privileges: `dumpsys SurfaceFlinger` prints "h/w composer disabled" while the
+ * option is on and "h/w composer enabled" otherwise (checked toggling it on the PAM; the per-layer
+ * composition types did not change). Writing needs a permission the PAM denies to uid shell
+ * ("Operation not permitted"), so the item falls back to a guided manual step.
+ */
+object DisableHwOverlaysTweak : Tweak {
+    override val key = "sf:disable_hw_overlays"
+    override fun readCmd() = "dumpsys SurfaceFlinger | grep -c 'h/w composer disabled'"
+
+    override fun isApplied(value: String) = value.trim() == "1"
+    override fun applyCmd() = call(1)
+    override fun undoCmd(snapshot: String?) = if (snapshot?.trim() == "1") ":" else call(0)
+
+    /** `service call` exits 0 even when refused, so the reply is checked. */
+    private fun call(on: Int) =
+        "r=\$(service call SurfaceFlinger 1008 i32 $on 2>&1); echo \"\$r\"; " +
+            "case \"\$r\" in *Error*|*denied*) false;; esac"
+}
+
 /** `pm disable-user`. Undo only re-enables when the app was enabled before. */
 data class DisableAppTweak(override val pkg: String) : Tweak {
     override val key = "disable:$pkg"

@@ -200,3 +200,21 @@ class DeviceFixTest {
         assertTrue(t.undoCmd("0").endsWith("enable-exclusive --category com.android.internal.systemui.navbar.threebutton"))
     }
 }
+
+class ScreenGhostingFixTest {
+    @Test fun refusedServiceCallFails() {
+        // `service call` exits 0 even when SurfaceFlinger refuses: the command must turn that into
+        // a failure so the app falls back to the guided Developer options step.
+        val apply = com.brumeh.ayaperf.optimize.DisableHwOverlaysTweak.applyCmd()
+        assertTrue(apply.contains("service call SurfaceFlinger 1008 i32 1"))
+        assertTrue(apply.contains("*Error*"))
+        assertEquals(":", com.brumeh.ayaperf.optimize.DisableHwOverlaysTweak.undoCmd("1"))
+    }
+
+    @Test fun ghostingFixIsGuidedAndVolatile() {
+        val item = OptimizationCatalog.byId("screen_ghosting")!!
+        assertTrue(item.deviceFix)
+        assertTrue(item.volatile)
+        assertTrue(item.manualSettingsAction != null && item.manualStepsOnRes != null && item.manualStepsOffRes != null)
+    }
+}

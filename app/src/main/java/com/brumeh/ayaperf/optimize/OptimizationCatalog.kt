@@ -43,6 +43,13 @@ data class OptimizationItem(
     val extra: Boolean = false,
     /** Shown in "Device fixes", only on models whose profile lists its id. */
     val deviceFix: Boolean = false,
+    /**
+     * When the app cannot change it itself, the user does it in this settings screen following
+     * [manualStepsOnRes] / [manualStepsOffRes].
+     */
+    val manualSettingsAction: String? = null,
+    @StringRes val manualStepsOnRes: Int? = null,
+    @StringRes val manualStepsOffRes: Int? = null,
 )
 
 /**
@@ -312,6 +319,21 @@ object OptimizationCatalog {
                 ),
             ),
             deviceFix = true,
+        ),
+        OptimizationItem(
+            id = "screen_ghosting",
+            section = OptSection.DEVICE_FIX,
+            titleRes = R.string.fix_ghosting_title,
+            descRes = R.string.fix_ghosting_desc,
+            // screen_refresh_fix.sh minus what does nothing: its `debug.sf.x=1` lines are not
+            // setprop (a dotted name is not even a shell variable), the PAM panel only has 60 Hz,
+            // and nothing in AOSP reads the persist.sys.sf.* props of the persistent variant.
+            tweaks = listOf(DisableHwOverlaysTweak),
+            volatile = true,
+            deviceFix = true,
+            manualSettingsAction = android.provider.Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS,
+            manualStepsOnRes = R.string.fix_ghosting_manual_on,
+            manualStepsOffRes = R.string.fix_ghosting_manual_off,
         ),
     )
 

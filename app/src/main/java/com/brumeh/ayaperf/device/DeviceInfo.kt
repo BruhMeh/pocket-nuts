@@ -35,13 +35,25 @@ data class DeviceInfo(
     }
 
     companion object {
+        /** Build.SOC_MODEL exists from Android 12; the Pocket Air Mini runs Android 11. */
+        private fun socModel(): String =
+            if (Build.VERSION.SDK_INT >= 31) Build.SOC_MODEL
+            else systemProperty("ro.soc.model").ifBlank { systemProperty("ro.board.platform") }
+
+        @Suppress("PrivateApi")
+        private fun systemProperty(name: String): String = runCatching {
+            Class.forName("android.os.SystemProperties")
+                .getMethod("get", String::class.java)
+                .invoke(null, name) as String
+        }.getOrDefault("")
+
         fun current() = DeviceInfo(
             manufacturer = Build.MANUFACTURER,
             brand = Build.BRAND,
             model = Build.MODEL,
             device = Build.DEVICE,
             product = Build.PRODUCT,
-            soc = Build.SOC_MODEL,
+            soc = socModel(),
             androidRelease = Build.VERSION.RELEASE,
             sdk = Build.VERSION.SDK_INT,
             buildDisplay = Build.DISPLAY,

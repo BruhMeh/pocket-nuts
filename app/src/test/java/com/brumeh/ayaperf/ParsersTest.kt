@@ -89,15 +89,18 @@ class DeviceCatalogTest {
     private val assets = File("src/main/assets")
     private val catalog = DeviceCatalog.parse(File(assets, "devices/devices.json").readText())
 
-    private fun info(device: String, product: String = "", model: String = "x") = DeviceInfo(
-        "AYANEO", "AYANEO", model, device, product, "soc", "14", 34, "b",
+    private fun info(device: String, product: String = "", model: String = "x", build: String = "b") = DeviceInfo(
+        "AYANEO", "AYANEO", model, device, product, "soc", "14", 34, build,
     )
 
     @Test fun matchesKnownDevices() {
         assertEquals("pocket_dmg", catalog.find(info("PocketDMG"))?.id)
         assertEquals("pocket_vert", catalog.find(info("pocketvert"))?.id)
         assertEquals("pocket_vert", catalog.find(info("other", "AYANEO_PocketVERT"))?.id)
-        assertEquals("konkr_pocket_advance", catalog.find(info("GT78-VN"))?.id)
+        // Same "GT78-VN" identity, told apart by the firmware name.
+        assertEquals("konkr_pocket_advance", catalog.find(info("GT78-VN", "GT78-VN", "GT78-VN", "BW03_20260918"))?.id)
+        assertEquals("pocket_air_mini", catalog.find(info("GT78-VN", "GT78-VN", "GT78-VN", "MP40AY2-20260305"))?.id)
+        assertNull(catalog.find(info("GT78-VN", "GT78-VN", "GT78-VN", "OTHER_2026")))
         assertNull(catalog.find(info("PocketXYZ")))
         // The Micro 2 reports the generic Qualcomm names (device and product "kona").
         assertEquals("pocket_micro2", catalog.find(info("kona", "kona", model = "AYANEO Pocket MICRO 2"))?.id)

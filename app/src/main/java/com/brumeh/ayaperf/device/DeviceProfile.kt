@@ -16,6 +16,12 @@ data class DeviceMatch(
     val model: List<String> = emptyList(),
     val device: List<String> = emptyList(),
     val product: List<String> = emptyList(),
+    /**
+     * Prefixes of `ro.build.display.id`, required when set. The Konkr Pocket Advance and the
+     * Pocket Air Mini both report device/model/product "GT78-VN" (same MediaTek base); only the
+     * firmware name tells them apart: "BW03_…" vs "MP40AY2-…".
+     */
+    val build: List<String> = emptyList(),
 )
 
 @Serializable
@@ -36,11 +42,24 @@ data class DeviceCatalog(
     val version: Int,
     val profiles: List<DeviceProfile>,
 ) {
-    /** Model first (most specific), then `ro.product.device`, then `ro.product.name`, ignoring case. */
+    /**
+     * A profile matches on its model, `ro.product.device` or `ro.product.name` (case-insensitive)
+     * and, when it lists build prefixes, on one of them too. The most specific match wins: a build
+     * prefix beats none, then model > device > product.
+     */
     fun find(info: DeviceInfo): DeviceProfile? =
-        profiles.firstOrNull { p -> p.match.model.any { it.equals(info.model, ignoreCase = true) } }
-            ?: profiles.firstOrNull { p -> p.match.device.any { it.equals(info.device, ignoreCase = true) } }
-            ?: profiles.firstOrNull { p -> p.match.product.any { it.equals(info.product, ignoreCase = true) } }
+        profiles.mapNotNull { p -> score(p.match, info)?.let { p to it } }.maxByOrNull { it.second }?.first
+
+    private fun score(m: DeviceMatch, info: DeviceInfo): Int? {
+        if (m.build.isNotEmpty() && m.build.none { info.buildDisplay.startsWith(it, ignoreCase = true) }) return null
+        val identity = when {
+            m.model.any { it.equals(info.model, ignoreCase = true) } -> 3
+            m.device.any { it.equals(info.device, ignoreCase = true) } -> 2
+            m.product.any { it.equals(info.product, ignoreCase = true) } -> 1
+            else -> return null
+        }
+        return identity + if (m.build.isNotEmpty()) 10 else 0
+    }
 
     companion object {
         fun parse(text: String): DeviceCatalog = json.decodeFromString(serializer(), text)

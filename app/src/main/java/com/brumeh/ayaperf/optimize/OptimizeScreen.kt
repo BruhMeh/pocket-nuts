@@ -45,7 +45,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import android.content.Intent
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
@@ -125,6 +129,30 @@ private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Bo
                 }
             }
         }
+    }
+
+    // Back from Developer options (manual fixes) or anywhere else: re-read the device.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (!s.anyRunning && s.items.isNotEmpty()) vm.load() }
+
+    s.guide?.let { (item, turnOn) ->
+        val context = LocalContext.current
+        val steps = if (turnOn) item.manualStepsOnRes else item.manualStepsOffRes
+        AlertDialog(
+            onDismissRequest = vm::dismissGuide,
+            title = { Text(stringResource(item.titleRes)) },
+            text = { steps?.let { Text(stringResource(it)) } },
+            confirmButton = {
+                Button(onClick = {
+                    vm.dismissGuide()
+                    item.manualSettingsAction?.let { action ->
+                        // No NEW_TASK: it would join an existing Settings task, and Back would walk
+                        // that task's history instead of returning here (seen on the PAM).
+                        runCatching { context.startActivity(Intent(action)) }
+                    }
+                }) { Text(stringResource(R.string.fix_open_dev_options)) }
+            },
+            dismissButton = { TextButton(onClick = vm::dismissGuide) { Text(stringResource(R.string.cancel)) } },
+        )
     }
 
     s.confirmMaintenance?.let { action ->

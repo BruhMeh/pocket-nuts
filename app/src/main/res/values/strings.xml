@@ -171,4 +171,9 @@
     <string name="fix_navbar_title">Hide the navigation bar</string>
     <string name="fix_navbar_desc">Switches to gesture navigation, which draws no bar, so games and menus use the whole screen. Undo brings back the three-button bar.</string>
     <string name="fix_summary">%1$d of %2$d fixes applied</string>
+    <string name="fix_ghosting_title">Reduce screen ghosting</string>
+    <string name="fix_ghosting_desc">Turns on \"Disable HW overlays\": the GPU composes the whole screen, which reduces ghosting on this panel.</string>
+    <string name="fix_ghosting_manual_on">This device does not let apps change this setting. In Developer options, turn on \"Disable HW overlays\" (Drawing section), then come back here. It turns itself off on every reboot.</string>
+    <string name="fix_ghosting_manual_off">In Developer options, turn off \"Disable HW overlays\" (Drawing section), then come back here.</string>
+    <string name="fix_open_dev_options">Open Developer options</string>
 </resources>

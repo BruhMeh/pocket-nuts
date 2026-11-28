@@ -26,6 +26,8 @@ data class OptimizeUiState(
     val maintenanceResult: Pair<MaintenanceAction, MaintenanceResult>? = null,
     val confirmMaintenance: MaintenanceAction? = null,
     val failedItem: String? = null,
+    /** The app could not change this item: walk the user through doing it (item, turn on?). */
+    val guide: Pair<OptimizationItem, Boolean>? = null,
 ) {
     val appliedCount: Int get() = items.count { it.status == ItemStatus.APPLIED }
     val applicableCount: Int get() = items.count { it.status != ItemStatus.UNAVAILABLE }
@@ -87,9 +89,18 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val ok = runCatching { if (turnOn) repo.apply(state.item) else repo.undo(state.item) }.getOrDefault(false)
             refreshItems()
-            _state.update { it.copy(busy = it.busy - id, failedItem = if (ok) null else id) }
+            val manual = !ok && state.item.manualSettingsAction != null
+            _state.update {
+                it.copy(
+                    busy = it.busy - id,
+                    failedItem = if (ok || manual) null else id,
+                    guide = if (manual) state.item to turnOn else it.guide,
+                )
+            }
         }
     }
+
+    fun dismissGuide() = _state.update { it.copy(guide = null) }
 
     fun applyAll(apply: Boolean) {
         _state.update { it.copy(bulkRunning = true, failedItem = null) }
