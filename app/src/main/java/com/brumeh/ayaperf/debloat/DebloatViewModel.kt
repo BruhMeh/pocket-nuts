@@ -41,6 +41,9 @@ data class DebloatUiState(
         get() = entries.filter { it.packageName in selected && it.actionable && it.state.canRestore }.map { it.packageName }
 
     val removedCount: Int get() = entries.count { it.state == PkgState.REMOVED }
+
+    val toRemoveWithCaution: Int
+        get() = entries.count { it.packageName in selected && it.actionable && it.state.canRemove && it.cautionRes != null }
     val absentCount: Int get() = entries.count { it.state == PkgState.ABSENT }
 }
 

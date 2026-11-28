@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -209,6 +210,13 @@ private fun PackageRow(e: DebloatEntry, checked: Boolean, onToggle: () -> Unit) 
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            e.cautionRes?.let { res ->
+                Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(top = 2.dp)) {
+                    Icon(Icons.Default.Warning, null, tint = WarnColor, modifier = Modifier.size(14.dp).padding(top = 2.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(stringResource(res), style = MaterialTheme.typography.bodySmall, color = WarnColor)
+                }
+            }
         }
         Spacer(Modifier.width(8.dp))
         StateBadge(e)
@@ -269,7 +277,11 @@ private fun ConfirmDialog(op: DebloatOp, s: DebloatUiState, vm: DebloatViewModel
             )
         },
         text = {
-            Text(stringResource(if (op == DebloatOp.REMOVE) R.string.confirm_remove_text else R.string.confirm_restore_text))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(if (op == DebloatOp.REMOVE) R.string.confirm_remove_text else R.string.confirm_restore_text))
+                val risky = if (op == DebloatOp.REMOVE) s.toRemoveWithCaution else 0
+                if (risky > 0) Text(stringResource(R.string.confirm_remove_cautions, risky), color = WarnColor)
+            }
         },
         confirmButton = { Button(onClick = vm::confirm) { Text(stringResource(R.string.confirm)) } },
         dismissButton = { TextButton(onClick = vm::dismissConfirm) { Text(stringResource(R.string.cancel)) } },

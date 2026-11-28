@@ -162,7 +162,8 @@ private fun BackendsCard(state: HomeState, onGrantShizuku: () -> Unit, setup: @C
             },
             stringResource(R.string.shizuku_status, stringResource(b.shizuku.labelRes)),
         )
-        if (b.shizuku == ShizukuState.NO_PERMISSION) {
+        // With root (xsu/su) the app never uses Shizuku, so do not ask for it.
+        if (b.shizuku == ShizukuState.NO_PERMISSION && !b.hasRoot) {
             Button(onClick = onGrantShizuku) { Text(stringResource(R.string.grant_shizuku)) }
         }
         setup()

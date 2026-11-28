@@ -68,6 +68,12 @@ class DebloatTest {
         assertFalse(DebloatRules.isProtected("com.android.printspooler", "com.brumeh.ayaperf"))
     }
 
+    @Test fun sensitivePackagesCarryAWarning() {
+        listOf("com.android.captiveportallogin", "com.android.providers.contacts", "com.android.vpndialogs")
+            .forEach { assertTrue("$it should warn", DebloatRules.caution(it) != null) }
+        assertEquals(null, DebloatRules.caution("com.android.dynsystem"))
+    }
+
     @Test fun groupsByVendor() {
         assertEquals(PkgGroup.GOOGLE, PkgGroup.of("com.google.android.gms"))
         assertEquals(PkgGroup.GOOGLE, PkgGroup.of("com.android.vending"))

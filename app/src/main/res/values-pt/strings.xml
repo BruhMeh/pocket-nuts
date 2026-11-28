@@ -177,4 +177,22 @@
     <string name="fix_ghosting_manual_on">Este aparelho não deixa apps mudarem essa configuração. Nas Opções do desenvolvedor, ligue \"Desativar sobreposições de HW\" (seção Desenho) e volte aqui. Ela desliga sozinha a cada reinício.</string>
     <string name="fix_ghosting_manual_off">Nas Opções do desenvolvedor, desligue \"Desativar sobreposições de HW\" (seção Desenho) e volte aqui.</string>
     <string name="fix_open_dev_options">Abrir Opções do desenvolvedor</string>
+    <!-- Efeitos colaterais do debloat -->
+    <string name="confirm_remove_cautions">%1$d deles têm efeitos colaterais (marcados com ⚠). Leia na lista antes de confirmar.</string>
+    <string name="caution_captive">Sem ele não dá para fazer login em redes Wi-Fi com página de acesso (hotéis, aeroportos).</string>
+    <string name="caution_contacts">Apps que leem ou salvam contatos (sincronização de contatos do Google, mensageiros) podem falhar ou fechar.</string>
+    <string name="caution_calendar">Apps de agenda e a sincronização da agenda param de funcionar.</string>
+    <string name="caution_vpn">Apps de VPN não conseguem mais pedir permissão para conectar, então VPNs param de funcionar.</string>
+    <string name="caution_proxy">Redes que precisam de proxy (PAC) param de funcionar.</string>
+    <string name="caution_wallpaper">Não dá mais para trocar o papel de parede pelo Android.</string>
+    <string name="caution_sounds">Não dá mais para escolher toques ou sons de notificação.</string>
+    <string name="caution_browser">Links abrem em outro navegador, ou em nenhum se não houver outro instalado.</string>
+    <string name="caution_tts">A conversão de texto em voz para de funcionar (acessibilidade e alguns apps).</string>
+    <string name="caution_google_sync">Contatos ou agenda do Google param de sincronizar.</string>
+    <string name="caution_navbar">A opção de navegação com três botões some das Configurações.</string>
+    <string name="caution_printing">A impressão para de funcionar.</string>
+    <string name="caution_backup">As confirmações de backup e restauração pelo adb param de funcionar.</string>
+    <string name="caution_midi">Dispositivos MIDI Bluetooth param de funcionar.</string>
+    <string name="caution_workprofile">Perfis de trabalho e a configuração de aparelho gerenciado param de funcionar.</string>
+    <string name="caution_passpoint">O cadastro em redes Wi-Fi Passpoint (Hotspot 2.0) para de funcionar.</string>
 </resources>

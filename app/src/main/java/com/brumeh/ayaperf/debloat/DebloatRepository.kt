@@ -29,6 +29,7 @@ class DebloatRepository(
                         group = PkgGroup.of(pkg),
                         state = lists.stateOf(pkg),
                         protected = DebloatRules.isProtected(pkg, context.packageName),
+                        cautionRes = DebloatRules.caution(pkg),
                     )
                 }
                 .sortedWith(compareBy({ it.group.ordinal }, { (it.label ?: it.packageName).lowercase() }))

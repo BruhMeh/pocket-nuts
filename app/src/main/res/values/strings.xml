@@ -176,4 +176,22 @@
     <string name="fix_ghosting_manual_on">This device does not let apps change this setting. In Developer options, turn on \"Disable HW overlays\" (Drawing section), then come back here. It turns itself off on every reboot.</string>
     <string name="fix_ghosting_manual_off">In Developer options, turn off \"Disable HW overlays\" (Drawing section), then come back here.</string>
     <string name="fix_open_dev_options">Open Developer options</string>
+    <!-- Debloat side effects -->
+    <string name="confirm_remove_cautions">%1$d of them have side effects (marked with ⚠). Read them in the list before confirming.</string>
+    <string name="caution_captive">Without it you cannot sign in to Wi-Fi networks with a login page (hotels, airports).</string>
+    <string name="caution_contacts">Apps that read or save contacts (Google contacts sync, messengers) may fail or crash.</string>
+    <string name="caution_calendar">Calendar apps and calendar sync stop working.</string>
+    <string name="caution_vpn">VPN apps can no longer ask for permission to connect, so VPNs stop working.</string>
+    <string name="caution_proxy">Networks that need a proxy (PAC) stop working.</string>
+    <string name="caution_wallpaper">You can no longer change the wallpaper from Android.</string>
+    <string name="caution_sounds">You can no longer pick ringtones or notification sounds.</string>
+    <string name="caution_browser">Links open in another browser, or nowhere if no other browser is installed.</string>
+    <string name="caution_tts">Text-to-speech stops working (accessibility and some apps).</string>
+    <string name="caution_google_sync">Google contacts or calendar stop syncing.</string>
+    <string name="caution_navbar">The three-button navigation option disappears from Settings.</string>
+    <string name="caution_printing">Printing stops working.</string>
+    <string name="caution_backup">adb backup and restore confirmations stop working.</string>
+    <string name="caution_midi">Bluetooth MIDI devices stop working.</string>
+    <string name="caution_workprofile">Work profiles and managed device setup stop working.</string>
+    <string name="caution_passpoint">Passpoint (Hotspot 2.0) Wi-Fi sign-up stops working.</string>
 </resources>
