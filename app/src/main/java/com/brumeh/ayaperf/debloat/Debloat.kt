@@ -69,6 +69,9 @@ object DebloatRules {
         "com.ayaneo.settings",
         "com.ayaneo.home",
         "moe.shizuku.privileged.api",
+        // Active overlay of gesture navigation (KPA). Restoring it brings it back disabled, so
+        // gestures break until `cmd overlay enable`; the Micro 2 nav bar fix also relies on it.
+        "com.android.internal.systemui.navbar.gestural",
     )
 
     /**

@@ -2,6 +2,13 @@ package com.brumeh.ayaperf.device
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 
 @Serializable
 data class DeviceMatch(
@@ -37,8 +44,11 @@ data class DeviceCatalog(
     }
 }
 
-/** The JSON format exported by Canta (and used by the presets in Ayaneo Handheld Scripts). */
-@Serializable
+/**
+ * The JSON exported by Canta (and used by the presets in Ayaneo Handheld Scripts). Two shapes
+ * exist: older exports list `{"packageName": "…"}` objects, newer ones plain strings (the KPA
+ * preset); both are accepted.
+ */
 data class CantaPreset(
     val name: String,
     val description: String = "",
@@ -47,11 +57,26 @@ data class CantaPreset(
     val apps: List<CantaApp>,
 ) {
     companion object {
-        fun parse(text: String): CantaPreset = json.decodeFromString(serializer(), text)
+        fun parse(text: String): CantaPreset {
+            val root = json.parseToJsonElement(text).jsonObject
+            val apps = root["apps"]?.jsonArray.orEmpty().mapNotNull { e ->
+                when (e) {
+                    is JsonPrimitive -> e.contentOrNull
+                    is JsonObject -> e["packageName"]?.jsonPrimitive?.contentOrNull
+                    else -> null
+                }
+            }
+            return CantaPreset(
+                name = root["name"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                description = root["description"]?.jsonPrimitive?.contentOrNull.orEmpty(),
+                createdDate = root["createdDate"]?.jsonPrimitive?.longOrNull ?: 0,
+                version = root["version"]?.jsonPrimitive?.contentOrNull ?: "1.0",
+                apps = apps.map(::CantaApp),
+            )
+        }
     }
 }
 
-@Serializable
 data class CantaApp(val packageName: String)
 
 internal val json = Json { ignoreUnknownKeys = true }

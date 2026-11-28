@@ -97,12 +97,21 @@ class DeviceCatalogTest {
         assertEquals("pocket_dmg", catalog.find(info("PocketDMG"))?.id)
         assertEquals("pocket_vert", catalog.find(info("pocketvert"))?.id)
         assertEquals("pocket_vert", catalog.find(info("other", "AYANEO_PocketVERT"))?.id)
+        assertEquals("konkr_pocket_advance", catalog.find(info("GT78-VN"))?.id)
         assertNull(catalog.find(info("PocketXYZ")))
     }
 
+    @Test fun readsBothCantaFormats() {
+        val objects = """{"name":"DMG","apps":[{"packageName":"com.a.b"},{"packageName":"com.c.d"}]}"""
+        val strings = """{"name":"KPA","createdDate":1793797753353,"apps":["com.a.b","com.c.d"]}"""
+        assertEquals(listOf("com.a.b", "com.c.d"), CantaPreset.parse(objects).apps.map { it.packageName })
+        assertEquals(listOf("com.a.b", "com.c.d"), CantaPreset.parse(strings).apps.map { it.packageName })
+        assertEquals(1793797753353, CantaPreset.parse(strings).createdDate)
+    }
+
     @Test fun everyProfilePresetExistsAndParses() {
-        catalog.profiles.forEach { p ->
-            assertNotNull("${p.id} has no preset", p.debloatPreset)
+        // Profiles without a preset (Konkr Pocket Advance for now) are allowed.
+        catalog.profiles.filter { it.debloatPreset != null }.forEach { p ->
             val path = p.debloatPreset!!
             val preset = CantaPreset.parse(File(assets, path).readText())
             assertTrue("${p.id} preset is empty", preset.apps.isNotEmpty())

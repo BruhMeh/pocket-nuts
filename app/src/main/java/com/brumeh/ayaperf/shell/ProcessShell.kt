@@ -24,11 +24,31 @@ abstract class ProcessShell : PrivilegedShell {
         return ok
     }
 
+    /** Longest command passed inline; longer ones go through a script file. Null = no limit. */
+    protected open val maxInlineLength: Int? = null
+
+    /** Where long commands are written; must be readable by the privileged side. */
+    protected open val scriptDir: File? = null
+
     override suspend fun exec(command: String, timeoutMs: Long): ShellResult =
         withContext(Dispatchers.IO) {
-            val marker = CommandWrapper.newMarker()
-            val raw = ProcessRunner.run(argv(CommandWrapper.wrap(command, marker)), timeoutMs)
-            CommandWrapper.result(raw.stdout, marker, raw.timedOut)
+            val limit = maxInlineLength
+            val dir = scriptDir
+            var script: File? = null
+            val toRun = if (limit != null && dir != null && command.length > limit) {
+                dir.mkdirs()
+                script = File.createTempFile("cmd-", ".sh", dir).apply { writeText(command) }
+                "sh ${script.absolutePath}"
+            } else {
+                command
+            }
+            try {
+                val marker = CommandWrapper.newMarker()
+                val raw = ProcessRunner.run(argv(CommandWrapper.wrap(toRun, marker)), timeoutMs)
+                CommandWrapper.result(raw.stdout, marker, raw.timedOut)
+            } finally {
+                script?.delete()
+            }
         }
 }
 
@@ -37,10 +57,17 @@ abstract class ProcessShell : PrivilegedShell {
  * which runs it as root (`u:r:xsud:s0`). The daemon kills the command when the client exits, so
  * the call blocks until the command ends.
  */
-class XsuShell : ProcessShell() {
+class XsuShell(cacheDir: File) : ProcessShell() {
     override val kind = BackendKind.XSU
     override fun binaryPresent() = File(XSU_PATH).canExecute() && File(XSUD_SOCKET).exists()
     override fun argv(wrappedCommand: String) = listOf(XSU_PATH, wrappedCommand)
+
+    /**
+     * xsud drops payloads around 2 KB: 2000 bytes worked, 2030–3000 returned nothing and 4000 got
+     * "a obsolete xsu found" (Pocket DMG and Vert, 28/11/2026). Stay well below.
+     */
+    override val maxInlineLength = 1500
+    override val scriptDir = File(cacheDir, "xsu")
 
     companion object {
         const val XSU_PATH = "/product/bin/xsu"

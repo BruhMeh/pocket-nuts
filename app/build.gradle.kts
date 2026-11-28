@@ -11,8 +11,8 @@ android {
 
     defaultConfig {
         applicationId = "com.brumeh.ayaperf"
-        // Pocket DMG ships Android 13, Pocket Vert Android 14.
-        minSdk = 33
+        // Konkr Pocket Advance ships Android 12, Pocket DMG 13, Pocket Vert 14.
+        minSdk = 31
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
@@ -34,7 +34,6 @@ android {
     }
     buildFeatures {
         compose = true
-        aidl = true
         buildConfig = true
     }
 }

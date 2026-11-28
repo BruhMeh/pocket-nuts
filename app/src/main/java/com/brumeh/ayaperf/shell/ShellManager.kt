@@ -1,6 +1,7 @@
 package com.brumeh.ayaperf.shell
 
 import android.content.Context
+import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -25,7 +26,7 @@ data class BackendsStatus(
  * everything because they survive reboots; Shizuku covers SHELL-level commands when there is no root.
  */
 class ShellManager(context: Context) {
-    val xsu = XsuShell()
+    val xsu = XsuShell(context.cacheDir)
     val root = RootShell()
     val shizuku = ShizukuShell(context.applicationContext)
 
@@ -60,6 +61,18 @@ class ShellManager(context: Context) {
         timeoutMs: Long = PrivilegedShell.DEFAULT_TIMEOUT_MS,
     ): ShellResult {
         val shell = shellFor(privilege) ?: throw NoBackendException(privilege)
-        return shell.exec(command, timeoutMs)
+        val result = shell.exec(command, timeoutMs)
+        if (!result.ok) {
+            Log.w(
+                TAG,
+                "${shell.kind} rc=${result.exitCode} timedOut=${result.timedOut} " +
+                    "cmd=${command.take(120).replace('\n', ' ')} out=${result.output.take(500)}",
+            )
+        }
+        return result
+    }
+
+    companion object {
+        private const val TAG = "AyaPerfShell"
     }
 }

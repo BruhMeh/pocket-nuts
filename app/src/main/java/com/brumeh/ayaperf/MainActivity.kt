@@ -10,10 +10,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import com.brumeh.ayaperf.debloat.DebloatScreen
+import com.brumeh.ayaperf.optimize.OptimizeScreen
 import com.brumeh.ayaperf.ui.HomeScreen
 import com.brumeh.ayaperf.ui.theme.AyaPerfTheme
 
-enum class Screen { HOME, DEBLOAT }
+enum class Screen { HOME, DEBLOAT, OPTIMIZE }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -26,6 +27,7 @@ class MainActivity : ComponentActivity() {
                 when (screen) {
                     Screen.HOME -> HomeScreen(onOpen = { screen = it })
                     Screen.DEBLOAT -> DebloatScreen(onBack = { screen = Screen.HOME })
+                    Screen.OPTIMIZE -> OptimizeScreen(onBack = { screen = Screen.HOME })
                 }
             }
         }

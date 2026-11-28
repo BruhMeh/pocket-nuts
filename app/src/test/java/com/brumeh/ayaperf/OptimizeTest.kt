@@ -1,0 +1,133 @@
+package com.brumeh.ayaperf
+
+import com.brumeh.ayaperf.optimize.ABSENT
+import com.brumeh.ayaperf.optimize.AppOpTweak
+import com.brumeh.ayaperf.optimize.DisableAppTweak
+import com.brumeh.ayaperf.optimize.ItemStatus
+import com.brumeh.ayaperf.optimize.OptimizationCatalog
+import com.brumeh.ayaperf.optimize.OptimizationRepository
+import com.brumeh.ayaperf.optimize.PropTweak
+import com.brumeh.ayaperf.optimize.SettingTweak
+import com.brumeh.ayaperf.optimize.StandbyBucketTweak
+import com.brumeh.ayaperf.optimize.sq
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class TweakTest {
+
+    @Test fun parsesAppOpLinesSeenOnDevice() {
+        assertEquals("ignore", AppOpTweak.parseMode("RUN_IN_BACKGROUND: ignore"))
+        assertEquals("allow", AppOpTweak.parseMode("FINE_LOCATION: allow; time=+508d13h45m19s236ms ago"))
+        assertEquals("default", AppOpTweak.parseMode("No operations."))
+        assertNull(AppOpTweak.parseMode("Error: No UID for com.ayaneo.update in user 0"))
+    }
+
+    @Test fun appOpUndoRestoresSnapshotOrDefault() {
+        val t = AppOpTweak("com.google.android.gms", "FINE_LOCATION", "ignore")
+        assertTrue(t.isApplied("FINE_LOCATION: ignore; time=+1s ago"))
+        assertFalse(t.isApplied("FINE_LOCATION: allow"))
+        assertEquals("cmd appops set com.google.android.gms FINE_LOCATION allow", t.undoCmd("FINE_LOCATION: allow; time=+1d ago"))
+        assertEquals("cmd appops set com.google.android.gms FINE_LOCATION default", t.undoCmd(null))
+        assertEquals("cmd appops set com.google.android.gms FINE_LOCATION default", t.undoCmd("garbage"))
+    }
+
+    @Test fun settingUndoDeletesWhenThereWasNoValue() {
+        val t = SettingTweak("global", "captive_portal_mode", "2")
+        assertEquals("settings delete global captive_portal_mode", t.undoCmd("null"))
+        assertEquals("settings delete global captive_portal_mode", t.undoCmd(null))
+        assertEquals("settings put global captive_portal_mode '1'", t.undoCmd("1"))
+    }
+
+    @Test fun quotesValuesWithSpecialCharacters() {
+        val t = SettingTweak("global", "alarm_manager_constants", "a=1,b=2")
+        assertEquals("settings put global alarm_manager_constants 'a=1,b=2'", t.applyCmd())
+        assertEquals("'it'\\''s'", sq("it's"))
+    }
+
+    @Test fun bucketUndoMapsNumbersBackToNames() {
+        val t = StandbyBucketTweak("com.android.vending")
+        assertTrue(t.isApplied("45"))
+        assertFalse(t.isApplied("10"))
+        assertEquals("am set-standby-bucket com.android.vending frequent", t.undoCmd("30"))
+        assertEquals("am set-standby-bucket com.android.vending active", t.undoCmd(null))
+        // exempt cannot be set from the shell.
+        assertEquals("am set-standby-bucket com.android.vending active", t.undoCmd("5"))
+    }
+
+    @Test fun disableUndoKeepsAppsThatWereAlreadyDisabled() {
+        val t = DisableAppTweak("com.android.bips")
+        assertEquals(":", t.undoCmd("1"))
+        assertEquals("pm enable --user 0 com.android.bips", t.undoCmd("0"))
+    }
+
+    @Test fun propUndoRestoresEmptyValue() {
+        assertEquals("setprop sys.use_fifo_ui ''", PropTweak("sys.use_fifo_ui", "1").undoCmd(""))
+    }
+}
+
+class OptimizationRepositoryTest {
+    private val gmsItem = OptimizationCatalog.byId("restrict_google_background")!!
+
+    @Test fun statusScriptGatesPackageTweaks() {
+        val script = OptimizationRepository.statusScript(gmsItem.tweaks, 34)
+        assertTrue(script.startsWith("I=\$(pm list packages --user 0)\nD="))
+        assertTrue(script.contains("grep -qx package:com.ayaneo.update; then"))
+        assertTrue(script.contains("echo \"1|$ABSENT\""))
+    }
+
+    @Test fun statusIgnoresAbsentPackages() {
+        // What the DMG reports: GMS restricted from background but back in bucket 10, no AYANEO updater.
+        val output = gmsItem.tweaks.mapIndexed { i, t ->
+            val v = when {
+                t.pkg == "com.ayaneo.update" -> ABSENT
+                t is AppOpTweak -> "RUN_IN_BACKGROUND: ignore"
+                t.pkg == "com.google.android.gms" -> "10"
+                else -> "45"
+            }
+            "$i|$v"
+        }.joinToString("\r\n")
+        val values = OptimizationRepository.parseStatus(output, gmsItem.tweaks)
+        assertEquals(ItemStatus.PARTIAL, OptimizationRepository.statusOf(gmsItem, values))
+
+        val allGood = values.mapValues { (k, v) -> if (k == "bucket:com.google.android.gms") "45" else v }
+        assertEquals(ItemStatus.APPLIED, OptimizationRepository.statusOf(gmsItem, allGood))
+
+        val noneThere = values.mapValues { ABSENT }
+        assertEquals(ItemStatus.UNAVAILABLE, OptimizationRepository.statusOf(gmsItem, noneThere))
+    }
+
+    @Test fun catalogKeysAreUnique() {
+        val ids = OptimizationCatalog.items.map { it.id }
+        assertEquals(ids.size, ids.toSet().size)
+        // A tweak in two items would share one snapshot: undoing one item would lose the other's.
+        val keys = OptimizationCatalog.items.flatMap { it.tweaks }.map { it.key }
+        assertEquals(keys.groupBy { it }.filter { it.value.size > 1 }.keys, emptySet<String>())
+    }
+
+    @Test fun telephonyItemsOnlyOnWifiOnlyDevices() {
+        val item = OptimizationCatalog.byId("telephony_services")!!
+        val values = item.tweaks.associate { it.key to if (it is SettingTweak) "1" else "0" }
+        assertEquals(ItemStatus.NOT_APPLIED, OptimizationRepository.statusOf(item, values, hasTelephony = false))
+        assertEquals(ItemStatus.UNAVAILABLE, OptimizationRepository.statusOf(item, values, hasTelephony = true))
+    }
+
+    @Test fun phantomLimitUsesTheRightKnobPerAndroidVersion() {
+        val item = OptimizationCatalog.byId("phantom_processes")!!
+        val android12 = OptimizationRepository.statusScript(item.tweaks, 31).lines()
+        val android14 = OptimizationRepository.statusScript(item.tweaks, 34).lines()
+        // Index 0 = settings key (12L+), index 1 = device_config flag (Android 12 only).
+        assertTrue(android12.any { it == "echo \"0|$ABSENT\"" })
+        assertTrue(android12.any { it.startsWith("echo \"1|\$(device_config get activity_manager max_phantom_processes") })
+        assertTrue(android14.any { it.startsWith("echo \"0|\$(settings get global settings_enable_monitor_phantom_procs") })
+        assertTrue(android14.any { it == "echo \"1|$ABSENT\"" })
+    }
+
+    @Test fun neverTouchesCorePhonePackages() {
+        val pkgs = OptimizationCatalog.items.flatMap { it.tweaks }.mapNotNull { it.pkg }.toSet()
+        listOf("com.android.phone", "com.android.providers.telephony", "com.android.providers.contacts")
+            .forEach { assertFalse("$it must not be disabled", it in pkgs) }
+    }
+}

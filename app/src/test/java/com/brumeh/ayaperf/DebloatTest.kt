@@ -100,6 +100,17 @@ class TranslationsTest {
         en.forEach { (k, v) -> assertEquals("placeholders of $k", placeholders(v), placeholders(pt.getValue(k))) }
     }
 
+    /** Android silently drops unescaped double quotes from string resources. */
+    @Test fun noUnescapedQuotes() {
+        listOf("src/main/res/values/strings.xml", "src/main/res/values-pt/strings.xml").forEach { path ->
+            Regex("<(string|item)[^>]*>(.*?)</(string|item)>").findAll(File(path).readText()).forEach { m ->
+                val text = m.groupValues[2]
+                val bad = Regex("(?<!\\\\)\"").containsMatchIn(text)
+                assertFalse("unescaped quote in $path: $text", bad)
+            }
+        }
+    }
+
     @Test fun pluralsExistInBothLanguages() {
         fun plurals(path: String): Set<String> {
             val nodes = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(File(path))

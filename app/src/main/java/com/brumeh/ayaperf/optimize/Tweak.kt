@@ -1,0 +1,129 @@
+package com.brumeh.ayaperf.optimize
+
+/**
+ * One reversible system change. A tweak knows how to read its current value (one line), whether
+ * that value means "applied", how to apply it, and how to undo it back to the value it had before
+ * the first apply (the snapshot). Without a snapshot, undo falls back to the stock default.
+ *
+ * Read commands may use `$I` (packages installed for user 0) and `$D` (disabled packages), which
+ * the status script defines once.
+ */
+sealed interface Tweak {
+    /** Unique and stable: used as the snapshot key. */
+    val key: String
+
+    /** Package the tweak acts on; when not installed for user 0 the tweak does not apply. */
+    val pkg: String? get() = null
+
+    /** Android versions (SDK_INT) where the tweak exists; outside it the tweak does not apply. */
+    val sdk: IntRange? get() = null
+
+    fun readCmd(): String
+    fun isApplied(value: String): Boolean
+    fun applyCmd(): String
+    fun undoCmd(snapshot: String?): String
+}
+
+const val ABSENT = "__ABSENT__"
+
+/** Shell single-quoting. */
+fun sq(s: String): String = "'" + s.replace("'", "'\\''") + "'"
+
+/** `settings get` prints the literal `null` for a missing key. */
+data class SettingTweak(
+    val namespace: String,
+    val name: String,
+    val value: String,
+    override val sdk: IntRange? = null,
+) : Tweak {
+    override val key = "setting:$namespace:$name"
+    override fun readCmd() = "settings get $namespace $name"
+    override fun isApplied(value: String) = value == this.value
+    override fun applyCmd() = "settings put $namespace $name ${sq(value)}"
+    override fun undoCmd(snapshot: String?) =
+        if (snapshot == null || snapshot == "null") "settings delete $namespace $name"
+        else "settings put $namespace $name ${sq(snapshot)}"
+}
+
+/** `device_config get` prints `null` for a missing flag. */
+data class DeviceConfigTweak(
+    val namespace: String,
+    val name: String,
+    val value: String,
+    override val sdk: IntRange? = null,
+) : Tweak {
+    override val key = "device_config:$namespace:$name"
+    override fun readCmd() = "device_config get $namespace $name"
+    override fun isApplied(value: String) = value == this.value
+    override fun applyCmd() = "device_config put $namespace $name ${sq(value)}"
+    override fun undoCmd(snapshot: String?) =
+        if (snapshot == null || snapshot == "null") "device_config delete $namespace $name"
+        else "device_config put $namespace $name ${sq(snapshot)}"
+}
+
+/** Runtime property: lost on reboot, so these items are re-applied at boot. */
+data class PropTweak(val name: String, val value: String) : Tweak {
+    override val key = "prop:$name"
+    override fun readCmd() = "getprop $name"
+    override fun isApplied(value: String) = value == this.value
+    override fun applyCmd() = "setprop $name ${sq(value)}"
+    override fun undoCmd(snapshot: String?) = "setprop $name ${sq(snapshot.orEmpty())}"
+}
+
+data class AppOpTweak(override val pkg: String, val op: String, val mode: String) : Tweak {
+    override val key = "appop:$pkg:$op"
+    override fun readCmd() = "cmd appops get $pkg $op 2>&1 | head -1"
+    override fun isApplied(value: String) = parseMode(value) == mode
+    override fun applyCmd() = "cmd appops set $pkg $op $mode"
+    override fun undoCmd(snapshot: String?) =
+        "cmd appops set $pkg $op ${snapshot?.let(::parseMode)?.takeIf { it in MODES } ?: "default"}"
+
+    companion object {
+        private val MODES = setOf("allow", "ignore", "deny", "default", "foreground")
+
+        /** `RUN_IN_BACKGROUND: ignore; time=+1d ago` → `ignore`; `No operations.` → `default`. */
+        fun parseMode(line: String): String? {
+            val l = line.trim()
+            if (l.startsWith("No operations")) return "default"
+            val i = l.indexOf(": ")
+            if (i < 0) return null
+            // "Error: No UID for …" also has ": ", so only accept real modes.
+            return l.substring(i + 2).substringBefore(';').trim().takeIf { it in MODES }
+        }
+    }
+}
+
+data class StandbyBucketTweak(override val pkg: String, val bucket: String = "restricted") : Tweak {
+    override val key = "bucket:$pkg"
+    override fun readCmd() = "am get-standby-bucket $pkg 2>&1 | head -1"
+    override fun isApplied(value: String) = value.trim() == BUCKETS[bucket]
+    override fun applyCmd() = "am set-standby-bucket $pkg $bucket"
+    override fun undoCmd(snapshot: String?): String {
+        val name = BUCKETS.entries.firstOrNull { it.value == snapshot?.trim() }?.key
+            ?.takeIf { it != "exempt" && it != "never" } ?: "active"
+        return "am set-standby-bucket $pkg $name"
+    }
+
+    companion object {
+        /** Names accepted by `am set-standby-bucket` and the numbers `get-standby-bucket` prints. */
+        val BUCKETS = mapOf(
+            "exempt" to "5",
+            "active" to "10",
+            "working_set" to "20",
+            "frequent" to "30",
+            "rare" to "40",
+            "restricted" to "45",
+            "never" to "50",
+        )
+    }
+}
+
+/** `pm disable-user`. Undo only re-enables when the app was enabled before. */
+data class DisableAppTweak(override val pkg: String) : Tweak {
+    override val key = "disable:$pkg"
+    override fun readCmd() = "echo \"\$D\" | grep -cx package:$pkg"
+    override fun isApplied(value: String) = value.trim() == "1"
+    override fun applyCmd() = "pm disable-user --user 0 $pkg"
+    override fun undoCmd(snapshot: String?) =
+        if (snapshot?.trim() == "1") ":" else "pm enable --user 0 $pkg"
+}

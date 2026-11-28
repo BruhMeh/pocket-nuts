@@ -16,6 +16,14 @@
       "debloatPreset": "debloat/pocket_vert.json",
       "fixes": [],
       "confirmed": true
+    },
+    {
+      "id": "konkr_pocket_advance",
+      "name": "Konkr Pocket Advance",
+      "match": { "device": ["GT78-VN"], "product": ["GT78-VN"] },
+      "debloatPreset": "debloat/konkr_pocket_advance.json",
+      "fixes": [],
+      "confirmed": true
     }
   ]
 }

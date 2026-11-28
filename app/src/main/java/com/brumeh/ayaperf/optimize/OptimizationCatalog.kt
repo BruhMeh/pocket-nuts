@@ -1,0 +1,276 @@
+package com.brumeh.ayaperf.optimize
+
+import androidx.annotation.StringRes
+import com.brumeh.ayaperf.R
+
+enum class OptSection(@StringRes val labelRes: Int) {
+    BACKGROUND(R.string.opt_section_background),
+    TELEPHONY(R.string.opt_section_telephony),
+    SYSTEM(R.string.opt_section_system),
+    PERFORMANCE(R.string.opt_section_performance),
+}
+
+/** When an item makes sense at all. */
+enum class Requirement {
+    NONE,
+
+    /** Wi-Fi-only handhelds: no `android.hardware.telephony` feature (no modem). */
+    NO_TELEPHONY,
+}
+
+data class OptimizationItem(
+    val id: String,
+    val section: OptSection,
+    @StringRes val titleRes: Int,
+    @StringRes val descRes: Int,
+    val tweaks: List<Tweak>,
+    /** Lost on reboot (runtime props, buckets the system re-evaluates…): re-applied at boot. */
+    val volatile: Boolean = false,
+    /** Only takes effect after a reboot. */
+    val needsReboot: Boolean = false,
+    val requirement: Requirement = Requirement.NONE,
+    /** Not in the original scripts: added for gaming handhelds. */
+    val extra: Boolean = false,
+)
+
+/**
+ * The items of First_Run_Optimizations.sh, one per toggle. Differences from the script, measured on
+ * Pocket DMG and Pocket Vert (Android 13/14):
+ * - `settings put global sensor_privacy 1` is dropped: it is not what Android reads (dumpsys
+ *   sensor_privacy stays "disabled"), so it did nothing.
+ * - The freezer uses `settings global cached_apps_freezer` (the developer option, persistent)
+ *   instead of `device_config`, which was back to null on both devices.
+ * - Install-time compilation uses the `pm.dexopt.*` props that ART reads on Android 13+;
+ *   `dalvik.vm.dex2oat-filter` is ignored there.
+ * - Standby buckets drift back (GMS was at 10/30 instead of 45), so that item is volatile.
+ */
+object OptimizationCatalog {
+    private const val GMS = "com.google.android.gms"
+
+    private val backgroundRestricted = listOf(
+        GMS,
+        "com.android.vending",
+        "com.google.android.inputmethod.latin",
+        "com.ayaneo.update",
+    )
+
+    private val gmsBlockedOps = listOf(
+        "COARSE_LOCATION", "FINE_LOCATION", "MONITOR_LOCATION", "MONITOR_HIGH_POWER_LOCATION",
+        "READ_CONTACTS", "WRITE_CONTACTS", "WIFI_SCAN", "BLUETOOTH_SCAN", "SYSTEM_ALERT_WINDOW",
+        "WAKE_LOCK", "GET_USAGE_STATS", "READ_DEVICE_IDENTIFIERS", "ACTIVITY_RECOGNITION",
+    )
+
+    private val disabledApps = listOf(
+        "com.google.android.feedback",
+        "com.google.android.apps.turbo",
+        "com.google.android.apps.wellbeing",
+        "com.google.android.googlequicksearchbox",
+        "com.google.android.apps.photos",
+        "com.android.printspooler",
+        "com.android.bips",
+        "com.android.dreams.phototable",
+        "com.android.managedprovisioning",
+        "com.android.stk",
+        "com.qti.pasrservice",
+    )
+
+    /**
+     * Phone, SMS, IMS and SIM apps that do nothing on a handheld without a modem. Only the ones
+     * installed on the device are touched. `com.android.phone` and the telephony/contacts providers
+     * are left alone: other parts of Android query them.
+     * On DMG and Vert, uceShimService alone was a ~84 MB persistent process (".dataservices").
+     */
+    private val telephonyApps = listOf(
+        "com.qualcomm.qti.uceShimService",
+        "vendor.qti.imsrcs",
+        "org.codeaurora.ims",
+        "com.qualcomm.qti.ims",
+        "com.google.android.cellbroadcastreceiver",
+        "com.google.android.cellbroadcastservice",
+        "com.android.cellbroadcastreceiver",
+        "com.android.cellbroadcastreceiver.module",
+        "com.android.cellbroadcastservice",
+        "com.android.simappdialog",
+        // com.android.stk is already in disabledApps (a tweak must belong to one item only).
+        "com.android.mms.service",
+        "com.android.carrierconfig",
+        "com.android.carrierdefaultapp",
+        "com.android.ons",
+        "com.android.emergency",
+        "com.android.calllogbackup",
+        "com.android.dialer",
+        "com.google.android.dialer",
+        "com.android.messaging",
+        "com.google.android.apps.messaging",
+        "com.qualcomm.qti.simcontacts",
+        "com.qualcomm.qti.uimGbaApp",
+        "com.qualcomm.qti.uim",
+        "com.qualcomm.qti.qcrilmsgtunnel",
+        "com.qualcomm.qcrilmsgtunnel",
+        "com.qti.qualcomm.datastatusnotification",
+        "com.qualcomm.qti.remoteSimlockAuth",
+        "com.qti.dpmserviceapp",
+        "com.qualcomm.qti.dynamicddsservice",
+        "com.qualcomm.qti.telephonyservice",
+        "com.qualcomm.qti.callfeaturessetting",
+        "com.qti.phone",
+        "com.mediatek.gbaservice",
+    )
+
+    val items: List<OptimizationItem> = listOf(
+        OptimizationItem(
+            id = "restrict_google_background",
+            section = OptSection.BACKGROUND,
+            titleRes = R.string.opt_restrict_google_title,
+            descRes = R.string.opt_restrict_google_desc,
+            tweaks = backgroundRestricted.flatMap {
+                listOf(AppOpTweak(it, "RUN_IN_BACKGROUND", "ignore"), StandbyBucketTweak(it))
+            },
+            volatile = true,
+        ),
+        OptimizationItem(
+            id = "gms_permissions",
+            section = OptSection.BACKGROUND,
+            titleRes = R.string.opt_gms_permissions_title,
+            descRes = R.string.opt_gms_permissions_desc,
+            tweaks = gmsBlockedOps.map { AppOpTweak(GMS, it, "ignore") },
+            // Android re-syncs permission-backed app ops (FINE_LOCATION was back to allow).
+            volatile = true,
+        ),
+        OptimizationItem(
+            id = "background_scans",
+            section = OptSection.BACKGROUND,
+            titleRes = R.string.opt_scans_title,
+            descRes = R.string.opt_scans_desc,
+            tweaks = listOf(
+                SettingTweak("global", "wifi_scan_always_enabled", "0"),
+                SettingTweak("global", "ble_scan_always_enabled", "0"),
+                // Not in the script: "turn Wi-Fi on near saved networks" also needs scanning.
+                SettingTweak("global", "wifi_wakeup_enabled", "0"),
+            ),
+        ),
+        OptimizationItem(
+            id = "telephony_services",
+            section = OptSection.TELEPHONY,
+            titleRes = R.string.opt_telephony_title,
+            descRes = R.string.opt_telephony_desc,
+            tweaks = listOf(SettingTweak("global", "mobile_data_always_on", "0")) +
+                telephonyApps.map(::DisableAppTweak),
+            // Persistent processes (uceShimService…) only go away after a reboot.
+            needsReboot = true,
+            requirement = Requirement.NO_TELEPHONY,
+            extra = true,
+        ),
+        OptimizationItem(
+            id = "connectivity_engine",
+            section = OptSection.TELEPHONY,
+            titleRes = R.string.opt_cne_title,
+            descRes = R.string.opt_cne_desc,
+            tweaks = listOf(DisableAppTweak("com.qualcomm.qti.cne")),
+            needsReboot = true,
+            requirement = Requirement.NO_TELEPHONY,
+            extra = true,
+        ),
+        OptimizationItem(
+            id = "telemetry",
+            section = OptSection.BACKGROUND,
+            titleRes = R.string.opt_telemetry_title,
+            descRes = R.string.opt_telemetry_desc,
+            tweaks = listOf(
+                SettingTweak("secure", "send_action_app_error", "0"),
+                SettingTweak("system", "send_security_reports", "0"),
+            ),
+        ),
+        OptimizationItem(
+            id = "disable_apps",
+            section = OptSection.SYSTEM,
+            titleRes = R.string.opt_disable_apps_title,
+            descRes = R.string.opt_disable_apps_desc,
+            tweaks = disabledApps.map(::DisableAppTweak),
+        ),
+        OptimizationItem(
+            id = "background_jobs",
+            section = OptSection.SYSTEM,
+            titleRes = R.string.opt_jobs_title,
+            descRes = R.string.opt_jobs_desc,
+            tweaks = listOf(
+                SettingTweak("global", "master_sync_allow_background_in_battery_saver", "0"),
+                SettingTweak("global", "job_scheduler_quota_controller_max_job_count_bg", "3"),
+                SettingTweak(
+                    "global",
+                    "alarm_manager_constants",
+                    "allow_while_idle_short_time=10000,allow_while_idle_long_time=20000",
+                ),
+            ),
+        ),
+        OptimizationItem(
+            id = "ota_auto_update",
+            section = OptSection.SYSTEM,
+            titleRes = R.string.opt_ota_title,
+            descRes = R.string.opt_ota_desc,
+            tweaks = listOf(SettingTweak("global", "ota_disable_automatic_update", "1")),
+        ),
+        OptimizationItem(
+            id = "captive_portal",
+            section = OptSection.SYSTEM,
+            titleRes = R.string.opt_captive_title,
+            descRes = R.string.opt_captive_desc,
+            tweaks = listOf(SettingTweak("global", "captive_portal_mode", "2")),
+        ),
+        OptimizationItem(
+            id = "fast_animations",
+            section = OptSection.SYSTEM,
+            titleRes = R.string.opt_animations_title,
+            descRes = R.string.opt_animations_desc,
+            tweaks = listOf(
+                SettingTweak("global", "window_animation_scale", "0.5"),
+                SettingTweak("global", "transition_animation_scale", "0.5"),
+                SettingTweak("global", "animator_duration_scale", "0.5"),
+            ),
+            extra = true,
+        ),
+        OptimizationItem(
+            id = "app_freezer",
+            section = OptSection.PERFORMANCE,
+            titleRes = R.string.opt_freezer_title,
+            descRes = R.string.opt_freezer_desc,
+            tweaks = listOf(SettingTweak("global", "cached_apps_freezer", "enabled")),
+            needsReboot = true,
+        ),
+        OptimizationItem(
+            id = "fifo_ui",
+            section = OptSection.PERFORMANCE,
+            titleRes = R.string.opt_fifo_title,
+            descRes = R.string.opt_fifo_desc,
+            tweaks = listOf(PropTweak("sys.use_fifo_ui", "1")),
+            volatile = true,
+        ),
+        OptimizationItem(
+            id = "phantom_processes",
+            section = OptSection.PERFORMANCE,
+            titleRes = R.string.opt_phantom_title,
+            descRes = R.string.opt_phantom_desc,
+            tweaks = listOf(
+                // Developer option "Disable child process restrictions" (Android 12L+).
+                SettingTweak("global", "settings_enable_monitor_phantom_procs", "false", sdk = 32..Int.MAX_VALUE),
+                // Android 12 has no setting, only the flag (seen as 32 on the Konkr Pocket Advance).
+                DeviceConfigTweak("activity_manager", "max_phantom_processes", "2147483647", sdk = 31..31),
+            ),
+            extra = true,
+        ),
+        OptimizationItem(
+            id = "speed_compile",
+            section = OptSection.PERFORMANCE,
+            titleRes = R.string.opt_speed_compile_title,
+            descRes = R.string.opt_speed_compile_desc,
+            tweaks = listOf(
+                PropTweak("pm.dexopt.install", "speed"),
+                PropTweak("pm.dexopt.install-bulk", "speed"),
+                PropTweak("pm.dexopt.bg-dexopt", "speed"),
+            ),
+            volatile = true,
+        ),
+    )
+
+    fun byId(id: String) = items.firstOrNull { it.id == id }
+}

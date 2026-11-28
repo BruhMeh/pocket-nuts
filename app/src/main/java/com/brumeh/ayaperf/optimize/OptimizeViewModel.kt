@@ -1,0 +1,130 @@
+package com.brumeh.ayaperf.optimize
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.brumeh.ayaperf.AyaPerfApp
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class OptimizeUiState(
+    val loading: Boolean = true,
+    val noAccess: Boolean = false,
+    val loadFailed: Boolean = false,
+    val items: List<ItemState> = emptyList(),
+    /** Item ids being applied/undone right now. */
+    val busy: Set<String> = emptySet(),
+    val bulkRunning: Boolean = false,
+    val hasRoot: Boolean = false,
+    val reapplyAtBoot: Boolean = true,
+    val maintenanceRunning: MaintenanceAction? = null,
+    val maintenanceProgress: MaintenanceProgress? = null,
+    val maintenanceResult: Pair<MaintenanceAction, MaintenanceResult>? = null,
+    val confirmMaintenance: MaintenanceAction? = null,
+    val failedItem: String? = null,
+) {
+    val appliedCount: Int get() = items.count { it.status == ItemStatus.APPLIED }
+    val applicableCount: Int get() = items.count { it.status != ItemStatus.UNAVAILABLE }
+    val anyRunning: Boolean get() = busy.isNotEmpty() || bulkRunning || maintenanceRunning != null
+}
+
+class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
+    private val deps = app as AyaPerfApp
+    private val repo = deps.optimizations
+    private val maintenance = deps.maintenance
+
+    private val _state = MutableStateFlow(OptimizeUiState(reapplyAtBoot = repo.reapplyAtBoot))
+    val state: StateFlow<OptimizeUiState> = _state.asStateFlow()
+
+    private var maintenanceJob: Job? = null
+
+    init {
+        load()
+    }
+
+    fun load() {
+        viewModelScope.launch {
+            _state.update { it.copy(loading = true, loadFailed = false) }
+            val backends = deps.shell.refresh()
+            if (!backends.hasShell) {
+                _state.update { it.copy(loading = false, noAccess = true) }
+                return@launch
+            }
+            val items = runCatching { repo.status() }.getOrNull()
+            _state.update {
+                it.copy(
+                    loading = false,
+                    noAccess = false,
+                    loadFailed = items == null,
+                    items = items ?: it.items,
+                    hasRoot = backends.hasRoot,
+                )
+            }
+        }
+    }
+
+    private suspend fun refreshItems() {
+        runCatching { repo.status() }.getOrNull()?.let { items -> _state.update { it.copy(items = items) } }
+    }
+
+    fun toggle(state: ItemState) {
+        val id = state.item.id
+        if (id in _state.value.busy) return
+        val turnOn = state.status != ItemStatus.APPLIED
+        _state.update { it.copy(busy = it.busy + id, failedItem = null) }
+        viewModelScope.launch {
+            val ok = runCatching { if (turnOn) repo.apply(state.item) else repo.undo(state.item) }.getOrDefault(false)
+            refreshItems()
+            _state.update { it.copy(busy = it.busy - id, failedItem = if (ok) null else id) }
+        }
+    }
+
+    fun applyAll(apply: Boolean) {
+        _state.update { it.copy(bulkRunning = true, failedItem = null) }
+        viewModelScope.launch {
+            _state.value.items
+                .filter { it.status != ItemStatus.UNAVAILABLE }
+                .filter { if (apply) it.status != ItemStatus.APPLIED else it.status != ItemStatus.NOT_APPLIED }
+                .forEach { s ->
+                    _state.update { it.copy(busy = it.busy + s.item.id) }
+                    runCatching { if (apply) repo.apply(s.item) else repo.undo(s.item) }
+                    _state.update { it.copy(busy = it.busy - s.item.id) }
+                }
+            refreshItems()
+            _state.update { it.copy(bulkRunning = false) }
+        }
+    }
+
+    fun setReapplyAtBoot(on: Boolean) {
+        repo.reapplyAtBoot = on
+        _state.update { it.copy(reapplyAtBoot = on) }
+    }
+
+    fun askMaintenance(action: MaintenanceAction) = _state.update { it.copy(confirmMaintenance = action) }
+
+    fun dismissMaintenanceConfirm() = _state.update { it.copy(confirmMaintenance = null) }
+
+    fun dismissMaintenanceResult() = _state.update { it.copy(maintenanceResult = null) }
+
+    fun runMaintenance() {
+        val action = _state.value.confirmMaintenance ?: return
+        _state.update { it.copy(confirmMaintenance = null, maintenanceRunning = action, maintenanceProgress = null) }
+        maintenanceJob = viewModelScope.launch {
+            val result = runCatching {
+                maintenance.run(action) { p -> _state.update { it.copy(maintenanceProgress = p) } }
+            }.getOrElse { e -> MaintenanceResult(0, listOf(e.message ?: e.toString())) }
+            _state.update {
+                it.copy(maintenanceRunning = null, maintenanceProgress = null, maintenanceResult = action to result)
+            }
+        }
+    }
+
+    fun cancelMaintenance() {
+        maintenanceJob?.cancel()
+        _state.update { it.copy(maintenanceRunning = null, maintenanceProgress = null) }
+    }
+}

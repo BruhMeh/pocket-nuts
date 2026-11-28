@@ -55,4 +55,24 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun requestShizukuPermission() = deps.shell.shizuku.requestPermission()
+
+    val shizukuSetup = deps.shizukuInstaller.state
+
+    val shizukuAdbCommand: String? get() = deps.shizukuInstaller.adbCommand()
+
+    fun installShizuku() {
+        viewModelScope.launch {
+            deps.shizukuInstaller.installLatest()
+            refresh()
+        }
+    }
+
+    fun startShizukuWithRoot() {
+        viewModelScope.launch {
+            deps.shizukuInstaller.startWithRoot()
+            refresh()
+        }
+    }
+
+    fun openShizuku() = deps.shizukuInstaller.openShizuku()
 }

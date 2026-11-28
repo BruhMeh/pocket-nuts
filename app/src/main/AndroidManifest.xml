@@ -6,6 +6,13 @@
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
 
+    <!-- Downloads Shizuku from its GitHub release and installs it. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <!-- Re-applies optimizations that do not survive a reboot. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
     <!-- To detect whether Shizuku is installed. -->
     <queries>
         <package android:name="moe.shizuku.privileged.api" />
@@ -29,6 +36,18 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <receiver
+            android:name=".optimize.BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".shell.ShizukuInstaller$InstallResultReceiver"
+            android:exported="false" />
 
         <!-- Shizuku hands its binder to the app through this provider. -->
         <provider

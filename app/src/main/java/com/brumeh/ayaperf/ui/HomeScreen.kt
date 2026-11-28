@@ -33,6 +33,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import com.brumeh.ayaperf.shell.ShizukuSetupState
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -63,6 +67,10 @@ import com.brumeh.ayaperf.ui.theme.WarnColor
 @Composable
 fun HomeScreen(onOpen: (Screen) -> Unit, vm: HomeViewModel = viewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
+    val setup by vm.shizukuSetup.collectAsStateWithLifecycle()
+
+    // Back from the system installer, Shizuku or Settings: re-read what is available.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refresh() }
 
     Scaffold(
         topBar = {
@@ -87,7 +95,9 @@ fun HomeScreen(onOpen: (Screen) -> Unit, vm: HomeViewModel = viewModel()) {
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 DeviceCard(state)
-                BackendsCard(state, onGrantShizuku = vm::requestShizukuPermission)
+                BackendsCard(state, onGrantShizuku = vm::requestShizukuPermission) {
+                    ShizukuSetup(state, setup, vm)
+                }
                 ToolsCard(state, onOpen)
                 HardwareCard(state)
             }
@@ -133,7 +143,7 @@ private fun DeviceCard(state: HomeState) {
 }
 
 @Composable
-private fun BackendsCard(state: HomeState, onGrantShizuku: () -> Unit) {
+private fun BackendsCard(state: HomeState, onGrantShizuku: () -> Unit, setup: @Composable () -> Unit) {
     val b = state.backends
     SectionCard(stringResource(R.string.section_access)) {
         if (!b.checked) {
@@ -155,6 +165,7 @@ private fun BackendsCard(state: HomeState, onGrantShizuku: () -> Unit) {
         if (b.shizuku == ShizukuState.NO_PERMISSION) {
             Button(onClick = onGrantShizuku) { Text(stringResource(R.string.grant_shizuku)) }
         }
+        setup()
         val summary = when {
             b.hasRoot -> R.string.access_full
             b.hasShell -> R.string.access_shell
@@ -163,6 +174,73 @@ private fun BackendsCard(state: HomeState, onGrantShizuku: () -> Unit) {
         Text(stringResource(summary), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
+
+/**
+ * Install and start Shizuku from the app. Shown when Shizuku is needed (no root backend), or when
+ * it is installed but stopped and root can start it.
+ */
+@Composable
+private fun ShizukuSetup(state: HomeState, setup: ShizukuSetupState, vm: HomeViewModel) {
+    val b = state.backends
+    if (!b.checked) return
+    val clipboard = LocalClipboardManager.current
+    val busy = setup is ShizukuSetupState.Downloading || setup is ShizukuSetupState.Installing ||
+        setup is ShizukuSetupState.Starting
+    when (setup) {
+        is ShizukuSetupState.Downloading -> {
+            val p = setup.progress
+            if (p != null) {
+                LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
+                Muted(stringResource(R.string.shizuku_downloading, (p * 100).toInt()))
+            } else {
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+                Muted(stringResource(R.string.shizuku_downloading_indeterminate))
+            }
+        }
+        ShizukuSetupState.Installing -> Muted(stringResource(R.string.shizuku_installing))
+        ShizukuSetupState.Starting -> Muted(stringResource(R.string.shizuku_starting))
+        ShizukuSetupState.WaitingForUser ->
+            if (b.shizuku == ShizukuState.NOT_INSTALLED) Muted(stringResource(R.string.shizuku_waiting_user))
+        is ShizukuSetupState.Failed -> Text(
+            stringResource(R.string.shizuku_failed, setup.reason),
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodySmall,
+        )
+        ShizukuSetupState.Idle -> Unit
+    }
+    when (b.shizuku) {
+        ShizukuState.NOT_INSTALLED -> if (!b.hasRoot) {
+            Muted(stringResource(R.string.shizuku_install_desc))
+            Button(onClick = vm::installShizuku, enabled = !busy) { Text(stringResource(R.string.shizuku_install)) }
+        }
+        ShizukuState.NOT_RUNNING -> {
+            if (b.hasRoot) {
+                Button(onClick = vm::startShizukuWithRoot, enabled = !busy) {
+                    Text(stringResource(R.string.shizuku_start_root))
+                }
+            } else {
+                Muted(stringResource(R.string.shizuku_start_hint))
+                vm.shizukuAdbCommand?.let { cmd ->
+                    Text(cmd, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Button(onClick = vm::openShizuku) { Text(stringResource(R.string.shizuku_open)) }
+                    vm.shizukuAdbCommand?.let { cmd ->
+                        OutlinedButton(onClick = { clipboard.setText(AnnotatedString(cmd)) }) {
+                            Text(stringResource(R.string.shizuku_copy_cmd))
+                        }
+                    }
+                }
+                Muted(stringResource(R.string.shizuku_reboot_hint))
+            }
+        }
+        else -> Unit
+    }
+}
+
+@Composable
+private fun Muted(text: String) =
+    Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
 
 @Composable
 private fun ToolsCard(state: HomeState, onOpen: (Screen) -> Unit) {
@@ -179,8 +257,10 @@ private fun ToolsCard(state: HomeState, onOpen: (Screen) -> Unit) {
         ToolRow(
             Icons.Default.Speed,
             stringResource(R.string.tool_optimize),
-            stringResource(R.string.tool_optimize_sub) + " · " + stringResource(R.string.coming_soon),
-            onClick = null,
+            stringResource(R.string.tool_optimize_sub),
+            onClick = if (state.backends.hasShell) {
+                { onOpen(Screen.OPTIMIZE) }
+            } else null,
         )
         val fixes = state.profile?.fixes.orEmpty()
         ToolRow(
