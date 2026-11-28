@@ -1,5 +1,6 @@
 package com.brumeh.ayaperf.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -7,16 +8,19 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Cancel
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Speed
@@ -37,14 +41,18 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.brumeh.ayaperf.R
+import com.brumeh.ayaperf.Screen
 import com.brumeh.ayaperf.device.CpuPolicy
 import com.brumeh.ayaperf.device.GpuInfo
 import com.brumeh.ayaperf.shell.ShizukuState
@@ -53,18 +61,18 @@ import com.brumeh.ayaperf.ui.theme.WarnColor
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(vm: HomeViewModel = viewModel()) {
+fun HomeScreen(onOpen: (Screen) -> Unit, vm: HomeViewModel = viewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Ayaneo Performance") },
+                title = { Text(stringResource(R.string.app_name)) },
                 actions = {
                     if (state.loading) {
                         CircularProgressIndicator(Modifier.size(24.dp).padding(end = 4.dp), strokeWidth = 2.dp)
                     }
-                    IconButton(onClick = vm::refresh) { Icon(Icons.Default.Refresh, "Atualizar") }
+                    IconButton(onClick = vm::refresh) { Icon(Icons.Default.Refresh, stringResource(R.string.refresh)) }
                 },
             )
         },
@@ -80,7 +88,7 @@ fun HomeScreen(vm: HomeViewModel = viewModel()) {
             ) {
                 DeviceCard(state)
                 BackendsCard(state, onGrantShizuku = vm::requestShizukuPermission)
-                CategoriesCard(state)
+                ToolsCard(state, onOpen)
                 HardwareCard(state)
             }
         }
@@ -103,7 +111,7 @@ private fun SectionCard(title: String, content: @Composable () -> Unit) {
 @Composable
 private fun DeviceCard(state: HomeState) {
     val clipboard = LocalClipboardManager.current
-    SectionCard("Dispositivo") {
+    SectionCard(stringResource(R.string.section_device)) {
         val p = state.profile
         Text(p?.name ?: state.info.model, style = MaterialTheme.typography.headlineSmall)
         Text(
@@ -111,15 +119,14 @@ private fun DeviceCard(state: HomeState) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (p != null) {
-            StatusLine(true, "Perfil reconhecido: ${p.id}")
+            StatusLine(true, stringResource(R.string.profile_recognized, p.id))
         } else {
             StatusLine(
                 null,
-                if (state.info.isAyaneoFamily) "Modelo ainda não cadastrado: só otimizações genéricas"
-                else "Este aparelho não parece ser um AYANEO",
+                stringResource(if (state.info.isAyaneoFamily) R.string.device_unknown_ayaneo else R.string.device_not_ayaneo),
             )
             OutlinedButton(onClick = { clipboard.setText(AnnotatedString(state.info.supportReport())) }) {
-                Text("Copiar dados do aparelho")
+                Text(stringResource(R.string.copy_device_info))
             }
         }
     }
@@ -128,78 +135,112 @@ private fun DeviceCard(state: HomeState) {
 @Composable
 private fun BackendsCard(state: HomeState, onGrantShizuku: () -> Unit) {
     val b = state.backends
-    SectionCard("Acesso ao sistema") {
+    SectionCard(stringResource(R.string.section_access)) {
         if (!b.checked) {
-            Text("Verificando…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.checking), color = MaterialTheme.colorScheme.onSurfaceVariant)
             return@SectionCard
         }
-        StatusLine(b.xsu, "Ayaneo xsu (root): " + if (b.xsu) "disponível" else "indisponível")
-        if (!b.xsu) StatusLine(b.root, "Root (su): " + if (b.root) "disponível" else "indisponível")
+        val available = stringResource(R.string.available)
+        val unavailable = stringResource(R.string.unavailable)
+        StatusLine(b.xsu, stringResource(R.string.xsu_status, if (b.xsu) available else unavailable))
+        if (!b.xsu) StatusLine(b.root, stringResource(R.string.root_status, if (b.root) available else unavailable))
         StatusLine(
             when (b.shizuku) {
                 ShizukuState.READY -> true
                 ShizukuState.NOT_INSTALLED -> false
                 else -> null
             },
-            "Shizuku: ${b.shizuku.label}",
+            stringResource(R.string.shizuku_status, stringResource(b.shizuku.labelRes)),
         )
         if (b.shizuku == ShizukuState.NO_PERMISSION) {
-            Button(onClick = onGrantShizuku) { Text("Conceder permissão ao Shizuku") }
+            Button(onClick = onGrantShizuku) { Text(stringResource(R.string.grant_shizuku)) }
         }
         val summary = when {
-            b.hasRoot -> "Todas as funções disponíveis."
-            b.hasShell -> "Debloat, otimizações e a maioria dos fixes disponíveis. Underclock e fixes persistentes precisam de root."
-            else -> "Nenhum acesso: instale e ative o Shizuku para continuar."
+            b.hasRoot -> R.string.access_full
+            b.hasShell -> R.string.access_shell
+            else -> R.string.access_none
         }
-        Text(summary, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(summary), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 @Composable
-private fun CategoriesCard(state: HomeState) {
-    SectionCard("Ferramentas") {
-        CategoryRow(
+private fun ToolsCard(state: HomeState, onOpen: (Screen) -> Unit) {
+    SectionCard(stringResource(R.string.section_tools)) {
+        ToolRow(
             Icons.Default.DeleteSweep,
-            "Debloat",
-            state.debloatCount?.let { "$it pacotes no preset deste aparelho" } ?: "Sem preset para este aparelho",
+            stringResource(R.string.tool_debloat),
+            state.debloatCount?.let { stringResource(R.string.tool_debloat_sub, it) }
+                ?: stringResource(R.string.tool_debloat_none),
+            onClick = if (state.debloatCount != null && state.backends.hasShell) {
+                { onOpen(Screen.DEBLOAT) }
+            } else null,
         )
-        CategoryRow(Icons.Default.Speed, "Otimização do sistema", "Restrições de background, freezer, AoT")
-        CategoryRow(
+        ToolRow(
+            Icons.Default.Speed,
+            stringResource(R.string.tool_optimize),
+            stringResource(R.string.tool_optimize_sub) + " · " + stringResource(R.string.coming_soon),
+            onClick = null,
+        )
+        val fixes = state.profile?.fixes.orEmpty()
+        ToolRow(
             Icons.Default.Build,
-            "Fixes do aparelho",
-            if (state.profile?.fixes.isNullOrEmpty()) "Nenhum fix específico para este modelo"
-            else "${state.profile!!.fixes.size} fixes",
+            stringResource(R.string.tool_fixes),
+            if (fixes.isEmpty()) stringResource(R.string.tool_fixes_none)
+            else stringResource(R.string.tool_fixes_count, fixes.size),
+            onClick = null,
         )
-        Text("Em construção.", color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
+/** A null [onClick] renders the row disabled (and not focusable). */
 @Composable
-private fun CategoryRow(icon: ImageVector, title: String, subtitle: String) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
+private fun ToolRow(icon: ImageVector, title: String, subtitle: String, onClick: (() -> Unit)?) {
+    val enabled = onClick != null
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(enabled = enabled) { onClick?.invoke() }
+            .padding(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            icon,
+            null,
+            tint = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         Spacer(Modifier.width(12.dp))
-        Column {
-            Text(title, style = MaterialTheme.typography.titleSmall)
+        Column(Modifier.weight(1f)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleSmall,
+                color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        if (enabled) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
     }
 }
 
 @Composable
 private fun HardwareCard(state: HomeState) {
-    SectionCard("CPU e GPU") {
+    SectionCard(stringResource(R.string.section_hw)) {
         val hw = state.hardware
         when {
             !state.backends.hasRoot && state.backends.checked ->
-                Text("Precisa de root (xsu) para ler os clocks.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(R.string.hw_needs_root), color = MaterialTheme.colorScheme.onSurfaceVariant)
             hw == null ->
-                Text(if (state.loading) "Lendo…" else "Não foi possível ler os clocks.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    stringResource(if (state.loading) R.string.loading else R.string.hw_failed),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             else -> {
                 hw.cpu.forEach { CpuRow(it) }
                 hw.gpu?.let { GpuRow(it) }
                 if (hw.cpu.any { it.isCapped } || hw.gpu?.isCapped == true) {
-                    StatusLine(null, "Há limites de clock ativos (provavelmente o underclock da AyaWindow).")
+                    StatusLine(null, stringResource(R.string.hw_caps_active))
                 }
             }
         }
@@ -209,9 +250,8 @@ private fun HardwareCard(state: HomeState) {
 @Composable
 private fun CpuRow(p: CpuPolicy) {
     val cores = if (p.cpus.size > 1) "${p.cpus.first()}-${p.cpus.last()}" else p.cpus.joinToString()
-    val cur = p.curMax?.let { mhz(it) } ?: "?"
     Text(
-        "CPU $cores · máx ${mhz(p.hwMax)} · limite $cur · ${p.governor}",
+        stringResource(R.string.cpu_line, cores, mhz(p.hwMax), p.curMax?.let { mhz(it) } ?: "?", p.governor),
         fontFamily = FontFamily.Monospace,
         style = MaterialTheme.typography.bodySmall,
         color = if (p.isCapped) WarnColor else MaterialTheme.colorScheme.onSurface,
@@ -223,7 +263,14 @@ private fun GpuRow(g: GpuInfo) {
     val top = g.frequencies.firstOrNull()?.let { "${it / 1_000_000} MHz" } ?: "?"
     val cap = g.maxClock?.let { "${it / 1_000_000} MHz" } ?: "?"
     Text(
-        "GPU ${g.model} · máx $top · limite $cap (nível ${g.capLevel ?: "?"}/${(g.frequencies.size - 1).coerceAtLeast(0)})",
+        stringResource(
+            R.string.gpu_line,
+            g.model,
+            top,
+            cap,
+            g.capLevel?.toString() ?: "?",
+            (g.frequencies.size - 1).coerceAtLeast(0),
+        ),
         fontFamily = FontFamily.Monospace,
         style = MaterialTheme.typography.bodySmall,
         color = if (g.isCapped) WarnColor else MaterialTheme.colorScheme.onSurface,

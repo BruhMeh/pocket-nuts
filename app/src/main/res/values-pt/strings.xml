@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Ayaneo Performance</string>
+
+    <!-- Comum -->
+    <string name="refresh">Atualizar</string>
+    <string name="back">Voltar</string>
+    <string name="confirm">Confirmar</string>
+    <string name="cancel">Cancelar</string>
+    <string name="ok">OK</string>
+    <string name="loading">Carregando…</string>
+    <string name="coming_soon">Em breve</string>
+    <string name="available">disponível</string>
+    <string name="unavailable">indisponível</string>
+
+    <!-- Home: dispositivo -->
+    <string name="section_device">Dispositivo</string>
+    <string name="profile_recognized">Perfil reconhecido: %1$s</string>
+    <string name="device_unknown_ayaneo">Modelo ainda não cadastrado: só otimizações genéricas</string>
+    <string name="device_not_ayaneo">Este aparelho não parece ser um AYANEO</string>
+    <string name="copy_device_info">Copiar dados do aparelho</string>
+
+    <!-- Home: acesso -->
+    <string name="section_access">Acesso ao sistema</string>
+    <string name="checking">Verificando…</string>
+    <string name="xsu_status">Ayaneo xsu (root): %1$s</string>
+    <string name="root_status">Root (su): %1$s</string>
+    <string name="shizuku_status">Shizuku: %1$s</string>
+    <string name="shizuku_not_installed">não instalado</string>
+    <string name="shizuku_not_running">instalado, mas não está rodando</string>
+    <string name="shizuku_no_permission">rodando, falta conceder permissão</string>
+    <string name="shizuku_ready">pronto</string>
+    <string name="grant_shizuku">Conceder permissão ao Shizuku</string>
+    <string name="access_full">Todas as funções disponíveis.</string>
+    <string name="access_shell">Debloat, otimizações e a maioria dos fixes disponíveis. Underclock e fixes persistentes precisam de root.</string>
+    <string name="access_none">Nenhum acesso: instale e ative o Shizuku para continuar.</string>
+
+    <!-- Home: ferramentas -->
+    <string name="section_tools">Ferramentas</string>
+    <string name="tool_debloat">Debloat</string>
+    <string name="tool_debloat_sub">%1$d pacotes no preset deste aparelho</string>
+    <string name="tool_debloat_none">Sem preset para este aparelho</string>
+    <string name="tool_optimize">Otimização do sistema</string>
+    <string name="tool_optimize_sub">Restrições de background, freezer, AoT</string>
+    <string name="tool_fixes">Fixes do aparelho</string>
+    <string name="tool_fixes_none">Nenhum fix específico para este modelo</string>
+    <string name="tool_fixes_count">%1$d fixes disponíveis</string>
+
+    <!-- Home: hardware -->
+    <string name="section_hw">CPU e GPU</string>
+    <string name="hw_needs_root">Precisa de root (xsu) para ler os clocks.</string>
+    <string name="hw_failed">Não foi possível ler os clocks.</string>
+    <string name="hw_caps_active">Há limites de clock ativos (provavelmente o underclock da AyaWindow).</string>
+    <string name="cpu_line">CPU %1$s · máx %2$s · limite %3$s · %4$s</string>
+    <string name="gpu_line">GPU %1$s · máx %2$s · limite %3$s (nível %4$s/%5$d)</string>
+
+    <!-- Debloat -->
+    <string name="debloat_title">Debloat</string>
+    <string name="debloat_summary">%1$d de %2$d removidos · %3$d não existem neste aparelho</string>
+    <string name="debloat_no_access">O debloat precisa do Shizuku ou de root.</string>
+    <string name="debloat_load_failed">Não foi possível ler os pacotes instalados.</string>
+    <string name="filter_all">Todos</string>
+    <string name="filter_installed">Instalados</string>
+    <string name="filter_removed">Removidos</string>
+    <string name="group_google">Google</string>
+    <string name="group_qualcomm">Qualcomm</string>
+    <string name="group_ayaneo">AYANEO</string>
+    <string name="group_android">Sistema Android</string>
+    <string name="group_other">Outros</string>
+    <string name="state_installed">Instalado</string>
+    <string name="state_disabled">Desativado</string>
+    <string name="state_removed">Removido</string>
+    <string name="state_absent">Não existe no aparelho</string>
+    <string name="state_protected">Protegido</string>
+    <string name="select_all_installed">Selecionar todos os instalados</string>
+    <string name="select_all_removed">Selecionar todos os removidos</string>
+    <string name="clear_selection">Limpar seleção</string>
+    <string name="remove_selected">Remover (%1$d)</string>
+    <string name="restore_selected">Restaurar (%1$d)</string>
+    <string name="confirm_remove_text">Eles são desinstalados só para o usuário atual (pm uninstall --user 0) e mantêm os dados. Dá para restaurar aqui a qualquer momento. Recomendo reiniciar depois.</string>
+    <string name="confirm_restore_text">Eles serão reinstalados a partir da partição do sistema.</string>
+    <string name="working_remove">Removendo apps…</string>
+    <string name="working_restore">Restaurando apps…</string>
+    <string name="result_title">Concluído</string>
+    <string name="result_ok">%1$d com sucesso.</string>
+    <string name="result_failures">%1$d com sucesso, %2$d falharam:</string>
+    <plurals name="confirm_remove_title">
+        <item quantity="one">Remover %1$d app?</item>
+        <item quantity="many">Remover %1$d apps?</item>
+        <item quantity="other">Remover %1$d apps?</item>
+    </plurals>
+    <plurals name="confirm_restore_title">
+        <item quantity="one">Restaurar %1$d app?</item>
+        <item quantity="many">Restaurar %1$d apps?</item>
+        <item quantity="other">Restaurar %1$d apps?</item>
+    </plurals>
+</resources>

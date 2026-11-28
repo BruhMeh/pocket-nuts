@@ -5,7 +5,9 @@ import android.content.Context
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.os.IBinder
+import androidx.annotation.StringRes
 import com.brumeh.ayaperf.BuildConfig
+import com.brumeh.ayaperf.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,11 +20,11 @@ import kotlinx.coroutines.withTimeoutOrNull
 import rikka.shizuku.Shizuku
 import kotlin.coroutines.resume
 
-enum class ShizukuState(val label: String) {
-    NOT_INSTALLED("Não instalado"),
-    NOT_RUNNING("Instalado, mas não está rodando"),
-    NO_PERMISSION("Rodando, falta conceder permissão"),
-    READY("Pronto"),
+enum class ShizukuState(@StringRes val labelRes: Int) {
+    NOT_INSTALLED(R.string.shizuku_not_installed),
+    NOT_RUNNING(R.string.shizuku_not_running),
+    NO_PERMISSION(R.string.shizuku_no_permission),
+    READY(R.string.shizuku_ready),
 }
 
 class ShizukuShell(private val context: Context) : PrivilegedShell {
@@ -110,7 +112,7 @@ class ShizukuShell(private val context: Context) : PrivilegedShell {
 
     override suspend fun exec(command: String, timeoutMs: Long): ShellResult {
         if (!isReady()) throw NoBackendException(Privilege.SHELL)
-        val svc = bind() ?: return ShellResult(-1, "Shizuku: não foi possível iniciar o serviço")
+        val svc = bind() ?: return ShellResult(-1, "Shizuku: could not start the user service")
         val marker = CommandWrapper.newMarker()
         val raw = withContext(Dispatchers.IO) {
             runCatching { svc.exec(CommandWrapper.wrap(command, marker), timeoutMs) }
