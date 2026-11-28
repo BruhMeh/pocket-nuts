@@ -32,7 +32,9 @@ data class OptimizeUiState(
     val anyRunning: Boolean get() = busy.isNotEmpty() || bulkRunning || maintenanceRunning != null
 }
 
-class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
+open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
+    /** True on the "Device fixes" screen: only this model's fixes, no maintenance. */
+    protected open val fixesMode: Boolean get() = false
     private val deps = app as AyaPerfApp
     private val repo = deps.optimizations
     private val maintenance = deps.maintenance
@@ -54,7 +56,7 @@ class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
                 _state.update { it.copy(loading = false, noAccess = true) }
                 return@launch
             }
-            val items = runCatching { repo.status() }.getOrNull()
+            val items = runCatching { visible(repo.status()) }.getOrNull()
             _state.update {
                 it.copy(
                     loading = false,
@@ -67,8 +69,14 @@ class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private fun visible(all: List<ItemState>): List<ItemState> {
+        val fixes = deps.devices.profile?.fixes.orEmpty()
+        return if (fixesMode) all.filter { it.item.deviceFix && it.item.id in fixes }
+        else all.filter { !it.item.deviceFix }
+    }
+
     private suspend fun refreshItems() {
-        runCatching { repo.status() }.getOrNull()?.let { items -> _state.update { it.copy(items = items) } }
+        runCatching { visible(repo.status()) }.getOrNull()?.let { items -> _state.update { it.copy(items = items) } }
     }
 
     fun toggle(state: ItemState) {
@@ -127,4 +135,8 @@ class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
         maintenanceJob?.cancel()
         _state.update { it.copy(maintenanceRunning = null, maintenanceProgress = null) }
     }
+}
+
+class FixesViewModel(app: Application) : OptimizeViewModel(app) {
+    override val fixesMode: Boolean get() = true
 }

@@ -167,4 +167,8 @@
     <string name="shizuku_open">Open Shizuku</string>
     <string name="shizuku_copy_cmd">Copy command</string>
     <string name="shizuku_reboot_hint">Without root, Shizuku stops when the device reboots: start it again after each reboot.</string>
+    <!-- Device fixes -->
+    <string name="fix_navbar_title">Hide the navigation bar</string>
+    <string name="fix_navbar_desc">Switches to gesture navigation, which draws no bar, so games and menus use the whole screen. Undo brings back the three-button bar.</string>
+    <string name="fix_summary">%1$d of %2$d fixes applied</string>
 </resources>

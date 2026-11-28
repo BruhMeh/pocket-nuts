@@ -268,7 +268,9 @@ private fun ToolsCard(state: HomeState, onOpen: (Screen) -> Unit) {
             stringResource(R.string.tool_fixes),
             if (fixes.isEmpty()) stringResource(R.string.tool_fixes_none)
             else stringResource(R.string.tool_fixes_count, fixes.size),
-            onClick = null,
+            onClick = if (fixes.isNotEmpty() && state.backends.hasShell) {
+                { onOpen(Screen.FIXES) }
+            } else null,
         )
     }
 }

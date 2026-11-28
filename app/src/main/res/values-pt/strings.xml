@@ -168,4 +168,8 @@
     <string name="shizuku_open">Abrir o Shizuku</string>
     <string name="shizuku_copy_cmd">Copiar comando</string>
     <string name="shizuku_reboot_hint">Sem root, o Shizuku para quando o aparelho reinicia: inicie de novo depois de cada reinício.</string>
+    <!-- Fixes do aparelho -->
+    <string name="fix_navbar_title">Esconder a barra de navegação</string>
+    <string name="fix_navbar_desc">Muda para a navegação por gestos, que não desenha barra, então jogos e menus usam a tela inteira. Desfazer traz de volta a barra de três botões.</string>
+    <string name="fix_summary">%1$d de %2$d fixes aplicados</string>
 </resources>

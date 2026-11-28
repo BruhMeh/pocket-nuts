@@ -7,6 +7,7 @@ import com.brumeh.ayaperf.optimize.DisableAppTweak
 import com.brumeh.ayaperf.optimize.ItemStatus
 import com.brumeh.ayaperf.optimize.OptimizationCatalog
 import com.brumeh.ayaperf.optimize.OptimizationRepository
+import com.brumeh.ayaperf.optimize.OverlayTweak
 import com.brumeh.ayaperf.optimize.PropTweak
 import com.brumeh.ayaperf.optimize.SettingTweak
 import com.brumeh.ayaperf.optimize.StandbyBucketTweak
@@ -174,5 +175,28 @@ class OptimizationRepositoryTest {
         val pkgs = OptimizationCatalog.items.flatMap { it.tweaks }.mapNotNull { it.pkg }.toSet()
         listOf("com.android.phone", "com.android.providers.telephony", "com.android.providers.contacts")
             .forEach { assertFalse("$it must not be disabled", it in pkgs) }
+    }
+}
+
+class DeviceFixTest {
+    private val navbar = OptimizationCatalog.byId("hide_navbar")!!
+
+    @Test fun navbarFixIsADeviceFix() {
+        assertTrue(navbar.deviceFix)
+        assertFalse(OptimizationCatalog.items.filter { !it.deviceFix }.any { it.id == "hide_navbar" })
+    }
+
+    @Test fun overlayTweakCommands() {
+        val t = OverlayTweak(
+            "com.android.internal.systemui.navbar.gestural",
+            "com.android.internal.systemui.navbar.threebutton",
+        )
+        assertTrue(t.applyCmd().contains("install-existing --user 0 com.android.internal.systemui.navbar.gestural"))
+        assertTrue(t.applyCmd().endsWith("enable-exclusive --category com.android.internal.systemui.navbar.gestural"))
+        assertTrue(t.isApplied("1"))
+        assertFalse(t.isApplied("0"))
+        // Already active before the first apply: undo leaves it alone.
+        assertEquals(":", t.undoCmd("1"))
+        assertTrue(t.undoCmd("0").endsWith("enable-exclusive --category com.android.internal.systemui.navbar.threebutton"))
     }
 }

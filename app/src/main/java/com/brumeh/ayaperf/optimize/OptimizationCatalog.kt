@@ -8,6 +8,7 @@ enum class OptSection(@StringRes val labelRes: Int) {
     TELEPHONY(R.string.opt_section_telephony),
     SYSTEM(R.string.opt_section_system),
     PERFORMANCE(R.string.opt_section_performance),
+    DEVICE_FIX(R.string.tool_fixes),
 }
 
 /** When an item makes sense at all. */
@@ -40,6 +41,8 @@ data class OptimizationItem(
     val requirement: Requirement = Requirement.NONE,
     /** Not in the original scripts: added for gaming handhelds. */
     val extra: Boolean = false,
+    /** Shown in "Device fixes", only on models whose profile lists its id. */
+    val deviceFix: Boolean = false,
 )
 
 /**
@@ -129,7 +132,7 @@ object OptimizationCatalog {
         "com.mediatek.gbaservice",
     )
 
-    val items: List<OptimizationItem> = listOf(
+    private val baseItems: List<OptimizationItem> = listOf(
         OptimizationItem(
             id = "restrict_google_background",
             section = OptSection.BACKGROUND,
@@ -288,6 +291,31 @@ object OptimizationCatalog {
             requirement = Requirement.ROOT,
         ),
     )
+
+    /**
+     * Fixes for specific models (Remove Nav Bar, Screen Ghosting Fix…). They use the same
+     * apply/undo/snapshot machinery, so they also re-apply at boot.
+     */
+    val deviceFixes: List<OptimizationItem> = listOf(
+        OptimizationItem(
+            id = "hide_navbar",
+            section = OptSection.DEVICE_FIX,
+            titleRes = R.string.fix_navbar_title,
+            descRes = R.string.fix_navbar_desc,
+            // remove_navigation_bar.sh: gesture navigation draws no bar on the Micro 2 (Android 13).
+            // Its `settings put global policy_control immersive.full=*` is dropped: Android 11+
+            // removed that setting.
+            tweaks = listOf(
+                OverlayTweak(
+                    overlay = "com.android.internal.systemui.navbar.gestural",
+                    undoOverlay = "com.android.internal.systemui.navbar.threebutton",
+                ),
+            ),
+            deviceFix = true,
+        ),
+    )
+
+    val items: List<OptimizationItem> = baseItems + deviceFixes
 
     fun byId(id: String) = items.firstOrNull { it.id == id }
 }

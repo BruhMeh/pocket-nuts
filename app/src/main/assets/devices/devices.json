@@ -18,6 +18,14 @@
       "confirmed": true
     },
     {
+      "id": "pocket_micro2",
+      "name": "AYANEO Pocket MICRO 2",
+      "match": { "model": ["AYANEO Pocket MICRO 2"] },
+      "debloatPreset": "debloat/pocket_micro2.json",
+      "fixes": ["hide_navbar"],
+      "confirmed": true
+    },
+    {
       "id": "konkr_pocket_advance",
       "name": "Konkr Pocket Advance",
       "match": { "device": ["GT78-VN"], "product": ["GT78-VN"] },

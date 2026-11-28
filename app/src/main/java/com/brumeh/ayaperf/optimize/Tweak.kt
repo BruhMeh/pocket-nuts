@@ -124,6 +124,31 @@ data class StandbyBucketTweak(override val pkg: String, val bucket: String = "re
     }
 }
 
+/**
+ * Makes [overlay] the only enabled overlay of its category (e.g. the navigation bar mode),
+ * reinstalling it for user 0 first if a debloat removed it. Undo enables [undoOverlay] the same
+ * way, unless [overlay] was already active before.
+ *
+ * Restoring an overlay package with install-existing brings it back disabled (seen on the KPA),
+ * hence the explicit `enable-exclusive`.
+ */
+data class OverlayTweak(val overlay: String, val undoOverlay: String?) : Tweak {
+    override val key = "overlay:$overlay"
+    override fun readCmd() = "cmd overlay list | grep -c -E '^ *\\[x\\] ${overlay.replace(".", "\\.")}\$'"
+    override fun isApplied(value: String) = value.trim() == "1"
+    override fun applyCmd() =
+        "cmd package install-existing --user 0 $overlay >/dev/null 2>&1; " +
+            "cmd overlay enable-exclusive --category $overlay"
+
+    override fun undoCmd(snapshot: String?): String = when {
+        snapshot?.trim() == "1" -> ":"
+        undoOverlay != null ->
+            "cmd package install-existing --user 0 $undoOverlay >/dev/null 2>&1; " +
+                "cmd overlay enable-exclusive --category $undoOverlay"
+        else -> "cmd overlay disable $overlay"
+    }
+}
+
 /** `pm disable-user`. Undo only re-enables when the app was enabled before. */
 data class DisableAppTweak(override val pkg: String) : Tweak {
     override val key = "disable:$pkg"

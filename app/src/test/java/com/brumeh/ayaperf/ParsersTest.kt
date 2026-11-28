@@ -89,8 +89,8 @@ class DeviceCatalogTest {
     private val assets = File("src/main/assets")
     private val catalog = DeviceCatalog.parse(File(assets, "devices/devices.json").readText())
 
-    private fun info(device: String, product: String = "") = DeviceInfo(
-        "AYANEO", "AYANEO", "x", device, product, "soc", "14", 34, "b",
+    private fun info(device: String, product: String = "", model: String = "x") = DeviceInfo(
+        "AYANEO", "AYANEO", model, device, product, "soc", "14", 34, "b",
     )
 
     @Test fun matchesKnownDevices() {
@@ -99,6 +99,9 @@ class DeviceCatalogTest {
         assertEquals("pocket_vert", catalog.find(info("other", "AYANEO_PocketVERT"))?.id)
         assertEquals("konkr_pocket_advance", catalog.find(info("GT78-VN"))?.id)
         assertNull(catalog.find(info("PocketXYZ")))
+        // The Micro 2 reports the generic Qualcomm names (device and product "kona").
+        assertEquals("pocket_micro2", catalog.find(info("kona", "kona", model = "AYANEO Pocket MICRO 2"))?.id)
+        assertNull(catalog.find(info("kona", "kona", model = "Some other SM8250 phone")))
     }
 
     @Test fun readsBothCantaFormats() {

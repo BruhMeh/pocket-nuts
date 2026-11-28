@@ -12,6 +12,8 @@ import kotlinx.serialization.json.longOrNull
 
 @Serializable
 data class DeviceMatch(
+    /** `ro.product.model`: needed when the device/product names are generic (Micro 2 is "kona"). */
+    val model: List<String> = emptyList(),
     val device: List<String> = emptyList(),
     val product: List<String> = emptyList(),
 )
@@ -34,9 +36,10 @@ data class DeviceCatalog(
     val version: Int,
     val profiles: List<DeviceProfile>,
 ) {
-    /** Matches by `ro.product.device` first, then by `ro.product.name`, ignoring case. */
+    /** Model first (most specific), then `ro.product.device`, then `ro.product.name`, ignoring case. */
     fun find(info: DeviceInfo): DeviceProfile? =
-        profiles.firstOrNull { p -> p.match.device.any { it.equals(info.device, ignoreCase = true) } }
+        profiles.firstOrNull { p -> p.match.model.any { it.equals(info.model, ignoreCase = true) } }
+            ?: profiles.firstOrNull { p -> p.match.device.any { it.equals(info.device, ignoreCase = true) } }
             ?: profiles.firstOrNull { p -> p.match.product.any { it.equals(info.product, ignoreCase = true) } }
 
     companion object {

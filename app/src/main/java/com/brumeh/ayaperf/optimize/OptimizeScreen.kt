@@ -59,7 +59,14 @@ import com.brumeh.ayaperf.ui.theme.WarnColor
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun OptimizeScreen(onBack: () -> Unit, vm: OptimizeViewModel = viewModel()) {
+fun OptimizeScreen(onBack: () -> Unit, vm: OptimizeViewModel = viewModel()) = OptimizeContent(onBack, vm, fixes = false)
+
+@Composable
+fun FixesScreen(onBack: () -> Unit, vm: FixesViewModel = viewModel()) = OptimizeContent(onBack, vm, fixes = true)
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Boolean) {
     val s by vm.state.collectAsStateWithLifecycle()
 
     // Long jobs (AoT compile) die with the xsu client, so keep the screen on while they run.
@@ -72,7 +79,7 @@ fun OptimizeScreen(onBack: () -> Unit, vm: OptimizeViewModel = viewModel()) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.tool_optimize)) },
+                title = { Text(stringResource(if (fixes) R.string.tool_fixes else R.string.tool_optimize)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
@@ -101,7 +108,7 @@ fun OptimizeScreen(onBack: () -> Unit, vm: OptimizeViewModel = viewModel()) {
                     s.loadFailed && s.items.isEmpty() -> Muted(stringResource(R.string.opt_load_failed))
                     s.items.isEmpty() -> Muted(stringResource(R.string.loading))
                     else -> {
-                        SummaryCard(s, vm)
+                        SummaryCard(s, vm, fixes)
                         OptSection.entries.forEach { section ->
                             val items = s.items.filter { it.item.section == section }
                             if (items.isNotEmpty()) SectionCard(stringResource(section.labelRes)) {
@@ -113,7 +120,7 @@ fun OptimizeScreen(onBack: () -> Unit, vm: OptimizeViewModel = viewModel()) {
                                 }
                             }
                         }
-                        MaintenanceCard(s, vm)
+                        if (!fixes) MaintenanceCard(s, vm)
                     }
                 }
             }
@@ -167,8 +174,8 @@ private fun SectionCard(title: String, content: @Composable () -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SummaryCard(s: OptimizeUiState, vm: OptimizeViewModel) {
-    SectionCard(stringResource(R.string.opt_summary, s.appliedCount, s.applicableCount)) {
+private fun SummaryCard(s: OptimizeUiState, vm: OptimizeViewModel, fixes: Boolean) {
+    SectionCard(stringResource(if (fixes) R.string.fix_summary else R.string.opt_summary, s.appliedCount, s.applicableCount)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = { vm.applyAll(true) }, enabled = !s.anyRunning) { Text(stringResource(R.string.opt_apply_all)) }
             OutlinedButton(onClick = { vm.applyAll(false) }, enabled = !s.anyRunning) { Text(stringResource(R.string.opt_undo_all)) }
