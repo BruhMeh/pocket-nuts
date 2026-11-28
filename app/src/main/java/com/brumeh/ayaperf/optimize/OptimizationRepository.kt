@@ -9,6 +9,13 @@ import com.brumeh.ayaperf.shell.ShellManager
 
 enum class ItemStatus { APPLIED, PARTIAL, NOT_APPLIED, UNAVAILABLE }
 
+/** What the device and the active backend can do, for [Requirement] checks. */
+data class DeviceCaps(
+    val hasTelephony: Boolean = false,
+    val hasRoot: Boolean = true,
+    val hasFreezer: Boolean = true,
+)
+
 data class ItemState(
     val item: OptimizationItem,
     val status: ItemStatus,
@@ -32,6 +39,14 @@ class OptimizationRepository(
         get() = prefs.getStringSet(KEY_WANTED, emptySet()).orEmpty()
         private set(v) = prefs.edit { putStringSet(KEY_WANTED, v) }
 
+    /**
+     * Tweaks this device ignored right after being applied (e.g. `set-standby-bucket` on a
+     * priv-app of the Konkr Pocket Advance): left out of the status so the item can read as applied.
+     */
+    private var ineffective: Set<String>
+        get() = prefs.getStringSet(KEY_INEFFECTIVE, emptySet()).orEmpty()
+        set(v) = prefs.edit { putStringSet(KEY_INEFFECTIVE, v) }
+
     var reapplyAtBoot: Boolean
         get() = prefs.getBoolean(KEY_REAPPLY, true)
         set(v) = prefs.edit { putBoolean(KEY_REAPPLY, v) }
@@ -42,16 +57,21 @@ class OptimizationRepository(
         val r = shell.exec(Privilege.SHELL, statusScript(tweaks, sdkInt), timeoutMs = 60_000)
         check(r.ok) { r.output }
         val values = parseStatus(r.output, tweaks)
+        val caps = DeviceCaps(
+            hasTelephony = hasTelephony,
+            hasRoot = shell.status.value.hasRoot,
+            hasFreezer = parseFreezerSupport(r.output),
+        )
         return subset.map { item ->
             val v = item.tweaks.associate { it.key to (values[it.key] ?: "") }
-            ItemState(item, statusOf(item, v, hasTelephony), v)
+            ItemState(item, statusOf(item, v, caps, ineffective), v)
         }
     }
 
     suspend fun apply(item: OptimizationItem): Boolean {
         val current = status(listOf(item)).single()
         if (current.status == ItemStatus.UNAVAILABLE) return false
-        val applicable = item.tweaks.filter { current.values[it.key] != ABSENT }
+        val applicable = applicableTweaks(item, current.values, ineffective)
         // Snapshot only the first time, so re-applying never overwrites the original value.
         snapshots.edit {
             applicable.forEach { t ->
@@ -60,13 +80,22 @@ class OptimizationRepository(
         }
         wanted = wanted + item.id
         if (applicable.isEmpty()) return true
-        return shell.exec(Privilege.SHELL, applicable.joinToString("\n") { it.applyCmd() }).ok
+        val ok = shell.exec(Privilege.SHELL, applicable.joinToString("\n") { it.applyCmd() }).ok
+        if (ok) {
+            // Remember what the device silently ignored so it does not keep the item "partial".
+            val after = status(listOf(item)).single().values
+            val ignored = applicable.filter { !it.isApplied(after[it.key].orEmpty()) }.map { it.key }
+            if (ignored.isNotEmpty()) ineffective = ineffective + ignored
+        }
+        return ok
     }
 
     suspend fun undo(item: OptimizationItem): Boolean {
         val current = status(listOf(item)).single()
-        val applicable = item.tweaks.filter { current.values[it.key] != ABSENT }
+        // Undo every tweak, including those marked ineffective, and forget the marks.
+        val applicable = applicableTweaks(item, current.values)
         wanted = wanted - item.id
+        ineffective = ineffective - item.tweaks.map { it.key }.toSet()
         if (applicable.isEmpty()) return true
         val script = applicable.joinToString("\n") { it.undoCmd(snapshots.getString(it.key, null)) }
         val ok = shell.exec(Privilege.SHELL, script).ok
@@ -85,11 +114,25 @@ class OptimizationRepository(
 
     companion object {
         private const val KEY_WANTED = "wanted"
+        private const val KEY_INEFFECTIVE = "ineffective"
+        private const val FREEZER_KEY = "freezer"
+
+        internal fun applicableTweaks(
+            item: OptimizationItem,
+            values: Map<String, String>,
+            ineffective: Set<String> = emptySet(),
+        ): List<Tweak> =
+            item.tweaks.filter { t ->
+                val v = values[t.key]
+                v != ABSENT && t.key !in ineffective && !(v != null && t.isNotApplicable(v))
+            }
         private const val KEY_REAPPLY = "reapply_at_boot"
 
         internal fun statusScript(tweaks: List<Tweak>, sdkInt: Int): String = buildString {
             appendLine("I=\$(pm list packages --user 0)")
             appendLine("D=\$(pm list packages -d --user 0)")
+            // cgroup v2 freezer: kernel 5.x has it (DMG, Vert), the KPA's 4.14 does not.
+            appendLine("[ -e /sys/fs/cgroup/uid_0/cgroup.freeze ] && echo $FREEZER_KEY'|1' || echo $FREEZER_KEY'|0'")
             tweaks.forEachIndexed { i, t ->
                 if (t.sdk?.contains(sdkInt) == false) {
                     appendLine("echo \"$i|$ABSENT\"")
@@ -114,13 +157,26 @@ class OptimizationRepository(
             return tweaks.mapIndexed { i, t -> t.key to (byIndex[i] ?: "") }.toMap()
         }
 
+        /** Reads the `freezer|0/1` line the status script prints; unknown counts as supported. */
+        internal fun parseFreezerSupport(output: String): Boolean =
+            output.replace("\r", "").lineSequence()
+                .firstOrNull { it.startsWith("$FREEZER_KEY|") }
+                ?.substringAfter('|')?.trim() != "0"
+
         internal fun statusOf(
             item: OptimizationItem,
             values: Map<String, String>,
-            hasTelephony: Boolean = false,
+            caps: DeviceCaps = DeviceCaps(),
+            ineffective: Set<String> = emptySet(),
         ): ItemStatus {
-            if (item.requirement == Requirement.NO_TELEPHONY && hasTelephony) return ItemStatus.UNAVAILABLE
-            val applicable = item.tweaks.filter { values[it.key] != ABSENT }
+            val met = when (item.requirement) {
+                Requirement.NONE -> true
+                Requirement.NO_TELEPHONY -> !caps.hasTelephony
+                Requirement.ROOT -> caps.hasRoot
+                Requirement.CGROUP_FREEZER -> caps.hasFreezer
+            }
+            if (!met) return ItemStatus.UNAVAILABLE
+            val applicable = applicableTweaks(item, values, ineffective)
             if (applicable.isEmpty()) return ItemStatus.UNAVAILABLE
             val applied = applicable.count { it.isApplied(values[it.key].orEmpty()) }
             return when (applied) {

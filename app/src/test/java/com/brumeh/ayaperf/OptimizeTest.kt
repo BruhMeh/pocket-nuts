@@ -2,6 +2,7 @@ package com.brumeh.ayaperf
 
 import com.brumeh.ayaperf.optimize.ABSENT
 import com.brumeh.ayaperf.optimize.AppOpTweak
+import com.brumeh.ayaperf.optimize.DeviceCaps
 import com.brumeh.ayaperf.optimize.DisableAppTweak
 import com.brumeh.ayaperf.optimize.ItemStatus
 import com.brumeh.ayaperf.optimize.OptimizationCatalog
@@ -110,8 +111,8 @@ class OptimizationRepositoryTest {
     @Test fun telephonyItemsOnlyOnWifiOnlyDevices() {
         val item = OptimizationCatalog.byId("telephony_services")!!
         val values = item.tweaks.associate { it.key to if (it is SettingTweak) "1" else "0" }
-        assertEquals(ItemStatus.NOT_APPLIED, OptimizationRepository.statusOf(item, values, hasTelephony = false))
-        assertEquals(ItemStatus.UNAVAILABLE, OptimizationRepository.statusOf(item, values, hasTelephony = true))
+        assertEquals(ItemStatus.NOT_APPLIED, OptimizationRepository.statusOf(item, values, DeviceCaps(hasTelephony = false)))
+        assertEquals(ItemStatus.UNAVAILABLE, OptimizationRepository.statusOf(item, values, DeviceCaps(hasTelephony = true)))
     }
 
     @Test fun phantomLimitUsesTheRightKnobPerAndroidVersion() {
@@ -123,6 +124,50 @@ class OptimizationRepositoryTest {
         assertTrue(android12.any { it.startsWith("echo \"1|\$(device_config get activity_manager max_phantom_processes") })
         assertTrue(android14.any { it.startsWith("echo \"0|\$(settings get global settings_enable_monitor_phantom_procs") })
         assertTrue(android14.any { it == "echo \"1|$ABSENT\"" })
+    }
+
+    @Test fun exemptBucketDoesNotCountAgainstTheItem() {
+        // KPA: GMS and Play Store are exempt (5), Gboard restricted, updater background-blocked.
+        val values = gmsItem.tweaks.associate { t ->
+            t.key to when {
+                t is AppOpTweak -> "RUN_IN_BACKGROUND: ignore"
+                t.pkg == "com.google.android.gms" || t.pkg == "com.android.vending" -> "5"
+                else -> "45"
+            }
+        }
+        assertEquals(ItemStatus.APPLIED, OptimizationRepository.statusOf(gmsItem, values))
+    }
+
+    @Test fun ineffectiveTweaksAreLeftOut() {
+        // KPA: the AYANEO updater stays in bucket 20 whatever set-standby-bucket does.
+        val values = gmsItem.tweaks.associate { t ->
+            t.key to when {
+                t is AppOpTweak -> "RUN_IN_BACKGROUND: ignore"
+                t.pkg == "com.ayaneo.update" -> "20"
+                else -> "45"
+            }
+        }
+        assertEquals(ItemStatus.PARTIAL, OptimizationRepository.statusOf(gmsItem, values))
+        assertEquals(
+            ItemStatus.APPLIED,
+            OptimizationRepository.statusOf(gmsItem, values, ineffective = setOf("bucket:com.ayaneo.update")),
+        )
+    }
+
+    @Test fun freezerNeedsKernelSupport() {
+        val freezer = OptimizationCatalog.byId("app_freezer")!!
+        val values = mapOf(freezer.tweaks.single().key to "null")
+        assertTrue(OptimizationRepository.parseFreezerSupport("I=x\nfreezer|1\n0|null"))
+        assertFalse(OptimizationRepository.parseFreezerSupport("freezer|0\r\n"))
+        assertEquals(ItemStatus.UNAVAILABLE, OptimizationRepository.statusOf(freezer, values, DeviceCaps(hasFreezer = false)))
+        assertEquals(ItemStatus.NOT_APPLIED, OptimizationRepository.statusOf(freezer, values, DeviceCaps(hasFreezer = true)))
+    }
+
+    @Test fun propItemsNeedRoot() {
+        val fifo = OptimizationCatalog.byId("fifo_ui")!!
+        val values = mapOf(fifo.tweaks.single().key to "")
+        assertEquals(ItemStatus.UNAVAILABLE, OptimizationRepository.statusOf(fifo, values, DeviceCaps(hasRoot = false)))
+        assertEquals(ItemStatus.NOT_APPLIED, OptimizationRepository.statusOf(fifo, values, DeviceCaps(hasRoot = true)))
     }
 
     @Test fun neverTouchesCorePhonePackages() {

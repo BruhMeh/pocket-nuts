@@ -20,6 +20,9 @@ sealed interface Tweak {
 
     fun readCmd(): String
     fun isApplied(value: String): Boolean
+
+    /** The device reports a value that makes this tweak meaningless (left out of the status). */
+    fun isNotApplicable(value: String): Boolean = false
     fun applyCmd(): String
     fun undoCmd(snapshot: String?): String
 }
@@ -97,6 +100,9 @@ data class StandbyBucketTweak(override val pkg: String, val bucket: String = "re
     override val key = "bucket:$pkg"
     override fun readCmd() = "am get-standby-bucket $pkg 2>&1 | head -1"
     override fun isApplied(value: String) = value.trim() == BUCKETS[bucket]
+
+    /** "exempt" (5): the ROM exempts the app and ignores set-standby-bucket (GMS on the KPA). */
+    override fun isNotApplicable(value: String) = value.trim() == BUCKETS["exempt"]
     override fun applyCmd() = "am set-standby-bucket $pkg $bucket"
     override fun undoCmd(snapshot: String?): String {
         val name = BUCKETS.entries.firstOrNull { it.value == snapshot?.trim() }?.key

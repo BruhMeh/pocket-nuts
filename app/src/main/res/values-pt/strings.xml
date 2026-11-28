@@ -116,7 +116,7 @@
     <string name="opt_restrict_google_title">Restringir apps do Google em segundo plano</string>
     <string name="opt_restrict_google_desc">Play Services, Play Store, Gboard e o atualizador da AYANEO não rodam em segundo plano e vão para o bucket restrito.</string>
     <string name="opt_gms_permissions_title">Limitar o Google Play Services</string>
-    <string name="opt_gms_permissions_desc">Bloqueia localização, contatos, varredura de Wi-Fi/Bluetooth, wakelocks, estatísticas de uso e IDs do aparelho para o Play Services. Login, sincronização e localização do Google podem parar de funcionar.</string>
+    <string name="opt_gms_permissions_desc">Bloqueia sobreposições, wakelocks, estatísticas de uso e IDs do aparelho para o Play Services. Localização e contatos não dá para bloquear: o Android mantém essas permissões concedidas a ele.</string>
     <string name="opt_scans_title">Desativar varredura contínua</string>
     <string name="opt_scans_desc">Wi-Fi e Bluetooth deixam de procurar redes para localização quando estão desligados, e o Wi-Fi não liga sozinho perto de redes salvas.</string>
     <string name="opt_telemetry_title">Desativar relatórios de erro e segurança</string>

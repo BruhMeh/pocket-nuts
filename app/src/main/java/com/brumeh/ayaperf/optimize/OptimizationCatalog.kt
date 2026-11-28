@@ -16,6 +16,15 @@ enum class Requirement {
 
     /** Wi-Fi-only handhelds: no `android.hardware.telephony` feature (no modem). */
     NO_TELEPHONY,
+
+    /**
+     * Needs a root backend: `setprop sys.*` / `pm.dexopt.*` is denied to uid shell when SELinux
+     * is enforcing (Konkr Pocket Advance with Shizuku).
+     */
+    ROOT,
+
+    /** cgroup v2 freezer in the kernel (`cgroup.freeze`); missing on 4.14 kernels (KPA). */
+    CGROUP_FREEZER,
 }
 
 data class OptimizationItem(
@@ -54,10 +63,13 @@ object OptimizationCatalog {
         "com.ayaneo.update",
     )
 
+    /**
+     * Only the ops that stick. The script also set location, contacts, Wi-Fi/Bluetooth scan and
+     * activity recognition to ignore, but those are backed by permissions GMS holds as
+     * SYSTEM_FIXED and went back to allow on DMG, Vert and KPA alike (28/11/2026).
+     */
     private val gmsBlockedOps = listOf(
-        "COARSE_LOCATION", "FINE_LOCATION", "MONITOR_LOCATION", "MONITOR_HIGH_POWER_LOCATION",
-        "READ_CONTACTS", "WRITE_CONTACTS", "WIFI_SCAN", "BLUETOOTH_SCAN", "SYSTEM_ALERT_WINDOW",
-        "WAKE_LOCK", "GET_USAGE_STATS", "READ_DEVICE_IDENTIFIERS", "ACTIVITY_RECOGNITION",
+        "SYSTEM_ALERT_WINDOW", "WAKE_LOCK", "GET_USAGE_STATS", "READ_DEVICE_IDENTIFIERS",
     )
 
     private val disabledApps = listOf(
@@ -236,6 +248,7 @@ object OptimizationCatalog {
             descRes = R.string.opt_freezer_desc,
             tweaks = listOf(SettingTweak("global", "cached_apps_freezer", "enabled")),
             needsReboot = true,
+            requirement = Requirement.CGROUP_FREEZER,
         ),
         OptimizationItem(
             id = "fifo_ui",
@@ -244,6 +257,7 @@ object OptimizationCatalog {
             descRes = R.string.opt_fifo_desc,
             tweaks = listOf(PropTweak("sys.use_fifo_ui", "1")),
             volatile = true,
+            requirement = Requirement.ROOT,
         ),
         OptimizationItem(
             id = "phantom_processes",
@@ -256,6 +270,8 @@ object OptimizationCatalog {
                 // Android 12 has no setting, only the flag (seen as 32 on the Konkr Pocket Advance).
                 DeviceConfigTweak("activity_manager", "max_phantom_processes", "2147483647", sdk = 31..31),
             ),
+            // The Android 12 device_config flag was back to null after a reboot on the KPA.
+            volatile = true,
             extra = true,
         ),
         OptimizationItem(
@@ -269,6 +285,7 @@ object OptimizationCatalog {
                 PropTweak("pm.dexopt.bg-dexopt", "speed"),
             ),
             volatile = true,
+            requirement = Requirement.ROOT,
         ),
     )
 

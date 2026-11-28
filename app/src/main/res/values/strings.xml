@@ -115,7 +115,7 @@
     <string name="opt_restrict_google_title">Restrict Google apps in background</string>
     <string name="opt_restrict_google_desc">Play Services, Play Store, Gboard and the AYANEO updater cannot run in background and go to the restricted standby bucket.</string>
     <string name="opt_gms_permissions_title">Limit Google Play Services</string>
-    <string name="opt_gms_permissions_desc">Blocks location, contacts, Wi-Fi/Bluetooth scans, wakelocks, usage stats and device IDs for Play Services. Google sign-in, sync and location features may stop working.</string>
+    <string name="opt_gms_permissions_desc">Blocks overlays, wakelocks, usage stats and device IDs for Play Services. Its location and contacts access cannot be blocked: Android keeps those permissions granted to it.</string>
     <string name="opt_scans_title">Disable always-on scanning</string>
     <string name="opt_scans_desc">Wi-Fi and Bluetooth stop scanning for location while they are turned off, and Wi-Fi no longer turns itself on near saved networks.</string>
     <string name="opt_telemetry_title">Disable error and security reports</string>

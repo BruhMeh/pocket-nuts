@@ -72,6 +72,10 @@ object DebloatRules {
         // Active overlay of gesture navigation (KPA). Restoring it brings it back disabled, so
         // gestures break until `cmd overlay enable`; the Micro 2 nav bar fix also relies on it.
         "com.android.internal.systemui.navbar.gestural",
+        // Wi-Fi networks added during onboarding belong to the setup wizard, and Android deletes an
+        // app's networks when it is uninstalled: the KPA lost its Wi-Fi after the debloat
+        // (28/11/2026). It does not run after setup, so keeping it costs nothing.
+        "com.google.android.setupwizard",
     )
 
     /**
