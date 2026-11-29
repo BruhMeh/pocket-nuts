@@ -80,6 +80,11 @@ Only shows fixes for your model:
 - **Reduce screen ghosting** (Pocket Air Mini): turns on "Disable HW overlays". The Air Mini does not let
   apps change it, so Pocket Nuts opens Developer options and shows you which switch to tap. It
   resets on reboot.
+- **Vsync fix** (Pocket S2 Pro): with vsync off, some emulators (Dolphin, AetherSX2/ARMSX2/NetherSX2,
+  Vita3K, Azahar, RPCSX) freeze at 0 FPS after a few minutes. While one of them is in front, Pocket
+  Nuts watches for that freeze and quickly opens and closes the notification shade, which gets the
+  game running again. You may see the shade blink. A paused game is left alone. Needs xsu or root,
+  and starts again after a reboot when "Re-apply after reboot" is on.
 
 ## 6. Performance: CPU and GPU limits per game
 

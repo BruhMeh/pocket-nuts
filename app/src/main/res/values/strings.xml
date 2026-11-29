@@ -173,6 +173,8 @@
     <string name="fix_ghosting_desc">Turns on \"Disable HW overlays\": the GPU composes the whole screen, which reduces ghosting on this panel.</string>
     <string name="fix_ghosting_manual_on">This device does not let apps change this setting. In Developer options, turn on \"Disable HW overlays\" (Drawing section), then come back here. It turns itself off on every reboot.</string>
     <string name="fix_ghosting_manual_off">In Developer options, turn off \"Disable HW overlays\" (Drawing section), then come back here.</string>
+    <string name="fix_vsync_title">Vsync fix</string>
+    <string name="fix_vsync_desc">Some emulators (Dolphin, AetherSX2/ARMSX2/NetherSX2, Vita3K, Azahar, RPCSX) freeze at 0 FPS after a few minutes with vsync off. While one is in front, this watches for that stall and briefly opens and closes the notification shade, which gets the game running again. Paused games are left alone.</string>
     <string name="fix_open_dev_options">Open Developer options</string>
     <!-- Debloat side effects -->
     <string name="confirm_remove_cautions">%1$d of them have side effects (marked with ⚠). Read them in the list before confirming.</string>

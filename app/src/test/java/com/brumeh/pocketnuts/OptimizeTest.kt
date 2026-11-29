@@ -226,4 +226,15 @@ class ScreenGhostingFixTest {
         assertTrue(item.volatile)
         assertTrue(item.manualSettingsAction != null && item.manualStepsOnRes != null && item.manualStepsOffRes != null)
     }
+
+    @Test fun vsyncFixWritesALiteralShellLoop() {
+        val apply = com.brumeh.pocketnuts.optimize.VsyncKickTweak.applyCmd()
+        // Quoted heredoc: the loop's own variables reach the device unexpanded.
+        assertTrue(apply.contains("<<'EOF'\necho \$\$ > /data/local/tmp/pocketnuts_vsync.pid\n"))
+        assertTrue(apply.contains("idle=\$((idle+1))"))
+        assertTrue(apply.contains("grep -qiE 'dolphin|sx2|vita3k|azahar|rpcsx'"))
+        assertTrue(apply.endsWith("\nEOF\nnohup sh /data/local/tmp/pocketnuts_vsync.sh >/dev/null 2>&1 &"))
+        // A restart first stops the running loop.
+        assertTrue(apply.startsWith(com.brumeh.pocketnuts.optimize.VsyncKickTweak.undoCmd(null)))
+    }
 }

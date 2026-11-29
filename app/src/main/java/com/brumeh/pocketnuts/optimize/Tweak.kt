@@ -172,6 +172,45 @@ object DisableHwOverlaysTweak : Tweak {
             "case \"\$r\" in *Error*|*denied*) false;; esac"
 }
 
+/**
+ * Pocket S2 Vsync fix. With vsync off, emulators stop at 0 FPS after a few minutes while
+ * SurfaceFlinger reports no active layer (`layerHistory={… active=0}`). Blinking the notification
+ * shade wakes them; SurfaceFlinger's own debug codes (1004, 1005, 1008) did not (S2, Android 14,
+ * 29/11/2026). Same kick as AutoKick (YesItsKira). A root loop in the background, so it works with
+ * clock control off; after a kick that changes nothing (a paused game) it waits for frames first.
+ */
+object VsyncKickTweak : Tweak {
+    private const val SCRIPT = "/data/local/tmp/pocketnuts_vsync.sh"
+    private const val PID = "/data/local/tmp/pocketnuts_vsync.pid"
+    private const val EMULATORS = "dolphin|sx2|vita3k|azahar|rpcsx"
+
+    private val loop = """
+        echo ${'$'}${'$'} > $PID
+        idle=0; kicked=0
+        while :; do
+          sleep 2
+          if ! dumpsys activity activities | grep topResumedActivity | grep -qiE '$EMULATORS'; then idle=0; kicked=0; continue; fi
+          if dumpsys SurfaceFlinger | grep -m1 -q 'layerHistory={size=[0-9]*, active=0}'; then idle=${'$'}((idle+1)); else idle=0; kicked=0; fi
+          if [ ${'$'}idle -ge 2 ] && [ ${'$'}kicked = 0 ]; then
+            cmd statusbar expand-notifications; sleep 0.2; cmd statusbar collapse
+            idle=0; kicked=1
+          fi
+        done
+    """.trimIndent()
+
+    override val key = "vsync_kick"
+
+    /** Running = the pid file points at our script (a stale pid may belong to another process). */
+    private const val RUNNING = "p=\$(cat $PID 2>/dev/null); [ -n \"\$p\" ] && grep -q pocketnuts_vsync /proc/\$p/cmdline 2>/dev/null"
+
+    override fun readCmd() = "$RUNNING && echo 1 || echo 0"
+    override fun isApplied(value: String) = value.trim() == "1"
+    override fun applyCmd() =
+        "${undoCmd(null)}\ncat > $SCRIPT <<'EOF'\n$loop\nEOF\nnohup sh $SCRIPT >/dev/null 2>&1 &"
+
+    override fun undoCmd(snapshot: String?) = "$RUNNING && kill \$p; rm -f $SCRIPT $PID"
+}
+
 /** `pm disable-user`; undo re-enables. */
 data class DisableAppTweak(override val pkg: String) : Tweak {
     override val key = "disable:$pkg"

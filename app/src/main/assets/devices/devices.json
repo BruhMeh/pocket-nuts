@@ -99,7 +99,9 @@
         ]
       },
       "debloatPreset": "debloat/pocket_s2_pro.json",
-      "fixes": [],
+      "fixes": [
+        "vsync_fix"
+      ],
       "presets": {
         "gaming": {
           "cpu": {

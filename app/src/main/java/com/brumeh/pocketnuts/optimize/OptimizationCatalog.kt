@@ -335,6 +335,16 @@ object OptimizationCatalog {
             manualStepsOnRes = R.string.fix_ghosting_manual_on,
             manualStepsOffRes = R.string.fix_ghosting_manual_off,
         ),
+        OptimizationItem(
+            id = "vsync_fix",
+            section = OptSection.DEVICE_FIX,
+            titleRes = R.string.fix_vsync_title,
+            descRes = R.string.fix_vsync_desc,
+            tweaks = listOf(VsyncKickTweak),
+            volatile = true,
+            requirement = Requirement.ROOT,
+            deviceFix = true,
+        ),
     )
 
     val items: List<OptimizationItem> = baseItems + deviceFixes
