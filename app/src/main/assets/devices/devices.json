@@ -162,6 +162,34 @@
       "fixes": [
         "screen_ghosting"
       ]
+    },
+    {
+      "id": "pocket_evo",
+      "name": "AYANEO Pocket EVO",
+      "match": {
+        "device": [
+          "PocketEVO"
+        ],
+        "product": [
+          "AYANEO_PocketEVO"
+        ]
+      },
+      "debloatPreset": "debloat/pocket_dmg.json",
+      "fixes": []
+    },
+    {
+      "id": "pocket_fit_elite",
+      "name": "AYANEO Pocket FIT Elite",
+      "match": {
+        "device": [
+          "PocketFITElite"
+        ],
+        "product": [
+          "AYANEO_Pocket_FIT_Elite"
+        ]
+      },
+      "debloatPreset": "debloat/pocket_s2_pro.json",
+      "fixes": []
     }
   ]
 }
