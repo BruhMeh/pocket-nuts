@@ -99,7 +99,18 @@
         ]
       },
       "debloatPreset": "debloat/pocket_s2_pro.json",
-      "fixes": []
+      "fixes": [],
+      "presets": {
+        "gaming": {
+          "cpu": {
+            "0": 2265600,
+            "2": 3148800,
+            "5": 2956800,
+            "7": 3302400
+          },
+          "gpuMhz": 903
+        }
+      }
     },
     {
       "id": "pocket_micro2",
