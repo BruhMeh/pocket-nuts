@@ -37,6 +37,8 @@ data class AutoState(
     val lastCut: String? = null,
     /** Cycles since [lastCut] was made. */
     val cutAge: Int = 0,
+    /** Rendering cycles in a row without a drop, for re-probing the floors. */
+    val calmCycles: Int = 0,
     val action: AutoAction = AutoAction.WAITING,
 )
 
@@ -49,6 +51,12 @@ object AutoTdp {
 
     /** A hitch can show up a cycle after the cut that caused it (DMG, DuckStation). */
     private const val BLAME_CYCLES = 2
+
+    /**
+     * Calm cycles (~2.2 s each) before every floor may go one step deeper. A floor comes from one
+     * heavy moment, and DQ8 on the ACE then stayed at those clocks for the rest of the session.
+     */
+    private const val REPROBE_CYCLES = 8
 
     /** Hot enough to never raise clocks, only hold or cut. */
     const val HOT_C = 85f
@@ -82,6 +90,7 @@ object AutoTdp {
                 floors = state.floors + halved.filter { (path, lvl) -> lvl < (state.floors[path] ?: Int.MAX_VALUE) },
                 goodCycles = 0,
                 lastCut = null,
+                calmCycles = 0,
                 action = AutoAction.RAISED,
             )
         }
@@ -90,34 +99,57 @@ object AutoTdp {
         val good = sample.fps >= targetFps * 0.97 && sample.late <= maxOf(2.0, sample.frames * 0.005)
         val bad = sample.fps < targetFps * 0.96 || sample.late > maxOf(4.0, sample.frames * 0.012)
 
-        if (bad) {
-            val blamed = state.lastCut
-            if (blamed != null && blamed in levels) {
-                // The cut we just made broke it: undo it and never go that deep again.
-                val back = (levels.getValue(blamed) - 1).coerceAtLeast(0)
-                return state.copy(
-                    levels = levels + (blamed to back),
-                    floors = state.floors + (blamed to back),
-                    goodCycles = 0,
-                    lastCut = null,
-                    action = AutoAction.REVERTED,
-                )
-            }
-            if (hot) return state.copy(levels = levels, goodCycles = 0, lastCut = null, action = AutoAction.HOLDING)
-            // Heavier scene: give the busiest cut domain its clocks back, fast.
-            val busiest = domains.filter { levels.getValue(it.path) > 0 }.maxByOrNull { util[it.path] ?: 0 }
-                ?: return state.copy(levels = levels, goodCycles = 0, lastCut = null, action = AutoAction.HOLDING)
-            val up = (levels.getValue(busiest.path) - RAISE_STEPS).coerceAtLeast(0)
-            // And remember it: cutting it right back is what made the controller oscillate.
+        if (bad) return badCycle(state.copy(calmCycles = 0), domains, levels, util, hot)
+
+        // Floors come from one heavy moment; after a calm stretch every floor allows one step more.
+        val calm = state.calmCycles + 1
+        val probe = calm >= REPROBE_CYCLES && state.floors.isNotEmpty()
+        val floors = if (probe) state.floors.mapValues { it.value + 1 } else state.floors
+        val probed = state.copy(floors = floors, calmCycles = if (probe) 0 else calm)
+        return calmCycle(probed, domains, levels, util, good)
+    }
+
+    private fun badCycle(
+        state: AutoState,
+        domains: List<Domain>,
+        levels: Map<String, Int>,
+        util: Map<String, Int>,
+        hot: Boolean,
+    ): AutoState {
+        val blamed = state.lastCut
+        if (blamed != null && blamed in levels) {
+            // The cut we just made broke it: undo it and never go that deep again.
+            val back = (levels.getValue(blamed) - 1).coerceAtLeast(0)
             return state.copy(
-                levels = levels + (busiest.path to up),
-                floors = state.floors + (busiest.path to up),
+                levels = levels + (blamed to back),
+                floors = state.floors + (blamed to back),
                 goodCycles = 0,
                 lastCut = null,
-                action = AutoAction.RAISED,
+                action = AutoAction.REVERTED,
             )
         }
+        if (hot) return state.copy(levels = levels, goodCycles = 0, lastCut = null, action = AutoAction.HOLDING)
+        // Heavier scene: give the busiest cut domain its clocks back, fast.
+        val busiest = domains.filter { levels.getValue(it.path) > 0 }.maxByOrNull { util[it.path] ?: 0 }
+            ?: return state.copy(levels = levels, goodCycles = 0, lastCut = null, action = AutoAction.HOLDING)
+        val up = (levels.getValue(busiest.path) - RAISE_STEPS).coerceAtLeast(0)
+        // And remember it: cutting it right back is what made the controller oscillate.
+        return state.copy(
+            levels = levels + (busiest.path to up),
+            floors = state.floors + (busiest.path to up),
+            goodCycles = 0,
+            lastCut = null,
+            action = AutoAction.RAISED,
+        )
+    }
 
+    private fun calmCycle(
+        state: AutoState,
+        domains: List<Domain>,
+        levels: Map<String, Int>,
+        util: Map<String, Int>,
+        good: Boolean,
+    ): AutoState {
         val streak = if (good) state.goodCycles + 1 else 0
         // While cuts keep working, go down one step per cycle; after anything else, wait for two.
         val needed = if (state.action == AutoAction.CUT) 1 else CUT_AFTER_GOOD_CYCLES

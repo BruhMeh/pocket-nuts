@@ -118,6 +118,19 @@ class AutoTdpTest {
         assertEquals(mapOf(mid to 1, prime to 1, gpu to 0), later.levels)
     }
 
+    @Test fun floorsAreReprobedOneStepAfterACalmStretch() {
+        // A heavy scene left the GPU floored at level 0; the rest is already at the bottom.
+        var s = AutoState(levels = mapOf(mid to 2, prime to 2, gpu to 0), floors = mapOf(gpu to 0))
+        repeat(7) { s = run(s, smooth, util = mapOf(mid to 50, prime to 50, gpu to 10)) }
+        assertEquals(0, s.levels[gpu]) // still floored
+        s = run(s, smooth, util = mapOf(mid to 50, prime to 50, gpu to 10))
+        assertEquals(1, s.floors[gpu]) // 8 calm cycles: one step deeper allowed
+        assertEquals(1, s.levels[gpu])
+        // A drop resets the count: no probe right after it.
+        val dropped = run(s, dropped)
+        assertEquals(0, dropped.calmCycles)
+    }
+
     @Test fun neverCutsADomainWithoutHeadroom() {
         val s = run(run(AutoState(), smooth), smooth, util = mapOf(mid to 80, prime to 90, gpu to 76))
         assertEquals(AutoAction.HOLDING, s.action)
