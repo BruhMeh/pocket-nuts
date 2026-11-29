@@ -35,10 +35,14 @@ data class DeviceInfo(
     }
 
     companion object {
-        /** Build.SOC_MODEL exists from Android 12; the Pocket Air Mini runs Android 11. */
+        /**
+         * Build.SOC_MODEL exists from Android 12; the Pocket Air Mini runs Android 11. The Pocket
+         * S2 Pro leaves ro.soc.model empty, so fall back to the board platform (`pineapple`).
+         */
         private fun socModel(): String =
-            if (Build.VERSION.SDK_INT >= 31) Build.SOC_MODEL
-            else systemProperty("ro.soc.model").ifBlank { systemProperty("ro.board.platform") }
+            (if (Build.VERSION.SDK_INT >= 31) Build.SOC_MODEL else systemProperty("ro.soc.model"))
+                .takeUnless { it.isBlank() || it == Build.UNKNOWN }
+                ?: systemProperty("ro.board.platform")
 
         @Suppress("PrivateApi")
         private fun systemProperty(name: String): String = runCatching {

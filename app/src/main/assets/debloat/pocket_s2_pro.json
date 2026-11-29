@@ -1,0 +1,410 @@
+{
+  "name": "s2pro",
+  "description": "",
+  "createdDate": 1791740202389,
+  "version": "1.0",
+  "apps": [
+    {
+      "packageName": "android.qvaoverlay.common"
+    },
+    {
+      "packageName": "com.android.backupconfirm"
+    },
+    {
+      "packageName": "com.android.bips"
+    },
+    {
+      "packageName": "com.android.bluetoothmidiservice"
+    },
+    {
+      "packageName": "com.android.bookmarkprovider"
+    },
+    {
+      "packageName": "com.android.calllogbackup"
+    },
+    {
+      "packageName": "com.android.cameraextensions"
+    },
+    {
+      "packageName": "com.android.carrierconfig"
+    },
+    {
+      "packageName": "com.android.carrierconfig.overlay.common"
+    },
+    {
+      "packageName": "com.android.cellbroadcastreceiver.overlay.common"
+    },
+    {
+      "packageName": "com.android.chrome"
+    },
+    {
+      "packageName": "com.android.credentialmanager"
+    },
+    {
+      "packageName": "com.android.cts.ctsshim"
+    },
+    {
+      "packageName": "com.android.deskclock"
+    },
+    {
+      "packageName": "com.android.dreams.basic"
+    },
+    {
+      "packageName": "com.android.dreams.phototable"
+    },
+    {
+      "packageName": "com.android.egg"
+    },
+    {
+      "packageName": "com.android.emergency"
+    },
+    {
+      "packageName": "com.android.gallery3d"
+    },
+    {
+      "packageName": "com.android.hotspot2.osulogin"
+    },
+    {
+      "packageName": "com.android.internal.systemui.navbar.gestural_extra_wide_back"
+    },
+    {
+      "packageName": "com.android.internal.systemui.navbar.gestural_narrow_back"
+    },
+    {
+      "packageName": "com.android.internal.systemui.navbar.gestural_wide_back"
+    },
+    {
+      "packageName": "com.android.internal.systemui.navbar.threebutton"
+    },
+    {
+      "packageName": "com.android.managedprovisioning"
+    },
+    {
+      "packageName": "com.android.microdroid.empty_payload"
+    },
+    {
+      "packageName": "com.android.music"
+    },
+    {
+      "packageName": "com.android.nfc"
+    },
+    {
+      "packageName": "com.android.pacprocessor"
+    },
+    {
+      "packageName": "com.android.printspooler"
+    },
+    {
+      "packageName": "com.android.protips"
+    },
+    {
+      "packageName": "com.android.providers.blockednumber"
+    },
+    {
+      "packageName": "com.android.providers.calendar"
+    },
+    {
+      "packageName": "com.android.providers.downloads.ui"
+    },
+    {
+      "packageName": "com.android.providers.partnerbookmarks"
+    },
+    {
+      "packageName": "com.android.proxyhandler"
+    },
+    {
+      "packageName": "com.android.role.notes.enabled"
+    },
+    {
+      "packageName": "com.android.sharedstoragebackup"
+    },
+    {
+      "packageName": "com.android.simappdialog"
+    },
+    {
+      "packageName": "com.android.smspush"
+    },
+    {
+      "packageName": "com.android.soundpicker"
+    },
+    {
+      "packageName": "com.android.systemui.accessibility.accessibilitymenu"
+    },
+    {
+      "packageName": "com.android.systemui.overlay.common"
+    },
+    {
+      "packageName": "com.android.theme.font.notoserifsource"
+    },
+    {
+      "packageName": "com.android.traceur"
+    },
+    {
+      "packageName": "com.android.vpndialogs"
+    },
+    {
+      "packageName": "com.android.wallpaper"
+    },
+    {
+      "packageName": "com.android.wallpaper.livepicker"
+    },
+    {
+      "packageName": "com.android.wallpaperbackup"
+    },
+    {
+      "packageName": "com.android.wallpapercropper"
+    },
+    {
+      "packageName": "com.focaltech.fpsensormmitest"
+    },
+    {
+      "packageName": "com.google.ambient.streaming"
+    },
+    {
+      "packageName": "com.google.android.accessibility.switchaccess"
+    },
+    {
+      "packageName": "com.google.android.adservices.api"
+    },
+    {
+      "packageName": "com.google.android.apps.carrier.carrierwifi"
+    },
+    {
+      "packageName": "com.google.android.apps.nbu.files"
+    },
+    {
+      "packageName": "com.google.android.apps.restore"
+    },
+    {
+      "packageName": "com.google.android.apps.wellbeing"
+    },
+    {
+      "packageName": "com.google.android.as"
+    },
+    {
+      "packageName": "com.google.android.as.oss"
+    },
+    {
+      "packageName": "com.google.android.calculator"
+    },
+    {
+      "packageName": "com.google.android.captiveportallogin"
+    },
+    {
+      "packageName": "com.google.android.cellbroadcastreceiver"
+    },
+    {
+      "packageName": "com.google.android.cellbroadcastservice"
+    },
+    {
+      "packageName": "com.google.android.federatedcompute"
+    },
+    {
+      "packageName": "com.google.android.feedback"
+    },
+    {
+      "packageName": "com.google.android.gms.location.history"
+    },
+    {
+      "packageName": "com.google.android.gms.supervision"
+    },
+    {
+      "packageName": "com.google.android.gmsintegration"
+    },
+    {
+      "packageName": "com.google.android.health.connect.backuprestore"
+    },
+    {
+      "packageName": "com.google.android.healthconnect.controller"
+    },
+    {
+      "packageName": "com.google.android.marvin.talkback"
+    },
+    {
+      "packageName": "com.google.android.ondevicepersonalization.services"
+    },
+    {
+      "packageName": "com.google.android.onetimeinitializer"
+    },
+    {
+      "packageName": "com.google.android.overlay.gmsconfig.asi"
+    },
+    {
+      "packageName": "com.google.android.overlay.modules.captiveportallogin.forframework"
+    },
+    {
+      "packageName": "com.google.android.overlay.modules.permissioncontroller"
+    },
+    {
+      "packageName": "com.google.android.overlay.modules.permissioncontroller.forframework"
+    },
+    {
+      "packageName": "com.google.android.partnersetup"
+    },
+    {
+      "packageName": "com.google.android.printservice.recommendation"
+    },
+    {
+      "packageName": "com.google.android.projection.gearhead"
+    },
+    {
+      "packageName": "com.google.android.syncadapters.calendar"
+    },
+    {
+      "packageName": "com.google.android.tag"
+    },
+    {
+      "packageName": "com.google.android.wifi.resources.overlay.common"
+    },
+    {
+      "packageName": "com.google.mainline.adservices"
+    },
+    {
+      "packageName": "com.google.mainline.telemetry"
+    },
+    {
+      "packageName": "com.qti.dcf"
+    },
+    {
+      "packageName": "com.qti.diagservices"
+    },
+    {
+      "packageName": "com.qti.dpmserviceapp"
+    },
+    {
+      "packageName": "com.qti.ltebc"
+    },
+    {
+      "packageName": "com.qti.qcc"
+    },
+    {
+      "packageName": "com.qti.service.colorservice"
+    },
+    {
+      "packageName": "com.qti.snapdragon.qdcm_ff"
+    },
+    {
+      "packageName": "com.qualcomm.location"
+    },
+    {
+      "packageName": "com.qualcomm.qti.biometrics.fingerprint.service"
+    },
+    {
+      "packageName": "com.qualcomm.qti.dynamicddsservice"
+    },
+    {
+      "packageName": "com.qualcomm.qti.performancemode"
+    },
+    {
+      "packageName": "com.qualcomm.qti.poweroffalarm"
+    },
+    {
+      "packageName": "com.qualcomm.qti.powersavemode"
+    },
+    {
+      "packageName": "com.qualcomm.qti.qcolor"
+    },
+    {
+      "packageName": "com.qualcomm.qti.qmmi"
+    },
+    {
+      "packageName": "com.qualcomm.qti.qms.service.connectionsecurity"
+    },
+    {
+      "packageName": "com.qualcomm.qti.qms.service.trustzoneaccess"
+    },
+    {
+      "packageName": "com.qualcomm.qti.server.qtiwifi"
+    },
+    {
+      "packageName": "com.qualcomm.qti.server.wigig.tethering.rro"
+    },
+    {
+      "packageName": "com.qualcomm.qti.uim"
+    },
+    {
+      "packageName": "com.qualcomm.qti.xrcb"
+    },
+    {
+      "packageName": "com.qualcomm.qti.xrvd.service"
+    },
+    {
+      "packageName": "com.qualcomm.qtil.aptxacu"
+    },
+    {
+      "packageName": "com.qualcomm.qtil.aptxals"
+    },
+    {
+      "packageName": "com.qualcomm.qtil.aptxui"
+    },
+    {
+      "packageName": "com.qualcomm.wfd.service"
+    },
+    {
+      "packageName": "com.quicinc.voice.activation"
+    },
+    {
+      "packageName": "vendor.qti.data.txpwradmin"
+    },
+    {
+      "packageName": "vendor.qti.imsdatachannel"
+    },
+    {
+      "packageName": "vendor.qti.iwlan"
+    },
+    {
+      "packageName": "vendor.qti.qesdk.sysservice"
+    },
+    {
+      "packageName": "com.android.dynsystem"
+    },
+    {
+      "packageName": "com.android.htmlviewer"
+    },
+    {
+      "packageName": "com.google.android.overlay.gmsconfig.comms"
+    },
+    {
+      "packageName": "com.google.android.overlay.gmsconfig.geotz"
+    },
+    {
+      "packageName": "com.android.soundrecorder"
+    },
+    {
+      "packageName": "com.android.storagemanager"
+    },
+    {
+      "packageName": "com.qualcomm.qti.uceShimService"
+    },
+    {
+      "packageName": "vendor.qti.imsrcs"
+    },
+    {
+      "packageName": "com.qualcomm.qti.workloadclassifier"
+    },
+    {
+      "packageName": "com.qualcomm.qtil.btdsda"
+    },
+    {
+      "packageName": "com.google.android.tts"
+    },
+    {
+      "packageName": "com.android.providers.contacts"
+    },
+    {
+      "packageName": "com.android.internal.display.cutout.emulation.corner"
+    },
+    {
+      "packageName": "com.android.internal.display.cutout.emulation.double"
+    },
+    {
+      "packageName": "com.android.internal.display.cutout.emulation.hole"
+    },
+    {
+      "packageName": "com.android.internal.display.cutout.emulation.tall"
+    },
+    {
+      "packageName": "com.android.internal.display.cutout.emulation.waterfall"
+    }
+  ]
+}

@@ -34,6 +34,14 @@
       "confirmed": true
     },
     {
+      "id": "pocket_s2_pro",
+      "name": "AYANEO Pocket S2 Pro",
+      "match": { "device": ["PocketS2Pro"], "product": ["AYANEO_PocketS2_Pro"] },
+      "debloatPreset": "debloat/pocket_s2_pro.json",
+      "fixes": [],
+      "confirmed": true
+    },
+    {
       "id": "pocket_micro2",
       "name": "AYANEO Pocket MICRO 2",
       "match": { "model": ["AYANEO Pocket MICRO 2"] },

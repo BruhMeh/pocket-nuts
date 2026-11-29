@@ -49,7 +49,7 @@
     <string name="section_hw">CPU e GPU</string>
     <string name="hw_needs_root">Precisa de root (xsu) para ler os clocks.</string>
     <string name="hw_failed">Não foi possível ler os clocks.</string>
-    <string name="hw_caps_active">Há limites de clock ativos (provavelmente o underclock da AyaWindow).</string>
+    <string name="hw_caps_active">Há limites de clock ativos: modo de performance do AyaSettings (GPU Limit) ou underclock da AyaWindow.</string>
     <string name="cpu_line">CPU %1$s · máx %2$s · limite %3$s · %4$s</string>
     <string name="gpu_line">GPU %1$s · máx %2$s · limite %3$s (nível %4$s/%5$d)</string>
 

@@ -27,8 +27,9 @@ data class GpuInfo(
     val minPwrLevel: Int?,
 ) {
     /**
-     * AyaWindow caps the GPU through `max_gpuclk` and leaves `max_pwrlevel` at 0 (seen on DMG and
-     * Vert), so both are checked.
+     * AyaWindow and AyaSettings' GPU Limit cap the GPU through `max_gpuclk` and leave
+     * `max_pwrlevel` at 0 (seen on DMG, Vert and S2 Pro, where Balanced mode holds 903 of
+     * 1050 MHz), so both are checked.
      */
     val isCapped: Boolean
         get() = (maxPwrLevel != null && maxPwrLevel > 0) ||
