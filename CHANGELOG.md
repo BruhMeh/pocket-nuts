@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.1
 
 - AutoTDP only offers FPS targets a screen can show (30/40/45/60 on a 60 Hz panel, up to 165 on
   the Pocket DS top screen).
