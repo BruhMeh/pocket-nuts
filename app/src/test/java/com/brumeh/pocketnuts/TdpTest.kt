@@ -128,26 +128,50 @@ class TdpTest {
         assertNull(ClockPlan.parseForeground("fg|"))
     }
 
-    @Test fun parsesTelemetry() {
+    @Test fun picksTheUsefulThermalZonesOnce() {
+        val zones = Telemetry.parseZones(
+            """
+            /sys/class/thermal/thermal_zone0/type:cpu-0-1
+            /sys/class/thermal/thermal_zone1/type:cpuss-0
+            /sys/class/thermal/thermal_zone2/type:gpuss-3
+            /sys/class/thermal/thermal_zone3/type:skin-msm-therm
+            /sys/class/thermal/thermal_zone4/type:tof-therm
+            """.trimIndent(),
+        )
+        assertEquals(listOf("cpu-0-1", "cpuss-0", "gpuss-3", "skin-msm-therm"), zones.map { it.type })
+        assertEquals("/sys/class/thermal/thermal_zone3/temp", zones.last().tempPath)
+    }
+
+    @Test fun parsesTelemetryFromOneGrep() {
+        val zones = Telemetry.parseZones(
+            "/sys/class/thermal/thermal_zone0/type:cpu-0-1\n/sys/class/thermal/thermal_zone2/type:gpuss-3\n" +
+                "/sys/class/thermal/thermal_zone3/type:skin-msm-therm",
+        )
         val t = Telemetry.parse(
             """
-            cpu|7|1593600|1593600
-            gpu|220000000|680000000|12 %|6
-            bat|Discharging|-1200000|3880000
-            tz|cpu-0-1|43000
-            tz|cpuss-0|41000
-            tz|gpuss-3|37800
-            tz|skin-msm-therm|37891
-            tz|tof-therm|-40960
+            /sys/devices/system/cpu/cpufreq/policy7/scaling_cur_freq:1593600
+            /sys/devices/system/cpu/cpufreq/policy7/scaling_max_freq:1593600
+            /sys/class/kgsl/kgsl-3d0/gpuclk:220000000
+            /sys/class/kgsl/kgsl-3d0/max_gpuclk:680000000
+            /sys/class/kgsl/kgsl-3d0/gpu_busy_percentage:12 %
+            /sys/class/kgsl/kgsl-3d0/thermal_pwrlevel:6
+            /sys/class/power_supply/battery/status:Discharging
+            /sys/class/power_supply/battery/current_now:-1200000
+            /sys/class/power_supply/battery/voltage_now:3880000
+            /sys/class/thermal/thermal_zone0/temp:43000
+            /sys/class/thermal/thermal_zone2/temp:37800
+            /sys/class/thermal/thermal_zone3/temp:37891
             """.trimIndent(),
+            zones,
         )
         assertEquals(1593, t.cpuMhz[7])
         assertEquals(680, t.gpuCapMhz)
         assertEquals(12, t.gpuBusy)
         assertEquals(6, t.gpuThermalLevel)
         assertEquals(43f, t.cpuTemp)
+        assertEquals(37.8f, t.gpuTemp!!, 0.01f)
         assertEquals(37.891f, t.skinTemp!!, 0.01f)
         assertEquals(4.66f, t.watts!!, 0.01f)
-        assertNull(Telemetry.parse("bat|Charging|900000|3880000").watts)
+        assertNull(Telemetry.parse("/sys/class/power_supply/battery/status:Charging", zones).watts)
     }
 }

@@ -71,11 +71,15 @@ object AutoTdp {
         if (sample == null || sample.frames < MIN_FRAMES || sample.fps > targetFps * 1.3) {
             return state.copy(levels = levels, goodCycles = 0, lastCut = null, action = AutoAction.WAITING)
         }
-        if (sample.fps < targetFps * 0.8 && !hot && levels.values.any { it > 0 }) {
-            // Far below the target (game resumed from a menu, a much heavier scene): half of every
+        if (sample.fps < targetFps * 0.9 && !hot && levels.values.any { it > 0 }) {
+            // Well below the target (game resumed from a menu, a much heavier scene): half of every
             // cut back at once, instead of two steps a cycle for half a minute of stutter.
+            // The halved levels also become floors: the game just showed it needs that much (DQ8 in
+            // ARMSX2 on the ACE fell to 20 FPS again each time the cuts went back to the bottom).
+            val halved = levels.mapValues { it.value / 2 }
             return state.copy(
-                levels = levels.mapValues { it.value / 2 },
+                levels = halved,
+                floors = state.floors + halved.filter { (path, lvl) -> lvl < (state.floors[path] ?: Int.MAX_VALUE) },
                 goodCycles = 0,
                 lastCut = null,
                 action = AutoAction.RAISED,
@@ -84,7 +88,7 @@ object AutoTdp {
         // A couple of late frames per window show up even at full clocks; more is a visible hitch
         // (Crash Bandicoot in DuckStation, DMG: 1–2 at Gaming clocks, 4–7 at the bottom).
         val good = sample.fps >= targetFps * 0.97 && sample.late <= maxOf(2.0, sample.frames * 0.005)
-        val bad = sample.fps < targetFps * 0.92 || sample.late > maxOf(4.0, sample.frames * 0.012)
+        val bad = sample.fps < targetFps * 0.96 || sample.late > maxOf(4.0, sample.frames * 0.012)
 
         if (bad) {
             val blamed = state.lastCut

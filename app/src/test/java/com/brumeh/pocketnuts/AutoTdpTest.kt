@@ -20,7 +20,7 @@ class AutoTdpTest {
         Domain(gpu, listOf("1000000000", "860000000", "680000000"), isGpu = true),
     )
     private val smooth = FrameSample(fps = 60.0, frames = 120, late = 0)
-    private val dropped = FrameSample(fps = 50.0, frames = 100, late = 12)
+    private val dropped = FrameSample(fps = 56.0, frames = 110, late = 12)
     private val quietLoad = mapOf(mid to 40, prime to 40, gpu to 60)
 
     private fun run(state: AutoState, sample: FrameSample?, util: Map<String, Int> = quietLoad, hot: Boolean = false) =
@@ -113,6 +113,9 @@ class AutoTdpTest {
         val s = run(state, FrameSample(fps = 40.0, frames = 200, late = 40))
         assertEquals(AutoAction.RAISED, s.action)
         assertEquals(mapOf(mid to 1, prime to 1, gpu to 0), s.levels)
+        // And it does not go back below that: the next cuts stop at the new floors.
+        val later = run(run(run(s, smooth), smooth), smooth)
+        assertEquals(mapOf(mid to 1, prime to 1, gpu to 0), later.levels)
     }
 
     @Test fun neverCutsADomainWithoutHeadroom() {

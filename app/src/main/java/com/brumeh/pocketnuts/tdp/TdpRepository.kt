@@ -33,7 +33,12 @@ data class TdpRuntime(
  * Per-game clock caps (M1/M2 of docs/PLANO_FASE2.md). Writes need root (xsu or su): uid shell
  * cannot touch cpufreq or KGSL.
  */
-class TdpRepository(context: Context, private val shell: ShellManager, private val probe: HardwareProbe) {
+class TdpRepository(
+    context: Context,
+    private val shell: ShellManager,
+    private val probe: HardwareProbe,
+    private val telemetry: Telemetry,
+) {
     private val prefs = context.getSharedPreferences("tdp", Context.MODE_PRIVATE)
     private val resolver = context.contentResolver
     private val json = Json { ignoreUnknownKeys = true }
@@ -77,18 +82,18 @@ class TdpRepository(context: Context, private val shell: ShellManager, private v
     /** One control step: find the game in front, apply its caps, follow or re-assert raises. */
     suspend fun cycle() {
         val hw = hardware() ?: return
-        val r = shell.exec(Privilege.ROOT, readScript(ClockPlan.nodes(hw)), timeoutMs = 10_000)
+        val nodes = ClockPlan.nodes(hw)
+        val zones = if (anyAuto) telemetry.zones() else null
+        val r = shell.exec(Privilege.ROOT, readScript(nodes, zones), timeoutMs = 10_000)
         if (!r.ok) return
-        val lines = r.output.lineSequence()
-        val fg = lines.firstOrNull { it.startsWith("fg|") }?.let { ClockPlan.parseForeground(it) }
-        val current = lines.filter { it.startsWith("v|") }
-            .associate { it.removePrefix("v|").substringBefore('|') to it.substringAfterLast('|').trim() }
+        val fg = r.output.lineSequence().firstOrNull { it.startsWith("fg|") }?.let { ClockPlan.parseForeground(it) }
+        val current = Telemetry.grepLines(r.output).filter { it.first in nodes }.toMap()
 
         val settings = _settings.value
         val profile = fg?.takeIf { it in settings.games }
         val before = state.takeIf { it.system.isNotEmpty() } ?: ClockPlan.initialState(hw, current)
         val caps = settings.capsFor(profile)
-        val auto = caps.autoFps?.takeIf { fg != null }?.let { autoCaps(hw, caps, before, fg!!, it, r.output) }
+        val auto = caps.autoFps?.takeIf { fg != null }?.let { autoCaps(hw, caps, before, fg!!, it, r.output, zones.orEmpty()) }
         val step = ClockPlan.step(auto?.first ?: caps, before, current, hw.gpu?.frequencies.orEmpty())
         if (step.writes.isNotEmpty()) {
             if (!shell.exec(Privilege.ROOT, writeScript(step.writes)).ok) return
@@ -120,6 +125,7 @@ class TdpRepository(context: Context, private val shell: ShellManager, private v
         pkg: String,
         targetFps: Int,
         output: String,
+        zones: List<ThermalZone>,
     ): Pair<ClockCaps, FrameSample?> {
         val gpuFreqs = hw.gpu?.frequencies.orEmpty()
         val policies = hw.cpu.associateBy { ClockPlan.cpuMaxPath(it.id) }
@@ -128,10 +134,10 @@ class TdpRepository(context: Context, private val shell: ShellManager, private v
 
         val timestats = output.substringAfter(TS_BEGIN, "").substringBefore(TS_END)
         val sample = AutoTdp.parseTimestats(timestats, pkg, targetFps)
-        val stat = AutoTdp.parseProcStat(output.lineSequence().filter { it.startsWith("cpu") && !it.startsWith("cpu|") })
+        val stat = AutoTdp.parseProcStat(output.lineSequence().filter { it.startsWith("cpu") })
         val load = AutoTdp.coreLoad(lastStat, stat)
         lastStat = stat
-        val live = Telemetry.parse(output)
+        val live = Telemetry.parse(output, zones)
         val util = domains.associate { d ->
             d.path to if (d.isGpu) live.gpuBusy ?: 0
             else policies[d.path]?.cpus?.maxOfOrNull { load[it] ?: 0 } ?: 0
@@ -168,19 +174,24 @@ class TdpRepository(context: Context, private val shell: ShellManager, private v
     /** SurfaceFlinger keeps per-layer stats only while asked to; switched off when control stops. */
     private var timestatsOn = false
 
-    private fun readScript(nodes: List<String>) = buildString {
+    private val anyAuto get() = _settings.value.let { s -> (s.games.values + s.default).any { it.autoFps != null } }
+
+    /**
+     * Few processes per cycle: each one costs 25–60 ms while a game runs (Pocket ACE), and a `cat`
+     * per node made a cycle take ~8 s instead of ~2.
+     */
+    private fun readScript(nodes: List<String>, zones: List<ThermalZone>?) = buildString {
         appendLine("echo \"fg|\$(dumpsys activity activities | grep -m1 topResumedActivity)\"")
-        nodes.forEach { appendLine("echo \"v|$it|\$(cat $it)\"") }
-        if (_settings.value.let { s -> (s.games.values + s.default).any { it.autoFps != null } }) {
+        appendLine("grep -H . ${nodes.joinToString(" ")} 2>/dev/null")
+        if (zones != null) {
+            if (!timestatsOn) appendLine("dumpsys SurfaceFlinger --timestats -enable >/dev/null")
             timestatsOn = true
-            // Frames since the last cycle: dump, then clear for the next window.
-            appendLine("dumpsys SurfaceFlinger --timestats -enable >/dev/null")
+            // Frames since the last cycle, then cleared for the next window.
             appendLine("echo $TS_BEGIN")
-            appendLine("dumpsys SurfaceFlinger --timestats -dump -maxlayers 4")
+            appendLine("dumpsys SurfaceFlinger --timestats -dump -clear -maxlayers 4")
             appendLine("echo $TS_END")
-            appendLine("dumpsys SurfaceFlinger --timestats -clear >/dev/null")
             appendLine("grep '^cpu[0-9]' /proc/stat")
-            appendLine(Telemetry.SCRIPT)
+            appendLine(Telemetry.script(zones))
         }
     }
 

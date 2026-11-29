@@ -42,8 +42,8 @@ class PocketNutsApp : Application() {
         maintenance = MaintenanceRepository(shell)
         shizukuInstaller = ShizukuInstaller(this, shell)
         deviceReport = DeviceReport(this, shell, devices)
-        tdp = TdpRepository(this, shell, hardware)
         telemetry = Telemetry(shell)
+        tdp = TdpRepository(this, shell, hardware, telemetry)
         // Process restarted (crash, update) with clock control on: the service puts it back.
         // Refused when the app is in the background; BootReceiver covers the boot.
         if (tdp.settings.value.enabled) runCatching { TdpService.start(this) }
