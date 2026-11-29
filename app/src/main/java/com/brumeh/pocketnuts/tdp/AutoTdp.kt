@@ -65,8 +65,21 @@ object AutoTdp {
         hot: Boolean,
     ): AutoState {
         val levels = domains.associate { d -> d.path to (state.levels[d.path] ?: 0).coerceIn(0, d.steps.lastIndex) }
-        if (sample == null || sample.frames < MIN_FRAMES) {
+        // Too few frames: menu, loading or paused. Far more than the target: an emulator's own menu
+        // over a paused game (ARMSX2 draws it at 60 while the game runs at 30). Neither is the load
+        // the target was set for, so hold instead of cutting the game's clocks away.
+        if (sample == null || sample.frames < MIN_FRAMES || sample.fps > targetFps * 1.3) {
             return state.copy(levels = levels, goodCycles = 0, lastCut = null, action = AutoAction.WAITING)
+        }
+        if (sample.fps < targetFps * 0.8 && !hot && levels.values.any { it > 0 }) {
+            // Far below the target (game resumed from a menu, a much heavier scene): half of every
+            // cut back at once, instead of two steps a cycle for half a minute of stutter.
+            return state.copy(
+                levels = levels.mapValues { it.value / 2 },
+                goodCycles = 0,
+                lastCut = null,
+                action = AutoAction.RAISED,
+            )
         }
         // A couple of late frames per window show up even at full clocks; more is a visible hitch
         // (Crash Bandicoot in DuckStation, DMG: 1–2 at Gaming clocks, 4–7 at the bottom).

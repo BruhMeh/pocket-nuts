@@ -102,6 +102,19 @@ class AutoTdpTest {
         assertEquals(2, again.levels[mid])
     }
 
+    @Test fun anEmulatorMenuAboveTheTargetIsNotCut() {
+        // ARMSX2 pause menu at 62 FPS with a 30 FPS target (ACE, DQ8).
+        val s = AutoTdp.next(AutoState(goodCycles = 5), domains, 30, FrameSample(62.5, 300, 0), quietLoad, hot = false)
+        assertEquals(AutoAction.WAITING, s.action)
+    }
+
+    @Test fun aBigMissGivesHalfOfEveryCutBackAtOnce() {
+        val state = AutoState(levels = mapOf(mid to 2, prime to 2, gpu to 1))
+        val s = run(state, FrameSample(fps = 40.0, frames = 200, late = 40))
+        assertEquals(AutoAction.RAISED, s.action)
+        assertEquals(mapOf(mid to 1, prime to 1, gpu to 0), s.levels)
+    }
+
     @Test fun neverCutsADomainWithoutHeadroom() {
         val s = run(run(AutoState(), smooth), smooth, util = mapOf(mid to 80, prime to 90, gpu to 76))
         assertEquals(AutoAction.HOLDING, s.action)
