@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.2
 
 - Screen refresh rate per profile (screens with more than one rate): pin it while a game is in
   front, the user's own setting comes back when it leaves or control stops.
