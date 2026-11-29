@@ -1,3 +1,4 @@
+<a href="https://www.buymeacoffee.com/Brumeh" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-violet.png" alt="Buy Me A Coffee" style="height: 30px !important;width: 124px !important;" ></a>
 <p align="center"><img src="docs/icon-512.png" width="128" alt="Pocket Nuts icon"></p>
 
 <h1 align="center">Pocket Nuts</h1>
