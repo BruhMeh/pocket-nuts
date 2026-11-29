@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Default language: English. Portuguese lives in values-pt. -->
 <resources>
-    <string name="app_name">Ayaneo Performance</string>
+    <string name="app_name">Pocket Nuts</string>
 
     <!-- Common -->
     <string name="refresh">Refresh</string>
@@ -195,4 +195,13 @@
     <string name="caution_passpoint">Passpoint (Hotspot 2.0) Wi-Fi sign-up stops working.</string>
     <string name="share_report">Share device report</string>
     <string name="share_report_hint">Send this report to the developer so this model gets its own profile.</string>
+
+    <!-- Home: about -->
+    <string name="section_about">About</string>
+    <string name="about_name_version">Pocket Nuts %1$s</string>
+    <string name="about_expansion">Native Utility &amp; Tuning Suite</string>
+    <string name="about_slogan">Pocket these nuts.</string>
+    <string name="about_disclaimer">Unofficial community tool for AYANEO and Konkr Android handhelds. Not affiliated with or endorsed by AYANEO. Free software under GPL-3.0; use it at your own risk.</string>
+    <string name="about_source">Source code and releases</string>
+    <string name="repo_url" translatable="false">https://github.com/BruhMeh/pocket-nuts</string>
 </resources>

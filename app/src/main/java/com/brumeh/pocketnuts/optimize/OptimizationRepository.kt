@@ -1,0 +1,189 @@
+package com.brumeh.pocketnuts.optimize
+
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.content.edit
+import com.brumeh.pocketnuts.shell.Privilege
+import com.brumeh.pocketnuts.shell.ShellManager
+
+enum class ItemStatus { APPLIED, PARTIAL, NOT_APPLIED, UNAVAILABLE }
+
+/** What the device and the active backend can do, for [Requirement] checks. */
+data class DeviceCaps(
+    val hasTelephony: Boolean = false,
+    val hasRoot: Boolean = true,
+    val hasFreezer: Boolean = true,
+)
+
+data class ItemState(
+    val item: OptimizationItem,
+    val status: ItemStatus,
+    /** Tweak key → value read from the device (ABSENT when its package is not installed). */
+    val values: Map<String, String>,
+)
+
+class OptimizationRepository(
+    context: Context,
+    private val shell: ShellManager,
+    private val items: List<OptimizationItem> = OptimizationCatalog.items,
+    private val hasTelephony: Boolean =
+        context.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY),
+    private val sdkInt: Int = Build.VERSION.SDK_INT,
+) {
+    private val snapshots = context.getSharedPreferences("opt_snapshots", Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences("opt_prefs", Context.MODE_PRIVATE)
+
+    /** Items the user turned on: what "reapply at boot" re-applies. */
+    var wanted: Set<String>
+        get() = prefs.getStringSet(KEY_WANTED, emptySet()).orEmpty()
+        private set(v) = prefs.edit { putStringSet(KEY_WANTED, v) }
+
+    /**
+     * Tweaks this device ignored right after being applied (e.g. `set-standby-bucket` on a
+     * priv-app of the Konkr Pocket Advance): left out of the status so the item can read as applied.
+     */
+    private var ineffective: Set<String>
+        get() = prefs.getStringSet(KEY_INEFFECTIVE, emptySet()).orEmpty()
+        set(v) = prefs.edit { putStringSet(KEY_INEFFECTIVE, v) }
+
+    var reapplyAtBoot: Boolean
+        get() = prefs.getBoolean(KEY_REAPPLY, true)
+        set(v) = prefs.edit { putBoolean(KEY_REAPPLY, v) }
+
+    /** Reads every tweak of [subset] in one shell round trip. */
+    suspend fun status(subset: List<OptimizationItem> = items): List<ItemState> {
+        val tweaks = subset.flatMap { it.tweaks }
+        val r = shell.exec(Privilege.SHELL, statusScript(tweaks, sdkInt), timeoutMs = 60_000)
+        check(r.ok) { r.output }
+        val values = parseStatus(r.output, tweaks)
+        val caps = DeviceCaps(
+            hasTelephony = hasTelephony,
+            hasRoot = shell.status.value.hasRoot,
+            hasFreezer = parseFreezerSupport(r.output),
+        )
+        return subset.map { item ->
+            val v = item.tweaks.associate { it.key to (values[it.key] ?: "") }
+            ItemState(item, statusOf(item, v, caps, ineffective), v)
+        }
+    }
+
+    suspend fun apply(item: OptimizationItem): Boolean {
+        val current = status(listOf(item)).single()
+        if (current.status == ItemStatus.UNAVAILABLE) return false
+        val applicable = applicableTweaks(item, current.values, ineffective)
+        // Snapshot only the first time, so re-applying never overwrites the original value.
+        snapshots.edit {
+            applicable.forEach { t ->
+                if (!snapshots.contains(t.key)) putString(t.key, current.values[t.key])
+            }
+        }
+        wanted = wanted + item.id
+        if (applicable.isEmpty()) return true
+        val ok = shell.exec(Privilege.SHELL, applicable.joinToString("\n") { it.applyCmd() }).ok
+        if (ok) {
+            // Remember what the device silently ignored so it does not keep the item "partial".
+            val after = status(listOf(item)).single().values
+            val ignored = applicable.filter { !it.isApplied(after[it.key].orEmpty()) }.map { it.key }
+            if (ignored.isNotEmpty()) ineffective = ineffective + ignored
+        }
+        return ok
+    }
+
+    suspend fun undo(item: OptimizationItem): Boolean {
+        val current = status(listOf(item)).single()
+        // Undo every tweak, including those marked ineffective, and forget the marks.
+        val applicable = applicableTweaks(item, current.values)
+        wanted = wanted - item.id
+        ineffective = ineffective - item.tweaks.map { it.key }.toSet()
+        if (applicable.isEmpty()) return true
+        val script = applicable.joinToString("\n") { it.undoCmd(snapshots.getString(it.key, null)) }
+        val ok = shell.exec(Privilege.SHELL, script).ok
+        if (ok) snapshots.edit { applicable.forEach { remove(it.key) } }
+        return ok
+    }
+
+    /** Called at boot: re-applies what the user turned on, skipping what is still applied. */
+    suspend fun reapplyWanted(): Int {
+        val targets = items.filter { it.id in wanted }
+        if (targets.isEmpty()) return 0
+        val drifted = status(targets).filter { it.status == ItemStatus.PARTIAL || it.status == ItemStatus.NOT_APPLIED }
+        drifted.forEach { apply(it.item) }
+        return drifted.size
+    }
+
+    companion object {
+        private const val KEY_WANTED = "wanted"
+        private const val KEY_INEFFECTIVE = "ineffective"
+        private const val FREEZER_KEY = "freezer"
+
+        internal fun applicableTweaks(
+            item: OptimizationItem,
+            values: Map<String, String>,
+            ineffective: Set<String> = emptySet(),
+        ): List<Tweak> =
+            item.tweaks.filter { t ->
+                val v = values[t.key]
+                v != ABSENT && t.key !in ineffective && !(v != null && t.isNotApplicable(v))
+            }
+        private const val KEY_REAPPLY = "reapply_at_boot"
+
+        internal fun statusScript(tweaks: List<Tweak>, sdkInt: Int): String = buildString {
+            appendLine("I=\$(pm list packages --user 0)")
+            appendLine("D=\$(pm list packages -d --user 0)")
+            // cgroup v2 freezer: kernel 5.x has it (DMG, Vert), the KPA's 4.14 does not.
+            appendLine("[ -e /sys/fs/cgroup/uid_0/cgroup.freeze ] && echo $FREEZER_KEY'|1' || echo $FREEZER_KEY'|0'")
+            tweaks.forEachIndexed { i, t ->
+                if (t.sdk?.contains(sdkInt) == false) {
+                    appendLine("echo \"$i|$ABSENT\"")
+                    return@forEachIndexed
+                }
+                val read = "\$(${t.readCmd()} 2>/dev/null | head -1 | tr -d '\\r')"
+                val line = "echo \"$i|$read\""
+                val pkg = t.pkg
+                if (pkg == null) appendLine(line)
+                else appendLine("if echo \"\$I\" | grep -qx package:$pkg; then $line; else echo \"$i|$ABSENT\"; fi")
+            }
+        }
+
+        internal fun parseStatus(output: String, tweaks: List<Tweak>): Map<String, String> {
+            val byIndex = output.replace("\r", "").lineSequence()
+                .mapNotNull { line ->
+                    val i = line.indexOf('|')
+                    val idx = if (i > 0) line.substring(0, i).toIntOrNull() else null
+                    idx?.let { it to line.substring(i + 1) }
+                }
+                .toMap()
+            return tweaks.mapIndexed { i, t -> t.key to (byIndex[i] ?: "") }.toMap()
+        }
+
+        /** Reads the `freezer|0/1` line the status script prints; unknown counts as supported. */
+        internal fun parseFreezerSupport(output: String): Boolean =
+            output.replace("\r", "").lineSequence()
+                .firstOrNull { it.startsWith("$FREEZER_KEY|") }
+                ?.substringAfter('|')?.trim() != "0"
+
+        internal fun statusOf(
+            item: OptimizationItem,
+            values: Map<String, String>,
+            caps: DeviceCaps = DeviceCaps(),
+            ineffective: Set<String> = emptySet(),
+        ): ItemStatus {
+            val met = when (item.requirement) {
+                Requirement.NONE -> true
+                Requirement.NO_TELEPHONY -> !caps.hasTelephony
+                Requirement.ROOT -> caps.hasRoot
+                Requirement.CGROUP_FREEZER -> caps.hasFreezer
+            }
+            if (!met) return ItemStatus.UNAVAILABLE
+            val applicable = applicableTweaks(item, values, ineffective)
+            if (applicable.isEmpty()) return ItemStatus.UNAVAILABLE
+            val applied = applicable.count { it.isApplied(values[it.key].orEmpty()) }
+            return when (applied) {
+                applicable.size -> ItemStatus.APPLIED
+                0 -> ItemStatus.NOT_APPLIED
+                else -> ItemStatus.PARTIAL
+            }
+        }
+    }
+}

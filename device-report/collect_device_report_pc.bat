@@ -1,10 +1,10 @@
 @echo off
-rem Ayaneo Performance - collects a device report over adb (Windows).
+rem Pocket Nuts - collects a device report over adb (Windows).
 rem Needs: adb (Android platform-tools) and USB debugging enabled. Connect ONE device only.
 setlocal
 set "HERE=%~dp0"
 set "SCRIPT=%HERE%collect_device_report.sh"
-set "OUT=%HERE%ayaperf_device_report.txt"
+set "OUT=%HERE%pocketnuts_device_report.txt"
 
 where adb >nul 2>nul
 if errorlevel 1 (
@@ -21,15 +21,15 @@ if not exist "%SCRIPT%" (
 
 echo Waiting for the device (accept the USB debugging prompt on it)...
 adb wait-for-device
-adb push "%SCRIPT%" /data/local/tmp/ayaperf_report.sh >nul || goto :fail
+adb push "%SCRIPT%" /data/local/tmp/pocketnuts_report.sh >nul || goto :fail
 rem Write to /data/local/tmp instead of /sdcard: it works even while the device is locked.
-adb shell "sed 's#/sdcard/Download/#/data/local/tmp/#g' /data/local/tmp/ayaperf_report.sh > /data/local/tmp/ayaperf_report_pc.sh" || goto :fail
-adb shell sh /data/local/tmp/ayaperf_report_pc.sh || goto :fail
-adb pull /data/local/tmp/ayaperf_device_report.txt "%OUT%" >nul || goto :fail
-adb shell rm -f /data/local/tmp/ayaperf_report.sh /data/local/tmp/ayaperf_report_pc.sh /data/local/tmp/ayaperf_device_report.txt
+adb shell "sed 's#/sdcard/Download/#/data/local/tmp/#g' /data/local/tmp/pocketnuts_report.sh > /data/local/tmp/pocketnuts_report_pc.sh" || goto :fail
+adb shell sh /data/local/tmp/pocketnuts_report_pc.sh || goto :fail
+adb pull /data/local/tmp/pocketnuts_device_report.txt "%OUT%" >nul || goto :fail
+adb shell rm -f /data/local/tmp/pocketnuts_report.sh /data/local/tmp/pocketnuts_report_pc.sh /data/local/tmp/pocketnuts_device_report.txt
 echo.
 echo Done: %OUT%
-echo Send this file to the Ayaneo Performance developer.
+echo Send this file to the Pocket Nuts developer.
 pause
 exit /b 0
 

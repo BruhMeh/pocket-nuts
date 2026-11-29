@@ -1,0 +1,441 @@
+package com.brumeh.pocketnuts.ui
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Cancel
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import com.brumeh.pocketnuts.shell.ShizukuSetupState
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.LaunchedEffect
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import com.brumeh.pocketnuts.BuildConfig
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.brumeh.pocketnuts.R
+import com.brumeh.pocketnuts.Screen
+import com.brumeh.pocketnuts.device.CpuPolicy
+import com.brumeh.pocketnuts.device.GpuInfo
+import com.brumeh.pocketnuts.shell.ShizukuState
+import com.brumeh.pocketnuts.ui.theme.OkColor
+import com.brumeh.pocketnuts.ui.theme.WarnColor
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HomeScreen(onOpen: (Screen) -> Unit, vm: HomeViewModel = viewModel()) {
+    val state by vm.state.collectAsStateWithLifecycle()
+    val setup by vm.shizukuSetup.collectAsStateWithLifecycle()
+
+    val context = LocalContext.current
+    LaunchedEffect(state.reportIntent) {
+        state.reportIntent?.let { intent ->
+            runCatching { context.startActivity(Intent.createChooser(intent, null)) }
+            vm.reportShown()
+        }
+    }
+
+    // Back from the system installer, Shizuku or Settings: re-read what is available.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refresh() }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.app_name)) },
+                actions = {
+                    if (state.loading) {
+                        CircularProgressIndicator(Modifier.size(24.dp).padding(end = 4.dp), strokeWidth = 2.dp)
+                    }
+                    IconButton(onClick = vm::refresh) { Icon(Icons.Default.Refresh, stringResource(R.string.refresh)) }
+                },
+            )
+        },
+    ) { padding ->
+        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
+            Column(
+                Modifier
+                    .widthIn(max = 760.dp)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                DeviceCard(state, onShareReport = vm::shareReport)
+                BackendsCard(state, onGrantShizuku = vm::requestShizukuPermission) {
+                    ShizukuSetup(state, setup, vm)
+                }
+                ToolsCard(state, onOpen)
+                HardwareCard(state)
+                AboutCard()
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionCard(title: String, content: @Composable () -> Unit) {
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            content()
+        }
+    }
+}
+
+@Composable
+private fun DeviceCard(state: HomeState, onShareReport: () -> Unit) {
+    SectionCard(stringResource(R.string.section_device)) {
+        val p = state.profile
+        Text(p?.name ?: state.info.model, style = MaterialTheme.typography.headlineSmall)
+        Text(
+            "${state.info.device} · ${state.info.soc} · Android ${state.info.androidRelease}",
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (p != null) {
+            StatusLine(true, stringResource(R.string.profile_recognized, p.id))
+        } else {
+            StatusLine(
+                null,
+                stringResource(if (state.info.isAyaneoFamily) R.string.device_unknown_ayaneo else R.string.device_not_ayaneo),
+            )
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedButton(onClick = onShareReport, enabled = !state.reportBusy) {
+                Text(stringResource(R.string.share_report))
+            }
+            if (state.reportBusy) {
+                Spacer(Modifier.width(12.dp))
+                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+            }
+        }
+        if (p == null) {
+            Text(
+                stringResource(R.string.share_report_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun BackendsCard(state: HomeState, onGrantShizuku: () -> Unit, setup: @Composable () -> Unit) {
+    val b = state.backends
+    SectionCard(stringResource(R.string.section_access)) {
+        if (!b.checked) {
+            Text(stringResource(R.string.checking), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            return@SectionCard
+        }
+        val available = stringResource(R.string.available)
+        val unavailable = stringResource(R.string.unavailable)
+        StatusLine(b.xsu, stringResource(R.string.xsu_status, if (b.xsu) available else unavailable))
+        if (!b.xsu) StatusLine(b.root, stringResource(R.string.root_status, if (b.root) available else unavailable))
+        StatusLine(
+            when (b.shizuku) {
+                ShizukuState.READY -> true
+                ShizukuState.NOT_INSTALLED -> false
+                else -> null
+            },
+            stringResource(R.string.shizuku_status, stringResource(b.shizuku.labelRes)),
+        )
+        // With root (xsu/su) the app never uses Shizuku, so do not ask for it.
+        if (b.shizuku == ShizukuState.NO_PERMISSION && !b.hasRoot) {
+            Button(onClick = onGrantShizuku) { Text(stringResource(R.string.grant_shizuku)) }
+        }
+        setup()
+        val summary = when {
+            b.hasRoot -> R.string.access_full
+            b.hasShell -> R.string.access_shell
+            else -> R.string.access_none
+        }
+        Text(stringResource(summary), color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/**
+ * Install and start Shizuku from the app. Shown when Shizuku is needed (no root backend), or when
+ * it is installed but stopped and root can start it.
+ */
+@Composable
+private fun ShizukuSetup(state: HomeState, setup: ShizukuSetupState, vm: HomeViewModel) {
+    val b = state.backends
+    if (!b.checked) return
+    val clipboard = LocalClipboardManager.current
+    val busy = setup is ShizukuSetupState.Downloading || setup is ShizukuSetupState.Installing ||
+        setup is ShizukuSetupState.Starting
+    when (setup) {
+        is ShizukuSetupState.Downloading -> {
+            val p = setup.progress
+            if (p != null) {
+                LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
+                Muted(stringResource(R.string.shizuku_downloading, (p * 100).toInt()))
+            } else {
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+                Muted(stringResource(R.string.shizuku_downloading_indeterminate))
+            }
+        }
+        ShizukuSetupState.Installing -> Muted(stringResource(R.string.shizuku_installing))
+        ShizukuSetupState.Starting -> Muted(stringResource(R.string.shizuku_starting))
+        ShizukuSetupState.WaitingForUser ->
+            if (b.shizuku == ShizukuState.NOT_INSTALLED) Muted(stringResource(R.string.shizuku_waiting_user))
+        is ShizukuSetupState.Failed -> Text(
+            stringResource(R.string.shizuku_failed, setup.reason),
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodySmall,
+        )
+        ShizukuSetupState.Idle -> Unit
+    }
+    when (b.shizuku) {
+        ShizukuState.NOT_INSTALLED -> if (!b.hasRoot) {
+            Muted(stringResource(R.string.shizuku_install_desc))
+            Button(onClick = vm::installShizuku, enabled = !busy) { Text(stringResource(R.string.shizuku_install)) }
+        }
+        ShizukuState.NOT_RUNNING -> {
+            if (b.hasRoot) {
+                Button(onClick = vm::startShizukuWithRoot, enabled = !busy) {
+                    Text(stringResource(R.string.shizuku_start_root))
+                }
+            } else {
+                Muted(stringResource(R.string.shizuku_start_hint))
+                vm.shizukuAdbCommand?.let { cmd ->
+                    Text(cmd, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Button(onClick = vm::openShizuku) { Text(stringResource(R.string.shizuku_open)) }
+                    vm.shizukuAdbCommand?.let { cmd ->
+                        OutlinedButton(onClick = { clipboard.setText(AnnotatedString(cmd)) }) {
+                            Text(stringResource(R.string.shizuku_copy_cmd))
+                        }
+                    }
+                }
+                Muted(stringResource(R.string.shizuku_reboot_hint))
+            }
+        }
+        else -> Unit
+    }
+}
+
+@Composable
+private fun Muted(text: String) =
+    Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+
+@Composable
+private fun ToolsCard(state: HomeState, onOpen: (Screen) -> Unit) {
+    SectionCard(stringResource(R.string.section_tools)) {
+        ToolRow(
+            Icons.Default.DeleteSweep,
+            stringResource(R.string.tool_debloat),
+            state.debloatCount?.let { stringResource(R.string.tool_debloat_sub, it) }
+                ?: stringResource(R.string.tool_debloat_none),
+            onClick = if (state.debloatCount != null && state.backends.hasShell) {
+                { onOpen(Screen.DEBLOAT) }
+            } else null,
+        )
+        ToolRow(
+            Icons.Default.Speed,
+            stringResource(R.string.tool_optimize),
+            stringResource(R.string.tool_optimize_sub),
+            onClick = if (state.backends.hasShell) {
+                { onOpen(Screen.OPTIMIZE) }
+            } else null,
+        )
+        val fixes = state.profile?.fixes.orEmpty()
+        ToolRow(
+            Icons.Default.Build,
+            stringResource(R.string.tool_fixes),
+            if (fixes.isEmpty()) stringResource(R.string.tool_fixes_none)
+            else stringResource(R.string.tool_fixes_count, fixes.size),
+            onClick = if (fixes.isNotEmpty() && state.backends.hasShell) {
+                { onOpen(Screen.FIXES) }
+            } else null,
+        )
+    }
+}
+
+/** A null [onClick] renders the row disabled (and not focusable). */
+@Composable
+private fun ToolRow(icon: ImageVector, title: String, subtitle: String, onClick: (() -> Unit)?) {
+    val enabled = onClick != null
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(enabled = enabled) { onClick?.invoke() }
+            .padding(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            icon,
+            null,
+            tint = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleSmall,
+                color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (enabled) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
+    }
+}
+
+@Composable
+private fun HardwareCard(state: HomeState) {
+    SectionCard(stringResource(R.string.section_hw)) {
+        val hw = state.hardware
+        when {
+            !state.backends.hasRoot && state.backends.checked ->
+                Text(stringResource(R.string.hw_needs_root), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            hw == null ->
+                Text(
+                    stringResource(if (state.loading) R.string.loading else R.string.hw_failed),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            else -> {
+                hw.cpu.forEach { CpuRow(it) }
+                hw.gpu?.let { GpuRow(it) }
+                if (hw.cpu.any { it.isCapped } || hw.gpu?.isCapped == true) {
+                    StatusLine(null, stringResource(R.string.hw_caps_active))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CpuRow(p: CpuPolicy) {
+    val cores = if (p.cpus.size > 1) "${p.cpus.first()}-${p.cpus.last()}" else p.cpus.joinToString()
+    Text(
+        stringResource(R.string.cpu_line, cores, mhz(p.hwMax), p.curMax?.let { mhz(it) } ?: "?", p.governor),
+        fontFamily = FontFamily.Monospace,
+        style = MaterialTheme.typography.bodySmall,
+        color = if (p.isCapped) WarnColor else MaterialTheme.colorScheme.onSurface,
+    )
+}
+
+@Composable
+private fun GpuRow(g: GpuInfo) {
+    val top = g.frequencies.firstOrNull()?.let { "${it / 1_000_000} MHz" } ?: "?"
+    val cap = g.maxClock?.let { "${it / 1_000_000} MHz" } ?: "?"
+    Text(
+        stringResource(
+            R.string.gpu_line,
+            g.model,
+            top,
+            cap,
+            g.capLevel?.toString() ?: "?",
+            (g.frequencies.size - 1).coerceAtLeast(0),
+        ),
+        fontFamily = FontFamily.Monospace,
+        style = MaterialTheme.typography.bodySmall,
+        color = if (g.isCapped) WarnColor else MaterialTheme.colorScheme.onSurface,
+    )
+}
+
+private fun mhz(khz: Int) = "${khz / 1000} MHz"
+
+@Composable
+private fun StatusLine(ok: Boolean?, text: String) {
+    val (icon, tint) = when (ok) {
+        true -> Icons.Default.CheckCircle to OkColor
+        false -> Icons.Default.Cancel to MaterialTheme.colorScheme.error
+        null -> Icons.Default.Warning to WarnColor
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(8.dp))
+        Text(text)
+    }
+}
+
+@Composable
+private fun AboutCard() {
+    val context = LocalContext.current
+    val repo = stringResource(R.string.repo_url)
+    SectionCard(stringResource(R.string.section_about)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Image(
+                painterResource(R.drawable.ic_launcher_foreground),
+                contentDescription = null,
+                modifier = Modifier.size(56.dp).clip(RoundedCornerShape(14.dp)),
+            )
+            Column {
+                Text(
+                    stringResource(R.string.about_name_version, BuildConfig.VERSION_NAME),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(stringResource(R.string.about_expansion), style = MaterialTheme.typography.bodySmall)
+                Text(
+                    stringResource(R.string.about_slogan),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
+        Text(
+            stringResource(R.string.about_disclaimer),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        OutlinedButton(onClick = {
+            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(repo))) }
+        }) { Text(stringResource(R.string.about_source)) }
+    }
+}

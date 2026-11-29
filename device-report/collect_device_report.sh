@@ -1,7 +1,7 @@
 #!/system/bin/sh
-# Ayaneo Performance - device report (v1)
+# Pocket Nuts - device report (v1)
 #
-# Collects what is needed to add a handheld to Ayaneo Performance: model identity, Android/kernel,
+# Collects what is needed to add a handheld to Pocket Nuts: model identity, Android/kernel,
 # root helpers, system packages, navigation overlays, display modes and CPU/GPU frequencies.
 # It does NOT collect the serial number, accounts, Wi-Fi networks or the list of apps you installed.
 #
@@ -9,45 +9,45 @@
 #   - AYANEO: AyaSettings / Handheld Settings > Device > Root Script, pick this file.
 #   - PC: tools\collect_device_report.bat (Windows) or tools/collect_device_report.sh (Linux/macOS).
 #   - adb:  adb push collect_device_report.sh /data/local/tmp/ && adb shell sh /data/local/tmp/collect_device_report.sh
-#   - The Ayaneo Performance app: Home > Device > Share device report (needs Shizuku or root).
-# Output: /sdcard/Download/ayaperf_device_report.txt  -> send this file.
+#   - The Pocket Nuts app: Home > Device > Share device report (needs Shizuku or root).
+# Output: /sdcard/Download/pocketnuts_device_report.txt  -> send this file.
 #
 # Every line is self-contained on purpose: AYANEO's Root Script runs a file one line at a time,
 # so no variable, loop or block may span lines.
 
-echo "# Ayaneo Performance device report v1" > /sdcard/Download/ayaperf_device_report.txt
-echo "date=$(date '+%Y-%m-%d %H:%M')" >> /sdcard/Download/ayaperf_device_report.txt
-echo "runner=$(id -u) $(cat /proc/self/attr/current 2>/dev/null)" >> /sdcard/Download/ayaperf_device_report.txt
-echo "== identity ==" >> /sdcard/Download/ayaperf_device_report.txt
-for p in ro.product.model ro.product.device ro.product.name ro.product.brand ro.product.manufacturer ro.board.platform ro.soc.manufacturer ro.soc.model ro.hardware ro.build.display.id ro.build.version.release ro.build.version.sdk ro.build.fingerprint ro.vendor.build.fingerprint; do echo "$p=$(getprop $p)"; done >> /sdcard/Download/ayaperf_device_report.txt
-echo "== system ==" >> /sdcard/Download/ayaperf_device_report.txt
-echo "kernel=$(uname -r)" >> /sdcard/Download/ayaperf_device_report.txt
-echo "selinux=$(getenforce 2>/dev/null)" >> /sdcard/Download/ayaperf_device_report.txt
-echo "cgroup_freezer=$([ -e /sys/fs/cgroup/uid_0/cgroup.freeze ] && echo yes || echo no)" >> /sdcard/Download/ayaperf_device_report.txt
-echo "telephony_feature=$(pm list features 2>/dev/null | grep -c 'android.hardware.telephony$')" >> /sdcard/Download/ayaperf_device_report.txt
-echo "noril=$(getprop ro.radio.noril)" >> /sdcard/Download/ayaperf_device_report.txt
-echo "xsu=$([ -x /product/bin/xsu ] && echo yes || echo no) xsud_socket=$([ -e /dev/socket/xsud ] && echo yes || echo no)" >> /sdcard/Download/ayaperf_device_report.txt
-echo "su=$(ls /system/bin/su /system/xbin/su /product/bin/su /debug_ramdisk/su 2>/dev/null | tr '\n' ' ')" >> /sdcard/Download/ayaperf_device_report.txt
-echo "myroot_service=$(grep -c 'service myroot' /system/etc/init/hw/init.rc 2>/dev/null)" >> /sdcard/Download/ayaperf_device_report.txt
-echo "== display ==" >> /sdcard/Download/ayaperf_device_report.txt
-echo "wm_size=$(wm size | tr '\n' ' ') wm_density=$(wm density | tr '\n' ' ')" >> /sdcard/Download/ayaperf_device_report.txt
-dumpsys display 2>/dev/null | grep -o 'supportedModes \[[^]]*\]' | head -4 >> /sdcard/Download/ayaperf_device_report.txt
-echo "navigation_mode=$(settings get secure navigation_mode)" >> /sdcard/Download/ayaperf_device_report.txt
-cmd overlay list 2>/dev/null | grep -i -E 'navbar|cutout' >> /sdcard/Download/ayaperf_device_report.txt
-echo "== cpu ==" >> /sdcard/Download/ayaperf_device_report.txt
-for p in /sys/devices/system/cpu/cpufreq/policy*; do echo "${p##*/} cpus=$(cat $p/related_cpus) gov=$(cat $p/scaling_governor 2>/dev/null) hw=$(cat $p/cpuinfo_min_freq)-$(cat $p/cpuinfo_max_freq) cur_max=$(cat $p/scaling_max_freq 2>/dev/null) avail=$(cat $p/scaling_available_frequencies 2>/dev/null)"; done >> /sdcard/Download/ayaperf_device_report.txt
-echo "== gpu ==" >> /sdcard/Download/ayaperf_device_report.txt
-echo "kgsl_model=$(cat /sys/class/kgsl/kgsl-3d0/gpu_model 2>/dev/null) kgsl_freqs=$(cat /sys/class/kgsl/kgsl-3d0/gpu_available_frequencies 2>/dev/null) kgsl_max=$(cat /sys/class/kgsl/kgsl-3d0/max_gpuclk 2>/dev/null)" >> /sdcard/Download/ayaperf_device_report.txt
-echo "mali=$(ls -d /proc/gpufreq* /proc/mali /sys/kernel/ged 2>/dev/null | tr '\n' ' ') devfreq=$(ls /sys/class/devfreq 2>/dev/null | tr '\n' ' ')" >> /sdcard/Download/ayaperf_device_report.txt
-echo "== apps ==" >> /sdcard/Download/ayaperf_device_report.txt
-echo "shizuku=$(dumpsys package moe.shizuku.privileged.api 2>/dev/null | grep -m1 -o 'versionName=[^ ]*')" >> /sdcard/Download/ayaperf_device_report.txt
-for p in com.ayaneo.home com.ayaneo.gamewindow com.ayaneo.settings com.aya.gsset com.ayaneo.update; do echo "$p $(dumpsys package $p 2>/dev/null | grep -m1 -o 'versionName=[^ ]*')"; done >> /sdcard/Download/ayaperf_device_report.txt
-echo "default_ime=$(settings get secure default_input_method)" >> /sdcard/Download/ayaperf_device_report.txt
-echo "== system_packages_installed ==" >> /sdcard/Download/ayaperf_device_report.txt
-pm list packages -s --user 0 2>/dev/null | sed 's/package://' | sort >> /sdcard/Download/ayaperf_device_report.txt
-echo "== system_packages_removed_for_user ==" >> /sdcard/Download/ayaperf_device_report.txt
-I=$(pm list packages -s --user 0 2>/dev/null); pm list packages -s -u --user 0 2>/dev/null | sed 's/package://' | sort | while read p; do echo "$I" | grep -qx "package:$p" || echo "$p"; done >> /sdcard/Download/ayaperf_device_report.txt
-echo "== system_packages_disabled ==" >> /sdcard/Download/ayaperf_device_report.txt
-pm list packages -s -d --user 0 2>/dev/null | sed 's/package://' | sort >> /sdcard/Download/ayaperf_device_report.txt
-echo "== end ==" >> /sdcard/Download/ayaperf_device_report.txt
-echo "Report saved to /sdcard/Download/ayaperf_device_report.txt"
+echo "# Pocket Nuts device report v1" > /sdcard/Download/pocketnuts_device_report.txt
+echo "date=$(date '+%Y-%m-%d %H:%M')" >> /sdcard/Download/pocketnuts_device_report.txt
+echo "runner=$(id -u) $(cat /proc/self/attr/current 2>/dev/null)" >> /sdcard/Download/pocketnuts_device_report.txt
+echo "== identity ==" >> /sdcard/Download/pocketnuts_device_report.txt
+for p in ro.product.model ro.product.device ro.product.name ro.product.brand ro.product.manufacturer ro.board.platform ro.soc.manufacturer ro.soc.model ro.hardware ro.build.display.id ro.build.version.release ro.build.version.sdk ro.build.fingerprint ro.vendor.build.fingerprint; do echo "$p=$(getprop $p)"; done >> /sdcard/Download/pocketnuts_device_report.txt
+echo "== system ==" >> /sdcard/Download/pocketnuts_device_report.txt
+echo "kernel=$(uname -r)" >> /sdcard/Download/pocketnuts_device_report.txt
+echo "selinux=$(getenforce 2>/dev/null)" >> /sdcard/Download/pocketnuts_device_report.txt
+echo "cgroup_freezer=$([ -e /sys/fs/cgroup/uid_0/cgroup.freeze ] && echo yes || echo no)" >> /sdcard/Download/pocketnuts_device_report.txt
+echo "telephony_feature=$(pm list features 2>/dev/null | grep -c 'android.hardware.telephony$')" >> /sdcard/Download/pocketnuts_device_report.txt
+echo "noril=$(getprop ro.radio.noril)" >> /sdcard/Download/pocketnuts_device_report.txt
+echo "xsu=$([ -x /product/bin/xsu ] && echo yes || echo no) xsud_socket=$([ -e /dev/socket/xsud ] && echo yes || echo no)" >> /sdcard/Download/pocketnuts_device_report.txt
+echo "su=$(ls /system/bin/su /system/xbin/su /product/bin/su /debug_ramdisk/su 2>/dev/null | tr '\n' ' ')" >> /sdcard/Download/pocketnuts_device_report.txt
+echo "myroot_service=$(grep -c 'service myroot' /system/etc/init/hw/init.rc 2>/dev/null)" >> /sdcard/Download/pocketnuts_device_report.txt
+echo "== display ==" >> /sdcard/Download/pocketnuts_device_report.txt
+echo "wm_size=$(wm size | tr '\n' ' ') wm_density=$(wm density | tr '\n' ' ')" >> /sdcard/Download/pocketnuts_device_report.txt
+dumpsys display 2>/dev/null | grep -o 'supportedModes \[[^]]*\]' | head -4 >> /sdcard/Download/pocketnuts_device_report.txt
+echo "navigation_mode=$(settings get secure navigation_mode)" >> /sdcard/Download/pocketnuts_device_report.txt
+cmd overlay list 2>/dev/null | grep -i -E 'navbar|cutout' >> /sdcard/Download/pocketnuts_device_report.txt
+echo "== cpu ==" >> /sdcard/Download/pocketnuts_device_report.txt
+for p in /sys/devices/system/cpu/cpufreq/policy*; do echo "${p##*/} cpus=$(cat $p/related_cpus) gov=$(cat $p/scaling_governor 2>/dev/null) hw=$(cat $p/cpuinfo_min_freq)-$(cat $p/cpuinfo_max_freq) cur_max=$(cat $p/scaling_max_freq 2>/dev/null) avail=$(cat $p/scaling_available_frequencies 2>/dev/null)"; done >> /sdcard/Download/pocketnuts_device_report.txt
+echo "== gpu ==" >> /sdcard/Download/pocketnuts_device_report.txt
+echo "kgsl_model=$(cat /sys/class/kgsl/kgsl-3d0/gpu_model 2>/dev/null) kgsl_freqs=$(cat /sys/class/kgsl/kgsl-3d0/gpu_available_frequencies 2>/dev/null) kgsl_max=$(cat /sys/class/kgsl/kgsl-3d0/max_gpuclk 2>/dev/null)" >> /sdcard/Download/pocketnuts_device_report.txt
+echo "mali=$(ls -d /proc/gpufreq* /proc/mali /sys/kernel/ged 2>/dev/null | tr '\n' ' ') devfreq=$(ls /sys/class/devfreq 2>/dev/null | tr '\n' ' ')" >> /sdcard/Download/pocketnuts_device_report.txt
+echo "== apps ==" >> /sdcard/Download/pocketnuts_device_report.txt
+echo "shizuku=$(dumpsys package moe.shizuku.privileged.api 2>/dev/null | grep -m1 -o 'versionName=[^ ]*')" >> /sdcard/Download/pocketnuts_device_report.txt
+for p in com.ayaneo.home com.ayaneo.gamewindow com.ayaneo.settings com.aya.gsset com.ayaneo.update; do echo "$p $(dumpsys package $p 2>/dev/null | grep -m1 -o 'versionName=[^ ]*')"; done >> /sdcard/Download/pocketnuts_device_report.txt
+echo "default_ime=$(settings get secure default_input_method)" >> /sdcard/Download/pocketnuts_device_report.txt
+echo "== system_packages_installed ==" >> /sdcard/Download/pocketnuts_device_report.txt
+pm list packages -s --user 0 2>/dev/null | sed 's/package://' | sort >> /sdcard/Download/pocketnuts_device_report.txt
+echo "== system_packages_removed_for_user ==" >> /sdcard/Download/pocketnuts_device_report.txt
+I=$(pm list packages -s --user 0 2>/dev/null); pm list packages -s -u --user 0 2>/dev/null | sed 's/package://' | sort | while read p; do echo "$I" | grep -qx "package:$p" || echo "$p"; done >> /sdcard/Download/pocketnuts_device_report.txt
+echo "== system_packages_disabled ==" >> /sdcard/Download/pocketnuts_device_report.txt
+pm list packages -s -d --user 0 2>/dev/null | sed 's/package://' | sort >> /sdcard/Download/pocketnuts_device_report.txt
+echo "== end ==" >> /sdcard/Download/pocketnuts_device_report.txt
+echo "Report saved to /sdcard/Download/pocketnuts_device_report.txt"

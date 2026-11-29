@@ -1,0 +1,103 @@
+<p align="center"><img src="docs/icon-512.png" width="128" alt="Pocket Nuts icon"></p>
+
+<h1 align="center">Pocket Nuts</h1>
+<p align="center"><b>N</b>ative <b>U</b>tility &amp; <b>T</b>uning <b>S</b>uite · <i>Pocket these nuts.</i></p>
+
+Pocket Nuts debloats and tunes AYANEO and Konkr Android handhelds. It recognizes your model, loads
+a debloat preset made for it, applies system optimizations for gaming and emulation, and ships
+fixes for specific models. Every change can be undone from the app.
+
+> **Unofficial.** This is a community tool. It is not affiliated with or endorsed by AYANEO or
+> Konkr. It changes system settings and uninstalls system packages for your user: use it at your
+> own risk.
+
+## Features
+
+- **Debloat:** a preset per model (Canta format), with search, filters and per-package warnings
+  for the ones that have side effects. Packages are removed with `pm uninstall --user 0` and can
+  be restored at any time. Packages the system needs are protected.
+- **System optimization:** 15 items, each with its own on/off switch:
+  - background restrictions for Google apps;
+  - telemetry and error reports off;
+  - phone and SMS services off on Wi-Fi-only devices;
+  - automatic OTA off;
+  - cached-app freezer and faster animations;
+  - UI thread priority and no child process limit;
+  - full AOT compilation for new apps.
+
+  Items that Android resets on reboot are re-applied after the device is unlocked.
+- **Maintenance:** compile all apps (speed), trim storage, clear app caches.
+- **Device fixes:** hide the navigation bar (Pocket MICRO 2), reduce screen ghosting (Pocket Air
+  Mini).
+- **Hardware view:** CPU and GPU clocks and the limits currently in place.
+- **Shizuku setup:** installs the official Shizuku release (signature checked) and starts it
+  with root when available.
+
+## Supported devices
+
+| Device | Debloat preset | Fixes |
+|---|---|---|
+| AYANEO Pocket DMG | ✅ | |
+| AYANEO Pocket VERT | ✅ | |
+| AYANEO Pocket ACE | ✅ (DMG preset) | |
+| AYANEO Pocket DS | ✅ | |
+| AYANEO Pocket S2 Pro | ✅ | |
+| AYANEO Pocket MICRO 2 | ✅ | Hide navigation bar |
+| AYANEO Pocket Air Mini | ✅ | Screen ghosting |
+| Konkr Pocket Advance | ✅ | |
+
+Other models get a **generic profile**: all optimizations, plus a conservative debloat with only
+packages that every preset removes. To add your model, see
+[Help add your device](#help-add-your-device).
+
+## Requirements
+
+- Android 11 or newer.
+- One way to run privileged commands. The app picks the first one available:
+  1. **AYANEO root helper (xsu)**, built into most AYANEO firmwares. Nothing to set up.
+  2. **Root** (Magisk or similar).
+  3. **[Shizuku](https://shizuku.rikka.app/).** The app can install and start it for you.
+
+Without any of them, the app can only show device information.
+
+## Install
+
+1. Download `PocketNuts-<version>.apk` from
+   [Releases](https://github.com/BruhMeh/pocket-nuts/releases) and install it.
+2. To get updates automatically, add this repository to
+   [Obtainium](https://github.com/ImranR98/Obtainium).
+
+## Help add your device
+
+If your model shows "Model not registered yet", send a device report. It has no personal data: no
+serial number, accounts, Wi-Fi networks or installed apps. There are three ways to make one:
+
+- **In the app:** Device › **Share device report**.
+- **On the handheld:** run [`device-report/collect_device_report.sh`](device-report) with
+  AyaSettings › Device › Root Script.
+- **From a PC over adb:** use the scripts in [`device-report/`](device-report).
+
+Open an issue with the file attached. A Canta preset that already works on your device is also
+welcome.
+
+## Build
+
+You need JDK 17 and the Android SDK (platform 35).
+
+```sh
+./gradlew testDebugUnitTest assembleDebug
+```
+
+Debug builds install next to release builds, as `com.brumeh.pocketnuts.debug`. Release builds are
+signed only when a `keystore.properties` file exists at the repository root:
+
+```properties
+storeFile=/path/to/release.jks
+storePassword=...
+keyAlias=...
+keyPassword=...
+```
+
+## License
+
+[GPL-3.0](LICENSE). AYANEO and Konkr are trademarks of their respective owners.

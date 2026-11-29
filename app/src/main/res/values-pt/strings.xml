@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Ayaneo Performance</string>
+    <string name="app_name">Pocket Nuts</string>
 
     <!-- Comum -->
     <string name="refresh">Atualizar</string>
@@ -196,4 +196,12 @@
     <string name="caution_passpoint">O cadastro em redes Wi-Fi Passpoint (Hotspot 2.0) para de funcionar.</string>
     <string name="share_report">Compartilhar relatório do aparelho</string>
     <string name="share_report_hint">Envie este relatório ao desenvolvedor para este modelo ganhar um perfil próprio.</string>
+
+    <!-- Home: about -->
+    <string name="section_about">Sobre</string>
+    <string name="about_name_version">Pocket Nuts %1$s</string>
+    <string name="about_expansion">Native Utility &amp; Tuning Suite</string>
+    <string name="about_slogan">Pocket these nuts.</string>
+    <string name="about_disclaimer">Ferramenta não oficial da comunidade para handhelds Android da AYANEO e da Konkr. Sem vínculo nem aprovação da AYANEO. Software livre sob GPL-3.0; use por sua conta e risco.</string>
+    <string name="about_source">Código-fonte e versões</string>
 </resources>

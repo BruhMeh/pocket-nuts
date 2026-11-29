@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -5,12 +7,18 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
 }
 
+// Release signing reads keystore.properties at the repo root (gitignored). Without it the release
+// build is left unsigned, so a clone can still build.
+val keystoreProps = rootProject.file("keystore.properties").takeIf { it.exists() }?.let { f ->
+    Properties().apply { f.inputStream().use { load(it) } }
+}
+
 android {
-    namespace = "com.brumeh.ayaperf"
+    namespace = "com.brumeh.pocketnuts"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.brumeh.ayaperf"
+        applicationId = "com.brumeh.pocketnuts"
         // Pocket Air Mini ships Android 11, Konkr Pocket Advance 12, DMG and Micro 2 13, Vert 14.
         minSdk = 30
         targetSdk = 35
@@ -18,9 +26,26 @@ android {
         versionName = "0.1.0"
     }
 
+    signingConfigs {
+        if (keystoreProps != null) {
+            create("release") {
+                storeFile = file(keystoreProps.getProperty("storeFile"))
+                storePassword = keystoreProps.getProperty("storePassword")
+                keyAlias = keystoreProps.getProperty("keyAlias")
+                keyPassword = keystoreProps.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+        }
         release {
-            isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("release")
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
@@ -36,6 +61,12 @@ android {
     androidResources {
         // device-report/ also holds the PC wrappers and a README for helpers: only the .sh ships.
         ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~:!*_pc.bat:!*_pc.sh:!*.md"
+    }
+    applicationVariants.all {
+        outputs.all {
+            (this as com.android.build.gradle.internal.api.BaseVariantOutputImpl).outputFileName =
+                "PocketNuts-${versionName}.apk"
+        }
     }
     buildFeatures {
         compose = true
