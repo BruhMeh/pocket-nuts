@@ -94,10 +94,14 @@ fun OnboardingScreen(vm: HomeViewModel, startAtAccess: Boolean, onFinish: (Scree
     // Back from Settings, Shizuku or the installer.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refreshAccess() }
 
+    // Each step starts at its title, not where the previous one was scrolled to.
+    val scroll = rememberScrollState()
+    LaunchedEffect(step) { scroll.scrollTo(0) }
+
     Scaffold { padding ->
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
             Column(
-                Modifier.widthIn(max = 1100.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
+                Modifier.widthIn(max = 1100.dp).fillMaxWidth().verticalScroll(scroll).padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
                 StepDots(step.ordinal)

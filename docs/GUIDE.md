@@ -5,8 +5,11 @@ app shows on screen. The app is in English or Portuguese, following your system 
 
 ## 1. First start: system access
 
+The first time you open it, Pocket Nuts shows which device it found and what it can do there, sets
+up system access with you, and suggests the first steps. You can skip any of it and come back later.
+
 Pocket Nuts changes system settings, so it needs one of three ways to run privileged commands. The
-**System access** card on the home screen shows which ones work:
+device card on the home screen says which one it uses:
 
 | Access | What it is | What you need to do |
 |---|---|---|
@@ -18,21 +21,28 @@ With xsu or root, every feature works. With Shizuku only, everything works excep
 (Android does not let apps change CPU or GPU clocks without root).
 
 **Setting up Shizuku** (devices without xsu, such as the Konkr Pocket Advance, Pocket Air Mini and
-Pocket MICRO 2):
+Pocket MICRO 2): the first start walks you through five steps, and each one is checked by itself,
+so you just follow the screen:
 
-1. Tap **Install Shizuku**. The app downloads the official release and checks its signature.
-2. Start it: with root, tap **Start Shizuku with root**. Without root, open Shizuku and use Wireless
-   debugging, or run the adb command the card shows from a PC.
-3. Tap **Grant Shizuku permission** and allow Pocket Nuts.
+1. **Install Shizuku**: the app downloads the official release and checks its signature.
+2. **Turn on Developer options**: in About, tap Build number 7 times.
+3. **Turn on Wireless debugging**, in Developer options.
+4. **Pair and start Shizuku**: in Shizuku tap Pairing, then in Wireless debugging tap Pair device
+   with pairing code and type the code in the Shizuku notification. Then tap Start in Shizuku.
+5. **Allow Pocket Nuts** in the window that opens.
 
-Shizuku stops when the device reboots; start it again before using the app.
+Shizuku stops when the device reboots: open Shizuku and tap Start again. Until then the home screen
+shows a **System access** card with **Set up access step by step**. With a PC, you can also start
+it with the adb command that card shows.
 
 ## 2. Home screen
 
-- **Device:** the model Pocket Nuts recognized. **Profile recognized** means it has a debloat list
-  and fixes made for it. If your model is not registered, the app uses a generic profile; please
-  send a report with **Share device report** (see section 8).
-- **Tools:** Debloat, System optimization, Performance and Device fixes.
+- **Your device:** the model Pocket Nuts found, on top. **Recognized** means it has a debloat list
+  and fixes made for it; the other labels say which system access it uses and the chip. If your
+  model is not registered, the app uses a generic profile; please send a report with **Share
+  device report** (see section 8).
+- **Tools:** Debloat, System optimization, Performance and Device fixes, each with what it has done
+  so far. With the device held sideways they also stay in a bar on the left on every screen.
 - **CPU and GPU:** the clocks and the limits in place right now. A warning shows when something
   holds them below the maximum (AyaSettings' mode, AyaWindow's underclock or Pocket Nuts itself).
 - **Standby:** how the battery did with the screen off since the last charge, from Android's own
@@ -63,7 +73,7 @@ Each item is a switch you can turn on and off. The labels under each item tell y
   device, as long as **Re-apply after reboot** is on (with xsu or root; with Shizuku, open the app
   after each reboot).
 - **Needs reboot:** it only takes effect after a reboot.
-- **Beyond the scripts:** extras for gaming handhelds that were not in the original scripts.
+- **Extra:** extras for gaming handhelds that were not in the original scripts.
 - **Not available:** this device or this access cannot use it (for example phone services on a
   device with a modem).
 

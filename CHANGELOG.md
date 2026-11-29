@@ -6,6 +6,13 @@
   battery lasts in standby, since the last charge (Android's battery stats, Shizuku is enough).
 - Turn off DuraSpeed (MediaTek: Konkr Pocket Advance, Pocket Air Mini), in System optimization.
 - The Gaming preset button is now just "Gaming".
+- New layout: the device first on the home screen, each tool with its state, a side bar with the
+  tools when the device is held sideways, and two columns on wide screens.
+- First-start guide: device, system access (Shizuku in five steps, each one detected by itself)
+  and recommended first steps.
+- Performance: the preset the limits match is highlighted (or Custom), CPU clusters have names, a
+  dot marks the profile in use, removing a profile asks first.
+- Debloat: search, and the header scrolls away with the list.
 
 ## 0.2.3
 

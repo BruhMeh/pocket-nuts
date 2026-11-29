@@ -126,9 +126,10 @@ fun HomeScreen(onOpen: (Screen) -> Unit, vm: HomeViewModel = viewModel()) {
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 DeviceHero(state, onShareReport = vm::shareReport)
-                // With root the hero already says so; the card is only for setting up access.
+                // The hero already says which access works; the card is only for setting it up
+                // (also after a reboot, when Shizuku has stopped).
                 val access: @Composable () -> Unit = {
-                    if (state.backends.checked && !state.backends.hasRoot) {
+                    if (state.backends.checked && !state.backends.hasShell) {
                         BackendsCard(state, onGrantShizuku = vm::requestShizukuPermission, onGuide = { onOpen(Screen.SETUP) }) {
                             ShizukuSetup(state, setup, vm)
                         }
