@@ -188,7 +188,7 @@
           "AYANEO_Pocket_FIT_Elite"
         ]
       },
-      "debloatPreset": "debloat/pocket_s2_pro.json",
+      "debloatPreset": "debloat/pocket_fit_elite.json",
       "fixes": []
     }
   ]

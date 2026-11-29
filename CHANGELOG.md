@@ -2,8 +2,8 @@
 
 ## Unreleased
 
-- Profiles for the Pocket EVO (DMG debloat preset) and Pocket FIT Elite (S2 Pro debloat preset),
-  from device reports.
+- Profiles for the Pocket EVO (DMG debloat preset) and Pocket FIT Elite (S2 Pro debloat preset
+  plus the Android 15/16 packages of the KPFE preset), from device reports.
 - The "GPU held by AyaSettings" warning no longer shows for Pocket Nuts' own GPU limit
   (Pocket ACE), and still shows when AyaSettings holds the GPU (Pocket Vert).
 
