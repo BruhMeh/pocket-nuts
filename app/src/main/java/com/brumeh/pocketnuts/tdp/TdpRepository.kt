@@ -87,14 +87,16 @@ class TdpRepository(
         val r = shell.exec(Privilege.ROOT, readScript(nodes, zones), timeoutMs = 10_000)
         if (!r.ok) return
         val fg = r.output.lineSequence().firstOrNull { it.startsWith("fg|") }?.let { ClockPlan.parseForeground(it) }
-        val current = Telemetry.grepLines(r.output).filter { it.first in nodes }.toMap()
+        val read = Telemetry.grepLines(r.output).toMap()
+        val current = read.filterKeys { it in nodes }
+        val governor = read[governorPath(hw)]
 
         val settings = _settings.value
         val profile = fg?.takeIf { it in settings.games }
         val before = state.takeIf { it.system.isNotEmpty() } ?: ClockPlan.initialState(hw, current)
         val caps = settings.capsFor(profile)
         val auto = caps.autoFps?.takeIf { fg != null }?.let { autoCaps(hw, caps, before, fg!!, it, r.output, zones.orEmpty()) }
-        val step = ClockPlan.step(auto?.first ?: caps, before, current, hw.gpu?.frequencies.orEmpty())
+        val step = ClockPlan.step(auto?.first ?: caps, before, current, hw.gpu?.frequencies.orEmpty(), governor)
         if (step.writes.isNotEmpty()) {
             if (!shell.exec(Privilege.ROOT, writeScript(step.writes)).ok) return
         }
@@ -174,6 +176,9 @@ class TdpRepository(
     /** SurfaceFlinger keeps per-layer stats only while asked to; switched off when control stops. */
     private var timestatsOn = false
 
+    /** AyaSettings switches the governor with its modes; the first policy is enough to see it. */
+    private fun governorPath(hw: HardwareSnapshot) = "${ClockPlan.CPUFREQ}/policy${hw.cpu.first().id}/scaling_governor"
+
     private val anyAuto get() = _settings.value.let { s -> (s.games.values + s.default).any { it.autoFps != null } }
 
     /**
@@ -182,7 +187,7 @@ class TdpRepository(
      */
     private fun readScript(nodes: List<String>, zones: List<ThermalZone>?) = buildString {
         appendLine("echo \"fg|\$(dumpsys activity activities | grep -m1 topResumedActivity)\"")
-        appendLine("grep -H . ${nodes.joinToString(" ")} 2>/dev/null")
+        appendLine("grep -H . ${nodes.joinToString(" ")} ${hw?.let(::governorPath).orEmpty()} 2>/dev/null")
         if (zones != null) {
             if (!timestatsOn) appendLine("dumpsys SurfaceFlinger --timestats -enable >/dev/null")
             timestatsOn = true

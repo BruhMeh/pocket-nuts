@@ -35,11 +35,8 @@ data class ControlState(
     val system: Map<String, String> = emptyMap(),
     /** Node → the cap Pocket Nuts holds there right now. */
     val ours: Map<String, String> = emptyMap(),
-    /**
-     * Held nodes whose system value is unknown: the system switched mode while we held them, and
-     * its new value for them is hidden under our cap.
-     */
-    val stale: Set<String> = emptySet(),
+    /** CPU governor last seen: AyaSettings switches it with its modes. */
+    val governor: String? = null,
 )
 
 /** Result of one control cycle. */
@@ -97,34 +94,40 @@ object ClockPlan {
 
     /**
      * One control cycle. The system (AyaSettings/AyaWindow modes) is followed, never fought:
-     * - A CPU node we do not hold always carries the system's value, so a mode switch either way
-     *   is taken as is.
-     * - A node we hold that reads *above* our cap was raised by the system: that is its new value,
-     *   and our cap is put back on top. Reading *below* it may just be heat, so it is not followed.
-     * - When a cap goes away, the node goes back to the system's value, unless it already reads
-     *   lower, or the system switched mode while we held it (its new value is unknown): then it is
-     *   left where it is, never raised.
+     * - A node read *above* what we or the system had was raised by the system: that is its new
+     *   value (and our cap, if any, is put back on top).
+     * - A *lower* reading is never taken as the system's value: heat lowers `scaling_max_freq` too,
+     *   and following it ratcheted the ceiling down for good while AutoTDP held and released nodes
+     *   (Pocket ACE: the prime stuck at 1593 of 3360 MHz, the game at 22 FPS "at full clocks").
+     * - A slower AyaSettings mode is recognised by its governor (Eco powersave, Balanced walt,
+     *   Gaming/Max performance): when it changes, every CPU node takes its new reading, which is
+     *   what AyaSettings just wrote (it rewrites all of them, over our caps too).
+     * - When a cap goes away, the node goes back to the system's value.
      * - The GPU's system value stays the top step: its reading includes AyaSettings' thermal level,
      *   which applies on its own.
      *
-     * shortcut: a mode switch is seen through the CPU nodes we do not hold; heat moving one of
-     * them looks the same, and only makes a released node stay at our cap until the next switch.
+     * shortcut: Max → Gaming keeps the governor, so that slower switch is not seen; turning clock
+     * control off and on picks up the new values.
      */
-    fun step(caps: ClockCaps, state: ControlState, current: Map<String, String>, gpuFreqs: List<Long>): Step {
+    fun step(
+        caps: ClockCaps,
+        state: ControlState,
+        current: Map<String, String>,
+        gpuFreqs: List<Long>,
+        governor: String? = null,
+    ): Step {
         val held = state.ours
         val overridden = held.filter { (path, cap) -> current[path]?.let { num(it) > num(cap) } == true }.keys
-        val switched = state.system.any { (path, sys) ->
-            path != GPU_MAX_FREQ && path !in held && current[path]?.let { it != sys } == true
-        }
-        val stale = (state.stale + if (switched) held.keys - GPU_MAX_FREQ else emptySet()) - overridden
+        val modeSwitched = governor != null && state.governor != null && governor != state.governor
         val system = state.system.mapValues { (path, sys) ->
             val now = current[path]
             when {
                 now == null || path == GPU_MAX_FREQ -> sys
-                path !in held || path in overridden -> now
+                num(now) > num(held[path] ?: sys) -> now
+                modeSwitched -> now
                 else -> sys
             }
-        }.toMutableMap()
+        }
         val writes = mutableMapOf<String, String>()
         val ours = mutableMapOf<String, String>()
         target(caps, system, gpuFreqs).forEach { (path, want) ->
@@ -134,12 +137,10 @@ object ClockPlan {
                     ours[path] = want
                     if (num(now) > num(want) || (held[path] != want && now != want)) writes[path] = want
                 }
-                path !in held -> Unit
-                path != GPU_MAX_FREQ && (path in stale || num(now) < num(held.getValue(path))) -> system[path] = now
-                else -> writes[path] = system.getValue(path)
+                path in held && now != system[path] -> writes[path] = system.getValue(path)
             }
         }
-        return Step(writes, ControlState(system, ours, stale intersect ours.keys), overridden)
+        return Step(writes, ControlState(system, ours, governor ?: state.governor), overridden)
     }
 
     /** What to write when control stops: every node we hold goes back to the system's value. */

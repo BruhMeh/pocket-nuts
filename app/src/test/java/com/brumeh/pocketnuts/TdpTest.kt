@@ -74,20 +74,34 @@ class TdpTest {
         assertEquals(emptyMap<String, String>(), released.state.ours)
     }
 
-    @Test fun aSlowerAyaneoModeIsNeverRaisedBack() {
-        // AyaSettings in Max; PPSSPP in front with a Gaming-like cap on the prime only.
+    @Test fun aSlowerAyaneoModeIsSeenThroughTheGovernor() {
+        // AyaSettings in Max (performance); PPSSPP in front with a Gaming-like cap on the prime.
         val max = balancedNow + (p3 to "2803200") + (p7 to "3360000")
         val gaming = ClockCaps(cpu = mapOf(3 to 2803200, 7 to 1593600))
-        val held = ClockPlan.step(gaming, ClockPlan.initialState(hw, max), max, freqs).state
-        // The user picks Balanced: AyaSettings writes 1785 MHz on the middle cluster (not ours).
+        val held = ClockPlan.step(gaming, ClockPlan.initialState(hw, max), max, freqs, "performance").state
+        // The user picks Balanced (walt): AyaSettings rewrites every cluster, over our cap too.
         val balanced = max + (p3 to "1785600") + (p7 to "1593600")
-        val s = ClockPlan.step(gaming, held, balanced, freqs)
+        val s = ClockPlan.step(gaming, held, balanced, freqs, "walt")
         assertEquals(emptyMap<String, String>(), s.writes) // the 2803 cap is clamped to 1785: nothing raised
         assertEquals("1785600", s.state.system[p3])
-        // Back to Home (no cap): the prime already reads below our old cap, so it is left there.
-        val home = ClockPlan.step(ClockCaps(), s.state, balanced, freqs)
+        assertEquals("1593600", s.state.system[p7])
+        // Back to Home (no cap): nothing is raised above Balanced.
+        val home = ClockPlan.step(ClockCaps(), s.state, balanced, freqs, "walt")
         assertEquals(emptyMap<String, String>(), home.writes)
         assertEquals(emptyMap<String, String>(), home.state.ours)
+    }
+
+    @Test fun heatNeverLowersTheCeiling() {
+        // ACE, AutoTDP holding the prime at 1132 MHz under AyaSettings Max (3360).
+        val max = balancedNow + (p3 to "2803200") + (p7 to "3360000")
+        val held = ClockPlan.step(ClockCaps(cpu = mapOf(7 to 1132800)), ClockPlan.initialState(hw, max), max, freqs, "performance").state
+        // Heat pulls both the held prime and the free middle cluster below what was set.
+        val hot = max + (p3 to "2227200") + (p7 to "864000")
+        val s = ClockPlan.step(ClockCaps(), held, hot, freqs, "performance")
+        // Releasing the prime gives back Max, and the middle cluster's ceiling stays at Max.
+        assertEquals(mapOf(p7 to "3360000"), s.writes)
+        assertEquals("2803200", s.state.system[p3])
+        assertEquals("3360000", s.state.system[p7])
     }
 
     @Test fun stopReleasesOnlyOurNodes() {
