@@ -33,6 +33,15 @@ data class DeviceProfile(
     val debloatPreset: String? = null,
     /** Ids of the device-specific fixes (screen fix, nav bar…). */
     val fixes: List<String> = emptyList(),
+    /** Clock presets measured from the model's own AYANEO modes, by name ("gaming"). */
+    val presets: Map<String, PresetSpec> = emptyMap(),
+)
+
+/** CPU caps (policy id → kHz) and GPU cap in MHz, as AyaSettings sets them in one of its modes. */
+@Serializable
+data class PresetSpec(
+    val cpu: Map<Int, Int> = emptyMap(),
+    val gpuMhz: Int? = null,
 )
 
 @Serializable

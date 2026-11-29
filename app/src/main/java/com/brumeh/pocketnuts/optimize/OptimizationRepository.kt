@@ -103,6 +103,10 @@ class OptimizationRepository(
         return ok
     }
 
+    fun want(item: OptimizationItem) {
+        wanted = wanted + item.id
+    }
+
     /** Called at boot: re-applies what the user turned on, skipping what is still applied. */
     suspend fun reapplyWanted(): Int {
         val targets = items.filter { it.id in wanted }

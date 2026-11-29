@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.brumeh.pocketnuts.R
+import com.brumeh.pocketnuts.ui.SectionCard
 import com.brumeh.pocketnuts.ui.theme.OkColor
 import com.brumeh.pocketnuts.ui.theme.WarnColor
 
@@ -186,19 +187,6 @@ private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Bo
 
 @Composable
 private fun Muted(text: String) = Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant)
-
-@Composable
-private fun SectionCard(title: String, content: @Composable () -> Unit) {
-    Card(
-        Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            content()
-        }
-    }
-}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

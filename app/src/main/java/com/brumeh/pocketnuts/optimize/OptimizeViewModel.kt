@@ -105,8 +105,10 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
     fun applyAll(apply: Boolean) {
         _state.update { it.copy(bulkRunning = true, failedItem = null) }
         viewModelScope.launch {
-            _state.value.items
-                .filter { it.status != ItemStatus.UNAVAILABLE }
+            val available = _state.value.items.filter { it.status != ItemStatus.UNAVAILABLE }
+            // Already applied (old scripts, older app): no command, but re-apply it after reboots.
+            if (apply) available.filter { it.status == ItemStatus.APPLIED }.forEach { repo.want(it.item) }
+            available
                 .filter { if (apply) it.status != ItemStatus.APPLIED else it.status != ItemStatus.NOT_APPLIED }
                 .forEach { s ->
                     _state.update { it.copy(busy = it.busy + s.item.id) }

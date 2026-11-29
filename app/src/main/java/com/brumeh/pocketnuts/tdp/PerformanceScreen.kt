@@ -1,0 +1,281 @@
+package com.brumeh.pocketnuts.tdp
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.brumeh.pocketnuts.R
+import com.brumeh.pocketnuts.device.CpuPolicy
+import com.brumeh.pocketnuts.device.GpuInfo
+import com.brumeh.pocketnuts.ui.SectionCard
+import com.brumeh.pocketnuts.ui.theme.WarnColor
+import kotlin.math.roundToInt
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PerformanceScreen(onBack: () -> Unit, vm: PerformanceViewModel = viewModel()) {
+    val s by vm.state.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(Unit) {
+        vm.startLive()
+        onPauseOrDispose { vm.stopLive() }
+    }
+    var picking by remember { mutableStateOf(false) }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.tool_performance)) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
+                },
+            )
+        },
+    ) { padding ->
+        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
+            Column(
+                Modifier.widthIn(max = 900.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                val hw = s.hw
+                when {
+                    s.loading -> Muted(stringResource(R.string.loading))
+                    s.noRoot || hw == null -> Muted(stringResource(R.string.tdp_no_root))
+                    else -> {
+                        ControlCard(s, vm)
+                        LiveCard(s, hw.cpu)
+                        LimitsCard(s, vm, hw.cpu, hw.gpu) {
+                            vm.loadApps()
+                            picking = true
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (picking) {
+        GamePicker(
+            apps = s.apps?.filter { it.pkg !in s.settings.games },
+            onPick = { picking = false; vm.addGame(it) },
+            onDismiss = { picking = false },
+        )
+    }
+}
+
+@Composable
+private fun ControlCard(s: PerformanceUiState, vm: PerformanceViewModel) {
+    val context = LocalContext.current
+    val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    SectionCard(stringResource(R.string.tdp_control_title)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.tdp_control_desc), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+            Switch(
+                checked = s.settings.enabled,
+                onCheckedChange = { on ->
+                    // Without it the service still runs, but its notification is hidden.
+                    if (on && Build.VERSION.SDK_INT >= 33 &&
+                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+                        PackageManager.PERMISSION_GRANTED
+                    ) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    vm.setEnabled(on)
+                },
+            )
+        }
+        if (s.runtime.running) {
+            val name = s.runtime.activeProfile?.let { s.labels[it] ?: it } ?: stringResource(R.string.tdp_default)
+            Text(stringResource(R.string.tdp_active, name), color = MaterialTheme.colorScheme.primary)
+        }
+        if (s.runtime.overrides > 0) Warn(stringResource(R.string.tdp_overrides, s.runtime.overrides))
+        val live = s.live
+        if (live?.gpuThermalLevel != null && live.gpuThermalLevel > 0 && live.gpuCapMhz != null) {
+            Warn(stringResource(R.string.tdp_aya_gpu_limit, live.gpuCapMhz))
+        }
+    }
+}
+
+@Composable
+private fun LiveCard(s: PerformanceUiState, cpu: List<CpuPolicy>) {
+    val t = s.live ?: return
+    SectionCard(stringResource(R.string.tdp_live)) {
+        cpu.forEach { p ->
+            Mono(stringResource(R.string.tdp_live_cpu, cores(p), t.cpuMhz[p.id] ?: 0, t.cpuCapMhz[p.id] ?: 0))
+        }
+        if (t.gpuMhz != null) Mono(stringResource(R.string.tdp_live_gpu, t.gpuMhz, t.gpuCapMhz ?: 0, t.gpuBusy ?: 0))
+        Mono(stringResource(R.string.tdp_live_temps, temp(t.cpuTemp), temp(t.gpuTemp), temp(t.skinTemp)))
+        Mono(t.watts?.let { stringResource(R.string.tdp_live_power, "%.1f".format(it)) } ?: stringResource(R.string.tdp_charging))
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LimitsCard(
+    s: PerformanceUiState,
+    vm: PerformanceViewModel,
+    cpu: List<CpuPolicy>,
+    gpu: GpuInfo?,
+    onAddGame: () -> Unit,
+) {
+    SectionCard(stringResource(R.string.tdp_profiles)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = s.editing == null, onClick = { vm.edit(null) }, label = { Text(stringResource(R.string.tdp_default)) })
+            s.settings.games.keys.sortedBy { s.labels[it]?.lowercase() ?: it }.forEach { pkg ->
+                FilterChip(selected = s.editing == pkg, onClick = { vm.edit(pkg) }, label = { Text(s.labels[pkg] ?: pkg) })
+            }
+            FilterChip(
+                selected = false,
+                onClick = onAddGame,
+                label = { Text(stringResource(R.string.tdp_add_game)) },
+                leadingIcon = { Icon(Icons.Default.Add, null) },
+            )
+        }
+        Muted(stringResource(if (s.editing == null) R.string.tdp_default_hint else R.string.tdp_game_hint))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { vm.applyPreset(Preset.MAX) }) { Text(stringResource(R.string.tdp_preset_max)) }
+            if (vm.gaming != null) {
+                OutlinedButton(onClick = { vm.applyPreset(Preset.GAMING) }) { Text(stringResource(R.string.tdp_preset_gaming)) }
+            }
+            OutlinedButton(onClick = { vm.applyPreset(Preset.BALANCED) }) { Text(stringResource(R.string.tdp_preset_balanced)) }
+            OutlinedButton(onClick = { vm.applyPreset(Preset.ECONOMY) }) { Text(stringResource(R.string.tdp_preset_economy)) }
+        }
+        val caps = s.editingCaps
+        val key = s.editing ?: ""
+        cpu.forEach { p ->
+            // Slider over the real OPPs, slowest left; the rightmost step means "no limit".
+            val steps = p.available.ifEmpty { listOf(p.hwMax) }
+            StepSlider(
+                key = "$key/cpu${p.id}/${caps.cpu[p.id]}",
+                label = stringResource(R.string.tdp_cpu_label, cores(p)),
+                count = steps.size,
+                position = caps.cpu[p.id]?.let { steps.indexOf(it) }?.takeIf { it >= 0 } ?: steps.lastIndex,
+                text = { i -> if (i == steps.lastIndex) stringResource(R.string.tdp_no_limit) else mhz(steps[i] / 1000) },
+                onSet = { i -> vm.setCpuCap(p.id, steps[i].takeIf { i != steps.lastIndex }) },
+            )
+        }
+        gpu?.frequencies?.takeIf { it.isNotEmpty() }?.let { freqs ->
+            // KGSL level 0 is the fastest: flip it so faster is to the right like the CPU sliders.
+            val last = freqs.lastIndex
+            StepSlider(
+                key = "$key/gpu/${caps.gpuLevel}",
+                label = stringResource(R.string.tdp_gpu_label),
+                count = freqs.size,
+                position = last - (caps.gpuLevel ?: 0),
+                text = { i -> if (i == last) stringResource(R.string.tdp_no_limit) else mhz((freqs[last - i] / 1_000_000).toInt()) },
+                onSet = { i -> vm.setGpuLevel((last - i).takeIf { it != 0 }) },
+            )
+        }
+        s.editing?.let { pkg ->
+            TextButton(onClick = { vm.removeGame(pkg) }) { Text(stringResource(R.string.tdp_remove_profile)) }
+        }
+    }
+}
+
+@Composable
+private fun StepSlider(
+    key: String,
+    label: String,
+    count: Int,
+    position: Int,
+    text: @Composable (Int) -> String,
+    onSet: (Int) -> Unit,
+) {
+    var pos by remember(key) { mutableFloatStateOf(position.toFloat()) }
+    Column {
+        Row {
+            Text(label, Modifier.weight(1f))
+            Text(text(pos.roundToInt()), fontFamily = FontFamily.Monospace)
+        }
+        Slider(
+            value = pos,
+            onValueChange = { pos = it },
+            onValueChangeFinished = { onSet(pos.roundToInt()) },
+            valueRange = 0f..(count - 1).coerceAtLeast(1).toFloat(),
+            steps = (count - 2).coerceAtLeast(0),
+        )
+    }
+}
+
+@Composable
+private fun GamePicker(apps: List<AppEntry>?, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.tdp_pick_game)) },
+        text = {
+            if (apps == null) Text(stringResource(R.string.loading))
+            else LazyColumn(Modifier.heightIn(max = 420.dp)) {
+                items(apps, key = { it.pkg }) { a ->
+                    Column(Modifier.fillMaxWidth().clickable { onPick(a.pkg) }.padding(vertical = 10.dp)) {
+                        Text(a.label)
+                        Muted(a.pkg)
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+private fun cores(p: CpuPolicy) = if (p.cpus.size > 1) "${p.cpus.first()}-${p.cpus.last()}" else p.cpus.joinToString()
+
+private fun mhz(v: Int) = "$v MHz"
+
+private fun temp(c: Float?) = c?.let { "${it.roundToInt()} °C" } ?: "?"
+
+@Composable
+private fun Muted(text: String) =
+    Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+
+@Composable
+private fun Mono(text: String) = Text(text, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+
+@Composable
+private fun Warn(text: String) = Text(text, color = WarnColor, style = MaterialTheme.typography.bodySmall)

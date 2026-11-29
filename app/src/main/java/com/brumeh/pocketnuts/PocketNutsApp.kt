@@ -8,6 +8,9 @@ import com.brumeh.pocketnuts.optimize.MaintenanceRepository
 import com.brumeh.pocketnuts.optimize.OptimizationRepository
 import com.brumeh.pocketnuts.shell.ShellManager
 import com.brumeh.pocketnuts.shell.ShizukuInstaller
+import com.brumeh.pocketnuts.tdp.TdpRepository
+import com.brumeh.pocketnuts.tdp.TdpService
+import com.brumeh.pocketnuts.tdp.Telemetry
 
 /** Manual DI: one instance of each service for the whole app. */
 class PocketNutsApp : Application() {
@@ -25,6 +28,10 @@ class PocketNutsApp : Application() {
         private set
     lateinit var deviceReport: DeviceReport
         private set
+    lateinit var tdp: TdpRepository
+        private set
+    lateinit var telemetry: Telemetry
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -35,5 +42,10 @@ class PocketNutsApp : Application() {
         maintenance = MaintenanceRepository(shell)
         shizukuInstaller = ShizukuInstaller(this, shell)
         deviceReport = DeviceReport(this, shell, devices)
+        tdp = TdpRepository(this, shell, hardware)
+        telemetry = Telemetry(shell)
+        // Process restarted (crash, update) with clock control on: the service puts it back.
+        // Refused when the app is in the background; BootReceiver covers the boot.
+        if (tdp.settings.value.enabled) runCatching { TdpService.start(this) }
     }
 }

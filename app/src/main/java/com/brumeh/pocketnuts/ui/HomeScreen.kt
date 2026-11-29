@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -121,8 +122,9 @@ fun HomeScreen(onOpen: (Screen) -> Unit, vm: HomeViewModel = viewModel()) {
     }
 }
 
+/** The card every screen groups its content in. */
 @Composable
-private fun SectionCard(title: String, content: @Composable () -> Unit) {
+fun SectionCard(title: String, content: @Composable () -> Unit) {
     Card(
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
@@ -289,6 +291,14 @@ private fun ToolsCard(state: HomeState, onOpen: (Screen) -> Unit) {
             stringResource(R.string.tool_optimize_sub),
             onClick = if (state.backends.hasShell) {
                 { onOpen(Screen.OPTIMIZE) }
+            } else null,
+        )
+        ToolRow(
+            Icons.Default.Tune,
+            stringResource(R.string.tool_performance),
+            stringResource(if (state.backends.hasRoot) R.string.tool_performance_sub else R.string.tool_performance_no_root),
+            onClick = if (state.backends.hasRoot) {
+                { onOpen(Screen.PERFORMANCE) }
             } else null,
         )
         val fixes = state.profile?.fixes.orEmpty()

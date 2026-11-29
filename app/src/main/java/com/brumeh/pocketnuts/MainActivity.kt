@@ -12,10 +12,11 @@ import androidx.compose.runtime.setValue
 import com.brumeh.pocketnuts.debloat.DebloatScreen
 import com.brumeh.pocketnuts.optimize.FixesScreen
 import com.brumeh.pocketnuts.optimize.OptimizeScreen
+import com.brumeh.pocketnuts.tdp.PerformanceScreen
 import com.brumeh.pocketnuts.ui.HomeScreen
 import com.brumeh.pocketnuts.ui.theme.PocketNutsTheme
 
-enum class Screen { HOME, DEBLOAT, OPTIMIZE, FIXES }
+enum class Screen { HOME, DEBLOAT, OPTIMIZE, FIXES, PERFORMANCE }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -30,6 +31,7 @@ class MainActivity : ComponentActivity() {
                     Screen.DEBLOAT -> DebloatScreen(onBack = { screen = Screen.HOME })
                     Screen.OPTIMIZE -> OptimizeScreen(onBack = { screen = Screen.HOME })
                     Screen.FIXES -> FixesScreen(onBack = { screen = Screen.HOME })
+                    Screen.PERFORMANCE -> PerformanceScreen(onBack = { screen = Screen.HOME })
                 }
             }
         }

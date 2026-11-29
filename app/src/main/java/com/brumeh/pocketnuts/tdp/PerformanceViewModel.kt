@@ -1,0 +1,139 @@
+package com.brumeh.pocketnuts.tdp
+
+import android.app.Application
+import android.content.Intent
+import android.content.pm.PackageManager
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.brumeh.pocketnuts.PocketNutsApp
+import com.brumeh.pocketnuts.device.HardwareSnapshot
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+data class AppEntry(val pkg: String, val label: String)
+
+data class PerformanceUiState(
+    val loading: Boolean = true,
+    val noRoot: Boolean = false,
+    val hw: HardwareSnapshot? = null,
+    val settings: TdpSettings = TdpSettings(),
+    val runtime: TdpRuntime = TdpRuntime(),
+    val live: TelemetrySample? = null,
+    /** Profile being edited: null = default caps, else a package. */
+    val editing: String? = null,
+    /** Launchable apps, loaded when the picker opens. */
+    val apps: List<AppEntry>? = null,
+    val labels: Map<String, String> = emptyMap(),
+) {
+    val editingCaps: ClockCaps get() = editing?.let { settings.games[it] } ?: settings.default
+}
+
+class PerformanceViewModel(app: Application) : AndroidViewModel(app) {
+    private val deps = app as PocketNutsApp
+    private val repo = deps.tdp
+
+    private val _state = MutableStateFlow(PerformanceUiState())
+    val state: StateFlow<PerformanceUiState> = _state.asStateFlow()
+
+    private var live: Job? = null
+
+    init {
+        viewModelScope.launch {
+            val backends = deps.shell.refresh()
+            val hw = if (backends.hasRoot) repo.hardware() else null
+            _state.update { it.copy(loading = false, noRoot = hw == null, hw = hw) }
+        }
+        viewModelScope.launch { repo.settings.collect { s -> _state.update { it.copy(settings = s, labels = labels(s)) } } }
+        viewModelScope.launch { repo.runtime.collect { r -> _state.update { it.copy(runtime = r) } } }
+    }
+
+    /** Live readings while the screen is visible. */
+    fun startLive() {
+        if (live?.isActive == true) return
+        live = viewModelScope.launch {
+            while (isActive) {
+                deps.telemetry.read()?.let { t -> _state.update { it.copy(live = t) } }
+                delay(TdpService.PERIOD_MS)
+            }
+        }
+    }
+
+    fun stopLive() {
+        live?.cancel()
+    }
+
+    fun setEnabled(on: Boolean) {
+        repo.update { it.copy(enabled = on) }
+        val ctx = getApplication<Application>()
+        if (on) TdpService.start(ctx) else TdpService.stop(ctx)
+    }
+
+    fun edit(pkg: String?) = _state.update { it.copy(editing = pkg) }
+
+    fun setCpuCap(policy: Int, khz: Int?) = editCaps { c ->
+        c.copy(cpu = if (khz == null) c.cpu - policy else c.cpu + (policy to khz))
+    }
+
+    fun setGpuLevel(level: Int?) = editCaps { it.copy(gpuLevel = level) }
+
+    /** AYANEO's own Gaming mode for this model, when it was measured (devices.json). */
+    val gaming = deps.devices.profile?.presets?.get("gaming")
+
+    fun applyPreset(preset: Preset) {
+        val hw = _state.value.hw ?: return
+        editCaps { ClockPlan.preset(hw, preset, gaming) }
+    }
+
+    fun addGame(pkg: String) {
+        // A new game starts from the default caps.
+        repo.update { it.copy(games = it.games + (pkg to it.default)) }
+        edit(pkg)
+    }
+
+    fun removeGame(pkg: String) {
+        repo.update { it.copy(games = it.games - pkg) }
+        edit(null)
+    }
+
+    fun loadApps() {
+        if (_state.value.apps != null) return
+        viewModelScope.launch {
+            val apps = withContext(Dispatchers.Default) {
+                val pm = getApplication<Application>().packageManager
+                val own = getApplication<Application>().packageName
+                pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+                    .map { it.activityInfo.packageName }
+                    .distinct()
+                    .filter { it != own }
+                    .map { AppEntry(it, label(pm, it)) }
+                    .sortedBy { it.label.lowercase() }
+            }
+            _state.update { it.copy(apps = apps) }
+        }
+    }
+
+    private fun editCaps(transform: (ClockCaps) -> ClockCaps) {
+        val pkg = _state.value.editing
+        repo.update { s ->
+            if (pkg == null) s.copy(default = transform(s.default))
+            else s.copy(games = s.games + (pkg to transform(s.games[pkg] ?: s.default)))
+        }
+    }
+
+    private fun labels(s: TdpSettings): Map<String, String> {
+        val pm = getApplication<Application>().packageManager
+        return s.games.keys.associateWith { label(pm, it) }
+    }
+
+    private fun label(pm: PackageManager, pkg: String): String = runCatching {
+        pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+    }.getOrDefault(pkg)
+}

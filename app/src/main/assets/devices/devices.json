@@ -4,58 +4,151 @@
     {
       "id": "pocket_dmg",
       "name": "AYANEO Pocket DMG",
-      "match": { "device": ["PocketDMG"], "product": ["AYANEO_PocketDMG"] },
+      "match": {
+        "device": [
+          "PocketDMG"
+        ],
+        "product": [
+          "AYANEO_PocketDMG"
+        ]
+      },
       "debloatPreset": "debloat/pocket_dmg.json",
-      "fixes": []
+      "fixes": [],
+      "presets": {
+        "gaming": {
+          "cpu": {
+            "0": 2016000,
+            "3": 2707200,
+            "7": 1593600
+          },
+          "gpuMhz": 680
+        }
+      }
     },
     {
       "id": "pocket_vert",
       "name": "AYANEO Pocket VERT",
-      "match": { "device": ["PocketVERT"], "product": ["AYANEO_PocketVERT"] },
+      "match": {
+        "device": [
+          "PocketVERT"
+        ],
+        "product": [
+          "AYANEO_PocketVERT"
+        ]
+      },
       "debloatPreset": "debloat/pocket_vert.json",
       "fixes": []
     },
     {
       "id": "pocket_ace",
       "name": "AYANEO Pocket ACE",
-      "match": { "device": ["PocketACE"], "product": ["AYANEO_PocketACE"] },
+      "match": {
+        "device": [
+          "PocketACE"
+        ],
+        "product": [
+          "AYANEO_PocketACE"
+        ]
+      },
       "debloatPreset": "debloat/pocket_dmg.json",
-      "fixes": []
+      "fixes": [],
+      "presets": {
+        "gaming": {
+          "cpu": {
+            "0": 2016000,
+            "3": 2803200,
+            "7": 1593600
+          },
+          "gpuMhz": 680
+        }
+      }
     },
     {
       "id": "pocket_ds",
       "name": "AYANEO Pocket DS",
-      "match": { "device": ["PocketDS"], "product": ["AYANEO_PocketDS"] },
+      "match": {
+        "device": [
+          "PocketDS"
+        ],
+        "product": [
+          "AYANEO_PocketDS"
+        ]
+      },
       "debloatPreset": "debloat/pocket_ds.json",
-      "fixes": []
+      "fixes": [],
+      "presets": {
+        "gaming": {
+          "cpu": {
+            "0": 2016000,
+            "3": 2707200,
+            "7": 1593600
+          },
+          "gpuMhz": 680
+        }
+      }
     },
     {
       "id": "pocket_s2_pro",
       "name": "AYANEO Pocket S2 Pro",
-      "match": { "device": ["PocketS2Pro"], "product": ["AYANEO_PocketS2_Pro"] },
+      "match": {
+        "device": [
+          "PocketS2Pro"
+        ],
+        "product": [
+          "AYANEO_PocketS2_Pro"
+        ]
+      },
       "debloatPreset": "debloat/pocket_s2_pro.json",
       "fixes": []
     },
     {
       "id": "pocket_micro2",
       "name": "AYANEO Pocket MICRO 2",
-      "match": { "model": ["AYANEO Pocket MICRO 2"] },
+      "match": {
+        "model": [
+          "AYANEO Pocket MICRO 2"
+        ]
+      },
       "debloatPreset": "debloat/pocket_micro2.json",
-      "fixes": ["hide_navbar"]
+      "fixes": [
+        "hide_navbar"
+      ]
     },
     {
       "id": "konkr_pocket_advance",
       "name": "Konkr Pocket Advance",
-      "match": { "device": ["GT78-VN"], "product": ["GT78-VN"], "build": ["BW03"] },
+      "match": {
+        "device": [
+          "GT78-VN"
+        ],
+        "product": [
+          "GT78-VN"
+        ],
+        "build": [
+          "BW03"
+        ]
+      },
       "debloatPreset": "debloat/konkr_pocket_advance.json",
       "fixes": []
     },
     {
       "id": "pocket_air_mini",
       "name": "AYANEO Pocket Air Mini",
-      "match": { "device": ["GT78-VN"], "product": ["GT78-VN"], "build": ["MP40AY"] },
+      "match": {
+        "device": [
+          "GT78-VN"
+        ],
+        "product": [
+          "GT78-VN"
+        ],
+        "build": [
+          "MP40AY"
+        ]
+      },
       "debloatPreset": "debloat/pocket_air_mini.json",
-      "fixes": ["screen_ghosting"]
+      "fixes": [
+        "screen_ghosting"
+      ]
     }
   ]
 }

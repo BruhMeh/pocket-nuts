@@ -203,4 +203,37 @@
     <string name="about_slogan">Pocket these nuts.</string>
     <string name="about_disclaimer">Ferramenta não oficial da comunidade para handhelds Android da AYANEO e da Konkr. Sem vínculo nem aprovação da AYANEO. Software livre sob GPL-3.0; use por sua conta e risco.</string>
     <string name="about_source">Código-fonte e versões</string>
+    <!-- Performance (per-game clock limits) -->
+    <string name="tool_performance">Desempenho</string>
+    <string name="tool_performance_sub">Limites de CPU e GPU por jogo</string>
+    <string name="tool_performance_no_root">Precisa do xsu da AYANEO ou de root</string>
+    <string name="tdp_no_root">Os limites de clock precisam do xsu da AYANEO ou de root: só com o Shizuku, o Android não deixa apps mudarem os clocks de CPU e GPU.</string>
+    <string name="tdp_control_title">Controle de clock</string>
+    <string name="tdp_control_desc">Mantém os limites abaixo aplicados e troca de limite quando muda o jogo em primeiro plano. Ao desligar, os clocks voltam a ser como eram.</string>
+    <string name="tdp_active">Ativo agora: %1$s</string>
+    <string name="tdp_default">Padrão</string>
+    <string name="tdp_default_hint">Vale para todo app sem perfil próprio. Máximo deixa os clocks com o sistema (modo do AyaSettings).</string>
+    <string name="tdp_game_hint">Vale enquanto este jogo estiver em primeiro plano.</string>
+    <string name="tdp_overrides">Outra ferramenta subiu os clocks %1$d vezes e o Pocket Nuts recolocou os limites. Desligue o underclock da AyaWindow nesses jogos.</string>
+    <string name="tdp_aya_gpu_limit">A GPU está presa em %1$d MHz pelo modo de performance do AyaSettings (ou pelo calor). O Pocket Nuts só consegue baixar clocks: deixe AyaSettings › Performance › Max para usar a faixa toda.</string>
+    <string name="tdp_live">Ao vivo</string>
+    <string name="tdp_live_cpu">CPU %1$s · %2$d / %3$d MHz</string>
+    <string name="tdp_live_gpu">GPU · %1$d / %2$d MHz · %3$d%% de uso</string>
+    <string name="tdp_live_temps">CPU %1$s · GPU %2$s · Carcaça %3$s</string>
+    <string name="tdp_live_power">Consumo da bateria: %1$s W</string>
+    <string name="tdp_charging">Consumo da bateria: indisponível carregando</string>
+    <string name="tdp_profiles">Limites</string>
+    <string name="tdp_add_game">Adicionar jogo</string>
+    <string name="tdp_pick_game">Escolha um jogo</string>
+    <string name="tdp_remove_profile">Remover este perfil</string>
+    <string name="tdp_preset_max">Máximo</string>
+    <string name="tdp_preset_gaming">Gaming (AYANEO)</string>
+    <string name="tdp_preset_balanced">Equilíbrio</string>
+    <string name="tdp_preset_economy">Economia</string>
+    <string name="tdp_no_limit">Sem limite</string>
+    <string name="tdp_cpu_label">CPU %1$s</string>
+    <string name="tdp_gpu_label">GPU</string>
+    <string name="tdp_channel">Controle de clock</string>
+    <string name="tdp_notification_title">Controle de clock do Pocket Nuts</string>
+    <string name="tdp_notification_text">Mantendo seus limites de CPU e GPU aplicados.</string>
 </resources>

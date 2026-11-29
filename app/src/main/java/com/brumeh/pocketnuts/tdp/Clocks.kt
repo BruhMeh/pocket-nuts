@@ -1,0 +1,181 @@
+package com.brumeh.pocketnuts.tdp
+
+import com.brumeh.pocketnuts.device.HardwareSnapshot
+import com.brumeh.pocketnuts.device.PresetSpec
+import kotlinx.serialization.Serializable
+
+/** Upper clock limits. A domain that is not listed is left to the system (AyaSettings mode). */
+@Serializable
+data class ClockCaps(
+    /** cpufreq policy id → `scaling_max_freq` in kHz, always one of the policy's real OPPs. */
+    val cpu: Map<Int, Int> = emptyMap(),
+    /** Index in the GPU frequency table (0 = fastest). */
+    val gpuLevel: Int? = null,
+)
+
+/** Default caps plus one set per game (package name). */
+@Serializable
+data class TdpSettings(
+    val enabled: Boolean = false,
+    val default: ClockCaps = ClockCaps(),
+    val games: Map<String, ClockCaps> = emptyMap(),
+) {
+    fun capsFor(pkg: String?): ClockCaps = games[pkg] ?: default
+}
+
+/**
+ * What the control loop remembers between cycles, kept on disk so a killed service can still
+ * hand the clocks back.
+ */
+@Serializable
+data class ControlState(
+    /** Node → the system's own value (AyaSettings mode), followed when the system raises it. */
+    val system: Map<String, String> = emptyMap(),
+    /** Node → the cap Pocket Nuts holds there right now. */
+    val ours: Map<String, String> = emptyMap(),
+    /**
+     * Held nodes whose system value is unknown: the system switched mode while we held them, and
+     * its new value for them is hidden under our cap.
+     */
+    val stale: Set<String> = emptySet(),
+)
+
+/** Result of one control cycle. */
+data class Step(
+    val writes: Map<String, String>,
+    val state: ControlState,
+    /** Nodes we capped that something raised (AyaWindow, a mode switch): re-asserted. */
+    val overridden: Set<String>,
+)
+
+/**
+ * MAX sets nothing; BALANCED and ECONOMY are fractions of each domain's top; GAMING copies the
+ * AYANEO "Gaming" mode measured on the model (see `presets` in devices.json).
+ */
+enum class Preset(val fraction: Double?) { MAX(null), GAMING(null), BALANCED(0.8), ECONOMY(0.6) }
+
+object ClockPlan {
+    const val CPUFREQ = "/sys/devices/system/cpu/cpufreq"
+
+    /**
+     * The GPU's devfreq user limit, in Hz. Not KGSL `max_pwrlevel`: on the Pocket ACE (kernel 5.15)
+     * writing it changed nothing, while `devfreq/max_freq` moved the effective max at once.
+     */
+    const val GPU_MAX_FREQ = "/sys/class/kgsl/kgsl-3d0/devfreq/max_freq"
+
+    fun cpuMaxPath(policy: Int) = "$CPUFREQ/policy$policy/scaling_max_freq"
+
+    /** Every node Pocket Nuts may write on this device. */
+    fun nodes(hw: HardwareSnapshot): List<String> =
+        hw.cpu.map { cpuMaxPath(it.id) } + listOfNotNull(GPU_MAX_FREQ.takeIf { hw.gpu != null })
+
+    /**
+     * The system's values when control starts. CPU: what the nodes read (AyaSettings writes its
+     * own `scaling_max_freq`). GPU: the top step, because `devfreq/max_freq` reads the limit already
+     * lowered by AyaSettings' thermal level, and writing that back would keep the GPU capped after
+     * the user picks a faster mode.
+     */
+    fun initialState(hw: HardwareSnapshot, current: Map<String, String>): ControlState {
+        val top = hw.gpu?.frequencies?.firstOrNull()
+        return ControlState(system = if (top == null) current else current + (GPU_MAX_FREQ to top.toString()))
+    }
+
+    /**
+     * Node → value for [caps]; an unset domain gets the system's value. Caps only lower: a CPU cap
+     * above the system's own limit is clamped to it.
+     */
+    fun target(caps: ClockCaps, system: Map<String, String>, gpuFreqs: List<Long>): Map<String, String> =
+        system.mapValues { (path, sys) ->
+            when (path) {
+                GPU_MAX_FREQ -> caps.gpuLevel?.let { gpuFreqs.getOrNull(it) }?.toString() ?: sys
+                else -> caps.cpu[policyOf(path)]
+                    ?.let { minOf(it.toLong(), sys.toLongOrNull() ?: Long.MAX_VALUE) }?.toString() ?: sys
+            }
+        }
+
+    /**
+     * One control cycle. The system (AyaSettings/AyaWindow modes) is followed, never fought:
+     * - A CPU node we do not hold always carries the system's value, so a mode switch either way
+     *   is taken as is.
+     * - A node we hold that reads *above* our cap was raised by the system: that is its new value,
+     *   and our cap is put back on top. Reading *below* it may just be heat, so it is not followed.
+     * - When a cap goes away, the node goes back to the system's value, unless it already reads
+     *   lower, or the system switched mode while we held it (its new value is unknown): then it is
+     *   left where it is, never raised.
+     * - The GPU's system value stays the top step: its reading includes AyaSettings' thermal level,
+     *   which applies on its own.
+     *
+     * shortcut: a mode switch is seen through the CPU nodes we do not hold; heat moving one of
+     * them looks the same, and only makes a released node stay at our cap until the next switch.
+     */
+    fun step(caps: ClockCaps, state: ControlState, current: Map<String, String>, gpuFreqs: List<Long>): Step {
+        val held = state.ours
+        val overridden = held.filter { (path, cap) -> current[path]?.let { num(it) > num(cap) } == true }.keys
+        val switched = state.system.any { (path, sys) ->
+            path != GPU_MAX_FREQ && path !in held && current[path]?.let { it != sys } == true
+        }
+        val stale = (state.stale + if (switched) held.keys - GPU_MAX_FREQ else emptySet()) - overridden
+        val system = state.system.mapValues { (path, sys) ->
+            val now = current[path]
+            when {
+                now == null || path == GPU_MAX_FREQ -> sys
+                path !in held || path in overridden -> now
+                else -> sys
+            }
+        }.toMutableMap()
+        val writes = mutableMapOf<String, String>()
+        val ours = mutableMapOf<String, String>()
+        target(caps, system, gpuFreqs).forEach { (path, want) ->
+            val now = current[path] ?: return@forEach
+            when {
+                want != system[path] -> {
+                    ours[path] = want
+                    if (num(now) > num(want) || (held[path] != want && now != want)) writes[path] = want
+                }
+                path !in held -> Unit
+                path != GPU_MAX_FREQ && (path in stale || num(now) < num(held.getValue(path))) -> system[path] = now
+                else -> writes[path] = system.getValue(path)
+            }
+        }
+        return Step(writes, ControlState(system, ours, stale intersect ours.keys), overridden)
+    }
+
+    /** What to write when control stops: every node we hold goes back to the system's value. */
+    fun release(state: ControlState): Map<String, String> =
+        state.ours.keys.associateWith { state.system.getValue(it) }
+
+    /**
+     * Caps of a preset. MAX sets nothing. BALANCED/ECONOMY put each domain at the fastest real step
+     * not above the fraction of its top. GAMING uses the model's measured spec, or nothing.
+     */
+    fun preset(hw: HardwareSnapshot, preset: Preset, gaming: PresetSpec? = null): ClockCaps {
+        if (preset == Preset.GAMING) {
+            val spec = gaming ?: return ClockCaps()
+            return ClockCaps(
+                cpu = spec.cpu.filterKeys { id -> hw.cpu.any { it.id == id } },
+                gpuLevel = spec.gpuMhz?.let { mhz ->
+                    hw.gpu?.frequencies?.indexOfFirst { it <= mhz * 1_000_000L }?.takeIf { it >= 0 }
+                },
+            )
+        }
+        val f = preset.fraction ?: return ClockCaps()
+        return ClockCaps(
+            cpu = hw.cpu.associate { p ->
+                p.id to (p.available.filter { it <= p.hwMax * f }.maxOrNull() ?: p.available.minOrNull() ?: p.hwMax)
+            },
+            gpuLevel = hw.gpu?.frequencies?.let { freqs ->
+                val top = freqs.firstOrNull() ?: return@let null
+                freqs.indexOfFirst { it <= top * f }.takeIf { it >= 0 } ?: freqs.lastIndex
+            },
+        )
+    }
+
+    private fun num(v: String) = v.trim().toLongOrNull() ?: 0L
+
+    private fun policyOf(path: String): Int? =
+        path.substringAfter("$CPUFREQ/policy", "").substringBefore('/').toIntOrNull()
+
+    /** `topResumedActivity=ActivityRecord{6959961 u0 com.ayaneo.home/.ui.main.MainActivity} t227}`. */
+    fun parseForeground(line: String): String? =
+        Regex("""\{\S+ u\d+ ([\w.]+)/""").find(line)?.groupValues?.get(1)
+}

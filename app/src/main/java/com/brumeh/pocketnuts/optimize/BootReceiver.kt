@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import com.brumeh.pocketnuts.PocketNutsApp
+import com.brumeh.pocketnuts.tdp.TdpService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -20,6 +21,9 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
         val app = context.applicationContext as PocketNutsApp
+        // Android only lets a background app start a foreground service from BOOT_COMPLETED;
+        // the try in PocketNutsApp.onCreate is refused when the process started earlier.
+        if (app.tdp.settings.value.enabled) runCatching { TdpService.start(context) }
         val repo = app.optimizations
         if (!repo.reapplyAtBoot || repo.wanted.isEmpty()) return
 

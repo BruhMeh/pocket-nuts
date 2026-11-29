@@ -1,0 +1,153 @@
+package com.brumeh.pocketnuts
+
+import com.brumeh.pocketnuts.device.DeviceCatalog
+import com.brumeh.pocketnuts.device.HardwareProbe
+import com.brumeh.pocketnuts.tdp.ClockCaps
+import com.brumeh.pocketnuts.tdp.ClockPlan
+import com.brumeh.pocketnuts.tdp.Preset
+import com.brumeh.pocketnuts.tdp.Telemetry
+import com.brumeh.pocketnuts.tdp.TdpSettings
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class TdpTest {
+    // Pocket ACE (SM8550 family), 28/11/2026: AyaSettings held the prime at 1593 MHz, GPU thermal level 6.
+    private val hw = HardwareProbe.parse(
+        """
+        cpu|id=0|cpus=0 1 2|gov=performance|hwmin=307200|hwmax=2016000|curmin=307200|curmax=2016000|avail=307200 1209600 1612800 2016000
+        cpu|id=3|cpus=3 4 5 6|gov=performance|hwmin=499200|hwmax=2803200|curmin=499200|curmax=2803200|avail=499200 1708800 2227200 2803200
+        cpu|id=7|cpus=7|gov=performance|hwmin=595200|hwmax=3360000|curmin=595200|curmax=1593600|avail=595200 1593600 2131200 2707200 3360000
+        gpu|model=Adreno740v2|freqs=1000000000 860000000 680000000 550000000 220000000|max=680000000|maxlvl=0|minlvl=4
+        """.trimIndent(),
+    )
+    private val p7 = ClockPlan.cpuMaxPath(7)
+    private val gpu = ClockPlan.GPU_MAX_FREQ
+    private val freqs = hw.gpu!!.frequencies
+
+    private val p3 = ClockPlan.cpuMaxPath(3)
+
+    // AyaSettings in Gaming: devfreq/max_freq reads 680 MHz (its thermal level) but the GPU's
+    // system value is the top step.
+    private val balancedNow = mapOf(ClockPlan.cpuMaxPath(0) to "2016000", p3 to "2803200", p7 to "1593600", gpu to "680000000")
+    private val start = ClockPlan.initialState(hw, balancedNow)
+
+    @Test fun gpuSystemValueIsTheTopStep() {
+        assertEquals("1000000000", start.system[gpu])
+        assertEquals("1593600", start.system[p7])
+    }
+
+    @Test fun capsNeverRaiseAboveTheSystem() {
+        val t = ClockPlan.target(ClockCaps(cpu = mapOf(3 to 1708800, 7 to 2131200), gpuLevel = 3), start.system, freqs)
+        assertEquals("1708800", t[p3])
+        assertEquals("2016000", t[ClockPlan.cpuMaxPath(0)])
+        // 2131 MHz is above AyaSettings' own 1593 MHz limit on the prime core: kept at 1593.
+        assertEquals("1593600", t[p7])
+        assertEquals("550000000", t[gpu])
+    }
+
+    @Test fun newCapIsWrittenThenHeldWithoutFightingHeat() {
+        val caps = ClockCaps(cpu = mapOf(3 to 1708800), gpuLevel = 3)
+        val s1 = ClockPlan.step(caps, start, balancedNow, freqs)
+        assertEquals(mapOf(p3 to "1708800", gpu to "550000000"), s1.writes)
+        // Heat lowered the GPU below our cap: nothing to do.
+        val hot = balancedNow + (p3 to "1708800") + (gpu to "220000000")
+        val s2 = ClockPlan.step(caps, s1.state, hot, freqs)
+        assertEquals(emptyMap<String, String>(), s2.writes)
+        assertEquals(emptySet<String>(), s2.overridden)
+    }
+
+    @Test fun aFasterAyaneoModeIsFollowedNotFought() {
+        // Pocket Nuts caps only the middle cluster; AyaSettings goes Gaming → Max.
+        val caps = ClockCaps(cpu = mapOf(3 to 1708800))
+        val held = ClockPlan.step(caps, start, balancedNow, freqs).state
+        val max = balancedNow + (p3 to "2803200") + (p7 to "3360000") + (gpu to "1000000000")
+        val s = ClockPlan.step(caps, held, max, freqs)
+        // The prime (not ours) is simply left at Max; our middle-cluster cap is put back.
+        assertEquals(mapOf(p3 to "1708800"), s.writes)
+        assertEquals(setOf(p3), s.overridden)
+        assertEquals("3360000", s.state.system[p7])
+        assertEquals("2803200", s.state.system[p3])
+        // Dropping the cap now hands the cluster back at the new Max value, not the old Gaming one.
+        val released = ClockPlan.step(ClockCaps(), s.state, max + (p3 to "1708800"), freqs)
+        assertEquals(mapOf(p3 to "2803200"), released.writes)
+        assertEquals(emptyMap<String, String>(), released.state.ours)
+    }
+
+    @Test fun aSlowerAyaneoModeIsNeverRaisedBack() {
+        // AyaSettings in Max; PPSSPP in front with a Gaming-like cap on the prime only.
+        val max = balancedNow + (p3 to "2803200") + (p7 to "3360000")
+        val gaming = ClockCaps(cpu = mapOf(3 to 2803200, 7 to 1593600))
+        val held = ClockPlan.step(gaming, ClockPlan.initialState(hw, max), max, freqs).state
+        // The user picks Balanced: AyaSettings writes 1785 MHz on the middle cluster (not ours).
+        val balanced = max + (p3 to "1785600") + (p7 to "1593600")
+        val s = ClockPlan.step(gaming, held, balanced, freqs)
+        assertEquals(emptyMap<String, String>(), s.writes) // the 2803 cap is clamped to 1785: nothing raised
+        assertEquals("1785600", s.state.system[p3])
+        // Back to Home (no cap): the prime already reads below our old cap, so it is left there.
+        val home = ClockPlan.step(ClockCaps(), s.state, balanced, freqs)
+        assertEquals(emptyMap<String, String>(), home.writes)
+        assertEquals(emptyMap<String, String>(), home.state.ours)
+    }
+
+    @Test fun stopReleasesOnlyOurNodes() {
+        val held = ClockPlan.step(ClockCaps(gpuLevel = 3), start, balancedNow, freqs).state
+        assertEquals(mapOf(gpu to "1000000000"), ClockPlan.release(held))
+    }
+
+    @Test fun gamingPresetMatchesTheMeasuredAyaneoMode() {
+        val catalog = DeviceCatalog.parse(java.io.File("src/main/assets/devices/devices.json").readText())
+        val spec = catalog.profiles.single { it.id == "pocket_ace" }.presets.getValue("gaming")
+        val caps = ClockPlan.preset(hw, Preset.GAMING, spec)
+        assertEquals(mapOf(0 to 2016000, 3 to 2803200, 7 to 1593600), caps.cpu)
+        assertEquals(680_000_000L, freqs[caps.gpuLevel!!])
+        // No measured mode: the button is hidden and the preset sets nothing.
+        assertEquals(ClockCaps(), ClockPlan.preset(hw, Preset.GAMING, null))
+    }
+
+    @Test fun presetsSnapToRealSteps() {
+        val eco = ClockPlan.preset(hw, Preset.ECONOMY)
+        assertEquals(1209600, eco.cpu[0]) // 60% of 2016 MHz = 1209.6
+        assertEquals(1593600, eco.cpu[7]) // 60% of 3360 = 2016 → 1593.6 is the step below
+        assertEquals(3, eco.gpuLevel) // 600 MHz → 550
+        assertEquals(ClockCaps(), ClockPlan.preset(hw, Preset.MAX))
+    }
+
+    @Test fun gamesOverrideTheDefault() {
+        val s = TdpSettings(default = ClockCaps(gpuLevel = 2), games = mapOf("org.ppsspp.ppsspp" to ClockCaps(gpuLevel = 4)))
+        assertEquals(4, s.capsFor("org.ppsspp.ppsspp").gpuLevel)
+        assertEquals(2, s.capsFor("com.ayaneo.home").gpuLevel)
+        assertEquals(2, s.capsFor(null).gpuLevel)
+    }
+
+    @Test fun parsesForegroundActivity() {
+        assertEquals(
+            "com.ayaneo.home",
+            ClockPlan.parseForeground("fg|      topResumedActivity=ActivityRecord{6959961 u0 com.ayaneo.home/.ui.main.MainActivity} t227}"),
+        )
+        assertNull(ClockPlan.parseForeground("fg|"))
+    }
+
+    @Test fun parsesTelemetry() {
+        val t = Telemetry.parse(
+            """
+            cpu|7|1593600|1593600
+            gpu|220000000|680000000|12 %|6
+            bat|Discharging|-1200000|3880000
+            tz|cpu-0-1|43000
+            tz|cpuss-0|41000
+            tz|gpuss-3|37800
+            tz|skin-msm-therm|37891
+            tz|tof-therm|-40960
+            """.trimIndent(),
+        )
+        assertEquals(1593, t.cpuMhz[7])
+        assertEquals(680, t.gpuCapMhz)
+        assertEquals(12, t.gpuBusy)
+        assertEquals(6, t.gpuThermalLevel)
+        assertEquals(43f, t.cpuTemp)
+        assertEquals(37.891f, t.skinTemp!!, 0.01f)
+        assertEquals(4.66f, t.watts!!, 0.01f)
+        assertNull(Telemetry.parse("bat|Charging|900000|3880000").watts)
+    }
+}
