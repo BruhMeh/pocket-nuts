@@ -59,10 +59,21 @@ class TweakTest {
         assertEquals("am set-standby-bucket com.android.vending active", t.undoCmd("5"))
     }
 
-    @Test fun disableUndoKeepsAppsThatWereAlreadyDisabled() {
-        val t = DisableAppTweak("com.android.bips")
-        assertEquals(":", t.undoCmd("1"))
-        assertEquals("pm enable --user 0 com.android.bips", t.undoCmd("0"))
+    @Test fun disableUndoReenables() {
+        assertEquals("pm enable --user 0 com.android.bips", DisableAppTweak("com.android.bips").undoCmd("0"))
+    }
+
+    @Test fun alreadyAppliedTweaksGetNoSnapshotSoUndoGoesToStock() {
+        // The old First_Run script already set the animations and disabled bips.
+        val anim = SettingTweak("global", "window_animation_scale", "0.5")
+        val bips = DisableAppTweak("com.android.bips")
+        val ota = SettingTweak("global", "ota_disable_automatic_update", "1")
+        val values = mapOf(anim.key to "0.5", bips.key to "1", ota.key to "null")
+        val snap = OptimizationRepository.newSnapshots(listOf(anim, bips, ota), values, existing = emptySet())
+        assertEquals(mapOf(ota.key to "null"), snap)
+        // A snapshot taken earlier is never overwritten.
+        assertEquals(emptyMap<String, String>(), OptimizationRepository.newSnapshots(listOf(ota), values, setOf(ota.key)))
+        assertEquals("settings delete global window_animation_scale", anim.undoCmd(snap[anim.key]))
     }
 
     @Test fun propUndoRestoresEmptyValue() {
@@ -195,9 +206,7 @@ class DeviceFixTest {
         assertTrue(t.applyCmd().endsWith("enable-exclusive --category com.android.internal.systemui.navbar.gestural"))
         assertTrue(t.isApplied("1"))
         assertFalse(t.isApplied("0"))
-        // Already active before the first apply: undo leaves it alone.
-        assertEquals(":", t.undoCmd("1"))
-        assertTrue(t.undoCmd("0").endsWith("enable-exclusive --category com.android.internal.systemui.navbar.threebutton"))
+        assertTrue(t.undoCmd(null).endsWith("enable-exclusive --category com.android.internal.systemui.navbar.threebutton"))
     }
 }
 
@@ -208,7 +217,7 @@ class ScreenGhostingFixTest {
         val apply = com.brumeh.pocketnuts.optimize.DisableHwOverlaysTweak.applyCmd()
         assertTrue(apply.contains("service call SurfaceFlinger 1008 i32 1"))
         assertTrue(apply.contains("*Error*"))
-        assertEquals(":", com.brumeh.pocketnuts.optimize.DisableHwOverlaysTweak.undoCmd("1"))
+        assertTrue(com.brumeh.pocketnuts.optimize.DisableHwOverlaysTweak.undoCmd(null).contains("i32 0"))
     }
 
     @Test fun ghostingFixIsGuidedAndVolatile() {

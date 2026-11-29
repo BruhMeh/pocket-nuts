@@ -63,7 +63,7 @@ Without any of them, the app can only show device information.
 
 ## Install
 
-1. Download `PocketNuts-<version>.apk` from
+1. Download `PocketNuts-<version>-release.apk` from
    [Releases](https://github.com/BruhMeh/pocket-nuts/releases) and install it.
 2. To get updates automatically, add this repository to
    [Obtainium](https://github.com/ImranR98/Obtainium).
@@ -102,3 +102,12 @@ keyPassword=...
 ## License
 
 [GPL-3.0](LICENSE). AYANEO and Konkr are trademarks of their respective owners.
+
+## Like my work?
+
+Pocket Nuts is free and made in my spare time. If it made your handheld better, you can buy me a
+coffee: it keeps new device profiles and features coming.
+
+<p align="center">
+  <a href="https://www.buymeacoffee.com/Brumeh" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-violet.png" alt="Buy Me A Coffee" height="60" width="217"></a>
+</p>

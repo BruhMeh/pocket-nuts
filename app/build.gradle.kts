@@ -62,12 +62,6 @@ android {
         // device-report/ also holds the PC wrappers and a README for helpers: only the .sh ships.
         ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~:!*_pc.bat:!*_pc.sh:!*.md"
     }
-    applicationVariants.all {
-        outputs.all {
-            (this as com.android.build.gradle.internal.api.BaseVariantOutputImpl).outputFileName =
-                "PocketNuts-${versionName}.apk"
-        }
-    }
     buildFeatures {
         compose = true
         buildConfig = true
@@ -92,3 +86,5 @@ dependencies {
 
     testImplementation(libs.junit)
 }
+
+base.archivesName = "PocketNuts-${android.defaultConfig.versionName}"

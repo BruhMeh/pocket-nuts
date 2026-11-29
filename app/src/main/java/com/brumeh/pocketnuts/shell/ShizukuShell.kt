@@ -65,9 +65,6 @@ class ShizukuShell(private val context: Context) : PrivilegedShell {
         return if (granted) ShizukuState.READY else ShizukuState.NO_PERMISSION
     }
 
-    /** uid the Shizuku server runs as: 0 when started with root, 2000 (shell) via adb. */
-    fun serverUid(): Int? = runCatching { Shizuku.getUid() }.getOrNull()
-
     /** Shows Shizuku's own permission dialog. */
     fun requestPermission() {
         if (Shizuku.pingBinder() && !Shizuku.shouldShowRequestPermissionRationale()) {

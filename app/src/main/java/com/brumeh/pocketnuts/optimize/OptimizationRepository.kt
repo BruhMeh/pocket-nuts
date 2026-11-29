@@ -72,16 +72,16 @@ class OptimizationRepository(
         val current = status(listOf(item)).single()
         if (current.status == ItemStatus.UNAVAILABLE) return false
         val applicable = applicableTweaks(item, current.values, ineffective)
-        // Snapshot only the first time, so re-applying never overwrites the original value.
+        // Snapshot only the first time, so re-applying never overwrites the original value. A tweak
+        // already applied before (by the old scripts) gets none, so undo goes to the stock default.
         snapshots.edit {
-            applicable.forEach { t ->
-                if (!snapshots.contains(t.key)) putString(t.key, current.values[t.key])
-            }
+            newSnapshots(applicable, current.values, snapshots.all.keys).forEach { (k, v) -> putString(k, v) }
         }
-        wanted = wanted + item.id
-        if (applicable.isEmpty()) return true
+        if (applicable.isEmpty()) return true.also { wanted = wanted + item.id }
         val ok = shell.exec(Privilege.SHELL, applicable.joinToString("\n") { it.applyCmd() }).ok
         if (ok) {
+            // Only what really applied is re-applied at boot.
+            wanted = wanted + item.id
             // Remember what the device silently ignored so it does not keep the item "partial".
             val after = status(listOf(item)).single().values
             val ignored = applicable.filter { !it.isApplied(after[it.key].orEmpty()) }.map { it.key }
@@ -116,6 +116,14 @@ class OptimizationRepository(
         private const val KEY_WANTED = "wanted"
         private const val KEY_INEFFECTIVE = "ineffective"
         private const val FREEZER_KEY = "freezer"
+
+        internal fun newSnapshots(
+            tweaks: List<Tweak>,
+            values: Map<String, String>,
+            existing: Set<String>,
+        ): Map<String, String> = tweaks
+            .filter { it.key !in existing && !it.isApplied(values[it.key].orEmpty()) }
+            .associate { it.key to values[it.key].orEmpty() }
 
         internal fun applicableTweaks(
             item: OptimizationItem,

@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
 import android.os.Build
@@ -75,8 +76,14 @@ class ShizukuInstaller(
      * Mini) does not extract it and uses the `start.sh` it writes to its Android/data folder.
      */
     fun starterCommand(): String? = runCatching {
-        val info = context.packageManager.getApplicationInfo(ShizukuShell.SHIZUKU_PACKAGE, 0)
-        val lib = File(info.nativeLibraryDir, "libshizuku.so")
+        @Suppress("DEPRECATION")
+        val info = context.packageManager.getPackageInfo(
+            ShizukuShell.SHIZUKU_PACKAGE,
+            PackageManager.GET_SIGNING_CERTIFICATES,
+        )
+        // It runs as root: never start a package that only borrows Shizuku's name.
+        if (!isRikkaSigned(info)) return@runCatching null
+        val lib = File(info.applicationInfo!!.nativeLibraryDir, "libshizuku.so")
         if (lib.exists()) lib.absolutePath else "sh $LEGACY_START_SCRIPT"
     }.getOrNull()
 
@@ -96,10 +103,6 @@ class ShizukuInstaller(
         context.packageManager.getLaunchIntentForPackage(ShizukuShell.SHIZUKU_PACKAGE)
             ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             ?.let(context::startActivity)
-    }
-
-    fun resetState() {
-        _state.value = ShizukuSetupState.Idle
     }
 
     private fun latestApkUrl(): String {
@@ -146,10 +149,11 @@ class ShizukuInstaller(
             @Suppress("DEPRECATION")
             pm.getPackageArchiveInfo(apk.absolutePath, PackageManager.GET_SIGNING_CERTIFICATES)
         } ?: return false
-        if (info.packageName != ShizukuShell.SHIZUKU_PACKAGE) return false
-        val signers = info.signingInfo?.apkContentsSigners ?: return false
-        return signers.any { sha256(it.toByteArray()) == RIKKA_CERT_SHA256 }
+        return info.packageName == ShizukuShell.SHIZUKU_PACKAGE && isRikkaSigned(info)
     }
+
+    private fun isRikkaSigned(info: PackageInfo): Boolean =
+        info.signingInfo?.apkContentsSigners.orEmpty().any { sha256(it.toByteArray()) == RIKKA_CERT_SHA256 }
 
     private fun installWithSession(apk: File) {
         val installer = context.packageManager.packageInstaller

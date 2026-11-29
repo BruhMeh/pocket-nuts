@@ -36,7 +36,6 @@ class DeviceRepository(private val context: Context) {
             match = DeviceMatch(),
             debloatPreset = "debloat/generic.json",
             fixes = emptyList(),
-            confirmed = false,
         )
     }
 }

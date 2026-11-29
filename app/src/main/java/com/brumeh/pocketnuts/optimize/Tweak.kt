@@ -127,7 +127,7 @@ data class StandbyBucketTweak(override val pkg: String, val bucket: String = "re
 /**
  * Makes [overlay] the only enabled overlay of its category (e.g. the navigation bar mode),
  * reinstalling it for user 0 first if a debloat removed it. Undo enables [undoOverlay] the same
- * way, unless [overlay] was already active before.
+ * way.
  *
  * Restoring an overlay package with install-existing brings it back disabled (seen on the KPA),
  * hence the explicit `enable-exclusive`.
@@ -141,7 +141,6 @@ data class OverlayTweak(val overlay: String, val undoOverlay: String?) : Tweak {
             "cmd overlay enable-exclusive --category $overlay"
 
     override fun undoCmd(snapshot: String?): String = when {
-        snapshot?.trim() == "1" -> ":"
         undoOverlay != null ->
             "cmd package install-existing --user 0 $undoOverlay >/dev/null 2>&1; " +
                 "cmd overlay enable-exclusive --category $undoOverlay"
@@ -165,7 +164,7 @@ object DisableHwOverlaysTweak : Tweak {
 
     override fun isApplied(value: String) = value.trim() == "1"
     override fun applyCmd() = call(1)
-    override fun undoCmd(snapshot: String?) = if (snapshot?.trim() == "1") ":" else call(0)
+    override fun undoCmd(snapshot: String?) = call(0)
 
     /** `service call` exits 0 even when refused, so the reply is checked. */
     private fun call(on: Int) =
@@ -173,12 +172,11 @@ object DisableHwOverlaysTweak : Tweak {
             "case \"\$r\" in *Error*|*denied*) false;; esac"
 }
 
-/** `pm disable-user`. Undo only re-enables when the app was enabled before. */
+/** `pm disable-user`; undo re-enables. */
 data class DisableAppTweak(override val pkg: String) : Tweak {
     override val key = "disable:$pkg"
     override fun readCmd() = "echo \"\$D\" | grep -cx package:$pkg"
     override fun isApplied(value: String) = value.trim() == "1"
     override fun applyCmd() = "pm disable-user --user 0 $pkg"
-    override fun undoCmd(snapshot: String?) =
-        if (snapshot?.trim() == "1") ":" else "pm enable --user 0 $pkg"
+    override fun undoCmd(snapshot: String?) = "pm enable --user 0 $pkg"
 }

@@ -33,8 +33,6 @@ data class DeviceProfile(
     val debloatPreset: String? = null,
     /** Ids of the device-specific fixes (screen fix, nav bar…). */
     val fixes: List<String> = emptyList(),
-    /** False while the match keys were not seen on a real device. */
-    val confirmed: Boolean = false,
 )
 
 @Serializable

@@ -52,6 +52,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.brumeh.pocketnuts.R
@@ -62,6 +64,8 @@ import com.brumeh.pocketnuts.ui.theme.WarnColor
 @Composable
 fun DebloatScreen(onBack: () -> Unit, vm: DebloatViewModel = viewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
+    // Back on this screen (Optimization may have disabled some apps): re-read the device.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (s.running == null && s.entries.isNotEmpty()) vm.load() }
 
     Scaffold(
         topBar = {

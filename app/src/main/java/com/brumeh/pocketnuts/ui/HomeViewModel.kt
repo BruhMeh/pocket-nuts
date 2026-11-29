@@ -12,6 +12,7 @@ import com.brumeh.pocketnuts.shell.BackendsStatus
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -42,10 +43,10 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     val state: StateFlow<HomeState> = _state.asStateFlow()
 
     init {
-        refresh()
         viewModelScope.launch {
-            // Shizuku state changes (service started, permission granted) arrive asynchronously.
-            deps.shell.shizuku.state.collect { refresh() }
+            // The screen refreshes on resume; this only follows later Shizuku changes (service
+            // started, permission granted), which arrive asynchronously.
+            deps.shell.shizuku.state.drop(1).collect { refresh() }
         }
     }
 
