@@ -33,8 +33,10 @@ data class AutoState(
     /** Deepest level that still held the target, per domain: never cut below it again. */
     val floors: Map<String, Int> = emptyMap(),
     val goodCycles: Int = 0,
-    /** Domain cut last cycle, so a drop right after it can be blamed on it. */
+    /** Domain cut recently, so a drop in the next cycles can be blamed on it. */
     val lastCut: String? = null,
+    /** Cycles since [lastCut] was made. */
+    val cutAge: Int = 0,
     val action: AutoAction = AutoAction.WAITING,
 )
 
@@ -43,6 +45,10 @@ object AutoTdp {
     const val MIN_FRAMES = 20
     private const val CUT_AFTER_GOOD_CYCLES = 2
     private const val RAISE_STEPS = 2
+    private const val BUSY_PCT = 75
+
+    /** A hitch can show up a cycle after the cut that caused it (DMG, DuckStation). */
+    private const val BLAME_CYCLES = 2
 
     /** Hot enough to never raise clocks, only hold or cut. */
     const val HOT_C = 85f
@@ -62,9 +68,10 @@ object AutoTdp {
         if (sample == null || sample.frames < MIN_FRAMES) {
             return state.copy(levels = levels, goodCycles = 0, lastCut = null, action = AutoAction.WAITING)
         }
-        val lateShare = sample.late.toDouble() / sample.frames
-        val good = sample.fps >= targetFps * 0.97 && lateShare <= 0.02
-        val bad = sample.fps < targetFps * 0.92 || lateShare > 0.05
+        // A couple of late frames per window show up even at full clocks; more is a visible hitch
+        // (Crash Bandicoot in DuckStation, DMG: 1–2 at Gaming clocks, 4–7 at the bottom).
+        val good = sample.fps >= targetFps * 0.97 && sample.late <= maxOf(2.0, sample.frames * 0.005)
+        val bad = sample.fps < targetFps * 0.92 || sample.late > maxOf(4.0, sample.frames * 0.012)
 
         if (bad) {
             val blamed = state.lastCut
@@ -84,29 +91,41 @@ object AutoTdp {
             val busiest = domains.filter { levels.getValue(it.path) > 0 }.maxByOrNull { util[it.path] ?: 0 }
                 ?: return state.copy(levels = levels, goodCycles = 0, lastCut = null, action = AutoAction.HOLDING)
             val up = (levels.getValue(busiest.path) - RAISE_STEPS).coerceAtLeast(0)
-            return state.copy(levels = levels + (busiest.path to up), goodCycles = 0, lastCut = null, action = AutoAction.RAISED)
+            // And remember it: cutting it right back is what made the controller oscillate.
+            return state.copy(
+                levels = levels + (busiest.path to up),
+                floors = state.floors + (busiest.path to up),
+                goodCycles = 0,
+                lastCut = null,
+                action = AutoAction.RAISED,
+            )
         }
 
         val streak = if (good) state.goodCycles + 1 else 0
         // While cuts keep working, go down one step per cycle; after anything else, wait for two.
         val needed = if (state.action == AutoAction.CUT) 1 else CUT_AFTER_GOOD_CYCLES
+        val aged = state.cutAge + 1
+        val stillBlamed = state.lastCut?.takeIf { aged < BLAME_CYCLES }
         if (streak < needed) {
-            return state.copy(levels = levels, goodCycles = streak, lastCut = null, action = AutoAction.HOLDING)
+            return state.copy(levels = levels, goodCycles = streak, lastCut = stillBlamed, cutAge = aged, action = AutoAction.HOLDING)
         }
         // Headroom: cut the least loaded domain that can still go down. Ties go to the last CPU
         // cluster (the prime core costs the most power), the GPU last.
         val candidate = domains
             .filter { d ->
                 val lvl = levels.getValue(d.path)
-                lvl < d.steps.lastIndex && lvl < (state.floors[d.path] ?: Int.MAX_VALUE)
+                // A domain this busy has no headroom left: cutting it only trades FPS for hitches.
+                lvl < d.steps.lastIndex && lvl < (state.floors[d.path] ?: Int.MAX_VALUE) &&
+                    (util[d.path] ?: 0) < BUSY_PCT
             }
             .sortedWith(compareBy<Domain>({ util[it.path] ?: 0 }, { it.isGpu }).thenByDescending { domains.indexOf(it) })
             .firstOrNull()
-            ?: return state.copy(levels = levels, goodCycles = streak, lastCut = null, action = AutoAction.HOLDING)
+            ?: return state.copy(levels = levels, goodCycles = streak, lastCut = stillBlamed, cutAge = aged, action = AutoAction.HOLDING)
         return state.copy(
             levels = levels + (candidate.path to levels.getValue(candidate.path) + 1),
             goodCycles = 0,
             lastCut = candidate.path,
+            cutAge = 0,
             action = AutoAction.CUT,
         )
     }

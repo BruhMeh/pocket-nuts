@@ -72,6 +72,41 @@ class AutoTdpTest {
         assertEquals(AutoAction.WAITING, run(state, null).action)
     }
 
+    @Test fun hitchesCountEvenWhenTheAverageFpsHolds() {
+        // DMG, Crash Bandicoot at the bottom clocks: 61.3 FPS average but 7 late frames in ~6 s.
+        val cut = run(run(AutoState(), smooth), smooth)
+        assertEquals(AutoAction.REVERTED, run(cut, FrameSample(fps = 61.3, frames = 370, late = 7)).action)
+        // 3 late frames: not smooth enough to cut further, not bad enough to undo.
+        assertEquals(AutoAction.HOLDING, run(cut.copy(lastCut = null), FrameSample(fps = 62.0, frames = 370, late = 3)).action)
+    }
+
+    @Test fun aHitchOneCycleLaterIsStillBlamedOnTheCut() {
+        // DMG log: CUT, then a borderline cycle (3 late), then 16 late frames.
+        val cut = run(run(AutoState(), smooth), smooth)
+        val borderline = run(cut, FrameSample(fps = 62.0, frames = 370, late = 3))
+        assertEquals(AutoAction.HOLDING, borderline.action)
+        val hitch = run(borderline, FrameSample(fps = 59.6, frames = 360, late = 16))
+        assertEquals(AutoAction.REVERTED, hitch.action)
+        assertEquals(0, hitch.levels[prime])
+        // Two cycles on, it is no longer the cut's fault.
+        val later = run(run(borderline, FrameSample(fps = 62.0, frames = 370, late = 3)), dropped)
+        assertEquals(AutoAction.RAISED, later.action)
+    }
+
+    @Test fun aRaisedDomainIsNotCutBackRightAway() {
+        val state = AutoState(levels = mapOf(mid to 1, prime to 2, gpu to 2))
+        val raised = run(state, dropped, util = mapOf(mid to 50, prime to 60, gpu to 99))
+        assertEquals(0, raised.floors[gpu])
+        val again = run(run(raised, smooth), smooth, util = mapOf(mid to 50, prime to 60, gpu to 10))
+        assertEquals(0, again.levels[gpu]) // least loaded, but floored: the cut goes to the middle cluster
+        assertEquals(2, again.levels[mid])
+    }
+
+    @Test fun neverCutsADomainWithoutHeadroom() {
+        val s = run(run(AutoState(), smooth), smooth, util = mapOf(mid to 80, prime to 90, gpu to 76))
+        assertEquals(AutoAction.HOLDING, s.action)
+    }
+
     @Test fun stopsAtTheSlowestStep() {
         val state = AutoState(levels = mapOf(mid to 2, prime to 2, gpu to 2), goodCycles = 5)
         assertEquals(AutoAction.HOLDING, run(state, smooth).action)
