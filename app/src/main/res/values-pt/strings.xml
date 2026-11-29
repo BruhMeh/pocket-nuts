@@ -47,6 +47,13 @@
     <!-- Home: hardware -->
     <string name="section_hw">CPU e GPU</string>
     <string name="hw_needs_root">Precisa de root (xsu) para ler os clocks.</string>
+    <string name="section_standby">Standby</string>
+    <string name="standby_needs_shell">Precisa do Shizuku ou de root para ler as estatísticas de bateria.</string>
+    <string name="standby_no_data">Ainda não há tempo suficiente de tela desligada na bateria desde a última carga.</string>
+    <string name="standby_off">Tela desligada %1$s h · deep sleep %2$d%%</string>
+    <string name="standby_used">Usou %1$d%% (%2$d mAh) · %3$s%%/h · %4$s mA</string>
+    <string name="standby_estimate">A bateria cheia dura uns %1$s dias em standby</string>
+    <string name="standby_since_charge">Desde a última carga, pelas estatísticas de bateria do Android.</string>
     <string name="hw_failed">Não foi possível ler os clocks.</string>
     <string name="hw_caps_active">Há limites de clock ativos: modo de performance do AyaSettings (GPU Limit) ou underclock da AyaWindow.</string>
     <string name="cpu_line">CPU %1$s · máx %2$s · limite %3$s · %4$s</string>
@@ -117,6 +124,8 @@
     <string name="opt_gms_permissions_desc">Bloqueia sobreposições, wakelocks, estatísticas de uso e IDs do aparelho para o Play Services. Localização e contatos não dá para bloquear: o Android mantém essas permissões concedidas a ele.</string>
     <string name="opt_scans_title">Desativar varredura contínua</string>
     <string name="opt_scans_desc">Wi-Fi e Bluetooth deixam de procurar redes para localização quando estão desligados, e o Wi-Fi não liga sozinho perto de redes salvas.</string>
+    <string name="opt_duraspeed_title">Desligar o DuraSpeed</string>
+    <string name="opt_duraspeed_desc">O DuraSpeed da MediaTek para apps em segundo plano para acelerar o app da frente. Ele também pode parar apps de sync, gerenciadores de sleep e o próprio Pocket Nuts em sessões longas ou no standby. Desligar deixa esses apps rodando; as restrições acima continuam valendo.</string>
     <string name="opt_telemetry_title">Desativar relatórios de erro e segurança</string>
     <string name="opt_telemetry_desc">Para de enviar relatórios de travamento de apps e de segurança.</string>
     <string name="opt_disable_apps_title">Desativar apps desnecessários</string>
@@ -229,7 +238,7 @@
     <string name="tdp_pick_game">Escolha um jogo</string>
     <string name="tdp_remove_profile">Remover este perfil</string>
     <string name="tdp_preset_max">Máximo</string>
-    <string name="tdp_preset_gaming">Gaming (AYANEO)</string>
+    <string name="tdp_preset_gaming">Gaming</string>
     <string name="tdp_preset_balanced">Equilíbrio</string>
     <string name="tdp_preset_economy">Economia</string>
     <string name="tdp_no_limit">Sem limite</string>

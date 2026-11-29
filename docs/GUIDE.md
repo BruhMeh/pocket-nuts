@@ -35,6 +35,10 @@ Shizuku stops when the device reboots; start it again before using the app.
 - **Tools:** Debloat, System optimization, Performance and Device fixes.
 - **CPU and GPU:** the clocks and the limits in place right now. A warning shows when something
   holds them below the maximum (AyaSettings' mode, AyaWindow's underclock or Pocket Nuts itself).
+- **Standby:** how the battery did with the screen off since the last charge, from Android's own
+  battery stats: hours with the screen off, how much of that was deep sleep, % and mAh used, and
+  how many days a full battery would last in standby. Needs Shizuku, xsu or root. Use it to compare
+  before and after a debloat or an optimization: charge to full, unplug and check after a night.
 
 ## 3. Debloat
 
@@ -62,6 +66,10 @@ Each item is a switch you can turn on and off. The labels under each item tell y
 - **Beyond the scripts:** extras for gaming handhelds that were not in the original scripts.
 - **Not available:** this device or this access cannot use it (for example phone services on a
   device with a modem).
+
+**Turn off DuraSpeed** (MediaTek models such as the Konkr Pocket Advance and Pocket Air Mini):
+DuraSpeed stops background apps to speed up the app in front, and can also stop sync apps and
+sleep managers during long sessions or standby. Undo turns it back on.
 
 **Apply all** turns on everything available, **Undo all** turns everything off. Undo returns each
 setting to the value it had before Pocket Nuts changed it, or to the stock value.
@@ -106,7 +114,7 @@ for your games, then set every limit in Pocket Nuts. One tool decides, and nothi
 3. Tap **Add game** and pick a game or emulator to give it its own profile.
 4. For each profile, choose a preset or move the sliders:
    - **Max:** no limit from Pocket Nuts; the clocks follow AyaSettings.
-   - **Gaming (AYANEO):** the same clocks as AYANEO's own Gaming mode (only on models where it was
+   - **Gaming:** the same clocks as AYANEO's own Gaming mode (only on models where it was
      measured: DMG, DS, ACE).
    - **Balanced:** about 80% of each cluster and of the GPU.
    - **Economy:** about 60%.
@@ -130,7 +138,7 @@ was. After a reboot, control comes back by itself once you unlock the device.
 | Profile | Setting | Result |
 |---|---|---|
 | Default | Max | Home, browser, other apps: AyaSettings Max |
-| PPSSPP | Gaming (AYANEO) | While PPSSPP is in front: same clocks as AYANEO Gaming |
+| PPSSPP | Gaming | While PPSSPP is in front: same clocks as AYANEO Gaming |
 | RetroArch | Balanced | While RetroArch is in front: about 80% |
 
 ## 7. AutoTDP

@@ -38,14 +38,19 @@ data class SettingTweak(
     val name: String,
     val value: String,
     override val sdk: IntRange? = null,
+    override val pkg: String? = null,
+    /** Written back on undo when the key was missing; null deletes it. */
+    val unsetValue: String? = null,
 ) : Tweak {
     override val key = "setting:$namespace:$name"
     override fun readCmd() = "settings get $namespace $name"
     override fun isApplied(value: String) = value == this.value
     override fun applyCmd() = "settings put $namespace $name ${sq(value)}"
-    override fun undoCmd(snapshot: String?) =
-        if (snapshot == null || snapshot == "null") "settings delete $namespace $name"
-        else "settings put $namespace $name ${sq(snapshot)}"
+    override fun undoCmd(snapshot: String?) = when {
+        snapshot != null && snapshot != "null" -> "settings put $namespace $name ${sq(snapshot)}"
+        unsetValue != null -> "settings put $namespace $name ${sq(unsetValue)}"
+        else -> "settings delete $namespace $name"
+    }
 }
 
 /** `device_config get` prints `null` for a missing flag. */

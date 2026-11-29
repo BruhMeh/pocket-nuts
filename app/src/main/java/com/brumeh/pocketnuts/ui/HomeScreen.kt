@@ -116,6 +116,7 @@ fun HomeScreen(onOpen: (Screen) -> Unit, vm: HomeViewModel = viewModel()) {
                 }
                 ToolsCard(state, onOpen)
                 HardwareCard(state)
+                StandbyCard(state)
                 AboutCard()
             }
         }
@@ -396,6 +397,30 @@ private fun GpuRow(g: GpuInfo) {
         style = MaterialTheme.typography.bodySmall,
         color = if (g.isCapped) WarnColor else MaterialTheme.colorScheme.onSurface,
     )
+}
+
+/** Screen-off battery use since the last charge (Android's battery stats). */
+@Composable
+private fun StandbyCard(state: HomeState) {
+    SectionCard(stringResource(R.string.section_standby)) {
+        val s = state.standby
+        val muted = MaterialTheme.colorScheme.onSurfaceVariant
+        when {
+            !state.backends.hasShell && state.backends.checked -> Text(stringResource(R.string.standby_needs_shell), color = muted)
+            s == null -> Text(stringResource(if (state.loading) R.string.loading else R.string.standby_no_data), color = muted)
+            else -> {
+                val mono = MaterialTheme.typography.bodySmall
+                Text(stringResource(R.string.standby_off, "%.1f".format(s.offHours), s.deepSleepPct), fontFamily = FontFamily.Monospace, style = mono)
+                Text(
+                    stringResource(R.string.standby_used, s.drainPct, s.drainMah, "%.2f".format(s.pctPerHour), s.avgMa?.toString() ?: "–"),
+                    fontFamily = FontFamily.Monospace,
+                    style = mono,
+                )
+                s.standbyDays?.let { Text(stringResource(R.string.standby_estimate, "%.1f".format(it)), fontFamily = FontFamily.Monospace, style = mono) }
+                Text(stringResource(R.string.standby_since_charge), color = muted, style = mono)
+            }
+        }
+    }
 }
 
 private fun mhz(khz: Int) = "${khz / 1000} MHz"

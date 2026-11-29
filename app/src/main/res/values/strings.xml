@@ -48,6 +48,13 @@
     <!-- Home: hardware -->
     <string name="section_hw">CPU and GPU</string>
     <string name="hw_needs_root">Needs root (xsu) to read the clocks.</string>
+    <string name="section_standby">Standby</string>
+    <string name="standby_needs_shell">Needs Shizuku or root to read the battery stats.</string>
+    <string name="standby_no_data">Not enough time with the screen off on battery since the last charge yet.</string>
+    <string name="standby_off">Screen off %1$s h · deep sleep %2$d%%</string>
+    <string name="standby_used">Used %1$d%% (%2$d mAh) · %3$s%%/h · %4$s mA</string>
+    <string name="standby_estimate">Full battery lasts about %1$s days in standby</string>
+    <string name="standby_since_charge">Since the last charge, from Android\'s battery stats.</string>
     <string name="hw_failed">Could not read the clocks.</string>
     <string name="hw_caps_active">Clock limits are active: AyaSettings performance mode (GPU Limit) or AyaWindow\'s underclock.</string>
     <string name="cpu_line">CPU %1$s · max %2$s · limit %3$s · %4$s</string>
@@ -116,6 +123,8 @@
     <string name="opt_gms_permissions_desc">Blocks overlays, wakelocks, usage stats and device IDs for Play Services. Its location and contacts access cannot be blocked: Android keeps those permissions granted to it.</string>
     <string name="opt_scans_title">Disable always-on scanning</string>
     <string name="opt_scans_desc">Wi-Fi and Bluetooth stop scanning for location while they are turned off, and Wi-Fi no longer turns itself on near saved networks.</string>
+    <string name="opt_duraspeed_title">Turn off DuraSpeed</string>
+    <string name="opt_duraspeed_desc">MediaTek\'s DuraSpeed stops background apps to speed up the app in front. It can also stop sync apps, sleep managers and Pocket Nuts itself during long sessions or standby. Turning it off lets them keep running; the restrictions above still apply.</string>
     <string name="opt_telemetry_title">Disable error and security reports</string>
     <string name="opt_telemetry_desc">Stops sending app crash and security reports.</string>
     <string name="opt_disable_apps_title">Disable unneeded apps</string>
@@ -229,7 +238,7 @@
     <string name="tdp_pick_game">Choose a game</string>
     <string name="tdp_remove_profile">Remove this profile</string>
     <string name="tdp_preset_max">Max</string>
-    <string name="tdp_preset_gaming">Gaming (AYANEO)</string>
+    <string name="tdp_preset_gaming">Gaming</string>
     <string name="tdp_preset_balanced">Balanced</string>
     <string name="tdp_preset_economy">Economy</string>
     <string name="tdp_no_limit">No limit</string>

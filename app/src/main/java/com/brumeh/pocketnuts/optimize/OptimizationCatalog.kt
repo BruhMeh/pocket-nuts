@@ -172,6 +172,20 @@ object OptimizationCatalog {
             ),
         ),
         OptimizationItem(
+            id = "duraspeed_off",
+            section = OptSection.BACKGROUND,
+            titleRes = R.string.opt_duraspeed_title,
+            descRes = R.string.opt_duraspeed_desc,
+            // MediaTek DuraSpeed (KPA, Air Mini) kills background apps while a game runs. Its switch
+            // writes this key to both namespaces, and `dumpsys duraspeed status` follows a shell
+            // write (KPA, 30/11/2026). Stock firmware has no key, but deleting it leaves the service
+            // off, so undo writes 1.
+            tweaks = listOf("global", "system").map {
+                SettingTweak(it, "setting.duraspeed.enabled", "0", pkg = "com.mediatek.duraspeed", unsetValue = "1")
+            },
+            extra = true,
+        ),
+        OptimizationItem(
             id = "telephony_services",
             section = OptSection.TELEPHONY,
             titleRes = R.string.opt_telephony_title,

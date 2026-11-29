@@ -227,6 +227,15 @@ class ScreenGhostingFixTest {
         assertTrue(item.manualSettingsAction != null && item.manualStepsOnRes != null && item.manualStepsOffRes != null)
     }
 
+    @Test fun duraSpeedUndoTurnsItBackOn() {
+        val t = OptimizationCatalog.byId("duraspeed_off")!!.tweaks.first() as SettingTweak
+        assertEquals("com.mediatek.duraspeed", t.pkg)
+        // No key on stock firmware, and deleting it leaves DuraSpeed off: undo must write 1.
+        assertEquals("settings put global setting.duraspeed.enabled '1'", t.undoCmd(null))
+        assertEquals("settings put global setting.duraspeed.enabled '0'", t.undoCmd("0"))
+        assertEquals("settings delete global wifi_scan_always_enabled", SettingTweak("global", "wifi_scan_always_enabled", "0").undoCmd("null"))
+    }
+
     @Test fun vsyncFixWritesALiteralShellLoop() {
         val apply = com.brumeh.pocketnuts.optimize.VsyncKickTweak.applyCmd()
         // Quoted heredoc: the loop's own variables reach the device unexpanded.

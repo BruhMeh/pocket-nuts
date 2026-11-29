@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Standby card on the home screen: screen-off hours, deep sleep, battery used and days a full
+  battery lasts in standby, since the last charge (Android's battery stats, Shizuku is enough).
+- Turn off DuraSpeed (MediaTek: Konkr Pocket Advance, Pocket Air Mini), in System optimization.
+- The Gaming preset button is now just "Gaming".
+
 ## 0.2.3
 
 - Profiles for the Pocket EVO (DMG debloat preset) and Pocket FIT Elite (S2 Pro debloat preset

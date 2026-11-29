@@ -20,14 +20,15 @@ be undone from the app.
 - **Debloat:** a preset per model (Canta format), with search, filters and per-package warnings
   for the ones that have side effects. Packages are removed with `pm uninstall --user 0` and can
   be restored at any time. Packages the system needs are protected.
-- **System optimization:** 15 items, each with its own on/off switch:
+- **System optimization:** 16 items, each with its own on/off switch:
   - background restrictions for Google apps;
   - telemetry and error reports off;
   - phone and SMS services off on Wi-Fi-only devices;
   - automatic OTA off;
   - cached-app freezer and faster animations;
   - UI thread priority and no child process limit;
-  - full AOT compilation for new apps.
+  - full AOT compilation for new apps;
+  - DuraSpeed off on MediaTek models.
 
   Items that Android resets on reboot are re-applied after the device is unlocked.
 - **Maintenance:** compile all apps (speed), trim storage, clear app caches.
@@ -44,6 +45,8 @@ be undone from the app.
   - follows AyaSettings mode changes instead of fighting them, and puts the clocks back when turned
     off.
 - **Hardware view:** CPU and GPU clocks and the limits currently in place.
+- **Standby:** screen-off battery use since the last charge (hours, deep sleep, % and mAh, days a
+  full battery lasts), from Android's battery stats.
 - **Shizuku setup:** installs the official Shizuku release (signature checked) and starts it
   with root when available.
 
