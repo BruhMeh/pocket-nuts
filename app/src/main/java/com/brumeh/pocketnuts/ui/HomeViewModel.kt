@@ -8,7 +8,10 @@ import com.brumeh.pocketnuts.PocketNutsApp
 import com.brumeh.pocketnuts.device.DeviceInfo
 import com.brumeh.pocketnuts.device.DeviceProfile
 import com.brumeh.pocketnuts.device.HardwareSnapshot
+import com.brumeh.pocketnuts.debloat.DebloatRepository
+import com.brumeh.pocketnuts.debloat.PkgState
 import com.brumeh.pocketnuts.device.StandbyStats
+import com.brumeh.pocketnuts.optimize.ItemStatus
 import com.brumeh.pocketnuts.shell.Privilege
 import com.brumeh.pocketnuts.shell.BackendsStatus
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,6 +32,20 @@ data class HomeState(
     val reportBusy: Boolean = false,
     /** Share intent of a freshly generated device report, consumed by the screen. */
     val reportIntent: Intent? = null,
+    val tools: ToolStatus = ToolStatus(),
+) {
+    val canDebloat: Boolean get() = debloatCount != null && backends.hasShell
+    val canOptimize: Boolean get() = backends.hasShell
+    val canPerformance: Boolean get() = backends.hasRoot
+    val canFixes: Boolean get() = profile?.fixes.orEmpty().isNotEmpty() && backends.hasShell
+}
+
+/** What each tool has done on this device, for the home screen; null until read. */
+data class ToolStatus(
+    val debloatRemoved: Int? = null,
+    val optApplied: Int? = null,
+    val optTotal: Int? = null,
+    val fixesApplied: Int? = null,
 )
 
 class HomeViewModel(app: Application) : AndroidViewModel(app) {
@@ -62,8 +79,35 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                 runCatching { StandbyStats.parse(deps.shell.exec(Privilege.SHELL, StandbyStats.COMMAND).output) }.getOrNull()
             } else null
             _state.update { it.copy(backends = backends, hardware = hw, standby = standby, loading = false) }
+            if (backends.hasShell) _state.update { it.copy(tools = readTools()) }
         }
     }
+
+    /** Access only, cheap enough to poll while the user flips switches in Settings or Shizuku. */
+    fun refreshAccess() {
+        viewModelScope.launch {
+            val backends = deps.shell.refresh()
+            _state.update { it.copy(backends = backends) }
+        }
+    }
+
+    private suspend fun readTools(): ToolStatus {
+        val preset = runCatching { deps.devices.debloatPreset(deps.devices.effectiveProfile) }.getOrNull()
+        val removed = preset?.let { p ->
+            runCatching { DebloatRepository(getApplication(), deps.shell).load(p).count { it.state == PkgState.REMOVED } }.getOrNull()
+        }
+        val items = runCatching { deps.optimizations.status() }.getOrNull()?.filter { it.status != ItemStatus.UNAVAILABLE }
+        val opts = items?.filter { !it.item.deviceFix }
+        val fixes = items?.filter { it.item.deviceFix && it.item.id in _state.value.profile?.fixes.orEmpty() }
+        return ToolStatus(
+            debloatRemoved = removed,
+            optApplied = opts?.count { it.status == ItemStatus.APPLIED },
+            optTotal = opts?.size,
+            fixesApplied = fixes?.count { it.status == ItemStatus.APPLIED },
+        )
+    }
+
+    val tdpSettings = deps.tdp.settings
 
     fun requestShizukuPermission() = deps.shell.shizuku.requestPermission()
 

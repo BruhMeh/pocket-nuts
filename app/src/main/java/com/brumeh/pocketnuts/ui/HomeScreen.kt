@@ -1,8 +1,21 @@
 package com.brumeh.pocketnuts.ui
 
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -101,23 +114,46 @@ fun HomeScreen(onOpen: (Screen) -> Unit, vm: HomeViewModel = viewModel()) {
             )
         },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
+        BoxWithConstraints(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
+            val twoColumns = maxWidth >= 840.dp
+            val tdp by vm.tdpSettings.collectAsStateWithLifecycle()
             Column(
                 Modifier
-                    .widthIn(max = 760.dp)
+                    .widthIn(max = if (twoColumns) 1200.dp else 760.dp)
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                DeviceCard(state, onShareReport = vm::shareReport)
-                BackendsCard(state, onGrantShizuku = vm::requestShizukuPermission) {
-                    ShizukuSetup(state, setup, vm)
+                DeviceHero(state, onShareReport = vm::shareReport)
+                // With root the hero already says so; the card is only for setting up access.
+                val access: @Composable () -> Unit = {
+                    if (state.backends.checked && !state.backends.hasRoot) {
+                        BackendsCard(state, onGrantShizuku = vm::requestShizukuPermission, onGuide = { onOpen(Screen.SETUP) }) {
+                            ShizukuSetup(state, setup, vm)
+                        }
+                    }
                 }
-                ToolsCard(state, onOpen)
-                HardwareCard(state)
-                StandbyCard(state)
-                AboutCard()
+                val tools: @Composable () -> Unit = { ToolsCard(state, tdp.enabled, tdp.games.size, onOpen) }
+                if (twoColumns) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            access()
+                            tools()
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            StandbyCard(state)
+                            HardwareCard(state)
+                            AboutCard()
+                        }
+                    }
+                } else {
+                    access()
+                    tools()
+                    StandbyCard(state)
+                    HardwareCard(state)
+                    AboutCard()
+                }
             }
         }
     }
@@ -137,44 +173,99 @@ fun SectionCard(title: String, content: @Composable () -> Unit) {
     }
 }
 
+/** The device first, so it is plain whether Pocket Nuts knows this model. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DeviceCard(state: HomeState, onShareReport: () -> Unit) {
-    SectionCard(stringResource(R.string.section_device)) {
-        val p = state.profile
-        Text(p?.name ?: state.info.model, style = MaterialTheme.typography.headlineSmall)
-        Text(
-            "${state.info.device} · ${state.info.soc} · Android ${state.info.androidRelease}",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        if (p != null) {
-            StatusLine(true, stringResource(R.string.profile_recognized, p.id))
-        } else {
-            StatusLine(
-                null,
-                stringResource(if (state.info.isAyaneoFamily) R.string.device_unknown_ayaneo else R.string.device_not_ayaneo),
+private fun DeviceHero(state: HomeState, onShareReport: () -> Unit) {
+    val p = state.profile
+    val b = state.backends
+    Card(
+        Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
+    ) {
+        Row(
+            Modifier
+                .background(Brush.horizontalGradient(listOf(HeroTint, MaterialTheme.colorScheme.surfaceContainer)))
+                .padding(20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(18.dp),
+        ) {
+            Icon(
+                Icons.Default.SportsEsports,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .size(72.dp)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(20.dp))
+                    .padding(14.dp),
             )
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            OutlinedButton(onClick = onShareReport, enabled = !state.reportBusy) {
-                Text(stringResource(R.string.share_report))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    stringResource(R.string.hero_label).uppercase(),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(p?.name ?: state.info.model, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Medium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (p != null) {
+                        Chip(stringResource(R.string.hero_recognized), OkColor, Icons.Default.CheckCircle)
+                    } else {
+                        Chip(
+                            stringResource(if (state.info.isAyaneoFamily) R.string.hero_unknown else R.string.device_not_ayaneo),
+                            WarnColor,
+                            Icons.Default.Warning,
+                        )
+                    }
+                    if (b.checked) {
+                        Chip(
+                            stringResource(
+                                when {
+                                    b.hasRoot -> R.string.hero_access_root
+                                    b.hasShell -> R.string.hero_access_shizuku
+                                    else -> R.string.hero_access_none
+                                },
+                            ),
+                            if (b.hasShell) MaterialTheme.colorScheme.onSurfaceVariant else WarnColor,
+                        )
+                    }
+                    Chip("${state.info.soc} · Android ${state.info.androidRelease}", MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                if (p == null) Muted(stringResource(R.string.share_report_hint))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = onShareReport, enabled = !state.reportBusy, contentPadding = PaddingValues(0.dp)) {
+                        Text(stringResource(R.string.share_report))
+                    }
+                    if (state.reportBusy) CircularProgressIndicator(Modifier.padding(start = 12.dp).size(20.dp), strokeWidth = 2.dp)
+                }
             }
-            if (state.reportBusy) {
-                Spacer(Modifier.width(12.dp))
-                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-            }
-        }
-        if (p == null) {
-            Text(
-                stringResource(R.string.share_report_hint),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 }
 
 @Composable
-private fun BackendsCard(state: HomeState, onGrantShizuku: () -> Unit, setup: @Composable () -> Unit) {
+private fun Chip(text: String, color: Color, icon: ImageVector? = null) {
+    Row(
+        Modifier
+            .background(color.copy(alpha = 0.14f), RoundedCornerShape(8.dp))
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        icon?.let { Icon(it, null, tint = color, modifier = Modifier.size(16.dp)) }
+        Text(text, style = MaterialTheme.typography.labelLarge, color = color)
+    }
+}
+
+private val HeroTint = Color(0xFF2A1A10)
+
+@Composable
+private fun BackendsCard(
+    state: HomeState,
+    onGrantShizuku: () -> Unit,
+    onGuide: () -> Unit,
+    setup: @Composable () -> Unit,
+) {
     val b = state.backends
     SectionCard(stringResource(R.string.section_access)) {
         if (!b.checked) {
@@ -198,6 +289,7 @@ private fun BackendsCard(state: HomeState, onGrantShizuku: () -> Unit, setup: @C
             Button(onClick = onGrantShizuku) { Text(stringResource(R.string.grant_shizuku)) }
         }
         setup()
+        if (!b.hasShell) Button(onClick = onGuide) { Text(stringResource(R.string.access_guide)) }
         val summary = when {
             b.hasRoot -> R.string.access_full
             b.hasShell -> R.string.access_shell
@@ -275,30 +367,39 @@ private fun Muted(text: String) =
     Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
 
 @Composable
-private fun ToolsCard(state: HomeState, onOpen: (Screen) -> Unit) {
+private fun ToolsCard(state: HomeState, clockControl: Boolean, gameProfiles: Int, onOpen: (Screen) -> Unit) {
+    val t = state.tools
     SectionCard(stringResource(R.string.section_tools)) {
         ToolRow(
             Icons.Default.DeleteSweep,
             stringResource(R.string.tool_debloat),
-            state.debloatCount?.let { stringResource(R.string.tool_debloat_sub, it) }
-                ?: stringResource(R.string.tool_debloat_none),
-            onClick = if (state.debloatCount != null && state.backends.hasShell) {
+            when {
+                state.debloatCount == null -> stringResource(R.string.tool_debloat_none)
+                t.debloatRemoved != null -> stringResource(R.string.tool_debloat_status, t.debloatRemoved, state.debloatCount)
+                else -> stringResource(R.string.tool_debloat_sub, state.debloatCount)
+            },
+            onClick = if (state.canDebloat) {
                 { onOpen(Screen.DEBLOAT) }
             } else null,
         )
         ToolRow(
             Icons.Default.Speed,
             stringResource(R.string.tool_optimize),
-            stringResource(R.string.tool_optimize_sub),
-            onClick = if (state.backends.hasShell) {
+            if (t.optApplied != null && t.optTotal != null) stringResource(R.string.tool_optimize_status, t.optApplied, t.optTotal)
+            else stringResource(R.string.tool_optimize_sub),
+            onClick = if (state.canOptimize) {
                 { onOpen(Screen.OPTIMIZE) }
             } else null,
         )
         ToolRow(
             Icons.Default.Tune,
             stringResource(R.string.tool_performance),
-            stringResource(if (state.backends.hasRoot) R.string.tool_performance_sub else R.string.tool_performance_no_root),
-            onClick = if (state.backends.hasRoot) {
+            when {
+                !state.backends.hasRoot -> stringResource(R.string.tool_performance_no_root)
+                clockControl -> stringResource(R.string.tool_performance_on, gameProfiles)
+                else -> stringResource(R.string.tool_performance_off, gameProfiles)
+            },
+            onClick = if (state.canPerformance) {
                 { onOpen(Screen.PERFORMANCE) }
             } else null,
         )
@@ -306,9 +407,12 @@ private fun ToolsCard(state: HomeState, onOpen: (Screen) -> Unit) {
         ToolRow(
             Icons.Default.Build,
             stringResource(R.string.tool_fixes),
-            if (fixes.isEmpty()) stringResource(R.string.tool_fixes_none)
-            else stringResource(R.string.tool_fixes_count, fixes.size),
-            onClick = if (fixes.isNotEmpty() && state.backends.hasShell) {
+            when {
+                fixes.isEmpty() -> stringResource(R.string.tool_fixes_none)
+                t.fixesApplied != null -> stringResource(R.string.tool_fixes_status, t.fixesApplied, fixes.size)
+                else -> stringResource(R.string.tool_fixes_count, fixes.size)
+            },
+            onClick = if (state.canFixes) {
                 { onOpen(Screen.FIXES) }
             } else null,
         )
@@ -319,12 +423,16 @@ private fun ToolsCard(state: HomeState, onOpen: (Screen) -> Unit) {
 @Composable
 private fun ToolRow(icon: ImageVector, title: String, subtitle: String, onClick: (() -> Unit)?) {
     val enabled = onClick != null
+    val focus = remember { MutableInteractionSource() }
+    val focused by focus.collectIsFocusedAsState()
     Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 56.dp)
             .clip(RoundedCornerShape(12.dp))
-            .clickable(enabled = enabled) { onClick?.invoke() }
+            // Played with a D-pad: the focused row needs more than the default faint overlay.
+            .border(2.dp, if (focused) MaterialTheme.colorScheme.primary else Color.Transparent, RoundedCornerShape(12.dp))
+            .clickable(enabled = enabled, interactionSource = focus, indication = LocalIndication.current) { onClick?.invoke() }
             .padding(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

@@ -115,7 +115,8 @@ private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Bo
                     else -> {
                         SummaryCard(s, vm, fixes)
                         OptSection.entries.forEach { section ->
-                            val items = s.items.filter { it.item.section == section }
+                            // What this device cannot use goes last, out of the way.
+                            val items = s.items.filter { it.item.section == section }.sortedBy { it.status == ItemStatus.UNAVAILABLE }
                             if (items.isNotEmpty()) SectionCard(stringResource(section.labelRes)) {
                                 items.forEachIndexed { i, item ->
                                     if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerHigh)

@@ -14,6 +14,10 @@ private val DarkColors = darkColorScheme(
     primaryContainer = AccentDim,
     onPrimaryContainer = Color(0xFFFFDBCC),
     secondary = Color(0xFF8FB8FF),
+    // Selected chips and the side bar indicator: the accent, so the choice stands out.
+    secondaryContainer = AccentDim,
+    onSecondaryContainer = Color(0xFFFFDBCC),
+    surfaceContainerLow = Color(0xFF17181B),
     background = Color(0xFF111214),
     onBackground = Color(0xFFE6E6E8),
     surface = Color(0xFF111214),

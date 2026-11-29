@@ -1,39 +1,145 @@
 package com.brumeh.pocketnuts
 
+import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.core.content.edit
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.brumeh.pocketnuts.debloat.DebloatScreen
 import com.brumeh.pocketnuts.optimize.FixesScreen
 import com.brumeh.pocketnuts.optimize.OptimizeScreen
 import com.brumeh.pocketnuts.tdp.PerformanceScreen
 import com.brumeh.pocketnuts.ui.HomeScreen
+import com.brumeh.pocketnuts.ui.HomeState
+import com.brumeh.pocketnuts.ui.HomeViewModel
+import com.brumeh.pocketnuts.ui.OnboardingScreen
 import com.brumeh.pocketnuts.ui.theme.PocketNutsTheme
 
-enum class Screen { HOME, DEBLOAT, OPTIMIZE, FIXES, PERFORMANCE }
+enum class Screen { HOME, DEBLOAT, OPTIMIZE, FIXES, PERFORMANCE, SETUP }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val prefs = getSharedPreferences("ui", Context.MODE_PRIVATE)
         setContent {
             PocketNutsTheme {
-                var screen by rememberSaveable { mutableStateOf(Screen.HOME) }
-                BackHandler(enabled = screen != Screen.HOME) { screen = Screen.HOME }
-                when (screen) {
-                    Screen.HOME -> HomeScreen(onOpen = { screen = it })
-                    Screen.DEBLOAT -> DebloatScreen(onBack = { screen = Screen.HOME })
-                    Screen.OPTIMIZE -> OptimizeScreen(onBack = { screen = Screen.HOME })
-                    Screen.FIXES -> FixesScreen(onBack = { screen = Screen.HOME })
-                    Screen.PERFORMANCE -> PerformanceScreen(onBack = { screen = Screen.HOME })
+                val home: HomeViewModel = viewModel()
+                val hs by home.state.collectAsStateWithLifecycle()
+                var screen by rememberSaveable {
+                    mutableStateOf(if (prefs.getBoolean(KEY_ONBOARDED, false)) Screen.HOME else Screen.SETUP)
+                }
+                // Opened again from the home screen: straight to the access step.
+                var setupAtAccess by rememberSaveable { mutableStateOf(false) }
+                LaunchedEffect(Unit) { if (!hs.backends.checked) home.refresh() }
+                val toHome = { screen = Screen.HOME }
+                BackHandler(enabled = screen != Screen.HOME && screen != Screen.SETUP) { toHome() }
+
+                val content: @Composable () -> Unit = {
+                    when (screen) {
+                        Screen.SETUP -> OnboardingScreen(
+                            vm = home,
+                            startAtAccess = setupAtAccess,
+                            onFinish = { target ->
+                                prefs.edit { putBoolean(KEY_ONBOARDED, true) }
+                                screen = target
+                            },
+                        )
+                        Screen.HOME -> HomeScreen(
+                            onOpen = { target ->
+                                setupAtAccess = target == Screen.SETUP
+                                screen = target
+                            },
+                            vm = home,
+                        )
+                        Screen.DEBLOAT -> DebloatScreen(onBack = toHome)
+                        Screen.OPTIMIZE -> OptimizeScreen(onBack = toHome)
+                        Screen.FIXES -> FixesScreen(onBack = toHome)
+                        Screen.PERFORMANCE -> PerformanceScreen(onBack = toHome)
+                    }
+                }
+                // Most of these handhelds are held sideways: there the sections stay one press away.
+                val cfg = LocalConfiguration.current
+                if (screen != Screen.SETUP && cfg.screenWidthDp >= 600 && cfg.screenWidthDp > cfg.screenHeightDp) {
+                    Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                        SideRail(screen, hs) { screen = it }
+                        Box(Modifier.weight(1f)) { content() }
+                    }
+                } else {
+                    content()
                 }
             }
         }
     }
+
+    companion object {
+        private const val KEY_ONBOARDED = "onboarded"
+    }
+}
+
+@Composable
+private fun SideRail(current: Screen, hs: HomeState, onSelect: (Screen) -> Unit) {
+    NavigationRail(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+        Spacer(Modifier.height(8.dp))
+        Image(painterResource(R.drawable.ic_launcher_foreground), contentDescription = null, modifier = Modifier.size(56.dp))
+        Spacer(Modifier.height(8.dp))
+        RailItem(Screen.HOME, current, Icons.Default.Home, R.string.nav_home, true, onSelect)
+        RailItem(Screen.DEBLOAT, current, Icons.Default.DeleteSweep, R.string.tool_debloat, hs.canDebloat, onSelect)
+        RailItem(Screen.OPTIMIZE, current, Icons.Default.Speed, R.string.nav_optimize, hs.canOptimize, onSelect)
+        RailItem(Screen.PERFORMANCE, current, Icons.Default.Tune, R.string.tool_performance, hs.canPerformance, onSelect)
+        RailItem(Screen.FIXES, current, Icons.Default.Build, R.string.nav_fixes, hs.canFixes, onSelect)
+    }
+}
+
+@Composable
+private fun RailItem(
+    target: Screen,
+    current: Screen,
+    icon: ImageVector,
+    label: Int,
+    enabled: Boolean,
+    onSelect: (Screen) -> Unit,
+) {
+    NavigationRailItem(
+        selected = current == target,
+        onClick = { onSelect(target) },
+        icon = { Icon(icon, null) },
+        label = { Text(stringResource(label)) },
+        enabled = enabled,
+    )
 }

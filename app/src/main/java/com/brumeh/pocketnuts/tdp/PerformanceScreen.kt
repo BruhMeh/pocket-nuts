@@ -6,9 +6,14 @@ import android.hardware.display.DisplayManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import com.brumeh.pocketnuts.ui.theme.OkColor
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -81,9 +86,11 @@ fun PerformanceScreen(onBack: () -> Unit, vm: PerformanceViewModel = viewModel()
             )
         },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
+        BoxWithConstraints(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
+            // Wide screens: limits on the left, what the device is doing on the right.
+            val twoColumns = maxWidth >= 840.dp
             Column(
-                Modifier.widthIn(max = 900.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
+                Modifier.widthIn(max = if (twoColumns) 1200.dp else 900.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 val hw = s.hw
@@ -91,11 +98,26 @@ fun PerformanceScreen(onBack: () -> Unit, vm: PerformanceViewModel = viewModel()
                     s.loading -> Muted(stringResource(R.string.loading))
                     s.noRoot || hw == null -> Muted(stringResource(R.string.tdp_no_root))
                     else -> {
-                        ControlCard(s, vm)
-                        LiveCard(s, hw.cpu)
-                        LimitsCard(s, vm, hw.cpu, hw.gpu) {
-                            vm.loadApps()
-                            picking = true
+                        val limits: @Composable () -> Unit = {
+                            LimitsCard(s, vm, hw.cpu, hw.gpu) {
+                                vm.loadApps()
+                                picking = true
+                            }
+                        }
+                        if (twoColumns) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Column(Modifier.weight(3f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    ControlCard(s, vm)
+                                    limits()
+                                }
+                                Column(Modifier.weight(2f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    LiveCard(s, hw.cpu)
+                                }
+                            }
+                        } else {
+                            ControlCard(s, vm)
+                            limits()
+                            LiveCard(s, hw.cpu)
                         }
                     }
                 }
@@ -182,10 +204,27 @@ private fun LimitsCard(
     onAddGame: () -> Unit,
 ) {
     SectionCard(stringResource(R.string.tdp_profiles)) {
+        // A green dot marks the profile in use right now.
+        val inUse: @Composable (Boolean) -> (@Composable () -> Unit)? = { on ->
+            if (on) {
+                { Box(Modifier.size(8.dp).background(OkColor, CircleShape)) }
+            } else null
+        }
+        val running = s.runtime.running
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = s.editing == null, onClick = { vm.edit(null) }, label = { Text(stringResource(R.string.tdp_default)) })
+            FilterChip(
+                selected = s.editing == null,
+                onClick = { vm.edit(null) },
+                label = { Text(stringResource(R.string.tdp_default)) },
+                leadingIcon = inUse(running && s.runtime.activeProfile == null),
+            )
             s.settings.games.keys.sortedBy { s.labels[it]?.lowercase() ?: it }.forEach { pkg ->
-                FilterChip(selected = s.editing == pkg, onClick = { vm.edit(pkg) }, label = { Text(s.labels[pkg] ?: pkg) })
+                FilterChip(
+                    selected = s.editing == pkg,
+                    onClick = { vm.edit(pkg) },
+                    label = { Text(s.labels[pkg] ?: pkg) },
+                    leadingIcon = inUse(running && s.runtime.activeProfile == pkg),
+                )
             }
             FilterChip(
                 selected = false,
@@ -195,22 +234,27 @@ private fun LimitsCard(
             )
         }
         Muted(stringResource(if (s.editing == null) R.string.tdp_default_hint else R.string.tdp_game_hint))
+        // Selected = the preset the sliders match; moving one makes it Custom.
+        val matching = vm.matchingPreset(s)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { vm.applyPreset(Preset.MAX) }) { Text(stringResource(R.string.tdp_preset_max)) }
-            if (vm.gaming != null) {
-                OutlinedButton(onClick = { vm.applyPreset(Preset.GAMING) }) { Text(stringResource(R.string.tdp_preset_gaming)) }
+            listOfNotNull(
+                Preset.MAX to R.string.tdp_preset_max,
+                (Preset.GAMING to R.string.tdp_preset_gaming).takeIf { vm.gaming != null },
+                Preset.BALANCED to R.string.tdp_preset_balanced,
+                Preset.ECONOMY to R.string.tdp_preset_economy,
+            ).forEach { (preset, label) ->
+                FilterChip(selected = matching == preset, onClick = { vm.applyPreset(preset) }, label = { Text(stringResource(label)) })
             }
-            OutlinedButton(onClick = { vm.applyPreset(Preset.BALANCED) }) { Text(stringResource(R.string.tdp_preset_balanced)) }
-            OutlinedButton(onClick = { vm.applyPreset(Preset.ECONOMY) }) { Text(stringResource(R.string.tdp_preset_economy)) }
+            if (matching == null) FilterChip(selected = true, onClick = {}, label = { Text(stringResource(R.string.tdp_preset_custom)) })
         }
         val caps = s.editingCaps
         val key = s.editing ?: ""
-        cpu.forEach { p ->
+        cpu.forEachIndexed { index, p ->
             // Slider over the real OPPs, slowest left; the rightmost step means "no limit".
             val steps = p.available.ifEmpty { listOf(p.hwMax) }
             StepSlider(
                 key = "$key/cpu${p.id}/${caps.cpu[p.id]}",
-                label = stringResource(R.string.tdp_cpu_label, cores(p)),
+                label = stringResource(clusterName(index, cpu.size), cores(p)),
                 count = steps.size,
                 position = caps.cpu[p.id]?.let { steps.indexOf(it) }?.takeIf { it >= 0 } ?: steps.lastIndex,
                 text = { i -> if (i == steps.lastIndex) stringResource(R.string.tdp_no_limit) else mhz(steps[i] / 1000) },
@@ -233,7 +277,19 @@ private fun LimitsCard(
         if (rates.size > 1) RefreshRow(rates, caps.refreshHz, onSet = vm::setRefreshHz)
         AutoRow(rates.maxOrNull() ?: 60, caps.autoFps, onSet = vm::setAutoFps)
         s.editing?.let { pkg ->
-            TextButton(onClick = { vm.removeGame(pkg) }) { Text(stringResource(R.string.tdp_remove_profile)) }
+            var confirm by remember { mutableStateOf(false) }
+            TextButton(onClick = { confirm = true }) { Text(stringResource(R.string.tdp_remove_profile)) }
+            if (confirm) {
+                AlertDialog(
+                    onDismissRequest = { confirm = false },
+                    title = { Text(stringResource(R.string.tdp_remove_title, s.labels[pkg] ?: pkg)) },
+                    text = { Text(stringResource(R.string.tdp_remove_text)) },
+                    confirmButton = {
+                        TextButton(onClick = { confirm = false; vm.removeGame(pkg) }) { Text(stringResource(R.string.tdp_remove_profile)) }
+                    },
+                    dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.cancel)) } },
+                )
+            }
         }
     }
 }
@@ -331,6 +387,14 @@ private fun GamePicker(apps: List<AppEntry>?, onPick: (String) -> Unit, onDismis
         confirmButton = {},
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
+}
+
+/** Three or more clusters have a clear efficiency/prime split; with fewer the cores are just numbered. */
+private fun clusterName(index: Int, count: Int) = when {
+    count < 3 -> R.string.tdp_cpu_label
+    index == 0 -> R.string.tdp_cluster_efficiency
+    index == count - 1 -> R.string.tdp_cluster_prime
+    else -> R.string.tdp_cluster_performance
 }
 
 private fun cores(p: CpuPolicy) = if (p.cpus.size > 1) "${p.cpus.first()}-${p.cpus.last()}" else p.cpus.joinToString()

@@ -1,0 +1,496 @@
+package com.brumeh.pocketnuts.ui
+
+import android.content.Context
+import android.content.Intent
+import android.provider.Settings
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Build
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.brumeh.pocketnuts.R
+import com.brumeh.pocketnuts.Screen
+import com.brumeh.pocketnuts.optimize.OptimizationCatalog
+import com.brumeh.pocketnuts.shell.ShizukuSetupState
+import com.brumeh.pocketnuts.shell.ShizukuState
+import com.brumeh.pocketnuts.ui.theme.OkColor
+import com.brumeh.pocketnuts.ui.theme.WarnColor
+import kotlinx.coroutines.delay
+
+private enum class Step { WELCOME, ACCESS, READY }
+
+/**
+ * First run, kept simple for people new to all this: which device it is, system access (Shizuku
+ * one step at a time, each one detected on its own), then the recommended first steps.
+ */
+@Composable
+fun OnboardingScreen(vm: HomeViewModel, startAtAccess: Boolean, onFinish: (Screen) -> Unit) {
+    val s by vm.state.collectAsStateWithLifecycle()
+    var step by rememberSaveable { mutableStateOf(if (startAtAccess) Step.ACCESS else Step.WELCOME) }
+    val context = LocalContext.current
+    LaunchedEffect(s.reportIntent) {
+        s.reportIntent?.let { intent ->
+            runCatching { context.startActivity(Intent.createChooser(intent, null)) }
+            vm.reportShown()
+        }
+    }
+    // Back from Settings, Shizuku or the installer.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refreshAccess() }
+
+    Scaffold { padding ->
+        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
+            Column(
+                Modifier.widthIn(max = 1100.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp),
+            ) {
+                StepDots(step.ordinal)
+                when (step) {
+                    Step.WELCOME -> Welcome(s, vm::shareReport) { step = Step.ACCESS }
+                    Step.ACCESS -> Access(s, vm, onDone = { step = Step.READY })
+                    Step.READY -> Ready(s, onFinish)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StepDots(current: Int) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        repeat(3) { i ->
+            Box(
+                Modifier
+                    .height(10.dp)
+                    .width(if (i == current) 28.dp else 10.dp)
+                    .background(
+                        if (i == current) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHigh,
+                        CircleShape,
+                    ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun Welcome(s: HomeState, onShare: () -> Unit, onNext: () -> Unit) {
+    val p = s.profile
+    BoxWithConstraints {
+        val wide = maxWidth >= 720.dp
+        val device: @Composable () -> Unit = {
+            Column(
+                Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Icon(
+                    Icons.Default.SportsEsports,
+                    null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .size(112.dp)
+                        .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(32.dp))
+                        .padding(22.dp),
+                )
+                Text(
+                    stringResource(if (p != null) R.string.ob_found else R.string.ob_not_listed).uppercase(),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    p?.name ?: s.info.model,
+                    style = MaterialTheme.typography.headlineLarge,
+                    fontWeight = FontWeight.Medium,
+                    textAlign = TextAlign.Center,
+                )
+                Pill(
+                    stringResource(if (p != null) R.string.ob_recognized else R.string.ob_generic),
+                    if (p != null) OkColor else WarnColor,
+                    if (p != null) Icons.Default.CheckCircle else Icons.Default.Warning,
+                )
+            }
+        }
+        val features: @Composable () -> Unit = {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Panel {
+                    Text(stringResource(R.string.ob_can_do), style = MaterialTheme.typography.titleMedium)
+                    s.debloatCount?.let {
+                        Feature(
+                            true,
+                            stringResource(R.string.ob_debloat),
+                            stringResource(if (p != null) R.string.ob_debloat_sub else R.string.ob_debloat_generic, it),
+                        )
+                    }
+                    Feature(true, stringResource(R.string.ob_optimize), stringResource(R.string.ob_optimize_sub))
+                    p?.fixes.orEmpty().mapNotNull { OptimizationCatalog.byId(it) }.forEach {
+                        Feature(true, stringResource(it.titleRes), stringResource(R.string.ob_fix_sub))
+                    }
+                    if (s.backends.checked) {
+                        Feature(
+                            s.backends.hasRoot,
+                            stringResource(R.string.ob_limits),
+                            stringResource(if (s.backends.hasRoot) R.string.ob_limits_sub else R.string.ob_limits_no_root),
+                        )
+                    }
+                }
+                if (p == null) {
+                    Panel(tint = HeroTint) {
+                        Text(stringResource(R.string.ob_help_title), style = MaterialTheme.typography.titleMedium)
+                        Muted(stringResource(R.string.ob_help_sub))
+                        OutlinedButton(onClick = onShare, enabled = !s.reportBusy) { Text(stringResource(R.string.share_report)) }
+                    }
+                }
+            }
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
+            if (wide) {
+                Row(horizontalArrangement = Arrangement.spacedBy(40.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { device() }
+                    Box(Modifier.weight(1f)) { features() }
+                }
+            } else {
+                device()
+                features()
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                Button(onClick = onNext) { Text(stringResource(R.string.ob_continue)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Access(s: HomeState, vm: HomeViewModel, onDone: () -> Unit) {
+    val b = s.backends
+    // Root (xsu or su) or a ready Shizuku: nothing to set up.
+    LaunchedEffect(b.checked, b.hasShell) { if (b.checked && b.hasShell) onDone() }
+    val context = LocalContext.current
+    val setup by vm.shizukuSetup.collectAsStateWithLifecycle()
+    // The Settings switches and Shizuku change outside the app: look again every second and a half.
+    var tick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(1500)
+            vm.refreshAccess()
+            tick++
+        }
+    }
+    val developer = remember(tick) { globalOn(context, Settings.Global.DEVELOPMENT_SETTINGS_ENABLED) }
+    val wireless = remember(tick) { globalOn(context, "adb_wifi_enabled") }
+
+    val installed = b.shizuku != ShizukuState.NOT_INSTALLED
+    val running = b.shizuku == ShizukuState.NO_PERMISSION || b.shizuku == ShizukuState.READY
+    val done = listOf(installed, developer || running, wireless || running, running, b.shizuku == ShizukuState.READY)
+    val current = done.indexOfFirst { !it }.takeIf { it >= 0 } ?: done.lastIndex
+
+    Text(stringResource(R.string.ob_access_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Medium)
+    Muted(stringResource(R.string.ob_access_sub))
+    if (!b.checked) {
+        CircularProgressIndicator()
+        return
+    }
+    val titles = listOf(
+        R.string.ob_s1_title, R.string.ob_s2_title, R.string.ob_s3_title, R.string.ob_s4_title, R.string.ob_s5_title,
+    )
+    BoxWithConstraints {
+        val wide = maxWidth >= 720.dp
+        val list: @Composable () -> Unit = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                titles.forEachIndexed { i, t -> StepRow(i + 1, stringResource(t), done[i], i == current) }
+            }
+        }
+        val detail: @Composable () -> Unit = {
+            Panel {
+                Text(
+                    stringResource(R.string.ob_step_of, current + 1, titles.size).uppercase(),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(stringResource(titles[current]), style = MaterialTheme.typography.titleLarge)
+                Text(
+                    stringResource(
+                        listOf(R.string.ob_s1_how, R.string.ob_s2_how, R.string.ob_s3_how, R.string.ob_s4_how, R.string.ob_s5_how)[current],
+                    ),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                if (current == 0) InstallProgress(setup)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    val busy = setup is ShizukuSetupState.Downloading || setup is ShizukuSetupState.Installing
+                    Button(
+                        onClick = {
+                            when (current) {
+                                0 -> vm.installShizuku()
+                                1 -> open(context, Settings.ACTION_DEVICE_INFO_SETTINGS)
+                                2 -> open(context, Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
+                                3 -> vm.openShizuku()
+                                else -> vm.requestShizukuPermission()
+                            }
+                        },
+                        enabled = !(current == 0 && busy),
+                    ) {
+                        Text(
+                            stringResource(
+                                listOf(R.string.ob_s1_do, R.string.ob_s2_do, R.string.ob_s3_do, R.string.ob_s4_do, R.string.ob_s5_do)[current],
+                            ),
+                        )
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                        Muted(stringResource(R.string.ob_checking))
+                    }
+                }
+            }
+        }
+        if (wide) {
+            Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                Box(Modifier.weight(0.8f)) { list() }
+                Box(Modifier.weight(1.2f)) { detail() }
+            }
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                detail()
+                list()
+            }
+        }
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Muted(stringResource(R.string.ob_root_hint))
+        TextButton(onClick = onDone) { Text(stringResource(R.string.ob_skip)) }
+    }
+}
+
+@Composable
+private fun InstallProgress(setup: ShizukuSetupState) {
+    when (setup) {
+        is ShizukuSetupState.Downloading -> {
+            val p = setup.progress
+            if (p != null) LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
+            else LinearProgressIndicator(Modifier.fillMaxWidth())
+        }
+        ShizukuSetupState.Installing -> Muted(stringResource(R.string.shizuku_installing))
+        ShizukuSetupState.WaitingForUser -> Muted(stringResource(R.string.shizuku_waiting_user))
+        is ShizukuSetupState.Failed -> Text(
+            stringResource(R.string.shizuku_failed, setup.reason),
+            color = MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodySmall,
+        )
+        else -> Unit
+    }
+}
+
+@Composable
+private fun StepRow(n: Int, title: String, done: Boolean, current: Boolean) {
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .background(if (current) HeroTint else Color.Transparent, shape)
+            .border(2.dp, if (current) MaterialTheme.colorScheme.primary else Color.Transparent, shape)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Box(
+            Modifier
+                .size(30.dp)
+                .background(
+                    when {
+                        done -> OkColor.copy(alpha = 0.18f)
+                        current -> MaterialTheme.colorScheme.primary
+                        else -> MaterialTheme.colorScheme.surfaceContainerHigh
+                    },
+                    CircleShape,
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (done) Icon(Icons.Default.Check, null, tint = OkColor, modifier = Modifier.size(18.dp))
+            else Text("$n", color = if (current) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text(
+            title,
+            style = MaterialTheme.typography.bodyLarge,
+            fontWeight = if (current) FontWeight.Medium else FontWeight.Normal,
+            color = if (current) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun Ready(s: HomeState, onFinish: (Screen) -> Unit) {
+    val b = s.backends
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Icon(
+            if (b.hasShell) Icons.Default.Check else Icons.Default.Warning,
+            null,
+            tint = if (b.hasShell) OkColor else WarnColor,
+            modifier = Modifier
+                .size(52.dp)
+                .background((if (b.hasShell) OkColor else WarnColor).copy(alpha = 0.16f), CircleShape)
+                .padding(12.dp),
+        )
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                stringResource(if (b.hasShell) R.string.ob_ready_title else R.string.ob_limited_title),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Medium,
+            )
+            Muted(
+                stringResource(
+                    when {
+                        b.hasRoot -> R.string.ob_ready_root
+                        b.hasShell -> R.string.ob_ready_shizuku
+                        else -> R.string.ob_limited_sub
+                    },
+                ),
+            )
+        }
+    }
+    if (b.hasShell) {
+        Text(stringResource(R.string.ob_first_steps), style = MaterialTheme.typography.titleMedium)
+        BoxWithConstraints {
+            val wide = maxWidth >= 720.dp
+            val cards = buildList<@Composable (Modifier) -> Unit> {
+                if (s.canDebloat) add { m -> FirstStep(m, Icons.Default.DeleteSweep, R.string.ob_debloat, R.string.ob_rec_debloat) { onFinish(Screen.DEBLOAT) } }
+                add { m -> FirstStep(m, Icons.Default.Speed, R.string.ob_optimize, R.string.ob_rec_optimize) { onFinish(Screen.OPTIMIZE) } }
+                if (s.canFixes) add { m -> FirstStep(m, Icons.Default.Build, R.string.tool_fixes, R.string.ob_rec_fixes) { onFinish(Screen.FIXES) } }
+                if (s.canPerformance) add { m -> FirstStep(m, Icons.Default.Tune, R.string.tool_performance, R.string.ob_rec_performance) { onFinish(Screen.PERFORMANCE) } }
+            }
+            if (wide) {
+                Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    cards.forEach { it(Modifier.weight(1f).fillMaxHeight()) }
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { cards.forEach { it(Modifier.fillMaxWidth()) } }
+            }
+        }
+    }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Muted(stringResource(R.string.ob_later))
+        Button(onClick = { onFinish(Screen.HOME) }) { Text(stringResource(R.string.ob_home)) }
+    }
+}
+
+@Composable
+private fun FirstStep(modifier: Modifier, icon: ImageVector, title: Int, sub: Int, onOpen: () -> Unit) {
+    Card(
+        modifier,
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    ) {
+        Column(Modifier.fillMaxHeight().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
+            Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
+            Muted(stringResource(sub))
+            Spacer(Modifier.weight(1f))
+            OutlinedButton(onClick = onOpen) { Text(stringResource(R.string.ob_open)) }
+        }
+    }
+}
+
+@Composable
+private fun Feature(ok: Boolean, title: String, sub: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Icon(
+            if (ok) Icons.Default.Check else Icons.Default.Close,
+            null,
+            tint = if (ok) OkColor else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(22.dp),
+        )
+        Column {
+            Text(title, style = MaterialTheme.typography.bodyLarge, color = if (ok) Color.Unspecified else MaterialTheme.colorScheme.onSurfaceVariant)
+            Muted(sub)
+        }
+    }
+}
+
+@Composable
+private fun Pill(text: String, color: Color, icon: ImageVector) {
+    Row(
+        Modifier.background(color.copy(alpha = 0.14f), RoundedCornerShape(20.dp)).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(icon, null, tint = color, modifier = Modifier.size(18.dp))
+        Text(text, color = color, style = MaterialTheme.typography.titleSmall)
+    }
+}
+
+@Composable
+private fun Panel(tint: Color = MaterialTheme.colorScheme.surfaceContainer, content: @Composable () -> Unit) {
+    Card(
+        Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = tint),
+    ) {
+        Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) { content() }
+    }
+}
+
+@Composable
+private fun Muted(text: String) =
+    Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
+
+private fun globalOn(context: Context, name: String) =
+    runCatching { Settings.Global.getInt(context.contentResolver, name, 0) == 1 }.getOrDefault(false)
+
+private fun open(context: Context, action: String) {
+    runCatching { context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+}
+
+private val HeroTint = Color(0xFF2A1A10)

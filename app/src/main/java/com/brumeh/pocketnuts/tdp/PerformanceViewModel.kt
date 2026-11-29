@@ -91,6 +91,15 @@ class PerformanceViewModel(app: Application) : AndroidViewModel(app) {
     /** AYANEO's own Gaming mode for this model, when it was measured (devices.json). */
     val gaming = deps.devices.profile?.presets?.get("gaming")
 
+    /** The preset the edited profile's clock limits match, or null when the sliders were moved (custom). */
+    fun matchingPreset(s: PerformanceUiState): Preset? {
+        val hw = s.hw ?: return null
+        val caps = s.editingCaps
+        return Preset.entries.filter { it != Preset.GAMING || gaming != null }.firstOrNull { p ->
+            ClockPlan.preset(hw, p, gaming).let { it.cpu == caps.cpu && it.gpuLevel == caps.gpuLevel }
+        }
+    }
+
     fun applyPreset(preset: Preset) {
         val hw = _state.value.hw ?: return
         editCaps { ClockPlan.preset(hw, preset, gaming).copy(autoFps = it.autoFps, refreshHz = it.refreshHz) }

@@ -21,6 +21,15 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Warning
@@ -93,8 +102,9 @@ fun DebloatScreen(onBack: () -> Unit, vm: DebloatViewModel = viewModel()) {
                     s.loadFailed -> CenterText(stringResource(R.string.debloat_load_failed))
                     s.entries.isEmpty() -> CenterText(stringResource(R.string.tool_debloat_none))
                     else -> {
-                        Header(s, vm)
-                        PackageList(s, vm::toggle)
+                        var query by rememberSaveable { mutableStateOf("") }
+                        // The header scrolls away with the list: on a short screen the list is what matters.
+                        PackageList(s, query, vm::toggle) { Header(s, vm, query) { query = it } }
                     }
                 }
             }
@@ -120,8 +130,20 @@ private fun CenterText(text: String, progress: Boolean = false) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Header(s: DebloatUiState, vm: DebloatViewModel) {
+private fun Header(s: DebloatUiState, vm: DebloatViewModel, query: String, onQuery: (String) -> Unit) {
+    val focus = LocalFocusManager.current
     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedTextField(
+            value = query,
+            onValueChange = onQuery,
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            shape = RoundedCornerShape(24.dp),
+            leadingIcon = { Icon(Icons.Default.Search, null) },
+            placeholder = { Text(stringResource(R.string.debloat_search)) },
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+        )
         Text(
             stringResource(R.string.debloat_summary, s.removedCount, s.entries.size, s.absentCount),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -162,9 +184,13 @@ private fun Header(s: DebloatUiState, vm: DebloatViewModel) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun PackageList(s: DebloatUiState, onToggle: (String) -> Unit) {
-    val groups = s.visible.groupBy { it.group }
+private fun PackageList(s: DebloatUiState, query: String, onToggle: (String) -> Unit, header: @Composable () -> Unit) {
+    val q = query.trim()
+    val groups = s.visible
+        .filter { q.isEmpty() || it.packageName.contains(q, ignoreCase = true) || it.label?.contains(q, ignoreCase = true) == true }
+        .groupBy { it.group }
     LazyColumn(Modifier.fillMaxSize()) {
+        item(key = "header") { header() }
         groups.forEach { (group, entries) ->
             stickyHeader(key = "h-${group.name}") {
                 Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxWidth()) {
