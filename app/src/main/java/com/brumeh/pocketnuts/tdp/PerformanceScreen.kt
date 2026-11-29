@@ -236,17 +236,20 @@ private fun LimitsCard(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AutoRow(autoFps: Int?, onSet: (Int?) -> Unit) {
+    // A target above what the panel can show is never reached: offer only what it can display.
+    val maxHz = LocalContext.current.display?.supportedModes?.maxOfOrNull { it.refreshRate }?.roundToInt() ?: 60
+    val targets = listOf(30, 40, 45, 60, 90, 120).filter { it <= maxHz }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.tdp_auto_title))
                 Muted(stringResource(R.string.tdp_auto_desc))
             }
-            Switch(checked = autoFps != null, onCheckedChange = { onSet(if (it) 60 else null) })
+            Switch(checked = autoFps != null, onCheckedChange = { onSet(if (it) minOf(60, targets.last()) else null) })
         }
         if (autoFps != null) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(30, 40, 45, 60, 90, 120).forEach { fps ->
+                targets.forEach { fps ->
                     FilterChip(selected = autoFps == fps, onClick = { onSet(fps) }, label = { Text("$fps FPS") })
                 }
             }

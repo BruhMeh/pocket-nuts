@@ -37,7 +37,7 @@ be undone from the app.
   in front changes:
   - presets Max, Gaming (AYANEO's own Gaming mode, measured per model), Balanced and Economy, or one
     slider per CPU cluster and for the GPU;
-  - **AutoTDP:** holds an FPS target (30 to 120) with the lowest clocks it can, under the profile's
+  - **AutoTDP:** holds an FPS target (30 up to the screen's refresh rate) with the lowest clocks it can, under the profile's
     limits, and gives clocks back on heavier scenes;
   - live clocks, load, temperatures and battery draw;
   - follows AyaSettings mode changes instead of fighting them, and puts the clocks back when turned

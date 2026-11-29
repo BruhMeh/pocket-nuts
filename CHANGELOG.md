@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- AutoTDP only offers FPS targets the screen can show (30/40/45/60 on a 60 Hz panel).
+- Gaming (AYANEO) preset for the Pocket S2 Pro.
+
 ## 0.2.0
 
 - **Performance screen** (needs AYANEO xsu or root): CPU and GPU limits per game, applied by a

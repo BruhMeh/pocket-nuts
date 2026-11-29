@@ -131,8 +131,10 @@ profile, under that profile's limits: Gaming plus AutoTDP at 60 means "hold 60 F
 AYANEO Gaming".
 
 1. Open a game's profile and turn on **AutoTDP**.
-2. Pick the target. **Use the FPS the game really runs at:** 30 for most PS2 and many PS1 games,
-   60 for most others. With a target above what the game can reach, AutoTDP keeps clocks high for
+2. Pick the target. The choices go up to your screen's refresh rate (30, 40, 45 and 60 on a 60 Hz
+   panel). **Use the FPS the game really runs at:** 30 for many PS2 and PS1 games, 60 for most
+   others. The target belongs to the app, so in an emulator that runs games at both rates (ARMSX2:
+   Dragon Quest VIII at 30, Dark Cloud at 60), change it when you switch games. With a target above what the game can reach, AutoTDP keeps clocks high for
    nothing; with a target below it, the game runs slower than it should.
 3. Play. The status line under **Active now** shows what AutoTDP is doing:
 
