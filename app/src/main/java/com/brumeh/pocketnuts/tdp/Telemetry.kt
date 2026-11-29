@@ -13,11 +13,8 @@ data class TelemetrySample(
     val gpuMhz: Int? = null,
     val gpuCapMhz: Int? = null,
     val gpuBusy: Int? = null,
-    /**
-     * devfreq `max_freq`, the cap Pocket Nuts writes. `max_gpuclk` below it means AyaSettings' GPU
-     * Limit or heat (`thermal_pwrlevel` can't tell: our own cap moves it too, Pocket ACE 29/11/2026).
-     */
-    val gpuDevfreqMhz: Int? = null,
+    /** KGSL thermal_pwrlevel: AyaSettings' GPU Limit and the thermal framework set it. */
+    val gpuThermalLevel: Int? = null,
     val cpuTemp: Float? = null,
     val gpuTemp: Float? = null,
     val skinTemp: Float? = null,
@@ -64,7 +61,7 @@ class Telemetry(private val shell: ShellManager) {
         /** Shell globs expand without a process; `2>/dev/null` hides nodes a kernel lacks. */
         fun script(zones: List<ThermalZone>): String = buildString {
             append("grep -H . $CPUFREQ/policy*/scaling_cur_freq $CPUFREQ/policy*/scaling_max_freq")
-            append(" $GPU/gpuclk $GPU/max_gpuclk $GPU/gpu_busy_percentage $GPU/devfreq/max_freq")
+            append(" $GPU/gpuclk $GPU/max_gpuclk $GPU/gpu_busy_percentage $GPU/thermal_pwrlevel")
             append(" $BAT/status $BAT/current_now $BAT/voltage_now")
             zones.forEach { append(' ').append(it.tempPath) }
             append(" 2>/dev/null")
@@ -90,7 +87,7 @@ class Telemetry(private val shell: ShellManager) {
                     path == "$GPU/max_gpuclk" -> s = s.copy(gpuCapMhz = v.toLongOrNull()?.let { (it / 1_000_000).toInt() })
                     // "12 %" on Qualcomm kernels.
                     path == "$GPU/gpu_busy_percentage" -> s = s.copy(gpuBusy = v.filter(Char::isDigit).toIntOrNull())
-                    path == "$GPU/devfreq/max_freq" -> s = s.copy(gpuDevfreqMhz = v.toLongOrNull()?.let { (it / 1_000_000).toInt() })
+                    path == "$GPU/thermal_pwrlevel" -> s = s.copy(gpuThermalLevel = v.toIntOrNull())
                     path == "$BAT/status" -> status = v
                     path == "$BAT/current_now" -> ua = v.toLongOrNull()
                     path == "$BAT/voltage_now" -> uv = v.toLongOrNull()

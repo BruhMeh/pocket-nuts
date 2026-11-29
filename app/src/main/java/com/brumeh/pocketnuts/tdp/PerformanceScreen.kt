@@ -150,7 +150,10 @@ private fun ControlCard(s: PerformanceUiState, vm: PerformanceViewModel) {
         }
         if (s.runtime.overrides > 0) Warn(stringResource(R.string.tdp_overrides, s.runtime.overrides))
         val live = s.live
-        if (live?.gpuCapMhz != null && live.gpuDevfreqMhz != null && live.gpuCapMhz < live.gpuDevfreqMhz) {
+        // No kernel node tells whose cap it is (ours moves thermal_pwrlevel on the ACE, AyaSettings'
+        // moves devfreq max_freq on the Vert): blame AyaSettings only below the cap we hold.
+        val ours = s.runtime.gpuHeldMhz ?: s.hw?.gpu?.frequencies?.maxOrNull()?.let { (it / 1_000_000).toInt() }
+        if (live?.gpuCapMhz != null && ours != null && live.gpuCapMhz < ours) {
             Warn(stringResource(R.string.tdp_aya_gpu_limit, live.gpuCapMhz))
         }
     }

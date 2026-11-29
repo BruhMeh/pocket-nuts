@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The "GPU held by AyaSettings" warning no longer shows for Pocket Nuts' own GPU limit
+  (Pocket ACE), and still shows when AyaSettings holds the GPU (Pocket Vert).
+
 ## 0.2.2
 
 - Screen refresh rate per profile (screens with more than one rate): pin it while a game is in

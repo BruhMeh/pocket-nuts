@@ -27,6 +27,8 @@ data class TdpRuntime(
     val autoFps: Int? = null,
     val fps: Double? = null,
     val autoAction: AutoAction? = null,
+    /** GPU cap Pocket Nuts holds now, MHz; null when it holds none. */
+    val gpuHeldMhz: Int? = null,
 )
 
 /**
@@ -115,6 +117,7 @@ class TdpRepository(
                 autoFps = auto?.let { caps.autoFps },
                 fps = auto?.second?.fps,
                 autoAction = auto?.let { autoStates[fg]?.action },
+                gpuHeldMhz = step.state.ours[ClockPlan.GPU_MAX_FREQ]?.toLongOrNull()?.let { (it / 1_000_000).toInt() },
             )
         }
     }
