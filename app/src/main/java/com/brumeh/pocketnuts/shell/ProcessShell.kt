@@ -63,10 +63,12 @@ class XsuShell(cacheDir: File) : ProcessShell() {
     override fun argv(wrappedCommand: String) = listOf(XSU_PATH, wrappedCommand)
 
     /**
-     * xsud drops payloads around 2 KB: 2000 bytes worked, 2030–3000 returned nothing and 4000 got
-     * "a obsolete xsu found" (Pocket DMG and Vert, 28/11/2026). Stay well below.
+     * Long payloads crash xsud: a ~1.5 KB multi-line script made it abort (SIGABRT in
+     * xsu_conn_handler, Pocket DMG 29/11/2026) and init restarted it, which also stops AyaWindow's
+     * fan control for a moment. Earlier tests saw 2030–3000 bytes "return nothing", likely the
+     * same crash. Anything longer than this goes through a script file.
      */
-    override val maxInlineLength = 1500
+    override val maxInlineLength = 800
     override val scriptDir = File(cacheDir, "xsu")
 
     companion object {

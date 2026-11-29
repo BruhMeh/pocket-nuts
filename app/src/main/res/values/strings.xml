@@ -233,6 +233,14 @@
     <string name="tdp_no_limit">No limit</string>
     <string name="tdp_cpu_label">CPU %1$s</string>
     <string name="tdp_gpu_label">GPU</string>
+    <string name="tdp_auto_title">AutoTDP</string>
+    <string name="tdp_auto_desc">Holds the FPS target with the lowest clocks it can, never above the limits above.</string>
+    <string name="tdp_auto_status">AutoTDP · %1$s of %2$d FPS · %3$s</string>
+    <string name="tdp_auto_waiting">waiting for the game (menu or loading)</string>
+    <string name="tdp_auto_holding">holding</string>
+    <string name="tdp_auto_cut">lowered a clock</string>
+    <string name="tdp_auto_raised">raised clocks for a heavier scene</string>
+    <string name="tdp_auto_reverted">undid the last cut</string>
     <string name="tdp_channel">Clock control</string>
     <string name="tdp_notification_title">Pocket Nuts clock control</string>
     <string name="tdp_notification_text">Keeping your CPU and GPU limits applied.</string>

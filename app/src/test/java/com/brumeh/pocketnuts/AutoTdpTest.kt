@@ -1,0 +1,119 @@
+package com.brumeh.pocketnuts
+
+import com.brumeh.pocketnuts.tdp.AutoAction
+import com.brumeh.pocketnuts.tdp.AutoState
+import com.brumeh.pocketnuts.tdp.AutoTdp
+import com.brumeh.pocketnuts.tdp.ClockPlan
+import com.brumeh.pocketnuts.tdp.Domain
+import com.brumeh.pocketnuts.tdp.FrameSample
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class AutoTdpTest {
+    private val mid = ClockPlan.cpuMaxPath(3)
+    private val prime = ClockPlan.cpuMaxPath(7)
+    private val gpu = ClockPlan.GPU_MAX_FREQ
+    private val domains = listOf(
+        Domain(mid, listOf("2707200", "2227200", "1708800")),
+        Domain(prime, listOf("2956800", "2131200", "1593600")),
+        Domain(gpu, listOf("1000000000", "860000000", "680000000"), isGpu = true),
+    )
+    private val smooth = FrameSample(fps = 60.0, frames = 120, late = 0)
+    private val dropped = FrameSample(fps = 50.0, frames = 100, late = 12)
+    private val quietLoad = mapOf(mid to 40, prime to 40, gpu to 60)
+
+    private fun run(state: AutoState, sample: FrameSample?, util: Map<String, Int> = quietLoad, hot: Boolean = false) =
+        AutoTdp.next(state, domains, 60, sample, util, hot)
+
+    @Test fun cutsOnlyAfterTwoSmoothCyclesAndPrefersThePrime() {
+        val one = run(AutoState(), smooth)
+        assertEquals(AutoAction.HOLDING, one.action)
+        val two = run(one, smooth)
+        assertEquals(AutoAction.CUT, two.action)
+        assertEquals(1, two.levels[prime]) // tie on load: the prime core goes first
+        assertEquals(0, two.levels[gpu])
+        // A cut that held: the next one comes after a single smooth cycle.
+        assertEquals(AutoAction.CUT, run(two, smooth).action)
+    }
+
+    @Test fun cutsTheLeastLoadedDomain() {
+        val s = run(run(AutoState(), smooth), smooth, util = mapOf(mid to 90, prime to 95, gpu to 30))
+        assertEquals(1, s.levels[gpu])
+    }
+
+    @Test fun aDropRightAfterACutUndoesItAndSetsAFloor() {
+        val cut = run(run(AutoState(), smooth), smooth)
+        val reverted = run(cut, dropped)
+        assertEquals(AutoAction.REVERTED, reverted.action)
+        assertEquals(0, reverted.levels[prime])
+        assertEquals(0, reverted.floors[prime])
+        // From now on the prime is never cut again; the next cut goes elsewhere.
+        val again = run(run(reverted, smooth), smooth)
+        assertEquals(0, again.levels[prime])
+        assertEquals(1, again.levels[mid])
+    }
+
+    @Test fun aHeavierSceneGivesTheBusiestDomainItsClocksBack() {
+        val state = AutoState(levels = mapOf(mid to 2, prime to 2, gpu to 2))
+        val s = run(state, dropped, util = mapOf(mid to 50, prime to 60, gpu to 99))
+        assertEquals(AutoAction.RAISED, s.action)
+        assertEquals(0, s.levels[gpu])
+        assertEquals(2, s.levels[prime])
+    }
+
+    @Test fun neverRaisesWhenHotAndHoldsInMenus() {
+        val state = AutoState(levels = mapOf(gpu to 2))
+        assertEquals(AutoAction.HOLDING, run(state, dropped, hot = true).action)
+        assertEquals(2, run(state, dropped, hot = true).levels[gpu])
+        val menu = run(state, FrameSample(fps = 3.0, frames = 6, late = 0))
+        assertEquals(AutoAction.WAITING, menu.action)
+        assertEquals(2, menu.levels[gpu])
+        assertEquals(AutoAction.WAITING, run(state, null).action)
+    }
+
+    @Test fun stopsAtTheSlowestStep() {
+        val state = AutoState(levels = mapOf(mid to 2, prime to 2, gpu to 2), goodCycles = 5)
+        assertEquals(AutoAction.HOLDING, run(state, smooth).action)
+    }
+
+    @Test fun domainsStartAtTheCeiling() {
+        val d = AutoTdp.domains(
+            mapOf(prime to "1593600", gpu to "680000000"),
+            mapOf(prime to listOf(595200, 1593600, 2131200, 2956800)),
+            listOf(1_000_000_000L, 860_000_000L, 680_000_000L, 220_000_000L),
+        )
+        assertEquals(listOf("1593600", "595200"), d.single { it.path == prime }.steps)
+        assertEquals(listOf("680000000", "220000000"), d.single { it.path == gpu }.steps)
+    }
+
+    @Test fun readsTheGamesLayerFromTimestats() {
+        // Captured on the Pocket DMG with PPSSPP open (28/11/2026), trimmed.
+        val dump = """
+            uid = 10159
+            layerName = SurfaceView[org.ppsspp.ppsspp/org.ppsspp.ppsspp.PpssppActivity](BLAST)#636
+            packageName =
+            totalFrames = 120
+            droppedFrames = 0
+            averageFPS = 62.500
+            present2present histogram is as below:
+            0ms=0 15ms=0 16ms=110 17ms=0 33ms=6 50ms=4
+            latch2present histogram is as below:
+            0ms=0 15ms=120
+            layerName = StatusBar#12
+            totalFrames = 300
+            averageFPS = 60.000
+        """.trimIndent()
+        val s = AutoTdp.parseTimestats(dump, "org.ppsspp.ppsspp", 60)!!
+        assertEquals(120, s.frames)
+        assertEquals(62.5, s.fps, 0.01)
+        assertEquals(10, s.late) // 33 ms and 50 ms frames, over 1.5 × 16.7 ms
+        assertNull(AutoTdp.parseTimestats(dump, "com.retroarch.aarch64", 60))
+    }
+
+    @Test fun coreLoadFromProcStat() {
+        val a = AutoTdp.parseProcStat(sequenceOf("cpu0 100 0 100 800 0 0 0 0 0 0", "cpu 1 2 3 4 5"))
+        val b = AutoTdp.parseProcStat(sequenceOf("cpu0 160 0 140 900 0 0 0 0 0 0"))
+        assertEquals(mapOf(0 to 50), AutoTdp.coreLoad(a, b))
+    }
+}

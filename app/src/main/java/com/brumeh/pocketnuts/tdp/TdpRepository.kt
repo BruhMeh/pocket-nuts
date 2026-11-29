@@ -23,6 +23,10 @@ data class TdpRuntime(
     val activeProfile: String? = null,
     /** Times something raised a clock above our cap since the service started. */
     val overrides: Int = 0,
+    /** AutoTDP running for the app in front: its target, the FPS it saw, what it did. */
+    val autoFps: Int? = null,
+    val fps: Double? = null,
+    val autoAction: AutoAction? = null,
 )
 
 /**
@@ -83,15 +87,68 @@ class TdpRepository(context: Context, private val shell: ShellManager, private v
         val settings = _settings.value
         val profile = fg?.takeIf { it in settings.games }
         val before = state.takeIf { it.system.isNotEmpty() } ?: ClockPlan.initialState(hw, current)
-        val step = ClockPlan.step(settings.capsFor(profile), before, current, hw.gpu?.frequencies.orEmpty())
+        val caps = settings.capsFor(profile)
+        val auto = caps.autoFps?.takeIf { fg != null }?.let { autoCaps(hw, caps, before, fg!!, it, r.output) }
+        val step = ClockPlan.step(auto?.first ?: caps, before, current, hw.gpu?.frequencies.orEmpty())
         if (step.writes.isNotEmpty()) {
             if (!shell.exec(Privilege.ROOT, writeScript(step.writes)).ok) return
         }
         if (step.overridden.isNotEmpty()) Log.i(TAG, "re-asserted caps raised by someone else: ${step.overridden}")
         if (step.state != before) state = step.state
         _runtime.update {
-            it.copy(running = true, foreground = fg, activeProfile = profile, overrides = it.overrides + step.overridden.size)
+            it.copy(
+                running = true,
+                foreground = fg,
+                activeProfile = profile,
+                overrides = it.overrides + step.overridden.size,
+                autoFps = auto?.let { caps.autoFps },
+                fps = auto?.second?.fps,
+                autoAction = auto?.let { autoStates[fg]?.action },
+            )
         }
+    }
+
+    /** AutoTDP state per game, for this run of the service (floors learned while playing). */
+    private val autoStates = mutableMapOf<String, AutoState>()
+    private var lastStat: Map<Int, Pair<Long, Long>> = emptyMap()
+
+    /** The caps AutoTDP picks this cycle for [pkg], and the frames it based that on. */
+    private fun autoCaps(
+        hw: HardwareSnapshot,
+        caps: ClockCaps,
+        before: ControlState,
+        pkg: String,
+        targetFps: Int,
+        output: String,
+    ): Pair<ClockCaps, FrameSample?> {
+        val gpuFreqs = hw.gpu?.frequencies.orEmpty()
+        val policies = hw.cpu.associateBy { ClockPlan.cpuMaxPath(it.id) }
+        val ceiling = ClockPlan.target(caps, before.system, gpuFreqs)
+        val domains = AutoTdp.domains(ceiling, policies.mapValues { it.value.available }, gpuFreqs)
+
+        val timestats = output.substringAfter(TS_BEGIN, "").substringBefore(TS_END)
+        val sample = AutoTdp.parseTimestats(timestats, pkg, targetFps)
+        val stat = AutoTdp.parseProcStat(output.lineSequence().filter { it.startsWith("cpu") && !it.startsWith("cpu|") })
+        val load = AutoTdp.coreLoad(lastStat, stat)
+        lastStat = stat
+        val live = Telemetry.parse(output)
+        val util = domains.associate { d ->
+            d.path to if (d.isGpu) live.gpuBusy ?: 0
+            else policies[d.path]?.cpus?.maxOfOrNull { load[it] ?: 0 } ?: 0
+        }
+        val hot = listOfNotNull(live.cpuTemp, live.gpuTemp).any { it >= AutoTdp.HOT_C }
+
+        val next = AutoTdp.next(autoStates[pkg] ?: AutoState(), domains, targetFps, sample, util, hot)
+        autoStates[pkg] = next
+        if (next.action != AutoAction.HOLDING && next.action != AutoAction.WAITING) {
+            Log.i(TAG, "auto $pkg fps=${sample?.fps} late=${sample?.late} ${next.action} levels=${next.levels} util=$util")
+        }
+        val values = AutoTdp.values(domains, next)
+        val picked = ClockCaps(
+            cpu = values.filterKeys { it in policies }.map { (path, v) -> policies.getValue(path).id to v.toInt() }.toMap(),
+            gpuLevel = values[ClockPlan.GPU_MAX_FREQ]?.toLongOrNull()?.let { gpuFreqs.indexOf(it) }?.takeIf { it >= 0 },
+        )
+        return picked to sample
     }
 
     /** Hands every node we hold back to the system's value. */
@@ -99,15 +156,32 @@ class TdpRepository(context: Context, private val shell: ShellManager, private v
         val writes = ClockPlan.release(state)
         val ok = writes.isEmpty() || shell.exec(Privilege.ROOT, writeScript(writes)).ok
         if (ok) prefs.edit { remove(KEY_STATE) }
+        if (timestatsOn) runCatching { shell.exec(Privilege.SHELL, "dumpsys SurfaceFlinger --timestats -disable") }
+        timestatsOn = false
+        autoStates.clear()
         _runtime.value = TdpRuntime()
     }
 
     private fun writeScript(writes: Map<String, String>) =
         writes.entries.joinToString("\n") { (path, value) -> "echo $value > $path" }
 
+    /** SurfaceFlinger keeps per-layer stats only while asked to; switched off when control stops. */
+    private var timestatsOn = false
+
     private fun readScript(nodes: List<String>) = buildString {
         appendLine("echo \"fg|\$(dumpsys activity activities | grep -m1 topResumedActivity)\"")
         nodes.forEach { appendLine("echo \"v|$it|\$(cat $it)\"") }
+        if (_settings.value.let { s -> (s.games.values + s.default).any { it.autoFps != null } }) {
+            timestatsOn = true
+            // Frames since the last cycle: dump, then clear for the next window.
+            appendLine("dumpsys SurfaceFlinger --timestats -enable >/dev/null")
+            appendLine("echo $TS_BEGIN")
+            appendLine("dumpsys SurfaceFlinger --timestats -dump -maxlayers 4")
+            appendLine("echo $TS_END")
+            appendLine("dumpsys SurfaceFlinger --timestats -clear >/dev/null")
+            appendLine("grep '^cpu[0-9]' /proc/stat")
+            appendLine(Telemetry.SCRIPT)
+        }
     }
 
     companion object {
@@ -115,5 +189,7 @@ class TdpRepository(context: Context, private val shell: ShellManager, private v
         private const val KEY_SETTINGS = "settings"
         private const val KEY_STATE = "control_state"
         private const val KEY_STATE_BOOT = "control_state_boot"
+        private const val TS_BEGIN = "__ts_begin__"
+        private const val TS_END = "__ts_end__"
     }
 }

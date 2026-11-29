@@ -11,6 +11,8 @@ data class ClockCaps(
     val cpu: Map<Int, Int> = emptyMap(),
     /** Index in the GPU frequency table (0 = fastest). */
     val gpuLevel: Int? = null,
+    /** AutoTDP target: the caps above become the ceiling it works under. Null = fixed caps. */
+    val autoFps: Int? = null,
 )
 
 /** Default caps plus one set per game (package name). */

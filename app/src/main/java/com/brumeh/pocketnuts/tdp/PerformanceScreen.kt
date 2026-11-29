@@ -133,6 +133,19 @@ private fun ControlCard(s: PerformanceUiState, vm: PerformanceViewModel) {
         if (s.runtime.running) {
             val name = s.runtime.activeProfile?.let { s.labels[it] ?: it } ?: stringResource(R.string.tdp_default)
             Text(stringResource(R.string.tdp_active, name), color = MaterialTheme.colorScheme.primary)
+            s.runtime.autoFps?.let { target ->
+                val action = stringResource(
+                    when (s.runtime.autoAction) {
+                        AutoAction.CUT -> R.string.tdp_auto_cut
+                        AutoAction.RAISED -> R.string.tdp_auto_raised
+                        AutoAction.REVERTED -> R.string.tdp_auto_reverted
+                        AutoAction.HOLDING -> R.string.tdp_auto_holding
+                        else -> R.string.tdp_auto_waiting
+                    },
+                )
+                val fps = s.runtime.fps?.let { "%.0f".format(it) } ?: "–"
+                Mono(stringResource(R.string.tdp_auto_status, fps, target, action))
+            }
         }
         if (s.runtime.overrides > 0) Warn(stringResource(R.string.tdp_overrides, s.runtime.overrides))
         val live = s.live
@@ -212,8 +225,31 @@ private fun LimitsCard(
                 onSet = { i -> vm.setGpuLevel((last - i).takeIf { it != 0 }) },
             )
         }
+        AutoRow(caps.autoFps, onSet = vm::setAutoFps)
         s.editing?.let { pkg ->
             TextButton(onClick = { vm.removeGame(pkg) }) { Text(stringResource(R.string.tdp_remove_profile)) }
+        }
+    }
+}
+
+/** AutoTDP on/off and its FPS target; the sliders above become its ceiling. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AutoRow(autoFps: Int?, onSet: (Int?) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.tdp_auto_title))
+                Muted(stringResource(R.string.tdp_auto_desc))
+            }
+            Switch(checked = autoFps != null, onCheckedChange = { onSet(if (it) 60 else null) })
+        }
+        if (autoFps != null) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(30, 40, 45, 60, 90, 120).forEach { fps ->
+                    FilterChip(selected = autoFps == fps, onClick = { onSet(fps) }, label = { Text("$fps FPS") })
+                }
+            }
         }
     }
 }
