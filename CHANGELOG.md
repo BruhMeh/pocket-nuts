@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.3
 
 - Profiles for the Pocket EVO (DMG debloat preset) and Pocket FIT Elite (S2 Pro debloat preset
   plus the Android 15/16 packages of the KPFE preset), from device reports.
