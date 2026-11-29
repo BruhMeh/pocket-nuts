@@ -31,7 +31,7 @@ echo "su=$(ls /system/bin/su /system/xbin/su /product/bin/su /debug_ramdisk/su 2
 echo "myroot_service=$(grep -c 'service myroot' /system/etc/init/hw/init.rc 2>/dev/null)" >> /sdcard/Download/pocketnuts_device_report.txt
 echo "== display ==" >> /sdcard/Download/pocketnuts_device_report.txt
 echo "wm_size=$(wm size | tr '\n' ' ') wm_density=$(wm density | tr '\n' ' ')" >> /sdcard/Download/pocketnuts_device_report.txt
-dumpsys display 2>/dev/null | grep -o 'supportedModes \[[^]]*\]' | head -4 >> /sdcard/Download/pocketnuts_device_report.txt
+echo "refresh_rates=$(dumpsys display 2>/dev/null | grep -o 'fps=[0-9.]*' | sort -u | tr '\n' ' ')" >> /sdcard/Download/pocketnuts_device_report.txt
 echo "navigation_mode=$(settings get secure navigation_mode)" >> /sdcard/Download/pocketnuts_device_report.txt
 cmd overlay list 2>/dev/null | grep -i -E 'navbar|cutout' >> /sdcard/Download/pocketnuts_device_report.txt
 echo "== cpu ==" >> /sdcard/Download/pocketnuts_device_report.txt
