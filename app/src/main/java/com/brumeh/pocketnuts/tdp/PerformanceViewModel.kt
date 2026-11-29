@@ -86,12 +86,14 @@ class PerformanceViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setAutoFps(fps: Int?) = editCaps { it.copy(autoFps = fps) }
 
+    fun setRefreshHz(hz: Int?) = editCaps { it.copy(refreshHz = hz) }
+
     /** AYANEO's own Gaming mode for this model, when it was measured (devices.json). */
     val gaming = deps.devices.profile?.presets?.get("gaming")
 
     fun applyPreset(preset: Preset) {
         val hw = _state.value.hw ?: return
-        editCaps { ClockPlan.preset(hw, preset, gaming).copy(autoFps = it.autoFps) }
+        editCaps { ClockPlan.preset(hw, preset, gaming).copy(autoFps = it.autoFps, refreshHz = it.refreshHz) }
     }
 
     fun addGame(pkg: String) {

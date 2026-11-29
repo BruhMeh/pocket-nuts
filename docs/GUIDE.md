@@ -107,7 +107,11 @@ for your games, then set every limit in Pocket Nuts. One tool decides, and nothi
    - **Economy:** about 60%.
    - **Sliders:** one per CPU cluster and one for the GPU, on the chip's real frequency steps. The
      rightmost step is **No limit**.
-5. Remove a game's profile with **Remove this profile**.
+5. **Screen refresh rate** (only on screens with more than one rate, such as the Pocket DS top
+   screen): pin the screen to a rate while this profile is active. A game at 30 or 60 FPS does not
+   need 120 Hz, and a lower rate saves battery. **Default** keeps your system setting, which comes
+   back when the game leaves or control is turned off.
+6. Remove a game's profile with **Remove this profile**.
 
 Pocket Nuts checks the app in front every 2 seconds and switches profiles on its own. **Active
 now** shows which profile is applied. Turning **Clock control** off puts every clock back as it

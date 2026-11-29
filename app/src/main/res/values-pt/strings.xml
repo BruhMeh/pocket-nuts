@@ -233,6 +233,8 @@
     <string name="tdp_no_limit">Sem limite</string>
     <string name="tdp_cpu_label">CPU %1$s</string>
     <string name="tdp_gpu_label">GPU</string>
+    <string name="tdp_refresh_title">Taxa da tela</string>
+    <string name="tdp_refresh_desc">Um jogo a 30 ou 60 FPS não precisa de tela a 120 Hz: uma taxa menor economiza bateria. Padrão mantém a configuração do sistema.</string>
     <string name="tdp_auto_title">AutoTDP</string>
     <string name="tdp_auto_desc">Segura o FPS alvo com os menores clocks possíveis, nunca acima dos limites acima.</string>
     <string name="tdp_auto_status">AutoTDP · %1$s de %2$d FPS · %3$s</string>

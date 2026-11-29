@@ -233,6 +233,8 @@
     <string name="tdp_no_limit">No limit</string>
     <string name="tdp_cpu_label">CPU %1$s</string>
     <string name="tdp_gpu_label">GPU</string>
+    <string name="tdp_refresh_title">Screen refresh rate</string>
+    <string name="tdp_refresh_desc">A game at 30 or 60 FPS does not need a 120 Hz screen: a lower rate saves battery. Default keeps your system setting.</string>
     <string name="tdp_auto_title">AutoTDP</string>
     <string name="tdp_auto_desc">Holds the FPS target with the lowest clocks it can, never above the limits above.</string>
     <string name="tdp_auto_status">AutoTDP · %1$s of %2$d FPS · %3$s</string>

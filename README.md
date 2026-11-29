@@ -39,6 +39,7 @@ be undone from the app.
     slider per CPU cluster and for the GPU;
   - **AutoTDP:** holds an FPS target (30 up to the screen's refresh rate) with the lowest clocks it can, under the profile's
     limits, and gives clocks back on heavier scenes;
+  - screen refresh rate per profile on high-refresh screens;
   - live clocks, load, temperatures and battery draw;
   - follows AyaSettings mode changes instead of fighting them, and puts the clocks back when turned
     off.

@@ -105,6 +105,7 @@ class TdpRepository(
         }
         if (step.overridden.isNotEmpty()) Log.i(TAG, "re-asserted caps raised by someone else: ${step.overridden}")
         if (step.state != before) state = step.state
+        applyRefresh(caps.refreshHz)
         _runtime.update {
             it.copy(
                 running = true,
@@ -170,8 +171,44 @@ class TdpRepository(
         if (timestatsOn) runCatching { shell.exec(Privilege.SHELL, "dumpsys SurfaceFlinger --timestats -disable") }
         timestatsOn = false
         autoStates.clear()
+        applyRefresh(null)
         _runtime.value = TdpRuntime()
     }
+
+    /** Refresh rate set by the active profile; -1 = not known yet this run (forces a first check). */
+    private var refreshApplied: Int? = -1
+
+    /**
+     * Pins the screen to [hz] (`peak_refresh_rate` and `min_refresh_rate`, all displays) or puts the
+     * user's own values back. Those are saved on disk before the first change, so a crash or a reboot
+     * in between still restores them.
+     */
+    private suspend fun applyRefresh(hz: Int?) {
+        if (hz == refreshApplied) return
+        val saved = prefs.getString(KEY_REFRESH_ORIGINAL, null)
+        val script = if (hz != null) {
+            if (saved == null) {
+                val r = shell.exec(Privilege.ROOT, "settings get system peak_refresh_rate; settings get system min_refresh_rate")
+                val (peak, min) = r.output.lines().map { it.trim() }.filter { it.isNotEmpty() } + listOf("null", "null")
+                if (!r.ok) return
+                prefs.edit { putString(KEY_REFRESH_ORIGINAL, "$peak|$min") }
+            }
+            "settings put system peak_refresh_rate $hz; settings put system min_refresh_rate $hz"
+        } else {
+            if (saved == null) {
+                refreshApplied = null
+                return
+            }
+            val (peak, min) = saved.split('|')
+            "${restoreSetting("peak_refresh_rate", peak)}; ${restoreSetting("min_refresh_rate", min)}"
+        }
+        if (!shell.exec(Privilege.ROOT, script).ok) return
+        if (hz == null) prefs.edit { remove(KEY_REFRESH_ORIGINAL) }
+        refreshApplied = hz
+    }
+
+    private fun restoreSetting(name: String, value: String) =
+        if (value == "null" || value.isBlank()) "settings delete system $name" else "settings put system $name $value"
 
     private fun writeScript(writes: Map<String, String>) =
         writes.entries.joinToString("\n") { (path, value) -> "echo $value > $path" }
@@ -208,6 +245,7 @@ class TdpRepository(
         private const val KEY_SETTINGS = "settings"
         private const val KEY_STATE = "control_state"
         private const val KEY_STATE_BOOT = "control_state_boot"
+        private const val KEY_REFRESH_ORIGINAL = "refresh_original"
         private const val TS_BEGIN = "__ts_begin__"
         private const val TS_END = "__ts_end__"
     }

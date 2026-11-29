@@ -13,6 +13,8 @@ data class ClockCaps(
     val gpuLevel: Int? = null,
     /** AutoTDP target: the caps above become the ceiling it works under. Null = fixed caps. */
     val autoFps: Int? = null,
+    /** Screen refresh rate while this profile is active (Hz). Null = the user's own setting. */
+    val refreshHz: Int? = null,
 )
 
 /** Default caps plus one set per game (package name). */

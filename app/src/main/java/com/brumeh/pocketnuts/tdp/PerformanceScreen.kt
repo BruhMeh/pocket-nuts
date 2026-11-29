@@ -226,9 +226,36 @@ private fun LimitsCard(
                 onSet = { i -> vm.setGpuLevel((last - i).takeIf { it != 0 }) },
             )
         }
-        AutoRow(caps.autoFps, onSet = vm::setAutoFps)
+        val rates = displayRates()
+        if (rates.size > 1) RefreshRow(rates, caps.refreshHz, onSet = vm::setRefreshHz)
+        AutoRow(rates.maxOrNull() ?: 60, caps.autoFps, onSet = vm::setAutoFps)
         s.editing?.let { pkg ->
             TextButton(onClick = { vm.removeGame(pkg) }) { Text(stringResource(R.string.tdp_remove_profile)) }
+        }
+    }
+}
+
+/**
+ * Refresh rates of every display, not just this app's: on the Pocket DS the app may sit on the
+ * 60 Hz bottom screen while the game runs on the 165 Hz top one.
+ */
+@Composable
+private fun displayRates(): List<Int> =
+    LocalContext.current.getSystemService(DisplayManager::class.java)?.displays.orEmpty()
+        .flatMap { it.supportedModes.toList() }.map { it.refreshRate.roundToInt() }.distinct().sorted()
+
+/** Screen refresh rate for the profile: lower it for 30/60 FPS games on a fast panel. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun RefreshRow(rates: List<Int>, refreshHz: Int?, onSet: (Int?) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(stringResource(R.string.tdp_refresh_title))
+        Muted(stringResource(R.string.tdp_refresh_desc))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = refreshHz == null, onClick = { onSet(null) }, label = { Text(stringResource(R.string.tdp_default)) })
+            rates.forEach { hz ->
+                FilterChip(selected = refreshHz == hz, onClick = { onSet(hz) }, label = { Text("$hz Hz") })
+            }
         }
     }
 }
@@ -236,12 +263,8 @@ private fun LimitsCard(
 /** AutoTDP on/off and its FPS target; the sliders above become its ceiling. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AutoRow(autoFps: Int?, onSet: (Int?) -> Unit) {
-    // A target above what a panel can show is never reached: offer only what one can display. Every
-    // display counts, not just this app's: on the Pocket DS the app may sit on the 60 Hz bottom
-    // screen while the game runs on the 165 Hz top one.
-    val maxHz = LocalContext.current.getSystemService(DisplayManager::class.java)?.displays.orEmpty()
-        .flatMap { it.supportedModes.toList() }.maxOfOrNull { it.refreshRate }?.roundToInt() ?: 60
+private fun AutoRow(maxHz: Int, autoFps: Int?, onSet: (Int?) -> Unit) {
+    // A target above what a panel can show is never reached: offer only what one can display.
     val targets = listOf(30, 40, 45, 60, 90, 120, 144, 165).filter { it <= maxHz }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
