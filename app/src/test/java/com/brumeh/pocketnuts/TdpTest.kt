@@ -181,7 +181,7 @@ class TdpTest {
             /sys/class/kgsl/kgsl-3d0/gpuclk:220000000
             /sys/class/kgsl/kgsl-3d0/max_gpuclk:680000000
             /sys/class/kgsl/kgsl-3d0/gpu_busy_percentage:12 %
-            /sys/class/kgsl/kgsl-3d0/thermal_pwrlevel:6
+            /sys/class/kgsl/kgsl-3d0/devfreq/max_freq:1000000000
             /sys/class/power_supply/battery/status:Discharging
             /sys/class/power_supply/battery/current_now:-1200000
             /sys/class/power_supply/battery/voltage_now:3880000
@@ -194,7 +194,7 @@ class TdpTest {
         assertEquals(1593, t.cpuMhz[7])
         assertEquals(680, t.gpuCapMhz)
         assertEquals(12, t.gpuBusy)
-        assertEquals(6, t.gpuThermalLevel)
+        assertEquals(1000, t.gpuDevfreqMhz)
         assertEquals(43f, t.cpuTemp)
         assertEquals(37.8f, t.gpuTemp!!, 0.01f)
         assertEquals(37.891f, t.skinTemp!!, 0.01f)

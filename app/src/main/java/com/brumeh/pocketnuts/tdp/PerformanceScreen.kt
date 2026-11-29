@@ -150,7 +150,7 @@ private fun ControlCard(s: PerformanceUiState, vm: PerformanceViewModel) {
         }
         if (s.runtime.overrides > 0) Warn(stringResource(R.string.tdp_overrides, s.runtime.overrides))
         val live = s.live
-        if (live?.gpuThermalLevel != null && live.gpuThermalLevel > 0 && live.gpuCapMhz != null) {
+        if (live?.gpuCapMhz != null && live.gpuDevfreqMhz != null && live.gpuCapMhz < live.gpuDevfreqMhz) {
             Warn(stringResource(R.string.tdp_aya_gpu_limit, live.gpuCapMhz))
         }
     }
