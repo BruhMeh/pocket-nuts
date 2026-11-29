@@ -2,7 +2,10 @@
 
 ## Unreleased
 
-- AutoTDP only offers FPS targets the screen can show (30/40/45/60 on a 60 Hz panel).
+- AutoTDP only offers FPS targets a screen can show (30/40/45/60 on a 60 Hz panel, up to 165 on
+  the Pocket DS top screen).
+- Dual screens (Pocket DS): the game's profile stays on while the other screen has focus.
+- Device report lists every refresh rate.
 - Gaming (AYANEO) preset for the Pocket S2 Pro.
 
 ## 0.2.0

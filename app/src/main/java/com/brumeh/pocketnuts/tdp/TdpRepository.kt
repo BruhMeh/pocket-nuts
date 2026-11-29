@@ -86,13 +86,16 @@ class TdpRepository(
         val zones = if (anyAuto) telemetry.zones() else null
         val r = shell.exec(Privilege.ROOT, readScript(nodes, zones), timeoutMs = 10_000)
         if (!r.ok) return
-        val fg = r.output.lineSequence().firstOrNull { it.startsWith("fg|") }?.let { ClockPlan.parseForeground(it) }
+        // One app in front per display, focused one first. On the Pocket DS the game keeps running on
+        // the top screen while the bottom one has focus, so a game with a profile wins over focus.
+        val inFront = ClockPlan.inFront(r.output)
         val read = Telemetry.grepLines(r.output).toMap()
         val current = read.filterKeys { it in nodes }
         val governor = read[governorPath(hw)]
 
         val settings = _settings.value
-        val profile = fg?.takeIf { it in settings.games }
+        val profile = inFront.firstOrNull { it in settings.games }
+        val fg = profile ?: inFront.firstOrNull()
         val before = state.takeIf { it.system.isNotEmpty() } ?: ClockPlan.initialState(hw, current)
         val caps = settings.capsFor(profile)
         val auto = caps.autoFps?.takeIf { fg != null }?.let { autoCaps(hw, caps, before, fg!!, it, r.output, zones.orEmpty()) }
@@ -186,7 +189,7 @@ class TdpRepository(
      * per node made a cycle take ~8 s instead of ~2.
      */
     private fun readScript(nodes: List<String>, zones: List<ThermalZone>?) = buildString {
-        appendLine("echo \"fg|\$(dumpsys activity activities | grep -m1 topResumedActivity)\"")
+        appendLine("dumpsys activity activities | grep topResumedActivity | sed 's/^/fg|/'")
         appendLine("grep -H . ${nodes.joinToString(" ")} ${hw?.let(::governorPath).orEmpty()} 2>/dev/null")
         if (zones != null) {
             if (!timestatsOn) appendLine("dumpsys SurfaceFlinger --timestats -enable >/dev/null")

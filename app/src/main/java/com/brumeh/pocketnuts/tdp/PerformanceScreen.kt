@@ -2,6 +2,7 @@ package com.brumeh.pocketnuts.tdp
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.hardware.display.DisplayManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -236,9 +237,12 @@ private fun LimitsCard(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AutoRow(autoFps: Int?, onSet: (Int?) -> Unit) {
-    // A target above what the panel can show is never reached: offer only what it can display.
-    val maxHz = LocalContext.current.display?.supportedModes?.maxOfOrNull { it.refreshRate }?.roundToInt() ?: 60
-    val targets = listOf(30, 40, 45, 60, 90, 120).filter { it <= maxHz }
+    // A target above what a panel can show is never reached: offer only what one can display. Every
+    // display counts, not just this app's: on the Pocket DS the app may sit on the 60 Hz bottom
+    // screen while the game runs on the 165 Hz top one.
+    val maxHz = LocalContext.current.getSystemService(DisplayManager::class.java)?.displays.orEmpty()
+        .flatMap { it.supportedModes.toList() }.maxOfOrNull { it.refreshRate }?.roundToInt() ?: 60
+    val targets = listOf(30, 40, 45, 60, 90, 120, 144, 165).filter { it <= maxHz }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {

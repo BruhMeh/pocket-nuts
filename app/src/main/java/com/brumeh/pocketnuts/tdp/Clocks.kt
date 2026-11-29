@@ -178,6 +178,10 @@ object ClockPlan {
     private fun policyOf(path: String): Int? =
         path.substringAfter("$CPUFREQ/policy", "").substringBefore('/').toIntOrNull()
 
+    /** Package in front of each display, focused display first, from the `fg|` lines. */
+    fun inFront(output: String): List<String> =
+        output.lineSequence().filter { it.startsWith("fg|") }.mapNotNull(::parseForeground).distinct().toList()
+
     /** `topResumedActivity=ActivityRecord{6959961 u0 com.ayaneo.home/.ui.main.MainActivity} t227}`. */
     fun parseForeground(line: String): String? =
         Regex("""\{\S+ u\d+ ([\w.]+)/""").find(line)?.groupValues?.get(1)

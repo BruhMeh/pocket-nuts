@@ -134,6 +134,19 @@ class TdpTest {
         assertEquals(2, s.capsFor(null).gpuLevel)
     }
 
+    @Test fun readsTheAppInFrontOfEveryDisplay() {
+        // Pocket DS with Dolphin on the top screen after a tap on the bottom one: focus moved down.
+        val out = """
+            fg|      topResumedActivity=ActivityRecord{86e8160 u0 com.ayaneo.gamewindow/.ui.global.SecondaryLauncherActivity} t15}
+            fg|    topResumedActivity=ActivityRecord{e9dd479 u0 org.dolphinemu.dolphinemu/.ui.main.MainActivity} t19}
+        """.trimIndent()
+        val inFront = ClockPlan.inFront(out)
+        assertEquals(listOf("com.ayaneo.gamewindow", "org.dolphinemu.dolphinemu"), inFront)
+        // The game with a profile wins over the focused bottom-screen launcher.
+        val games = setOf("org.dolphinemu.dolphinemu")
+        assertEquals("org.dolphinemu.dolphinemu", inFront.firstOrNull { it in games })
+    }
+
     @Test fun parsesForegroundActivity() {
         assertEquals(
             "com.ayaneo.home",
