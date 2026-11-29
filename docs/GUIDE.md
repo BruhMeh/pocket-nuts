@@ -1,0 +1,175 @@
+# Pocket Nuts user guide
+
+How to use each part of the app, from the first start to AutoTDP. Names in **bold** are what the
+app shows on screen. The app is in English or Portuguese, following your system language.
+
+## 1. First start: system access
+
+Pocket Nuts changes system settings, so it needs one of three ways to run privileged commands. The
+**System access** card on the home screen shows which ones work:
+
+| Access | What it is | What you need to do |
+|---|---|---|
+| **Ayaneo xsu (root)** | A root helper built into most AYANEO firmwares | Nothing. It only comes up after you unlock the device once after a reboot. |
+| **Root (su)** | Magisk or similar | Allow Pocket Nuts when the root prompt shows up. |
+| **Shizuku** | An app that runs commands with adb rights | See below. |
+
+With xsu or root, every feature works. With Shizuku only, everything works except **Performance**
+(Android does not let apps change CPU or GPU clocks without root).
+
+**Setting up Shizuku** (devices without xsu, such as the Konkr Pocket Advance, Pocket Air Mini and
+Pocket MICRO 2):
+
+1. Tap **Install Shizuku**. The app downloads the official release and checks its signature.
+2. Start it: with root, tap **Start Shizuku with root**. Without root, open Shizuku and use Wireless
+   debugging, or run the adb command the card shows from a PC.
+3. Tap **Grant Shizuku permission** and allow Pocket Nuts.
+
+Shizuku stops when the device reboots; start it again before using the app.
+
+## 2. Home screen
+
+- **Device:** the model Pocket Nuts recognized. **Profile recognized** means it has a debloat list
+  and fixes made for it. If your model is not registered, the app uses a generic profile; please
+  send a report with **Share device report** (see section 8).
+- **Tools:** Debloat, System optimization, Performance and Device fixes.
+- **CPU and GPU:** the clocks and the limits in place right now. A warning shows when something
+  holds them below the maximum (AyaSettings' mode, AyaWindow's underclock or Pocket Nuts itself).
+
+## 3. Debloat
+
+Removes system apps your handheld does not need, from a list made for your model.
+
+1. Open **Debloat**. Each package shows its state: **Installed**, **Removed** or not on this device.
+2. Select packages one by one, or use **Select all installed**. Filter with **All**, **Installed**
+   and **Removed**.
+3. Packages marked with **⚠** have a side effect (for example captive portal login, contacts,
+   printing). Read the line under the name before removing them.
+4. Tap **Remove**. A reboot afterwards is recommended.
+
+Nothing is deleted from the system partition: packages are uninstalled for your user only and keep
+their data. To bring one back, select it under **Removed** and tap **Restore**. Packages the system
+needs are protected and cannot be selected.
+
+## 4. System optimization
+
+Each item is a switch you can turn on and off. The labels under each item tell you more:
+
+- **Resets on reboot:** Android undoes it on reboot; Pocket Nuts re-applies it after you unlock the
+  device, as long as **Re-apply after reboot** is on (with xsu or root; with Shizuku, open the app
+  after each reboot).
+- **Needs reboot:** it only takes effect after a reboot.
+- **Beyond the scripts:** extras for gaming handhelds that were not in the original scripts.
+- **Not available:** this device or this access cannot use it (for example phone services on a
+  device with a modem).
+
+**Apply all** turns on everything available, **Undo all** turns everything off. Undo returns each
+setting to the value it had before Pocket Nuts changed it, or to the stock value.
+
+**Maintenance** (bottom of the screen):
+
+- **Compile all apps (speed):** takes several minutes; keep the screen on.
+- **Trim storage:** runs fstrim on the internal storage.
+- **Clear all app caches:** also deletes AyaWindow recordings that are still being processed.
+
+## 5. Device fixes
+
+Only shows fixes for your model:
+
+- **Hide the navigation bar** (Pocket MICRO 2): switches to gesture navigation, which draws no bar.
+- **Reduce screen ghosting** (Pocket Air Mini): turns on "Disable HW overlays". The Air Mini does not let
+  apps change it, so Pocket Nuts opens Developer options and shows you which switch to tap. It
+  resets on reboot.
+
+## 6. Performance: CPU and GPU limits per game
+
+Needs xsu or root. Open **Performance** from the home screen.
+
+### How the limits work
+
+Your AYANEO firmware already limits clocks through the AyaSettings mode (Eco, Balanced, Gaming,
+Max) and AyaWindow. Pocket Nuts adds its own limits **under** them: for each part of the chip the
+**lowest** limit wins. Pocket Nuts can only lower clocks, never raise them above AyaSettings.
+
+**Recommended setup:** set **AyaSettings › Performance › Max** and turn off AyaWindow's underclock
+for your games, then set every limit in Pocket Nuts. One tool decides, and nothing fights.
+
+### Setting it up
+
+1. Turn on **Clock control**. A notification stays while it runs; allow notifications when asked.
+2. Under **Limits**, the **Default** profile applies to every app without its own profile.
+3. Tap **Add game** and pick a game or emulator to give it its own profile.
+4. For each profile, choose a preset or move the sliders:
+   - **Max:** no limit from Pocket Nuts; the clocks follow AyaSettings.
+   - **Gaming (AYANEO):** the same clocks as AYANEO's own Gaming mode (only on models where it was
+     measured: DMG, DS, ACE).
+   - **Balanced:** about 80% of each cluster and of the GPU.
+   - **Economy:** about 60%.
+   - **Sliders:** one per CPU cluster and one for the GPU, on the chip's real frequency steps. The
+     rightmost step is **No limit**.
+5. Remove a game's profile with **Remove this profile**.
+
+Pocket Nuts checks the app in front every 2 seconds and switches profiles on its own. **Active
+now** shows which profile is applied. Turning **Clock control** off puts every clock back as it
+was. After a reboot, control comes back by itself once you unlock the device.
+
+**Live** shows each cluster's clock and limit, GPU clock and load, temperatures and battery draw
+(only while not charging, since the reading on the charger is the charger's).
+
+**Examples**, with AyaSettings in Max:
+
+| Profile | Setting | Result |
+|---|---|---|
+| Default | Max | Home, browser, other apps: AyaSettings Max |
+| PPSSPP | Gaming (AYANEO) | While PPSSPP is in front: same clocks as AYANEO Gaming |
+| RetroArch | Balanced | While RetroArch is in front: about 80% |
+
+## 7. AutoTDP
+
+AutoTDP holds an FPS target with the lowest clocks it can, to save battery and heat. It works per
+profile, under that profile's limits: Gaming plus AutoTDP at 60 means "hold 60 FPS, never above
+AYANEO Gaming".
+
+1. Open a game's profile and turn on **AutoTDP**.
+2. Pick the target. **Use the FPS the game really runs at:** 30 for most PS2 and many PS1 games,
+   60 for most others. With a target above what the game can reach, AutoTDP keeps clocks high for
+   nothing; with a target below it, the game runs slower than it should.
+3. Play. The status line under **Active now** shows what AutoTDP is doing:
+
+| Status | Meaning |
+|---|---|
+| **waiting for the game (menu or loading)** | Few frames, or far more than the target (an emulator menu over a paused game): it holds. |
+| **holding** | On target, keeping the clocks. |
+| **lowered a clock** | It had headroom and cut one step. |
+| **undid the last cut** | The last cut caused hitches: it went back and will not cut that deep again for now. |
+| **raised clocks for a heavier scene** | FPS dropped: it gave clocks back (half of every cut at once on a big drop). |
+
+What to expect:
+
+- It goes down one step at a time, so the first minute or two of a game run at higher clocks.
+- After a heavy scene it keeps clocks higher for a while, then tries lower again every ~20 seconds
+  of calm play.
+- It never raises clocks while the chip is very hot (85 °C).
+- If a game drops frames even with AutoTDP off or the profile at Max, that is the game or emulator's
+  limit on your device; AutoTDP cannot add performance above the maximum.
+
+## 8. Help add your device
+
+If your model shows the generic profile, send a device report. It contains no personal data (no
+serial number, accounts, Wi-Fi networks or installed apps).
+
+- In the app: **Device › Share device report**.
+- Without the app: see [device-report/README.md](../device-report/README.md).
+
+Open an issue on GitHub with the file attached.
+
+## 9. Troubleshooting
+
+| Problem | What to do |
+|---|---|
+| **Performance** is greyed out | Needs xsu or root. With xsu, unlock the device once after a reboot and tap refresh. |
+| GPU never goes above a certain clock | AyaSettings' **GPU Limit** for the current mode. Set AyaSettings to Max. |
+| **Another tool raised the clocks N times** | AyaWindow's underclock or an AyaSettings mode change is writing the same clocks. Turn off the underclock for that game. |
+| After switching AyaSettings from Max to Gaming, clocks stay higher | That switch is not detected (both use the same governor). Turn **Clock control** off and on. |
+| Shizuku stopped working | It stops on every reboot; start it again from the home screen. |
+| An optimization shows **Partially applied** after a while | Android moved some apps back to their usual background state. Tap it again, or leave **Re-apply after reboot** on. |

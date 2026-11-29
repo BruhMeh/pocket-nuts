@@ -5,8 +5,11 @@
 <p align="center"><b>N</b>ative <b>U</b>tility &amp; <b>T</b>uning <b>S</b>uite · <i>Pocket these nuts.</i></p>
 
 Pocket Nuts debloats and tunes AYANEO and Konkr Android handhelds. It recognizes your model, loads
-a debloat preset made for it, applies system optimizations for gaming and emulation, and ships
-fixes for specific models. Every change can be undone from the app.
+a debloat preset made for it, applies system optimizations for gaming and emulation, sets CPU and
+GPU limits per game with an optional AutoTDP, and ships fixes for specific models. Every change can
+be undone from the app.
+
+**New here? Read the [user guide](docs/GUIDE.md).**
 
 > **Unofficial.** This is a community tool. It is not affiliated with or endorsed by AYANEO or
 > Konkr. It changes system settings and uninstalls system packages for your user: use it at your
@@ -30,22 +33,31 @@ fixes for specific models. Every change can be undone from the app.
 - **Maintenance:** compile all apps (speed), trim storage, clear app caches.
 - **Device fixes:** hide the navigation bar (Pocket MICRO 2), reduce screen ghosting (Pocket Air
   Mini).
+- **Performance (xsu or root):** CPU and GPU limits per game, switched automatically when the game
+  in front changes:
+  - presets Max, Gaming (AYANEO's own Gaming mode, measured per model), Balanced and Economy, or one
+    slider per CPU cluster and for the GPU;
+  - **AutoTDP:** holds an FPS target (30 to 120) with the lowest clocks it can, under the profile's
+    limits, and gives clocks back on heavier scenes;
+  - live clocks, load, temperatures and battery draw;
+  - follows AyaSettings mode changes instead of fighting them, and puts the clocks back when turned
+    off.
 - **Hardware view:** CPU and GPU clocks and the limits currently in place.
 - **Shizuku setup:** installs the official Shizuku release (signature checked) and starts it
   with root when available.
 
 ## Supported devices
 
-| Device | Debloat preset | Fixes |
-|---|---|---|
-| AYANEO Pocket DMG | ✅ | |
-| AYANEO Pocket VERT | ✅ | |
-| AYANEO Pocket ACE | ✅ (DMG preset) | |
-| AYANEO Pocket DS | ✅ | |
-| AYANEO Pocket S2 Pro | ✅ | |
-| AYANEO Pocket MICRO 2 | ✅ | Hide navigation bar |
-| AYANEO Pocket Air Mini | ✅ | Screen ghosting |
-| Konkr Pocket Advance | ✅ | |
+| Device | Debloat preset | Performance | Fixes |
+|---|---|---|---|
+| AYANEO Pocket DMG | ✅ | ✅ (Gaming preset) | |
+| AYANEO Pocket VERT | ✅ | ✅ | |
+| AYANEO Pocket ACE | ✅ (DMG preset) | ✅ (Gaming preset) | |
+| AYANEO Pocket DS | ✅ | ✅ (Gaming preset) | |
+| AYANEO Pocket S2 Pro | ✅ | ✅ | |
+| AYANEO Pocket MICRO 2 | ✅ | needs root | Hide navigation bar |
+| AYANEO Pocket Air Mini | ✅ | needs root | Screen ghosting |
+| Konkr Pocket Advance | ✅ | needs root | |
 
 Other models get a **generic profile**: all optimizations, plus a conservative debloat with only
 packages that every preset removes. To add your model, see
@@ -59,7 +71,8 @@ packages that every preset removes. To add your model, see
   2. **Root** (Magisk or similar).
   3. **[Shizuku](https://shizuku.rikka.app/).** The app can install and start it for you.
 
-Without any of them, the app can only show device information.
+Without any of them, the app can only show device information. **Performance** needs xsu or root:
+with Shizuku only, Android does not let apps change CPU or GPU clocks.
 
 ## Install
 

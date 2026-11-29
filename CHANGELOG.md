@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.2.0
+
+- **Performance screen** (needs AYANEO xsu or root): CPU and GPU limits per game, applied by a
+  background service that follows the game in front and puts the clocks back when turned off.
+  - Presets Max, Gaming (AYANEO's Gaming mode measured on the DMG, DS and ACE), Balanced and
+    Economy, plus one slider per CPU cluster and for the GPU.
+  - Live clocks, load, temperatures and battery draw.
+  - Follows AyaSettings/AyaWindow mode changes instead of fighting them, never raises a clock above
+    the system's value, and comes back by itself after a reboot.
+- **AutoTDP** per profile: holds a 30/40/45/60/90/120 FPS target with the lowest clocks it can,
+  under the profile's limits. Cuts one step at a time, undoes a cut that causes hitches, gives
+  clocks back fast on heavier scenes, holds in menus and loading screens, and re-probes its floors
+  after calm stretches. Tuned on the DMG (DuckStation) and the ACE (ARMSX2).
+- "Apply all" in System optimization also keeps already-applied items re-applied after reboots
+  (users coming from the scripts).
+- New icon: a hex nut with a lightning bolt.
+- Fixes: Shizuku is only started with root when it carries Rikka's signature; undo returns to the
+  stock value for items that were applied before Pocket Nuts; long xsu commands no longer crash the
+  xsud daemon.
+- User guide: docs/GUIDE.md.
+
 ## 0.1.0 (first public release)
 
 - Device recognition with profiles for the Pocket DMG, VERT, ACE, DS, S2 Pro, MICRO 2, Air Mini
