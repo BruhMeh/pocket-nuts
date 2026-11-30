@@ -27,7 +27,7 @@ class OverlayTextTest {
 
     @Test fun compactIsOneLineWithTargetActionWattsAndHottest() {
         val r = TdpRuntime(fps = 59.6, autoFps = 60, autoAction = AutoAction.CUT, live = live)
-        assertEquals("60/60 FPS  ·  cutting  ·  7.3 W  ·  61°C", OverlayText.compact(r, label))
+        assertEquals("60/60 FPS · cutting · 7.3 W · 61°C", OverlayText.compact(r, label))
         // Nothing known yet: just a dash.
         assertEquals("– FPS", OverlayText.compact(TdpRuntime(), label))
     }

@@ -35,7 +35,7 @@ object OverlayText {
             action(r.autoAction, label),
             t?.watts?.let { "%.1f W".format(it) },
             hottest?.let { "%.0f°C".format(it) },
-        ).joinToString("  ·  ")
+        ).joinToString(" · ")
     }
 
     /** Everything, for checking and tuning by hand. */
