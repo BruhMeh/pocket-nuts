@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.0
 
 - Standby card on the home screen: screen-off hours, deep sleep, battery used and days a full
   battery lasts in standby, since the last charge (Android's battery stats, Shizuku is enough).
