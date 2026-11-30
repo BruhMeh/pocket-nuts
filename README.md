@@ -57,12 +57,12 @@ be undone from the app.
 
 | Device | Debloat preset | Performance | Fixes |
 |---|---|---|---|
-| AYANEO Pocket DMG | ✅ | ✅ (Gaming preset) | |
+| AYANEO Pocket DMG | ✅ | ✅ | |
 | AYANEO Pocket VERT | ✅ | ✅ | |
-| AYANEO Pocket ACE | ✅ (DMG preset) | ✅ (Gaming preset) | |
-| AYANEO Pocket DS | ✅ | ✅ (Gaming preset) | |
-| AYANEO Pocket S2 Pro | ✅ | ✅ (Gaming preset) | Vsync fix |
-| AYANEO Pocket EVO | ✅ (DMG preset) | ✅ | |
+| AYANEO Pocket ACE | ✅ | ✅ | |
+| AYANEO Pocket DS | ✅ | ✅ | |
+| AYANEO Pocket S2 Pro | ✅ | ✅ | Vsync fix |
+| AYANEO Pocket EVO | ✅ | ✅ | |
 | AYANEO Pocket FIT Elite | ✅ | ✅ | |
 | AYANEO Pocket MICRO 2 | ✅ | needs root | Hide navigation bar |
 | AYANEO Pocket Air Mini | ✅ | needs root | Screen ghosting |
