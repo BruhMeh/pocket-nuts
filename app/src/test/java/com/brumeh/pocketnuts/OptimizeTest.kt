@@ -64,7 +64,7 @@ class TweakTest {
     }
 
     @Test fun alreadyAppliedTweaksGetNoSnapshotSoUndoGoesToStock() {
-        // The old First_Run script already set the animations and disabled bips.
+        // Animations already set and bips already disabled before the app.
         val anim = SettingTweak("global", "window_animation_scale", "0.5")
         val bips = DisableAppTweak("com.android.bips")
         val ota = SettingTweak("global", "ota_disable_automatic_update", "1")

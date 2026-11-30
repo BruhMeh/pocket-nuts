@@ -32,7 +32,7 @@ data class TdpRuntime(
 )
 
 /**
- * Per-game clock caps (M1/M2 of docs/PLANO_FASE2.md). Writes need root (xsu or su): uid shell
+ * Per-game clock caps. Writes need root (xsu or su): uid shell
  * cannot touch cpufreq or KGSL.
  */
 class TdpRepository(

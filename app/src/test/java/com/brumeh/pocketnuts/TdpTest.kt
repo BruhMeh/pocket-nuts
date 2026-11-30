@@ -12,7 +12,7 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class TdpTest {
-    // Pocket ACE (SM8550 family), 28/11/2026: AyaSettings held the prime at 1593 MHz, GPU thermal level 6.
+    // Pocket ACE (SM8550 family): AyaSettings held the prime at 1593 MHz, GPU thermal level 6.
     private val hw = HardwareProbe.parse(
         """
         cpu|id=0|cpus=0 1 2|gov=performance|hwmin=307200|hwmax=2016000|curmin=307200|curmax=2016000|avail=307200 1209600 1612800 2016000

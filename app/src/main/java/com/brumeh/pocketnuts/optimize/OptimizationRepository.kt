@@ -76,7 +76,7 @@ class OptimizationRepository(
         if (current.status == ItemStatus.UNAVAILABLE) return false
         val applicable = applicableTweaks(item, current.values, ineffective)
         // Snapshot only the first time, so re-applying never overwrites the original value. A tweak
-        // already applied before (by the old scripts) gets none, so undo goes to the stock default.
+        // already applied before gets none, so undo goes to the stock default.
         snapshots.edit {
             newSnapshots(applicable, current.values, snapshots.all.keys).forEach { (k, v) -> putString(k, v) }
         }

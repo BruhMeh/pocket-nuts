@@ -39,7 +39,7 @@ data class OptimizationItem(
     /** Only takes effect after a reboot. */
     val needsReboot: Boolean = false,
     val requirement: Requirement = Requirement.NONE,
-    /** Not in the original scripts: added for gaming handhelds. */
+    /** Extra for gaming handhelds (the "Extra" badge). */
     val extra: Boolean = false,
     /** Shown in "Device fixes", only on models whose profile lists its id. */
     val deviceFix: Boolean = false,
@@ -53,8 +53,7 @@ data class OptimizationItem(
 )
 
 /**
- * The items of First_Run_Optimizations.sh, one per toggle. Differences from the script, measured on
- * Pocket DMG and Pocket Vert (Android 13/14):
+ * The optimizations, one per toggle. Choices measured on Pocket DMG and Pocket Vert (Android 13/14):
  * - `settings put global sensor_privacy 1` is dropped: it is not what Android reads (dumpsys
  *   sensor_privacy stays "disabled"), so it did nothing.
  * - The freezer uses `settings global cached_apps_freezer` (the developer option, persistent)
@@ -74,9 +73,8 @@ object OptimizationCatalog {
     )
 
     /**
-     * Only the ops that stick. The script also set location, contacts, Wi-Fi/Bluetooth scan and
-     * activity recognition to ignore, but those are backed by permissions GMS holds as
-     * SYSTEM_FIXED and went back to allow on DMG, Vert and KPA alike (28/11/2026).
+     * Only the ops that stick. Location, contacts, Wi-Fi/Bluetooth scan and activity recognition
+     * are backed by permissions GMS holds as SYSTEM_FIXED and go back to allow (DMG, Vert, KPA).
      */
     private val gmsBlockedOps = listOf(
         "SYSTEM_ALERT_WINDOW", "WAKE_LOCK", "GET_USAGE_STATS", "READ_DEVICE_IDENTIFIERS",
@@ -167,7 +165,7 @@ object OptimizationCatalog {
             tweaks = listOf(
                 SettingTweak("global", "wifi_scan_always_enabled", "0"),
                 SettingTweak("global", "ble_scan_always_enabled", "0"),
-                // Not in the script: "turn Wi-Fi on near saved networks" also needs scanning.
+                // "Turn Wi-Fi on near saved networks" also needs scanning.
                 SettingTweak("global", "wifi_wakeup_enabled", "0"),
             ),
         ),
@@ -178,7 +176,7 @@ object OptimizationCatalog {
             descRes = R.string.opt_duraspeed_desc,
             // MediaTek DuraSpeed (KPA, Air Mini) kills background apps while a game runs. Its switch
             // writes this key to both namespaces, and `dumpsys duraspeed status` follows a shell
-            // write (KPA, 30/11/2026). Stock firmware has no key, but deleting it leaves the service
+            // write (KPA). Stock firmware has no key, but deleting it leaves the service
             // off, so undo writes 1.
             tweaks = listOf("global", "system").map {
                 SettingTweak(it, "setting.duraspeed.enabled", "0", pkg = "com.mediatek.duraspeed", unsetValue = "1")
@@ -323,9 +321,8 @@ object OptimizationCatalog {
             section = OptSection.DEVICE_FIX,
             titleRes = R.string.fix_navbar_title,
             descRes = R.string.fix_navbar_desc,
-            // remove_navigation_bar.sh: gesture navigation draws no bar on the Micro 2 (Android 13).
-            // Its `settings put global policy_control immersive.full=*` is dropped: Android 11+
-            // removed that setting.
+            // Gesture navigation draws no bar on the Micro 2 (Android 13). `policy_control
+            // immersive.full=*` no longer exists since Android 11.
             tweaks = listOf(
                 OverlayTweak(
                     overlay = "com.android.internal.systemui.navbar.gestural",
@@ -339,9 +336,8 @@ object OptimizationCatalog {
             section = OptSection.DEVICE_FIX,
             titleRes = R.string.fix_ghosting_title,
             descRes = R.string.fix_ghosting_desc,
-            // screen_refresh_fix.sh minus what does nothing: its `debug.sf.x=1` lines are not
-            // setprop (a dotted name is not even a shell variable), the PAM panel only has 60 Hz,
-            // and nothing in AOSP reads the persist.sys.sf.* props of the persistent variant.
+            // Only the overlay switch helps: the PAM panel only has 60 Hz, and nothing in AOSP reads
+            // persist.sys.sf.* props.
             tweaks = listOf(DisableHwOverlaysTweak),
             volatile = true,
             deviceFix = true,

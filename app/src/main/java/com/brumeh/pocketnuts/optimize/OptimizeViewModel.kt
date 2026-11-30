@@ -106,7 +106,7 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(bulkRunning = true, failedItem = null) }
         viewModelScope.launch {
             val available = _state.value.items.filter { it.status != ItemStatus.UNAVAILABLE }
-            // Already applied (old scripts, older app): no command, but re-apply it after reboots.
+            // Already applied: no command, but re-apply it after reboots.
             if (apply) available.filter { it.status == ItemStatus.APPLIED }.forEach { repo.want(it.item) }
             available
                 .filter { if (apply) it.status != ItemStatus.APPLIED else it.status != ItemStatus.NOT_APPLIED }

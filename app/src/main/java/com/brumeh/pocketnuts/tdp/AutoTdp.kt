@@ -1,10 +1,6 @@
 package com.brumeh.pocketnuts.tdp
 
-/**
- * AutoTDP (M3 of docs/PLANO_FASE2.md): holds a target FPS with the lowest clocks it can.
- * Our own design; the ideas are the usual ones for this problem (cut slowly, give back fast),
- * no code comes from Pulse.
- */
+/** AutoTDP: holds a target FPS with the lowest clocks it can (cut slowly, give back fast). */
 
 /** What one control cycle (~2 s) saw of the game in front. */
 data class FrameSample(

@@ -154,9 +154,8 @@ data class OverlayTweak(val overlay: String, val undoOverlay: String?) : Tweak {
 }
 
 /**
- * Developer option "Disable HW overlays" = SurfaceFlinger transaction 1008, the part of
- * screen_refresh_fix.sh that reduces ghosting on the Pocket Air Mini (confirmed by Bruno with
- * Arkista's Ring on NES). Lost on reboot.
+ * Developer option "Disable HW overlays" = SurfaceFlinger transaction 1008: reduces ghosting on
+ * the Pocket Air Mini. Lost on reboot.
  *
  * Read without privileges: `dumpsys SurfaceFlinger` prints "h/w composer disabled" while the
  * option is on and "h/w composer enabled" otherwise (checked toggling it on the PAM; the per-layer
@@ -180,8 +179,8 @@ object DisableHwOverlaysTweak : Tweak {
 /**
  * Pocket S2 Vsync fix. With vsync off, emulators stop at 0 FPS after a few minutes while
  * SurfaceFlinger reports no active layer (`layerHistory={… active=0}`). Blinking the notification
- * shade wakes them; SurfaceFlinger's own debug codes (1004, 1005, 1008) did not (S2, Android 14,
- * 29/11/2026). Same kick as AutoKick (YesItsKira). A root loop in the background, so it works with
+ * shade wakes them; SurfaceFlinger's own debug codes (1004, 1005, 1008) did not (S2, Android 14).
+ * A root loop in the background, so it works with
  * clock control off; after a kick that changes nothing (a paused game) it waits for frames first.
  */
 object VsyncKickTweak : Tweak {

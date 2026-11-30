@@ -13,8 +13,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * Replaces ReRun_Optimizations.sh: after a reboot, re-applies the items the user turned on that
- * are no longer applied. Needs a backend that works at boot (xsu or su); Shizuku is normally not
+ * After a reboot, re-applies the items the user turned on that are no longer applied. Needs a backend that works at boot (xsu or su); Shizuku is normally not
  * running yet at this point.
  */
 class BootReceiver : BroadcastReceiver() {

@@ -64,9 +64,8 @@ class XsuShell(cacheDir: File) : ProcessShell() {
 
     /**
      * Long payloads crash xsud: a ~1.5 KB multi-line script made it abort (SIGABRT in
-     * xsu_conn_handler, Pocket DMG 29/11/2026) and init restarted it, which also stops AyaWindow's
-     * fan control for a moment. Earlier tests saw 2030–3000 bytes "return nothing", likely the
-     * same crash. Anything longer than this goes through a script file.
+     * xsu_conn_handler, Pocket DMG) and init restarted it, which also stops AyaWindow's fan control
+     * for a moment. Anything longer than this goes through a script file.
      */
     override val maxInlineLength = 800
     override val scriptDir = File(cacheDir, "xsu")

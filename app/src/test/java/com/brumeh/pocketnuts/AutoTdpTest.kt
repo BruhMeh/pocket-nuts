@@ -152,7 +152,7 @@ class AutoTdpTest {
     }
 
     @Test fun readsTheGamesLayerFromTimestats() {
-        // Captured on the Pocket DMG with PPSSPP open (28/11/2026), trimmed.
+        // Captured on the Pocket DMG with PPSSPP open, trimmed.
         val dump = """
             uid = 10159
             layerName = SurfaceView[org.ppsspp.ppsspp/org.ppsspp.ppsspp.PpssppActivity](BLAST)#636
