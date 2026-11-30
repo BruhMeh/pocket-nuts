@@ -2,7 +2,12 @@
 
 ## Unreleased
 
-- Charge limit, in System optimization: stop charging at 50–90%, and only charge again 5% under the
+- New **Battery** tab (charge limit, bypass charging, and the standby card from the home screen) and
+  **Device** tab (this model's fixes and the display settings).
+- System optimization is shorter: items this model cannot use are hidden, each description is one
+  line with an info button for the rest, and only labels that need attention remain (partially
+  applied, needs reboot).
+- Charge limit: stop charging at 50–90%, and only charge again 5% under the
   limit; or bypass charging, which holds the battery at the limit and runs the device from the
   charger. With root on the Pocket ACE, VERT and S2 Pro (regular chargers only: USB-C PD fast
   charging ignores it, and a notification says so), and with Shizuku on the Pocket MICRO 2 through

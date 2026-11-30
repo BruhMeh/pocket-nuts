@@ -426,7 +426,7 @@ private fun Ready(s: HomeState, onFinish: (Screen) -> Unit) {
             val cards = buildList<@Composable (Modifier) -> Unit> {
                 if (s.canDebloat) add { m -> FirstStep(m, Icons.Default.DeleteSweep, R.string.ob_debloat, R.string.ob_rec_debloat) { onFinish(Screen.DEBLOAT) } }
                 add { m -> FirstStep(m, Icons.Default.Speed, R.string.ob_optimize, R.string.ob_rec_optimize) { onFinish(Screen.OPTIMIZE) } }
-                if (s.canFixes) add { m -> FirstStep(m, Icons.Default.Build, R.string.tool_fixes, R.string.ob_rec_fixes) { onFinish(Screen.FIXES) } }
+                if (s.profile?.fixes.orEmpty().isNotEmpty() && s.canDevice) add { m -> FirstStep(m, Icons.Default.Build, R.string.tool_fixes, R.string.ob_rec_fixes) { onFinish(Screen.DEVICE) } }
                 if (s.canPerformance) add { m -> FirstStep(m, Icons.Default.Tune, R.string.tool_performance, R.string.ob_rec_performance) { onFinish(Screen.PERFORMANCE) } }
             }
             if (wide) {

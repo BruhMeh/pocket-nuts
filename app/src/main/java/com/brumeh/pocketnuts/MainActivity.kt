@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Home
@@ -41,6 +42,7 @@ import androidx.core.content.edit
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.brumeh.pocketnuts.debloat.DebloatScreen
+import com.brumeh.pocketnuts.battery.BatteryScreen
 import com.brumeh.pocketnuts.optimize.FixesScreen
 import com.brumeh.pocketnuts.optimize.OptimizeScreen
 import com.brumeh.pocketnuts.tdp.PerformanceScreen
@@ -50,7 +52,7 @@ import com.brumeh.pocketnuts.ui.HomeViewModel
 import com.brumeh.pocketnuts.ui.OnboardingScreen
 import com.brumeh.pocketnuts.ui.theme.PocketNutsTheme
 
-enum class Screen { HOME, DEBLOAT, OPTIMIZE, FIXES, PERFORMANCE, SETUP }
+enum class Screen { HOME, DEBLOAT, OPTIMIZE, PERFORMANCE, BATTERY, DEVICE, SETUP }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -89,7 +91,8 @@ class MainActivity : ComponentActivity() {
                         )
                         Screen.DEBLOAT -> DebloatScreen(onBack = toHome)
                         Screen.OPTIMIZE -> OptimizeScreen(onBack = toHome)
-                        Screen.FIXES -> FixesScreen(onBack = toHome)
+                        Screen.BATTERY -> BatteryScreen(onBack = toHome)
+                        Screen.DEVICE -> FixesScreen(onBack = toHome)
                         Screen.PERFORMANCE -> PerformanceScreen(onBack = toHome)
                     }
                 }
@@ -122,7 +125,8 @@ private fun SideRail(current: Screen, hs: HomeState, onSelect: (Screen) -> Unit)
         RailItem(Screen.DEBLOAT, current, Icons.Default.DeleteSweep, R.string.tool_debloat, hs.canDebloat, onSelect)
         RailItem(Screen.OPTIMIZE, current, Icons.Default.Speed, R.string.nav_optimize, hs.canOptimize, onSelect)
         RailItem(Screen.PERFORMANCE, current, Icons.Default.Tune, R.string.tool_performance, hs.canPerformance, onSelect)
-        RailItem(Screen.FIXES, current, Icons.Default.Build, R.string.nav_fixes, hs.canFixes, onSelect)
+        RailItem(Screen.BATTERY, current, Icons.Default.BatteryChargingFull, R.string.nav_battery, hs.canBattery, onSelect)
+        RailItem(Screen.DEVICE, current, Icons.Default.Build, R.string.nav_device, hs.canDevice, onSelect)
     }
 }
 

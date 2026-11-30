@@ -10,7 +10,6 @@ import com.brumeh.pocketnuts.device.DeviceProfile
 import com.brumeh.pocketnuts.device.HardwareSnapshot
 import com.brumeh.pocketnuts.debloat.DebloatRepository
 import com.brumeh.pocketnuts.debloat.PkgState
-import com.brumeh.pocketnuts.device.StandbyStats
 import com.brumeh.pocketnuts.optimize.ItemStatus
 import com.brumeh.pocketnuts.shell.Privilege
 import com.brumeh.pocketnuts.shell.BackendsStatus
@@ -27,7 +26,6 @@ data class HomeState(
     val debloatCount: Int? = null,
     val backends: BackendsStatus = BackendsStatus(),
     val hardware: HardwareSnapshot? = null,
-    val standby: StandbyStats? = null,
     val loading: Boolean = true,
     val reportBusy: Boolean = false,
     /** Share intent of a freshly generated device report, consumed by the screen. */
@@ -37,7 +35,10 @@ data class HomeState(
     val canDebloat: Boolean get() = debloatCount != null && backends.hasShell
     val canOptimize: Boolean get() = backends.hasShell
     val canPerformance: Boolean get() = backends.hasRoot
-    val canFixes: Boolean get() = profile?.fixes.orEmpty().isNotEmpty() && backends.hasShell
+    val canBattery: Boolean get() = backends.hasShell
+
+    /** This model's fixes, or the display settings (root). */
+    val canDevice: Boolean get() = backends.hasShell && (profile?.fixes.orEmpty().isNotEmpty() || backends.hasRoot)
 }
 
 /** What each tool has done on this device, for the home screen; null until read. */
@@ -75,10 +76,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { it.copy(loading = true) }
             val backends = deps.shell.refresh()
             val hw = if (backends.hasRoot) deps.hardware.read() else null
-            val standby = if (backends.hasShell) {
-                runCatching { StandbyStats.parse(deps.shell.exec(Privilege.SHELL, StandbyStats.COMMAND).output) }.getOrNull()
-            } else null
-            _state.update { it.copy(backends = backends, hardware = hw, standby = standby, loading = false) }
+            _state.update { it.copy(backends = backends, hardware = hw, loading = false) }
             if (backends.hasShell) {
                 // With Shizuku, the boot receiver had no access: this is the first chance after a reboot.
                 runCatching { deps.optimizations.reapplyOncePerBoot() }.onFailure { android.util.Log.w("PocketNutsOpt", "re-apply failed", it) }

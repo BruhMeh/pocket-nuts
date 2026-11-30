@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.CheckCircle
@@ -77,6 +78,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.brumeh.pocketnuts.R
+import com.brumeh.pocketnuts.tdp.TdpSettings
 import com.brumeh.pocketnuts.Screen
 import com.brumeh.pocketnuts.device.CpuPolicy
 import com.brumeh.pocketnuts.device.GpuInfo
@@ -135,7 +137,7 @@ fun HomeScreen(onOpen: (Screen) -> Unit, vm: HomeViewModel = viewModel()) {
                         }
                     }
                 }
-                val tools: @Composable () -> Unit = { ToolsCard(state, tdp.enabled, tdp.games.size, onOpen) }
+                val tools: @Composable () -> Unit = { ToolsCard(state, tdp, onOpen) }
                 if (twoColumns) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -143,7 +145,6 @@ fun HomeScreen(onOpen: (Screen) -> Unit, vm: HomeViewModel = viewModel()) {
                             tools()
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            StandbyCard(state)
                             HardwareCard(state)
                             AboutCard()
                         }
@@ -151,7 +152,6 @@ fun HomeScreen(onOpen: (Screen) -> Unit, vm: HomeViewModel = viewModel()) {
                 } else {
                     access()
                     tools()
-                    StandbyCard(state)
                     HardwareCard(state)
                     AboutCard()
                 }
@@ -360,8 +360,10 @@ private fun Muted(text: String) =
     Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
 
 @Composable
-private fun ToolsCard(state: HomeState, clockControl: Boolean, gameProfiles: Int, onOpen: (Screen) -> Unit) {
+private fun ToolsCard(state: HomeState, tdp: TdpSettings, onOpen: (Screen) -> Unit) {
     val t = state.tools
+    val clockControl = tdp.enabled
+    val gameProfiles = tdp.games.size
     SectionCard(stringResource(R.string.section_tools)) {
         ToolRow(
             Icons.Default.DeleteSweep,
@@ -396,17 +398,31 @@ private fun ToolsCard(state: HomeState, clockControl: Boolean, gameProfiles: Int
                 { onOpen(Screen.PERFORMANCE) }
             } else null,
         )
+        val charge = tdp.charge
+        ToolRow(
+            Icons.Default.BatteryChargingFull,
+            stringResource(R.string.tool_battery),
+            when {
+                !charge.enabled -> stringResource(R.string.tool_battery_off)
+                charge.bypass -> stringResource(R.string.tool_battery_bypass, charge.limit)
+                else -> stringResource(R.string.tool_battery_on, charge.limit)
+            },
+            onClick = if (state.canBattery) {
+                { onOpen(Screen.BATTERY) }
+            } else null,
+        )
         val fixes = state.profile?.fixes.orEmpty()
         ToolRow(
             Icons.Default.Build,
-            stringResource(R.string.tool_fixes),
+            stringResource(R.string.tool_device),
             when {
+                fixes.isEmpty() && state.backends.hasRoot -> stringResource(R.string.tool_device_display)
                 fixes.isEmpty() -> stringResource(R.string.tool_fixes_none)
                 t.fixesApplied != null -> stringResource(R.string.tool_fixes_status, t.fixesApplied, fixes.size)
                 else -> stringResource(R.string.tool_fixes_count, fixes.size)
             },
-            onClick = if (state.canFixes) {
-                { onOpen(Screen.FIXES) }
+            onClick = if (state.canDevice) {
+                { onOpen(Screen.DEVICE) }
             } else null,
         )
     }
@@ -498,30 +514,6 @@ private fun GpuRow(g: GpuInfo) {
         style = MaterialTheme.typography.bodySmall,
         color = if (g.isCapped) WarnColor else MaterialTheme.colorScheme.onSurface,
     )
-}
-
-/** Screen-off battery use since the last charge (Android's battery stats). */
-@Composable
-private fun StandbyCard(state: HomeState) {
-    SectionCard(stringResource(R.string.section_standby)) {
-        val s = state.standby
-        val muted = MaterialTheme.colorScheme.onSurfaceVariant
-        when {
-            !state.backends.hasShell && state.backends.checked -> Text(stringResource(R.string.standby_needs_shell), color = muted)
-            s == null -> Text(stringResource(if (state.loading) R.string.loading else R.string.standby_no_data), color = muted)
-            else -> {
-                val mono = MaterialTheme.typography.bodySmall
-                Text(stringResource(R.string.standby_off, "%.1f".format(s.offHours), s.deepSleepPct), fontFamily = FontFamily.Monospace, style = mono)
-                Text(
-                    stringResource(R.string.standby_used, s.drainPct, s.drainMah, "%.2f".format(s.pctPerHour), s.avgMa?.toString() ?: "–"),
-                    fontFamily = FontFamily.Monospace,
-                    style = mono,
-                )
-                s.standbyDays?.let { Text(stringResource(R.string.standby_estimate, "%.1f".format(it)), fontFamily = FontFamily.Monospace, style = mono) }
-                Text(stringResource(R.string.standby_since_charge), color = muted, style = mono)
-            }
-        }
-    }
 }
 
 private fun mhz(khz: Int) = "${khz / 1000} MHz"

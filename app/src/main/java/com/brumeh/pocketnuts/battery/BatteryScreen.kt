@@ -1,0 +1,210 @@
+package com.brumeh.pocketnuts.battery
+
+import android.Manifest
+import android.app.Application
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.brumeh.pocketnuts.PocketNutsApp
+import com.brumeh.pocketnuts.R
+import com.brumeh.pocketnuts.device.StandbyStats
+import com.brumeh.pocketnuts.shell.Privilege
+import com.brumeh.pocketnuts.tdp.ChargeBackend
+import com.brumeh.pocketnuts.tdp.ChargeLimit
+import com.brumeh.pocketnuts.tdp.ChargeSettings
+import com.brumeh.pocketnuts.tdp.TdpService
+import com.brumeh.pocketnuts.ui.SectionCard
+import com.brumeh.pocketnuts.ui.theme.WarnColor
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+
+data class BatteryUiState(
+    val loading: Boolean = true,
+    val hasShell: Boolean = false,
+    val charge: ChargeSettings = ChargeSettings(),
+    /** How this model limits charging, when this access can use it; null hides the card. */
+    val chargeBackend: ChargeBackend? = null,
+    val standby: StandbyStats? = null,
+)
+
+class BatteryViewModel(app: Application) : AndroidViewModel(app) {
+    private val deps = app as PocketNutsApp
+    private val _state = MutableStateFlow(BatteryUiState())
+    val state: StateFlow<BatteryUiState> = _state.asStateFlow()
+
+    init {
+        viewModelScope.launch { deps.tdp.settings.collect { s -> _state.update { it.copy(charge = s.charge) } } }
+    }
+
+    fun load() {
+        viewModelScope.launch {
+            val backends = deps.shell.refresh()
+            val charge = deps.charge.backend()?.takeIf { it.privilege == Privilege.SHELL || backends.hasRoot }
+            val standby = if (backends.hasShell) {
+                runCatching { StandbyStats.parse(deps.shell.exec(Privilege.SHELL, StandbyStats.COMMAND).output) }.getOrNull()
+            } else null
+            _state.update { it.copy(loading = false, hasShell = backends.hasShell, chargeBackend = charge, standby = standby) }
+        }
+    }
+
+    fun setChargeLimit(on: Boolean) {
+        deps.tdp.update { it.copy(charge = it.charge.copy(enabled = on, bypass = it.charge.bypass && on)) }
+        val ctx = getApplication<Application>()
+        if (on) TdpService.start(ctx) else if (!deps.tdp.settings.value.serviceNeeded) TdpService.stop(ctx)
+    }
+
+    fun setChargeLevel(limit: Int) = deps.tdp.update { it.copy(charge = it.charge.copy(limit = limit)) }
+
+    fun setBypass(on: Boolean) = deps.tdp.update { it.copy(charge = it.charge.copy(bypass = on && it.charge.enabled)) }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun BatteryScreen(onBack: () -> Unit, vm: BatteryViewModel = viewModel()) {
+    val s by vm.state.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(Unit) {
+        vm.load()
+        onPauseOrDispose { }
+    }
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.tool_battery)) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
+                },
+            )
+        },
+    ) { padding ->
+        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
+            Column(
+                Modifier.widthIn(max = 900.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (s.chargeBackend != null) ChargeCard(s, vm)
+                else if (!s.loading) SectionCard(stringResource(R.string.charge_title)) { Muted(stringResource(R.string.charge_unsupported)) }
+                StandbyCard(s)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Muted(text: String) = Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+@Composable
+private fun ChargeCard(s: BatteryUiState, vm: BatteryViewModel) {
+    val context = LocalContext.current
+    val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    val c = s.charge
+    SectionCard(stringResource(R.string.charge_title)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.charge_limit_switch), Modifier.weight(1f))
+            Switch(
+                checked = c.enabled,
+                onCheckedChange = { on ->
+                    // The fast-charger warning is a notification.
+                    if (on && Build.VERSION.SDK_INT >= 33 &&
+                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                    ) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    vm.setChargeLimit(on)
+                },
+            )
+        }
+        var level by remember(c.limit) { mutableFloatStateOf(c.limit.toFloat()) }
+        Text(
+            stringResource(R.string.charge_limit_value, level.roundToInt()),
+            color = if (c.enabled) Color.Unspecified else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Slider(
+            value = level,
+            onValueChange = { level = (it / 5).roundToInt() * 5f },
+            onValueChangeFinished = { vm.setChargeLevel(level.roundToInt()) },
+            valueRange = ChargeLimit.MIN.toFloat()..ChargeLimit.MAX.toFloat(),
+            steps = (ChargeLimit.MAX - ChargeLimit.MIN) / 5 - 1,
+            enabled = c.enabled,
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.charge_bypass), Modifier.weight(1f))
+            Switch(checked = c.bypass, onCheckedChange = vm::setBypass, enabled = c.enabled)
+        }
+        val limit = level.roundToInt()
+        Text(
+            if (c.bypass) stringResource(R.string.charge_bypass_desc, limit)
+            else stringResource(R.string.charge_resume_desc, limit, limit - ChargeLimit.RESUME_GAP),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (s.chargeBackend == ChargeBackend.QCOM) {
+            Text(stringResource(R.string.charge_fast_warning), style = MaterialTheme.typography.bodySmall, color = WarnColor)
+        }
+    }
+}
+
+/** Screen-off battery use since the last charge (Android's battery stats). */
+@Composable
+private fun StandbyCard(state: BatteryUiState) {
+    SectionCard(stringResource(R.string.section_standby)) {
+        val s = state.standby
+        val muted = MaterialTheme.colorScheme.onSurfaceVariant
+        when {
+            !state.hasShell && !state.loading -> Text(stringResource(R.string.standby_needs_shell), color = muted)
+            s == null -> Text(stringResource(if (state.loading) R.string.loading else R.string.standby_no_data), color = muted)
+            else -> {
+                val mono = MaterialTheme.typography.bodySmall
+                Text(stringResource(R.string.standby_off, "%.1f".format(s.offHours), s.deepSleepPct), fontFamily = FontFamily.Monospace, style = mono)
+                Text(
+                    stringResource(R.string.standby_used, s.drainPct, s.drainMah, "%.2f".format(s.pctPerHour), s.avgMa?.toString() ?: "–"),
+                    fontFamily = FontFamily.Monospace,
+                    style = mono,
+                )
+                s.standbyDays?.let { Text(stringResource(R.string.standby_estimate, "%.1f".format(it)), fontFamily = FontFamily.Monospace, style = mono) }
+                Text(stringResource(R.string.standby_since_charge), color = muted, style = mono)
+            }
+        }
+    }
+}

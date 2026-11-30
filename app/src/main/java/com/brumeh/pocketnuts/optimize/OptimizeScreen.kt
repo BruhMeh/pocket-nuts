@@ -21,7 +21,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -36,14 +41,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
-import android.Manifest
-import android.content.pm.PackageManager
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.ContextCompat
-import com.brumeh.pocketnuts.tdp.ChargeBackend
-import com.brumeh.pocketnuts.tdp.ChargeLimit
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -72,7 +69,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.brumeh.pocketnuts.R
 import com.brumeh.pocketnuts.ui.SectionCard
-import com.brumeh.pocketnuts.ui.theme.OkColor
 import com.brumeh.pocketnuts.ui.theme.WarnColor
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -97,7 +93,7 @@ private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Bo
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(if (fixes) R.string.tool_fixes else R.string.tool_optimize)) },
+                title = { Text(stringResource(if (fixes) R.string.tool_device else R.string.tool_optimize)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
@@ -124,12 +120,12 @@ private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Bo
                 when {
                     s.noAccess -> Muted(stringResource(R.string.debloat_no_access))
                     s.loadFailed && s.items.isEmpty() -> Muted(stringResource(R.string.opt_load_failed))
-                    s.items.isEmpty() -> Muted(stringResource(R.string.loading))
+                    // The Device screen can have no fixes for this model, only the display card.
+                    s.items.isEmpty() && (s.loading || !fixes) -> Muted(stringResource(R.string.loading))
                     else -> {
-                        SummaryCard(s, vm, fixes)
+                        if (s.items.isNotEmpty()) SummaryCard(s, vm, fixes)
                         OptSection.entries.forEach { section ->
-                            // What this device cannot use goes last, out of the way.
-                            val items = s.items.filter { it.item.section == section }.sortedBy { it.status == ItemStatus.UNAVAILABLE }
+                            val items = s.items.filter { it.item.section == section }
                             if (items.isNotEmpty()) SectionCard(stringResource(section.labelRes)) {
                                 items.forEachIndexed { i, item ->
                                     if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerHigh)
@@ -139,8 +135,7 @@ private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Bo
                                 }
                             }
                         }
-                        if (!fixes && s.chargeBackend != null) ChargeCard(s, vm)
-                        if (!fixes && s.hasRoot) DisplayCard(s, vm)
+                        if (fixes && s.hasRoot) DisplayCard(s, vm)
                         if (!fixes) MaintenanceCard(s, vm)
                     }
                 }
@@ -238,6 +233,7 @@ private fun ItemRow(state: ItemState, busy: Boolean, failed: Boolean, enabled: B
     val item = state.item
     val available = state.status != ItemStatus.UNAVAILABLE
     val checked = state.status == ItemStatus.APPLIED
+    var expanded by rememberSaveable(item.id) { mutableStateOf(false) }
     Row(
         Modifier
             .fillMaxWidth()
@@ -257,36 +253,37 @@ private fun ItemRow(state: ItemState, busy: Boolean, failed: Boolean, enabled: B
                 style = MaterialTheme.typography.titleSmall,
                 color = if (available) Color.Unspecified else MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            // One line by default; the info button shows the rest.
             Text(
                 stringResource(item.descRes),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = if (expanded) Int.MAX_VALUE else 1,
+                overflow = TextOverflow.Ellipsis,
             )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                StatusBadge(state.status)
-                if (item.volatile) Badge(stringResource(R.string.opt_badge_volatile), MaterialTheme.colorScheme.secondary)
-                if (item.needsReboot) Badge(stringResource(R.string.opt_badge_reboot), MaterialTheme.colorScheme.secondary)
-                if (item.extra) Badge(stringResource(R.string.opt_badge_extra), MaterialTheme.colorScheme.primary)
-                if (failed) Badge(stringResource(R.string.opt_badge_failed), MaterialTheme.colorScheme.error)
+            // The switch already says on or off: only what needs attention gets a label.
+            val partial = state.status == ItemStatus.PARTIAL
+            if (partial || item.needsReboot || failed) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (partial) Badge(stringResource(R.string.opt_status_partial), WarnColor)
+                    if (item.needsReboot) Badge(stringResource(R.string.opt_badge_reboot), MaterialTheme.colorScheme.secondary)
+                    if (failed) Badge(stringResource(R.string.opt_badge_failed), MaterialTheme.colorScheme.error)
+                }
             }
         }
-        Spacer(Modifier.width(12.dp))
+        IconButton(onClick = { expanded = !expanded }) {
+            Icon(
+                if (expanded) Icons.Default.ExpandLess else Icons.Outlined.Info,
+                stringResource(if (expanded) R.string.opt_less else R.string.opt_more),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Spacer(Modifier.width(4.dp))
         Box(Modifier.size(52.dp, 32.dp), contentAlignment = Alignment.Center) {
             if (busy) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
             else Switch(checked = checked, onCheckedChange = null, enabled = available && enabled)
         }
     }
-}
-
-@Composable
-private fun StatusBadge(status: ItemStatus) {
-    val (res, color) = when (status) {
-        ItemStatus.APPLIED -> R.string.opt_status_applied to OkColor
-        ItemStatus.PARTIAL -> R.string.opt_status_partial to WarnColor
-        ItemStatus.NOT_APPLIED -> R.string.opt_status_not_applied to MaterialTheme.colorScheme.onSurfaceVariant
-        ItemStatus.UNAVAILABLE -> R.string.opt_status_unavailable to MaterialTheme.colorScheme.onSurfaceVariant
-    }
-    Badge(stringResource(res), color)
 }
 
 @Composable
@@ -300,52 +297,6 @@ private fun Badge(text: String, color: Color) {
             .background(color.copy(alpha = 0.12f), RoundedCornerShape(6.dp))
             .padding(horizontal = 6.dp, vertical = 2.dp),
     )
-}
-
-@Composable
-private fun ChargeCard(s: OptimizeUiState, vm: OptimizeViewModel) {
-    val context = LocalContext.current
-    val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
-    val c = s.charge
-    SectionCard(stringResource(R.string.charge_title)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.charge_limit_switch), Modifier.weight(1f))
-            Switch(
-                checked = c.enabled,
-                onCheckedChange = { on ->
-                    // The fast-charger warning is a notification.
-                    if (on && Build.VERSION.SDK_INT >= 33 &&
-                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                    ) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    vm.setChargeLimit(on)
-                },
-            )
-        }
-        var level by remember(c.limit) { mutableFloatStateOf(c.limit.toFloat()) }
-        Text(stringResource(R.string.charge_limit_value, level.roundToInt()), color = if (c.enabled) Color.Unspecified else MaterialTheme.colorScheme.onSurfaceVariant)
-        Slider(
-            value = level,
-            onValueChange = { level = (it / 5).roundToInt() * 5f },
-            onValueChangeFinished = { vm.setChargeLevel(level.roundToInt()) },
-            valueRange = ChargeLimit.MIN.toFloat()..ChargeLimit.MAX.toFloat(),
-            steps = (ChargeLimit.MAX - ChargeLimit.MIN) / 5 - 1,
-            enabled = c.enabled,
-        )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.charge_bypass), Modifier.weight(1f))
-            Switch(checked = c.bypass, onCheckedChange = vm::setBypass, enabled = c.enabled)
-        }
-        val limit = level.roundToInt()
-        Text(
-            if (c.bypass) stringResource(R.string.charge_bypass_desc, limit)
-            else stringResource(R.string.charge_resume_desc, limit, limit - ChargeLimit.RESUME_GAP),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        if (s.chargeBackend == ChargeBackend.QCOM) {
-            Text(stringResource(R.string.charge_fast_warning), style = MaterialTheme.typography.bodySmall, color = WarnColor)
-        }
-    }
 }
 
 @Composable

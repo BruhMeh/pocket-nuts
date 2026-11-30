@@ -366,4 +366,15 @@
     <string name="charge_channel">Limite de carga</string>
     <string name="charge_fast_title">Carregador rápido: limite não mantido</string>
     <string name="charge_fast_text">Este carregador continua carregando acima de %d%%. Desconecte, ou use um carregador comum de 5 V para manter o limite.</string>
+    <string name="tool_battery">Bateria</string>
+    <string name="tool_device">Dispositivo</string>
+    <string name="nav_battery">Bateria</string>
+    <string name="nav_device">Dispositivo</string>
+    <string name="tool_battery_off">Limite de carga desligado · standby</string>
+    <string name="tool_battery_on">Limite de carga em %d%%</string>
+    <string name="tool_battery_bypass">Bypass em %d%%</string>
+    <string name="tool_device_display">Tela</string>
+    <string name="charge_unsupported">Este modelo, ou este acesso, não consegue limitar a carga.</string>
+    <string name="opt_more">Mais</string>
+    <string name="opt_less">Menos</string>
 </resources>

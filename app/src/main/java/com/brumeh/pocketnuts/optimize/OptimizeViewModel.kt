@@ -4,11 +4,6 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.brumeh.pocketnuts.PocketNutsApp
-import com.brumeh.pocketnuts.shell.Privilege
-import com.brumeh.pocketnuts.tdp.ChargeBackend
-import com.brumeh.pocketnuts.tdp.ChargeLimit
-import com.brumeh.pocketnuts.tdp.ChargeSettings
-import com.brumeh.pocketnuts.tdp.TdpService
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -26,9 +21,6 @@ data class OptimizeUiState(
     val bulkRunning: Boolean = false,
     val hasRoot: Boolean = false,
     val saturation: Float = 1f,
-    val charge: ChargeSettings = ChargeSettings(),
-    /** How this model limits charging, when this access can use it; null hides the card. */
-    val chargeBackend: ChargeBackend? = null,
     val reapplyAtBoot: Boolean = true,
     val maintenanceRunning: MaintenanceAction? = null,
     val maintenanceProgress: MaintenanceProgress? = null,
@@ -57,7 +49,6 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         load()
-        viewModelScope.launch { deps.tdp.settings.collect { s -> _state.update { it.copy(charge = s.charge) } } }
     }
 
     fun load() {
@@ -69,7 +60,6 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
                 return@launch
             }
             val items = runCatching { visible(repo.status()) }.getOrNull()
-            val charge = deps.charge.backend()?.takeIf { it.privilege == Privilege.SHELL || backends.hasRoot }
             _state.update {
                 it.copy(
                     loading = false,
@@ -77,21 +67,10 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
                     loadFailed = items == null,
                     items = items ?: it.items,
                     hasRoot = backends.hasRoot,
-                    chargeBackend = charge,
                 )
             }
         }
     }
-
-    fun setChargeLimit(on: Boolean) {
-        deps.tdp.update { it.copy(charge = it.charge.copy(enabled = on, bypass = it.charge.bypass && on)) }
-        val ctx = getApplication<Application>()
-        if (on) TdpService.start(ctx) else if (!deps.tdp.settings.value.serviceNeeded) TdpService.stop(ctx)
-    }
-
-    fun setChargeLevel(limit: Int) = deps.tdp.update { it.copy(charge = it.charge.copy(limit = limit)) }
-
-    fun setBypass(on: Boolean) = deps.tdp.update { it.copy(charge = it.charge.copy(bypass = on && it.charge.enabled)) }
 
     fun setSaturation(v: Float) {
         _state.update { it.copy(saturation = v) }
@@ -102,8 +81,10 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun visible(all: List<ItemState>): List<ItemState> {
         val fixes = deps.devices.profile?.fixes.orEmpty()
-        return if (fixesMode) all.filter { it.item.deviceFix && it.item.id in fixes }
-        else all.filter { !it.item.deviceFix }
+        // What this model or this access cannot use is left out, not listed as unavailable.
+        val usable = all.filter { it.status != ItemStatus.UNAVAILABLE }
+        return if (fixesMode) usable.filter { it.item.deviceFix && it.item.id in fixes }
+        else usable.filter { !it.item.deviceFix }
     }
 
     private suspend fun refreshItems() {

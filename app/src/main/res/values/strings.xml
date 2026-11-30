@@ -366,4 +366,15 @@
     <string name="charge_channel">Charge limit</string>
     <string name="charge_fast_title">Fast charger: limit not held</string>
     <string name="charge_fast_text">This charger keeps charging past %d%%. Unplug it, or use a regular 5 V charger to keep the limit.</string>
+    <string name="tool_battery">Battery</string>
+    <string name="tool_device">Device</string>
+    <string name="nav_battery">Battery</string>
+    <string name="nav_device">Device</string>
+    <string name="tool_battery_off">Charge limit off · standby</string>
+    <string name="tool_battery_on">Charge limit at %d%%</string>
+    <string name="tool_battery_bypass">Bypass at %d%%</string>
+    <string name="tool_device_display">Display</string>
+    <string name="charge_unsupported">This model, or this access, cannot limit charging.</string>
+    <string name="opt_more">More</string>
+    <string name="opt_less">Less</string>
 </resources>
