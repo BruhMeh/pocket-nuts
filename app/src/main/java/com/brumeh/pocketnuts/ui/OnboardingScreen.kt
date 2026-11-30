@@ -155,14 +155,12 @@ private fun Welcome(s: HomeState, onShare: () -> Unit, onNext: () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Icon(
-                    Icons.Default.SportsEsports,
-                    null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .size(112.dp)
+                DeviceDrawing(
+                    p,
+                    Modifier
+                        .size(width = 240.dp, height = 160.dp)
                         .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(32.dp))
-                        .padding(22.dp),
+                        .padding(20.dp),
                 )
                 Text(
                     stringResource(if (p != null) R.string.ob_found else R.string.ob_not_listed).uppercase(),

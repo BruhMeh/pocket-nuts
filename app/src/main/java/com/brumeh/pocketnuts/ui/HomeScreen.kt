@@ -192,14 +192,12 @@ private fun DeviceHero(state: HomeState, onShareReport: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            Icon(
-                Icons.Default.SportsEsports,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier
-                    .size(72.dp)
+            DeviceDrawing(
+                p,
+                Modifier
+                    .size(width = 120.dp, height = 88.dp)
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(20.dp))
-                    .padding(14.dp),
+                    .padding(10.dp),
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(

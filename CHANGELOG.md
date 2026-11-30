@@ -13,6 +13,9 @@
 - Performance: the preset the limits match is highlighted (or Custom), CPU clusters have names, a
   dot marks the profile in use, removing a profile asks first.
 - Debloat: search, and the header scrolls away with the list.
+- The device card and the welcome screen show a drawing of the model's shape: vertical (DMG, VERT),
+  wide 16:9 (S2 Pro, ACE, EVO, FIT Elite), squarer 4:3/3:2 (Air Mini, KPA, MICRO 2) or dual screen
+  (DS). Unknown models get a guess from their screens.
 - Notification icon: a one-color nut with the ring and bolt (it was a plain white hexagon). The
   same shape is the launcher icon's monochrome layer for Android 13+ themed icons.
 

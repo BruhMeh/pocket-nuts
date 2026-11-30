@@ -23,7 +23,8 @@
           },
           "gpuMhz": 680
         }
-      }
+      },
+      "form": "vertical"
     },
     {
       "id": "pocket_vert",
@@ -37,7 +38,8 @@
         ]
       },
       "debloatPreset": "debloat/pocket_vert.json",
-      "fixes": []
+      "fixes": [],
+      "form": "vertical"
     },
     {
       "id": "pocket_ace",
@@ -61,7 +63,8 @@
           },
           "gpuMhz": 680
         }
-      }
+      },
+      "form": "wide"
     },
     {
       "id": "pocket_ds",
@@ -85,7 +88,8 @@
           },
           "gpuMhz": 680
         }
-      }
+      },
+      "form": "dual"
     },
     {
       "id": "pocket_s2_pro",
@@ -112,7 +116,8 @@
           },
           "gpuMhz": 903
         }
-      }
+      },
+      "form": "wide"
     },
     {
       "id": "pocket_micro2",
@@ -125,7 +130,8 @@
       "debloatPreset": "debloat/pocket_micro2.json",
       "fixes": [
         "hide_navbar"
-      ]
+      ],
+      "form": "square"
     },
     {
       "id": "konkr_pocket_advance",
@@ -142,7 +148,8 @@
         ]
       },
       "debloatPreset": "debloat/konkr_pocket_advance.json",
-      "fixes": []
+      "fixes": [],
+      "form": "square"
     },
     {
       "id": "pocket_air_mini",
@@ -161,7 +168,8 @@
       "debloatPreset": "debloat/pocket_air_mini.json",
       "fixes": [
         "screen_ghosting"
-      ]
+      ],
+      "form": "square"
     },
     {
       "id": "pocket_evo",
@@ -175,7 +183,8 @@
         ]
       },
       "debloatPreset": "debloat/pocket_dmg.json",
-      "fixes": []
+      "fixes": [],
+      "form": "wide"
     },
     {
       "id": "pocket_fit_elite",
@@ -189,7 +198,8 @@
         ]
       },
       "debloatPreset": "debloat/pocket_fit_elite.json",
-      "fixes": []
+      "fixes": [],
+      "form": "wide"
     }
   ]
 }

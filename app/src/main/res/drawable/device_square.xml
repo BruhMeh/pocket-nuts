@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Horizontal 4:3 / 3:2 handheld (Pocket Air Mini, Konkr Pocket Advance, MICRO 2). Generated from the approved Solid drawing (board E). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="160dp"
+    android:height="78dp"
+    android:viewportWidth="160"
+    android:viewportHeight="78">
+    <path
+        android:fillColor="#FF2B2D33"
+        android:strokeColor="#FF55585F"
+        android:strokeWidth="1"
+        android:pathData="M20.00,2.00 H140.00 A18.00,18.00 0 0 1 158.00,20.00 V58.00 A18.00,18.00 0 0 1 140.00,76.00 H20.00 A18.00,18.00 0 0 1 2.00,58.00 V20.00 A18.00,18.00 0 0 1 20.00,2.00 Z" />
+    <path android:pathData="M41.00,7.00 H119.00 A3.00,3.00 0 0 1 122.00,10.00 V68.00 A3.00,3.00 0 0 1 119.00,71.00 H41.00 A3.00,3.00 0 0 1 38.00,68.00 V10.00 A3.00,3.00 0 0 1 41.00,7.00 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="radial" android:centerX="80.00" android:centerY="35.80" android:gradientRadius="63.00" android:startColor="#FF3A2214" android:endColor="#FF111214" />
+        </aapt:attr>
+    </path>
+    <path
+        android:fillColor="#FFFF6A2B"
+        android:fillAlpha="0.85"
+        android:pathData="M82.40,27.80 L73.60,40.60 L79.20,40.60 L76.80,50.20 L86.40,36.60 L80.80,36.60 Z" />
+    <path
+        android:fillColor="#FF55585F"
+        android:pathData="M12.70,22.26 H27.30 A1.20,1.20 0 0 1 28.50,23.46 V26.54 A1.20,1.20 0 0 1 27.30,27.74 H12.70 A1.20,1.20 0 0 1 11.50,26.54 V23.46 A1.20,1.20 0 0 1 12.70,22.26 Z M18.46,16.50 H21.54 A1.20,1.20 0 0 1 22.74,17.70 V32.30 A1.20,1.20 0 0 1 21.54,33.50 H18.46 A1.20,1.20 0 0 1 17.26,32.30 V17.70 A1.20,1.20 0 0 1 18.46,16.50 Z" />
+    <path
+        android:fillColor="#FF55585F"
+        android:pathData="M11.50,55.00 a8.50,8.50 0 1,0 17.00,0 a8.50,8.50 0 1,0 -17.00,0 Z" />
+    <path
+        android:fillColor="#FF3A3D44"
+        android:pathData="M14.73,55.00 a5.27,5.27 0 1,0 10.54,0 a5.27,5.27 0 1,0 -10.54,0 Z" />
+    <path
+        android:fillColor="#FFFF6A2B"
+        android:pathData="M143.20,25.00 a3.60,3.60 0 1,0 7.20,0 a3.60,3.60 0 1,0 -7.20,0 Z" />
+    <path
+        android:fillColor="#FF55585F"
+        android:pathData="M136.40,31.80 a3.60,3.60 0 1,0 7.20,0 a3.60,3.60 0 1,0 -7.20,0 Z" />
+    <path
+        android:fillColor="#FF55585F"
+        android:pathData="M129.60,25.00 a3.60,3.60 0 1,0 7.20,0 a3.60,3.60 0 1,0 -7.20,0 Z" />
+    <path
+        android:fillColor="#FF55585F"
+        android:pathData="M136.40,18.20 a3.60,3.60 0 1,0 7.20,0 a3.60,3.60 0 1,0 -7.20,0 Z" />
+    <path
+        android:fillColor="#FF55585F"
+        android:pathData="M131.50,55.00 a8.50,8.50 0 1,0 17.00,0 a8.50,8.50 0 1,0 -17.00,0 Z" />
+    <path
+        android:fillColor="#FF3A3D44"
+        android:pathData="M134.73,55.00 a5.27,5.27 0 1,0 10.54,0 a5.27,5.27 0 1,0 -10.54,0 Z" />
+</vector>

@@ -1,5 +1,8 @@
 package com.brumeh.pocketnuts.device
 
+import kotlinx.serialization.SerialName
+import com.brumeh.pocketnuts.R
+import androidx.annotation.DrawableRes
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -35,7 +38,30 @@ data class DeviceProfile(
     val fixes: List<String> = emptyList(),
     /** Clock presets measured from the model's own AYANEO modes, by name ("gaming"). */
     val presets: Map<String, PresetSpec> = emptyMap(),
+    /** Body shape, for the drawing on the home and welcome screens; guessed when missing. */
+    val form: DeviceForm? = null,
 )
+
+@Serializable
+enum class DeviceForm(@DrawableRes val drawing: Int) {
+    @SerialName("vertical") VERTICAL(R.drawable.device_vertical),
+    @SerialName("wide") WIDE(R.drawable.device_wide),
+    @SerialName("square") SQUARE(R.drawable.device_square),
+    @SerialName("dual") DUAL(R.drawable.device_dual),
+    ;
+
+    companion object {
+        /**
+         * Unknown models. Panels are often mounted rotated (the S2 reports 1440x2560), so only the
+         * long/short ratio counts, and a vertical body cannot be told from the panel alone.
+         */
+        fun guess(displays: Int, longSide: Int, shortSide: Int): DeviceForm = when {
+            displays > 1 -> DUAL
+            shortSide > 0 && longSide >= 1.7 * shortSide -> WIDE
+            else -> SQUARE
+        }
+    }
+}
 
 /** CPU caps (policy id → kHz) and GPU cap in MHz, as AyaSettings sets them in one of its modes. */
 @Serializable
