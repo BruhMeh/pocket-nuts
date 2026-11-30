@@ -9,9 +9,11 @@
 - New layout: the device first on the home screen, each tool with its state, a side bar with the
   tools when the device is held sideways, and two columns on wide screens.
 - First-start guide: device, system access (Shizuku in five steps, each one detected by itself)
-  and recommended first steps. It picks up where it
-  was if Android closes the app meanwhile, and says plainly when there is no internet to download
-  Shizuku.
+  and recommended first steps. It picks up where it was if Android closes the app meanwhile, and
+  says plainly when there is no internet to download Shizuku.
+- Fixed: with Shizuku, optimizations that Android resets on reboot were never re-applied (at boot
+  there is no access yet). They are now re-applied the first time the app has access after a
+  reboot.
 - Performance: the preset the limits match is highlighted (or Custom), CPU clusters have names, a
   dot marks the profile in use, removing a profile asks first.
 - Debloat: search, and the header scrolls away with the list.

@@ -30,10 +30,11 @@ be undone from the app.
   - full AOT compilation for new apps;
   - DuraSpeed off on MediaTek models.
 
-  Items that Android resets on reboot are re-applied after the device is unlocked.
+  Items that Android resets on reboot are re-applied: after the device is unlocked with xsu or
+  root, or the first time you open the app after starting Shizuku.
 - **Maintenance:** compile all apps (speed), trim storage, clear app caches.
-- **Device fixes:** hide the navigation bar (Pocket MICRO 2), reduce screen ghosting (Pocket Air
-  Mini).
+- **Device fixes:** Vsync fix for emulators that freeze at 0 FPS (Pocket S2 Pro), hide the
+  navigation bar (Pocket MICRO 2), reduce screen ghosting (Pocket Air Mini).
 - **Performance (xsu or root):** CPU and GPU limits per game, switched automatically when the game
   in front changes:
   - presets Max, Gaming (AYANEO's own Gaming mode, measured per model), Balanced and Economy, or one
@@ -47,6 +48,8 @@ be undone from the app.
 - **Hardware view:** CPU and GPU clocks and the limits currently in place.
 - **Standby:** screen-off battery use since the last charge (hours, deep sleep, % and mAh, days a
   full battery lasts), from Android's battery stats.
+- **Guided first start:** shows the device it found and what works on it, sets up system access
+  (Shizuku step by step, each step detected by itself) and suggests the first steps.
 - **Shizuku setup:** installs the official Shizuku release (signature checked) and starts it
   with root when available.
 

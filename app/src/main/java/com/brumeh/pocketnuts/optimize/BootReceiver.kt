@@ -33,10 +33,10 @@ class BootReceiver : BroadcastReceiver() {
                 // goAsync allows ~10 s; stay under it.
                 withTimeoutOrNull(9_000) {
                     if (app.shell.refresh().hasShell) {
-                        val n = repo.reapplyWanted()
+                        val n = repo.reapplyOncePerBoot()
                         Log.i(TAG, "re-applied $n optimization(s) after boot")
                     } else {
-                        Log.w(TAG, "no backend at boot, nothing re-applied")
+                        Log.w(TAG, "no backend at boot: re-applied when the app first has access")
                     }
                 } ?: Log.w(TAG, "timed out re-applying optimizations")
             } catch (e: Exception) {

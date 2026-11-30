@@ -79,7 +79,11 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                 runCatching { StandbyStats.parse(deps.shell.exec(Privilege.SHELL, StandbyStats.COMMAND).output) }.getOrNull()
             } else null
             _state.update { it.copy(backends = backends, hardware = hw, standby = standby, loading = false) }
-            if (backends.hasShell) _state.update { it.copy(tools = readTools()) }
+            if (backends.hasShell) {
+                // With Shizuku, the boot receiver had no access: this is the first chance after a reboot.
+                runCatching { deps.optimizations.reapplyOncePerBoot() }.onFailure { android.util.Log.w("PocketNutsOpt", "re-apply failed", it) }
+                _state.update { it.copy(tools = readTools()) }
+            }
         }
     }
 

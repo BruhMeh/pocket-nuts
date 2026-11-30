@@ -1,5 +1,7 @@
 package com.brumeh.pocketnuts.optimize
 
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
@@ -33,6 +35,7 @@ class OptimizationRepository(
 ) {
     private val snapshots = context.getSharedPreferences("opt_snapshots", Context.MODE_PRIVATE)
     private val prefs = context.getSharedPreferences("opt_prefs", Context.MODE_PRIVATE)
+    private val resolver = context.contentResolver
 
     /** Items the user turned on: what "reapply at boot" re-applies. */
     var wanted: Set<String>
@@ -107,7 +110,25 @@ class OptimizationRepository(
         wanted = wanted + item.id
     }
 
-    /** Called at boot: re-applies what the user turned on, skipping what is still applied. */
+    /**
+     * Once per boot: at BOOT_COMPLETED with xsu or root, or else the first time the app has access
+     * afterwards (Shizuku only starts after the user taps Start, long after the boot broadcast).
+     * Null when there was nothing to do.
+     */
+    suspend fun reapplyOncePerBoot(): Int? = reapplyLock.withLock {
+        if (!reapplyAtBoot || wanted.isEmpty()) return null
+        val boot = android.provider.Settings.Global.getInt(resolver, android.provider.Settings.Global.BOOT_COUNT, 0)
+        if (prefs.getInt(KEY_REAPPLIED_BOOT, -1) == boot) return null
+        val n = reapplyWanted()
+        prefs.edit { putInt(KEY_REAPPLIED_BOOT, boot) }
+        android.util.Log.i("PocketNutsOpt", "re-applied $n of ${wanted.size} wanted item(s) for boot $boot")
+        n
+    }
+
+    /** The app opening fires two refreshes at once; only one may re-apply. */
+    private val reapplyLock = Mutex()
+
+    /** Re-applies what the user turned on, skipping what is still applied. */
     suspend fun reapplyWanted(): Int {
         val targets = items.filter { it.id in wanted }
         if (targets.isEmpty()) return 0
@@ -139,6 +160,7 @@ class OptimizationRepository(
                 v != ABSENT && t.key !in ineffective && !(v != null && t.isNotApplicable(v))
             }
         private const val KEY_REAPPLY = "reapply_at_boot"
+        private const val KEY_REAPPLIED_BOOT = "reapplied_boot"
 
         internal fun statusScript(tweaks: List<Tweak>, sdkInt: Int): String = buildString {
             appendLine("I=\$(pm list packages --user 0)")
