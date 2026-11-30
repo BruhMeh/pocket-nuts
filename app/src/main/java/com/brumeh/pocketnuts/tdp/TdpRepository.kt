@@ -33,6 +33,7 @@ data class TdpRuntime(
     val gpuHeldMhz: Int? = null,
     /** For the overlay (read while it or AutoTDP is on): late frames, live readings, load. */
     val late: Int? = null,
+    val low1: Double? = null,
     val live: TelemetrySample? = null,
     /** policy id → load of its busiest core, %. */
     val cpuLoad: Map<Int, Int> = emptyMap(),
@@ -136,6 +137,7 @@ class TdpRepository(
                 autoAction = auto?.let { autoStates[fg]?.action },
                 gpuHeldMhz = step?.state?.ours?.get(ClockPlan.GPU_MAX_FREQ)?.toLongOrNull()?.let { (it / 1_000_000).toInt() },
                 late = sample?.late,
+                low1 = sample?.low1,
                 live = frames?.live,
                 cpuLoad = frames?.let { f -> hw.cpu.associate { p -> p.id to (p.cpus.maxOfOrNull { f.load[it] ?: 0 } ?: 0) } }.orEmpty(),
             )

@@ -185,6 +185,8 @@ class TdpTest {
             /sys/class/power_supply/battery/status:Discharging
             /sys/class/power_supply/battery/current_now:-1200000
             /sys/class/power_supply/battery/voltage_now:3880000
+            /sys/class/power_supply/battery/charge_counter:3000000
+            /sys/class/hwmon/hwmon9/fan1_input:908
             /sys/class/thermal/thermal_zone0/temp:43000
             /sys/class/thermal/thermal_zone2/temp:37800
             /sys/class/thermal/thermal_zone3/temp:37891
@@ -199,6 +201,8 @@ class TdpTest {
         assertEquals(37.8f, t.gpuTemp!!, 0.01f)
         assertEquals(37.891f, t.skinTemp!!, 0.01f)
         assertEquals(4.66f, t.watts!!, 0.01f)
+        assertEquals(150, t.batteryMinutes) // 3000 mAh at 1200 mA
+        assertEquals(908, t.fanRpm)
         assertNull(Telemetry.parse("/sys/class/power_supply/battery/status:Charging", zones).watts)
     }
 }

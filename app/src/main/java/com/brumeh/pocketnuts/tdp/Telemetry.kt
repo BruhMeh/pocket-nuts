@@ -20,6 +20,9 @@ data class TelemetrySample(
     val skinTemp: Float? = null,
     /** Battery draw; null while charging, when the reading is the charger's. */
     val watts: Float? = null,
+    /** Minutes left at the current draw; null while charging. */
+    val batteryMinutes: Int? = null,
+    val fanRpm: Int? = null,
 )
 
 /** A thermal zone worth reading, found once from all the zones' `type`. */
@@ -47,6 +50,7 @@ class Telemetry(private val shell: ShellManager) {
         private const val CPUFREQ = "/sys/devices/system/cpu/cpufreq"
         private const val GPU = "/sys/class/kgsl/kgsl-3d0"
         private const val BAT = "/sys/class/power_supply/battery"
+        private const val FAN = "/sys/class/hwmon/hwmon*/fan1_input"
         private const val ZONE_TYPES = "/sys/class/thermal/thermal_zone*/type"
 
         /** CPU, GPU and skin zones; everything else (modem, camera, charger…) is skipped. */
@@ -62,7 +66,7 @@ class Telemetry(private val shell: ShellManager) {
         fun script(zones: List<ThermalZone>): String = buildString {
             append("grep -H . $CPUFREQ/policy*/scaling_cur_freq $CPUFREQ/policy*/scaling_max_freq")
             append(" $GPU/gpuclk $GPU/max_gpuclk $GPU/gpu_busy_percentage $GPU/thermal_pwrlevel")
-            append(" $BAT/status $BAT/current_now $BAT/voltage_now")
+            append(" $BAT/status $BAT/current_now $BAT/voltage_now $BAT/charge_counter $FAN")
             zones.forEach { append(' ').append(it.tempPath) }
             append(" 2>/dev/null")
         }
@@ -78,6 +82,7 @@ class Telemetry(private val shell: ShellManager) {
             var status: String? = null
             var ua: Long? = null
             var uv: Long? = null
+            var uah: Long? = null
             grepLines(output).forEach { (path, v) ->
                 val policy = Regex("""policy(\d+)/""").find(path)?.groupValues?.get(1)?.toIntOrNull()
                 when {
@@ -91,6 +96,8 @@ class Telemetry(private val shell: ShellManager) {
                     path == "$BAT/status" -> status = v
                     path == "$BAT/current_now" -> ua = v.toLongOrNull()
                     path == "$BAT/voltage_now" -> uv = v.toLongOrNull()
+                    path == "$BAT/charge_counter" -> uah = v.toLongOrNull()
+                    path.endsWith("/fan1_input") -> s = s.copy(fanRpm = v.toIntOrNull())
                     path in types -> {
                         val c = v.toFloatOrNull()?.div(1000f)?.takeIf { it in 1f..150f } ?: return@forEach
                         val type = types.getValue(path)
@@ -105,7 +112,9 @@ class Telemetry(private val shell: ShellManager) {
             val a = ua
             val v = uv
             // The sign of current_now differs between vendors.
-            val watts = if (status != "Charging" && a != null && v != null) abs(a) / 1e6f * (v / 1e6f) else null
+            val discharging = status != "Charging" && a != null && a != 0L
+            val watts = if (discharging && v != null) abs(a!!) / 1e6f * (v / 1e6f) else null
+            val minutes = if (discharging) uah?.let { (it * 60 / abs(a!!)).toInt() } else null
             return s.copy(
                 cpuMhz = cpu,
                 cpuCapMhz = cap,
@@ -113,6 +122,7 @@ class Telemetry(private val shell: ShellManager) {
                 gpuTemp = gpuTemps.maxOrNull(),
                 skinTemp = skin,
                 watts = watts,
+                batteryMinutes = minutes,
             )
         }
 

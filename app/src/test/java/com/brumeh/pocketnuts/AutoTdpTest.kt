@@ -198,6 +198,7 @@ class AutoTdpTest {
         assertEquals(120, s.frames)
         assertEquals(62.5, s.fps, 0.01)
         assertEquals(10, s.late) // 33 ms and 50 ms frames, over 1.5 × 16.7 ms
+        assertEquals(20.0, s.low1!!, 0.01) // the slowest 1% of 120 frames sit in the 50 ms bucket
         assertNull(AutoTdp.parseTimestats(dump, "com.retroarch.aarch64", 60))
     }
 

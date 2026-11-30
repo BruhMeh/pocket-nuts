@@ -350,4 +350,6 @@
     <string name="ov_top_right">Top right</string>
     <string name="ov_bottom_left">Bottom left</string>
     <string name="ov_bottom_right">Bottom right</string>
+    <string name="ov_fan">fan</string>
+    <string name="ov_left">left</string>
 </resources>

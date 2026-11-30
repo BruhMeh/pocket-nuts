@@ -24,6 +24,8 @@ object OverlayText {
         null -> null
     }
 
+    private fun left(min: Int) = "%dh%02d".format(min / 60, min % 60)
+
     private fun fps(r: TdpRuntime) = r.fps?.let { "%.0f".format(it) } ?: "–"
 
     /** One line: FPS (and target), what AutoTDP is doing, draw, hottest of CPU/GPU. */
@@ -34,6 +36,7 @@ object OverlayText {
             "${fps(r)}${r.autoFps?.let { "/$it" } ?: ""} FPS",
             action(r.autoAction, label),
             t?.watts?.let { "%.1f W".format(it) },
+            t?.batteryMinutes?.let(::left),
             hottest?.let { "%.0f°C".format(it) },
         ).joinToString(" · ")
     }
@@ -42,7 +45,9 @@ object OverlayText {
     fun full(r: TdpRuntime, cpu: List<CpuPolicy>, profile: String, label: (Int) -> String): String {
         val t = r.live
         val lines = mutableListOf<String>()
-        lines += "FPS ${fps(r)}${r.autoFps?.let { " / $it" } ?: ""}" + (r.late?.let { "   ${label(R.string.ov_late)} $it" } ?: "")
+        lines += "FPS ${fps(r)}${r.autoFps?.let { " / $it" } ?: ""}" +
+            (r.low1?.let { "   1%% %.0f".format(it) } ?: "") +
+            (r.late?.let { "   ${label(R.string.ov_late)} $it" } ?: "")
         lines += "$profile · " + (action(r.autoAction, label)?.let { "AutoTDP: $it" } ?: label(R.string.ov_auto_off))
         cpu.forEach { p ->
             val cores = if (p.cpus.size > 1) "${p.cpus.first()}-${p.cpus.last()}" else p.cpus.joinToString()
@@ -53,8 +58,10 @@ object OverlayText {
             t?.cpuTemp?.let { "CPU %.0f°".format(it) },
             t?.gpuTemp?.let { "GPU %.0f°".format(it) },
             t?.skinTemp?.let { "skin %.0f°".format(it) },
+            t?.fanRpm?.let { "${label(R.string.ov_fan)} $it rpm" },
         ).joinToString("  ")
-        lines += t?.watts?.let { "%.1f W".format(it) } ?: label(R.string.ov_charging)
+        lines += t?.watts?.let { w -> "%.1f W".format(w) + (t.batteryMinutes?.let { "  ·  ${left(it)} ${label(R.string.ov_left)}" } ?: "") }
+            ?: label(R.string.ov_charging)
         return lines.joinToString("\n")
     }
 }

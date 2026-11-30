@@ -10,6 +10,8 @@ data class FrameSample(
     val frames: Int,
     /** Frames shown more than 1.5 frame budgets after the previous one. */
     val late: Int,
+    /** 1% low FPS: the slowest 1% of frames in the window, as a frame rate. */
+    val low1: Double? = null,
 )
 
 /** One clock domain: a cpufreq policy or the GPU, by its node path. */
@@ -245,12 +247,24 @@ object AutoTdp {
                 val frames = Regex("""totalFrames = (\d+)""").find(block)?.groupValues?.get(1)?.toIntOrNull() ?: return@mapNotNull null
                 val fps = Regex("""averageFPS = ([\d.]+)""").find(block)?.groupValues?.get(1)?.toDoubleOrNull() ?: 0.0
                 val hist = block.substringAfter("present2present histogram is as below:\n", "").substringBefore('\n')
-                val late = Regex("""(\d+)ms=(\d+)""").findAll(hist)
-                    .filter { it.groupValues[1].toInt() > budgetMs * 1.5 }
-                    .sumOf { it.groupValues[2].toInt() }
-                FrameSample(fps, frames, late)
+                val buckets = Regex("""(\d+)ms=(\d+)""").findAll(hist)
+                    .map { it.groupValues[1].toInt() to it.groupValues[2].toInt() }.toList()
+                val late = buckets.filter { it.first > budgetMs * 1.5 }.sumOf { it.second }
+                FrameSample(fps, frames, late, low1(buckets))
             }
             .maxByOrNull { it.frames }
+    }
+
+    /** Walks the histogram from the slowest bucket until 1% of the frames are covered. */
+    private fun low1(buckets: List<Pair<Int, Int>>): Double? {
+        val total = buckets.sumOf { it.second }
+        if (total == 0) return null
+        var seen = 0
+        for ((ms, n) in buckets.sortedByDescending { it.first }) {
+            seen += n
+            if (seen * 100 >= total) return if (ms > 0) 1000.0 / ms else null
+        }
+        return null
     }
 
     /** Per-core busy jiffies from `/proc/stat` `cpuN` lines: core → (busy, total). */

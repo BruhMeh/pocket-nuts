@@ -350,4 +350,6 @@
     <string name="ov_top_right">Superior direito</string>
     <string name="ov_bottom_left">Inferior esquerdo</string>
     <string name="ov_bottom_right">Inferior direito</string>
+    <string name="ov_fan">ventoinha</string>
+    <string name="ov_left">restantes</string>
 </resources>
