@@ -24,11 +24,14 @@ With xsu or root, every feature works. With Shizuku only, everything works excep
 Pocket MICRO 2): the first start walks you through five steps, and each one is checked by itself,
 so you just follow the screen:
 
-1. **Install Shizuku**: the app downloads the official release and checks its signature.
+1. **Install Shizuku**: the app downloads the official release and checks its signature. It needs
+   internet; the first time, Android asks to allow installs from Pocket Nuts (Settings, Allow from
+   this source, go back, Install).
 2. **Turn on Developer options**: in About, tap Build number 7 times.
 3. **Turn on Wireless debugging**, in Developer options.
 4. **Pair and start Shizuku**: in Shizuku tap Pairing, then in Wireless debugging tap Pair device
-   with pairing code and type the code in the Shizuku notification. Then tap Start in Shizuku.
+   with pairing code and type the code in the Shizuku notification. Then tap Start in Shizuku. If
+   Shizuku keeps searching, turn Wireless debugging off and on again.
 5. **Allow Pocket Nuts** in the window that opens.
 
 Shizuku stops when the device reboots: open Shizuku and tap Start again. Until then the home screen

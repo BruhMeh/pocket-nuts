@@ -67,6 +67,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.content.edit
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -81,6 +82,8 @@ import kotlinx.coroutines.delay
 
 private enum class Step { WELCOME, ACCESS, READY }
 
+private const val KEY_STEP = "onboarding_step"
+
 /**
  * First run, kept simple for people new to all this: which device it is, system access (Shizuku
  * one step at a time, each one detected on its own), then the recommended first steps.
@@ -88,8 +91,14 @@ private enum class Step { WELCOME, ACCESS, READY }
 @Composable
 fun OnboardingScreen(vm: HomeViewModel, startAtAccess: Boolean, onFinish: (Screen) -> Unit) {
     val s by vm.state.collectAsStateWithLifecycle()
-    var step by rememberSaveable { mutableStateOf(if (startAtAccess) Step.ACCESS else Step.WELCOME) }
     val context = LocalContext.current
+    // On disk, not just in saved state: while the user is in Settings or Shizuku, low-memory
+    // handhelds (DuraSpeed on the Konkr Pocket Advance) kill the app and it would start over.
+    val prefs = remember { context.getSharedPreferences("ui", Context.MODE_PRIVATE) }
+    var step by rememberSaveable {
+        mutableStateOf(if (startAtAccess) Step.ACCESS else Step.entries.getOrElse(prefs.getInt(KEY_STEP, 0)) { Step.WELCOME })
+    }
+    LaunchedEffect(step) { prefs.edit { putInt(KEY_STEP, step.ordinal) } }
     LaunchedEffect(s.reportIntent) {
         s.reportIntent?.let { intent ->
             runCatching { context.startActivity(Intent.createChooser(intent, null)) }
@@ -155,13 +164,7 @@ private fun Welcome(s: HomeState, onShare: () -> Unit, onNext: () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                DeviceDrawing(
-                    p,
-                    Modifier
-                        .size(width = 240.dp, height = 160.dp)
-                        .background(MaterialTheme.colorScheme.surfaceContainer, RoundedCornerShape(32.dp))
-                        .padding(20.dp),
-                )
+                DeviceDrawing(p, Modifier.size(width = 240.dp, height = 150.dp))
                 Text(
                     stringResource(if (p != null) R.string.ob_found else R.string.ob_not_listed).uppercase(),
                     style = MaterialTheme.typography.labelLarge,
@@ -341,9 +344,9 @@ private fun InstallProgress(setup: ShizukuSetupState) {
         ShizukuSetupState.Installing -> Muted(stringResource(R.string.shizuku_installing))
         ShizukuSetupState.WaitingForUser -> Muted(stringResource(R.string.shizuku_waiting_user))
         is ShizukuSetupState.Failed -> Text(
-            stringResource(R.string.shizuku_failed, setup.reason),
-            color = MaterialTheme.colorScheme.error,
-            style = MaterialTheme.typography.bodySmall,
+            if (setup.offline) stringResource(R.string.ob_s1_offline) else stringResource(R.string.shizuku_failed, setup.reason),
+            color = if (setup.offline) WarnColor else MaterialTheme.colorScheme.error,
+            style = MaterialTheme.typography.bodyMedium,
         )
         else -> Unit
     }

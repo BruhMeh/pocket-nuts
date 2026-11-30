@@ -293,7 +293,7 @@
     <string name="ob_access_sub">Este aparelho não tem root, então o Pocket Nuts usa o Shizuku, um app gratuito que dá acesso pela depuração sem fio. Leva uns 3 minutos, só uma vez. Cada passo é conferido para você.</string>
     <string name="ob_step_of">Passo %1$d de %2$d</string>
     <string name="ob_s1_title">Instalar o Shizuku</string>
-    <string name="ob_s1_how">O Pocket Nuts baixa a versão oficial do Shizuku e confere a assinatura. O Android pede para você confirmar a instalação.</string>
+    <string name="ob_s1_how">O Pocket Nuts baixa a versão oficial do Shizuku e confere a assinatura. Na primeira vez, o Android pede para permitir instalações pelo Pocket Nuts: toque em Configurações, ligue Permitir desta fonte, volte e toque em Instalar.</string>
     <string name="ob_s1_do">Instalar o Shizuku</string>
     <string name="ob_s2_title">Ligar as Opções do desenvolvedor</string>
     <string name="ob_s2_how">Abra Sobre, encontre Número da versão e toque nele 7 vezes, até o Android dizer que você é desenvolvedor. Depois volte aqui.</string>
@@ -302,7 +302,7 @@
     <string name="ob_s3_how">Nas Opções do desenvolvedor, encontre Depuração sem fio e ligue. Permita nesta rede Wi-Fi. Depois volte aqui.</string>
     <string name="ob_s3_do">Abrir Opções do desenvolvedor</string>
     <string name="ob_s4_title">Parear e iniciar o Shizuku</string>
-    <string name="ob_s4_how">No Shizuku, toque em Pareamento e siga: abra a Depuração sem fio, toque em Parear dispositivo com código e digite o código na notificação do Shizuku. Depois toque em Iniciar no Shizuku.</string>
+    <string name="ob_s4_how">No Shizuku, toque em Pareamento e siga: abra a Depuração sem fio, toque em Parear dispositivo com código e digite o código na notificação do Shizuku. Depois toque em Iniciar no Shizuku. Se ele ficar procurando, desligue e ligue a Depuração sem fio de novo.</string>
     <string name="ob_s4_do">Abrir o Shizuku</string>
     <string name="ob_s5_title">Permitir o Pocket Nuts</string>
     <string name="ob_s5_how">Toque no botão e escolha Permitir na janela que abrir.</string>
@@ -330,4 +330,5 @@
     <string name="tdp_remove_title">Remover o perfil de %1$s?</string>
     <string name="tdp_remove_text">Os limites de clock, a taxa de atualização e o alvo do AutoTDP dele são apagados. O jogo volta para o perfil padrão.</string>
     <string name="debloat_search">Buscar por nome ou pacote</string>
+    <string name="ob_s1_offline">Sem conexão com a internet, então não dá para baixar o Shizuku. Conecte ao Wi-Fi e toque em Instalar o Shizuku de novo. Já tem o APK do Shizuku? Instale, e este passo é conferido sozinho.</string>
 </resources>

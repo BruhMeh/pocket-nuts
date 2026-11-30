@@ -293,7 +293,7 @@
     <string name="ob_access_sub">This device has no root, so Pocket Nuts uses Shizuku, a free app that gives access through wireless debugging. It takes about 3 minutes, only once. Each step is checked for you.</string>
     <string name="ob_step_of">Step %1$d of %2$d</string>
     <string name="ob_s1_title">Install Shizuku</string>
-    <string name="ob_s1_how">Pocket Nuts downloads the official Shizuku release and checks its signature. Android asks you to confirm the install.</string>
+    <string name="ob_s1_how">Pocket Nuts downloads the official Shizuku release and checks its signature. The first time, Android asks to allow installs from Pocket Nuts: tap Settings, turn on Allow from this source, go back, then tap Install.</string>
     <string name="ob_s1_do">Install Shizuku</string>
     <string name="ob_s2_title">Turn on Developer options</string>
     <string name="ob_s2_how">Open About, find Build number and tap it 7 times, until Android says you are a developer. Then come back here.</string>
@@ -302,7 +302,7 @@
     <string name="ob_s3_how">In Developer options, find Wireless debugging and turn it on. Allow it on this Wi-Fi network. Then come back here.</string>
     <string name="ob_s3_do">Open Developer options</string>
     <string name="ob_s4_title">Pair and start Shizuku</string>
-    <string name="ob_s4_how">In Shizuku, tap Pairing and follow it: open Wireless debugging, tap Pair device with pairing code and type the code in the Shizuku notification. Then tap Start in Shizuku.</string>
+    <string name="ob_s4_how">In Shizuku, tap Pairing and follow it: open Wireless debugging, tap Pair device with pairing code and type the code in the Shizuku notification. Then tap Start in Shizuku. If it keeps searching, turn Wireless debugging off and on again.</string>
     <string name="ob_s4_do">Open Shizuku</string>
     <string name="ob_s5_title">Allow Pocket Nuts</string>
     <string name="ob_s5_how">Tap the button and choose Allow in the window that opens.</string>
@@ -330,4 +330,5 @@
     <string name="tdp_remove_title">Remove the %1$s profile?</string>
     <string name="tdp_remove_text">Its clock limits, refresh rate and AutoTDP target are deleted. The game goes back to the default profile.</string>
     <string name="debloat_search">Search by name or package</string>
+    <string name="ob_s1_offline">No internet connection, so Shizuku cannot be downloaded. Connect to Wi-Fi and tap Install Shizuku again. Already have the Shizuku APK? Install it, and this step is checked by itself.</string>
 </resources>

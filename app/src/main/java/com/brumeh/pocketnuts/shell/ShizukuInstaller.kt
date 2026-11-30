@@ -27,7 +27,8 @@ sealed interface ShizukuSetupState {
     data object Installing : ShizukuSetupState
     data object WaitingForUser : ShizukuSetupState
     data object Starting : ShizukuSetupState
-    data class Failed(val reason: String) : ShizukuSetupState
+    /** [offline]: the download could not reach GitHub (no internet), so the UI can say that plainly. */
+    data class Failed(val reason: String, val offline: Boolean = false) : ShizukuSetupState
 }
 
 /**
@@ -65,6 +66,9 @@ class ShizukuInstaller(
                 installWithSession(apkFile)
                 _state.value = ShizukuSetupState.WaitingForUser
             }
+        } catch (e: java.io.IOException) {
+            // UnknownHost, no route, timeouts: on a handheld this is nearly always Wi-Fi being off.
+            _state.value = ShizukuSetupState.Failed(e.message ?: e.toString(), offline = true)
         } catch (e: Exception) {
             _state.value = ShizukuSetupState.Failed(e.message ?: e.toString())
         }

@@ -192,13 +192,7 @@ private fun DeviceHero(state: HomeState, onShareReport: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            DeviceDrawing(
-                p,
-                Modifier
-                    .size(width = 120.dp, height = 88.dp)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(20.dp))
-                    .padding(10.dp),
-            )
+            DeviceDrawing(p, Modifier.size(width = 120.dp, height = 88.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     stringResource(R.string.hero_label).uppercase(),
@@ -325,7 +319,7 @@ private fun ShizukuSetup(state: HomeState, setup: ShizukuSetupState, vm: HomeVie
         ShizukuSetupState.WaitingForUser ->
             if (b.shizuku == ShizukuState.NOT_INSTALLED) Muted(stringResource(R.string.shizuku_waiting_user))
         is ShizukuSetupState.Failed -> Text(
-            stringResource(R.string.shizuku_failed, setup.reason),
+            if (setup.offline) stringResource(R.string.ob_s1_offline) else stringResource(R.string.shizuku_failed, setup.reason),
             color = MaterialTheme.colorScheme.error,
             style = MaterialTheme.typography.bodySmall,
         )
