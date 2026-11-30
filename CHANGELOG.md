@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.1
 
 - Overlay: fan speed, battery time left at the current draw, and the 1% low FPS in Full mode.
 - Color saturation slider (root), in System optimization: stronger colors on IPS screens, re-applied

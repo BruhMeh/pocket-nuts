@@ -38,6 +38,8 @@ be undone from the app.
   - full AOT compilation for new apps;
   - DuraSpeed off on MediaTek models.
 
+  Plus a color saturation slider (root) for stronger colors on IPS screens.
+
   Items that Android resets on reboot are re-applied: after the device is unlocked with xsu or
   root, or the first time you open the app after starting Shizuku.
 - **Maintenance:** compile all apps (speed), trim storage, clear app caches.
@@ -51,7 +53,8 @@ be undone from the app.
     limits, and gives clocks back on heavier scenes;
   - screen refresh rate per profile on high-refresh screens;
   - AutoTDP remembers what it learned per game, so the next session starts close to it;
-  - in-game overlay, compact (one line) or full (every clock, load and temperature);
+  - in-game overlay, compact (one line) or full (every clock, load and temperature, fan speed,
+    1% low, battery time left);
   - live clocks, load, temperatures and battery draw;
   - follows AyaSettings mode changes instead of fighting them, and puts the clocks back when turned
     off.

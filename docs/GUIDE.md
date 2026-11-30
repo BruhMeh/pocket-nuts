@@ -87,6 +87,9 @@ sleep managers during long sessions or standby. Undo turns it back on.
 **Apply all** turns on everything available, **Undo all** turns everything off. Undo returns each
 setting to the value it had before Pocket Nuts changed it, or to the stock value.
 
+**Display** (with xsu or root): **Color saturation** from 1.00 (stock) to 1.50, for stronger colors,
+mostly useful on IPS screens. It is re-applied after a reboot; **Back to stock** undoes it.
+
 **Maintenance** (bottom of the screen):
 
 - **Compile all apps (speed):** takes several minutes; keep the screen on.
@@ -191,10 +194,13 @@ What to expect:
 
 To see AutoTDP at work over the game, pick a mode in the **Overlay** card on the Performance screen:
 
-- **Compact:** one line with FPS and target, what AutoTDP is doing, battery draw and the hottest
-  temperature.
-- **Full:** for tuning by hand: FPS and late frames, the profile in use, every CPU cluster's clock,
-  cap and load, the GPU, temperatures and battery draw.
+- **Compact:** one line with FPS and target, what AutoTDP is doing, battery draw, battery time left
+  and the hottest temperature.
+- **Full:** for tuning by hand: FPS, 1% low and late frames, the profile in use, every CPU cluster's
+  clock, cap and load, the GPU, temperatures, fan speed, battery draw and time left.
+
+Battery draw and time left show only on battery: while charging the reading is the charger's. FPS
+is the average of the last 2 seconds, so it takes a moment to follow a menu or a scene change.
 
 Choose the corner it sits in. It never takes touches, so the game keeps every input. It works with
 **Clock control** off too (then nothing is limited, it only shows). With root or Shizuku the
