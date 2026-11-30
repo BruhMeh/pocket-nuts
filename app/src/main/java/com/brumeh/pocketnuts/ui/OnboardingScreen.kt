@@ -58,6 +58,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.focusable
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -96,7 +101,14 @@ fun OnboardingScreen(vm: HomeViewModel, startAtAccess: Boolean, onFinish: (Scree
 
     // Each step starts at its title, not where the previous one was scrolled to.
     val scroll = rememberScrollState()
-    LaunchedEffect(step) { scroll.scrollTo(0) }
+    // With a D-pad, Android would hand focus to the last button and scroll the page down to it:
+    // start each step on the (invisible) step indicator at the top instead.
+    val top = remember { FocusRequester() }
+    val inputMode = LocalInputModeManager.current
+    LaunchedEffect(step) {
+        if (inputMode.inputMode == InputMode.Keyboard) runCatching { top.requestFocus() }
+        scroll.scrollTo(0)
+    }
 
     Scaffold { padding ->
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
@@ -104,7 +116,7 @@ fun OnboardingScreen(vm: HomeViewModel, startAtAccess: Boolean, onFinish: (Scree
                 Modifier.widthIn(max = 1100.dp).fillMaxWidth().verticalScroll(scroll).padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
-                StepDots(step.ordinal)
+                Box(Modifier.focusRequester(top).focusable()) { StepDots(step.ordinal) }
                 when (step) {
                     Step.WELCOME -> Welcome(s, vm::shareReport) { step = Step.ACCESS }
                     Step.ACCESS -> Access(s, vm, onDone = { step = Step.READY })
@@ -197,7 +209,7 @@ private fun Welcome(s: HomeState, onShare: () -> Unit, onNext: () -> Unit) {
                     Panel(tint = HeroTint) {
                         Text(stringResource(R.string.ob_help_title), style = MaterialTheme.typography.titleMedium)
                         Muted(stringResource(R.string.ob_help_sub))
-                        OutlinedButton(onClick = onShare, enabled = !s.reportBusy) { Text(stringResource(R.string.share_report)) }
+                        OutlinedButton(onClick = onShare, enabled = !s.reportBusy, modifier = Modifier.focusRing()) { Text(stringResource(R.string.share_report)) }
                     }
                 }
             }
@@ -213,7 +225,7 @@ private fun Welcome(s: HomeState, onShare: () -> Unit, onNext: () -> Unit) {
                 features()
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                Button(onClick = onNext) { Text(stringResource(R.string.ob_continue)) }
+                Button(onClick = onNext, modifier = Modifier.focusRing()) { Text(stringResource(R.string.ob_continue)) }
             }
         }
     }
@@ -287,6 +299,7 @@ private fun Access(s: HomeState, vm: HomeViewModel, onDone: () -> Unit) {
                             }
                         },
                         enabled = !(current == 0 && busy),
+                        modifier = Modifier.focusRing(),
                     ) {
                         Text(
                             stringResource(
@@ -315,7 +328,7 @@ private fun Access(s: HomeState, vm: HomeViewModel, onDone: () -> Unit) {
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Muted(stringResource(R.string.ob_root_hint))
-        TextButton(onClick = onDone) { Text(stringResource(R.string.ob_skip)) }
+        TextButton(onClick = onDone, modifier = Modifier.focusRing()) { Text(stringResource(R.string.ob_skip)) }
     }
 }
 
@@ -426,7 +439,7 @@ private fun Ready(s: HomeState, onFinish: (Screen) -> Unit) {
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Muted(stringResource(R.string.ob_later))
-        Button(onClick = { onFinish(Screen.HOME) }) { Text(stringResource(R.string.ob_home)) }
+        Button(onClick = { onFinish(Screen.HOME) }, modifier = Modifier.focusRing()) { Text(stringResource(R.string.ob_home)) }
     }
 }
 
@@ -442,7 +455,7 @@ private fun FirstStep(modifier: Modifier, icon: ImageVector, title: Int, sub: In
             Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
             Muted(stringResource(sub))
             Spacer(Modifier.weight(1f))
-            OutlinedButton(onClick = onOpen) { Text(stringResource(R.string.ob_open)) }
+            OutlinedButton(onClick = onOpen, modifier = Modifier.focusRing()) { Text(stringResource(R.string.ob_open)) }
         }
     }
 }

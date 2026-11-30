@@ -201,4 +201,5 @@ Open an issue on GitHub with the file attached.
 | **Another tool raised the clocks N times** | AyaWindow's underclock or an AyaSettings mode change is writing the same clocks. Turn off the underclock for that game. |
 | After switching AyaSettings from Max to Gaming, clocks stay higher | That switch is not detected (both use the same governor). Turn **Clock control** off and on. |
 | Shizuku stopped working | It stops on every reboot; start it again from the home screen. |
+| The launcher still shows the old app icon after an update | The AYANEO launcher keeps icons until it restarts: reboot the device. |
 | An optimization shows **Partially applied** after a while | Android moved some apps back to their usual background state. Tap it again, or leave **Re-apply after reboot** on. |
