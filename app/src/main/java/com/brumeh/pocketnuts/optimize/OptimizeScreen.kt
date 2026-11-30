@@ -42,6 +42,11 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.material3.Slider
+import kotlin.math.roundToInt
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -126,6 +131,7 @@ private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Bo
                                 }
                             }
                         }
+                        if (!fixes && s.hasRoot) DisplayCard(s, vm)
                         if (!fixes) MaintenanceCard(s, vm)
                     }
                 }
@@ -285,6 +291,31 @@ private fun Badge(text: String, color: Color) {
             .background(color.copy(alpha = 0.12f), RoundedCornerShape(6.dp))
             .padding(horizontal = 6.dp, vertical = 2.dp),
     )
+}
+
+@Composable
+private fun DisplayCard(s: OptimizeUiState, vm: OptimizeViewModel) {
+    SectionCard(stringResource(R.string.disp_title)) {
+        // Follows the finger; applied when it lets go.
+        var v by remember(s.saturation) { mutableFloatStateOf(s.saturation) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.disp_saturation), Modifier.weight(1f))
+            Text("%.2f×".format(v), fontFamily = FontFamily.Monospace)
+        }
+        Slider(
+            value = v,
+            onValueChange = { v = (it * 20).roundToInt() / 20f },
+            onValueChangeFinished = { vm.setSaturation(v) },
+            valueRange = 1f..1.5f,
+            steps = 9,
+        )
+        Text(
+            stringResource(R.string.disp_saturation_desc),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (s.saturation != 1f) TextButton(onClick = { vm.setSaturation(1f) }) { Text(stringResource(R.string.disp_reset)) }
+    }
 }
 
 @Composable

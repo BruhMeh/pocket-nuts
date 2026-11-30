@@ -246,4 +246,14 @@ class ScreenGhostingFixTest {
         // A restart first stops the running loop.
         assertTrue(apply.startsWith(com.brumeh.pocketnuts.optimize.VsyncKickTweak.undoCmd(null)))
     }
+
+    @Test fun saturationKeepsTheDotInAnyLocale() {
+        val before = java.util.Locale.getDefault()
+        java.util.Locale.setDefault(java.util.Locale("pt", "BR"))
+        try {
+            assertEquals("service call SurfaceFlinger 1022 f 1.2", OptimizationRepository.saturationCmd(1.2f))
+        } finally {
+            java.util.Locale.setDefault(before)
+        }
+    }
 }

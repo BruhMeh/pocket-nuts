@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Overlay: fan speed, battery time left at the current draw, and the 1% low FPS in Full mode.
+- Color saturation slider (root), in System optimization: stronger colors on IPS screens, re-applied
+  after a reboot.
+
 ## 0.4.0
 
 - AutoTDP remembers what it learned per game (clocks and floors) across reboots and service

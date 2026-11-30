@@ -352,4 +352,8 @@
     <string name="ov_bottom_right">Inferior direito</string>
     <string name="ov_fan">ventoinha</string>
     <string name="ov_left">restantes</string>
+    <string name="disp_title">Tela</string>
+    <string name="disp_saturation">Saturação de cor</string>
+    <string name="disp_saturation_desc">Cores mais fortes, útil principalmente em telas IPS. 1,00 é o original. Reaplicada depois de reiniciar (root).</string>
+    <string name="disp_reset">Voltar ao original</string>
 </resources>

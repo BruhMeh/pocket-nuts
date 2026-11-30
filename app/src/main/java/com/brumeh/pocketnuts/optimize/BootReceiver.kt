@@ -24,7 +24,7 @@ class BootReceiver : BroadcastReceiver() {
         // the try in PocketNutsApp.onCreate is refused when the process started earlier.
         if (app.tdp.settings.value.serviceNeeded) runCatching { TdpService.start(context) }
         val repo = app.optimizations
-        if (!repo.reapplyAtBoot || repo.wanted.isEmpty()) return
+        if (!repo.reapplyAtBoot || !repo.hasBootWork) return
 
         val pending = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {

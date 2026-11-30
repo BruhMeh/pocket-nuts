@@ -54,6 +54,21 @@ class OptimizationRepository(
         get() = prefs.getBoolean(KEY_REAPPLY, true)
         set(v) = prefs.edit { putBoolean(KEY_REAPPLY, v) }
 
+    /** Display color saturation, 1.0 = stock. SurfaceFlinger forgets it on reboot. */
+    var saturation: Float
+        get() = prefs.getFloat(KEY_SATURATION, 1f)
+        private set(v) = prefs.edit { putFloat(KEY_SATURATION, v) }
+
+    /** SurfaceFlinger's saturation call refuses the shell user: root only. */
+    suspend fun setSaturation(v: Float): Boolean {
+        val ok = runCatching { shell.exec(Privilege.ROOT, saturationCmd(v)).ok }.getOrDefault(false)
+        if (ok) saturation = v
+        return ok
+    }
+
+    /** Anything to put back after a reboot. */
+    val hasBootWork: Boolean get() = wanted.isNotEmpty() || saturation != 1f
+
     /** Reads every tweak of [subset] in one shell round trip. */
     suspend fun status(subset: List<OptimizationItem> = items): List<ItemState> {
         val tweaks = subset.flatMap { it.tweaks }
@@ -116,10 +131,11 @@ class OptimizationRepository(
      * Null when there was nothing to do.
      */
     suspend fun reapplyOncePerBoot(): Int? = reapplyLock.withLock {
-        if (!reapplyAtBoot || wanted.isEmpty()) return null
+        if (!reapplyAtBoot || !hasBootWork) return null
         val boot = android.provider.Settings.Global.getInt(resolver, android.provider.Settings.Global.BOOT_COUNT, 0)
         if (prefs.getInt(KEY_REAPPLIED_BOOT, -1) == boot) return null
         val n = reapplyWanted()
+        if (saturation != 1f) runCatching { shell.exec(Privilege.ROOT, saturationCmd(saturation)) }
         prefs.edit { putInt(KEY_REAPPLIED_BOOT, boot) }
         android.util.Log.i("PocketNutsOpt", "re-applied $n of ${wanted.size} wanted item(s) for boot $boot")
         n
@@ -139,6 +155,10 @@ class OptimizationRepository(
 
     companion object {
         private const val KEY_WANTED = "wanted"
+        private const val KEY_SATURATION = "saturation"
+
+        /** Transaction 1022 = setSaturation; `toString` keeps the '.' whatever the locale. */
+        internal fun saturationCmd(v: Float) = "service call SurfaceFlinger 1022 f $v"
         private const val KEY_INEFFECTIVE = "ineffective"
         private const val FREEZER_KEY = "freezer"
 

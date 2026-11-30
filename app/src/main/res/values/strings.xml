@@ -352,4 +352,8 @@
     <string name="ov_bottom_right">Bottom right</string>
     <string name="ov_fan">fan</string>
     <string name="ov_left">left</string>
+    <string name="disp_title">Display</string>
+    <string name="disp_saturation">Color saturation</string>
+    <string name="disp_saturation_desc">Stronger colors, mostly useful on IPS screens. 1.00 is stock. Re-applied after a reboot (root).</string>
+    <string name="disp_reset">Back to stock</string>
 </resources>
