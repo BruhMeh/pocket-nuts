@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- AutoTDP remembers what it learned per game (clocks and floors) across reboots and service
+  restarts, and starts one step above it, instead of from the profile's limits every time. Changing
+  the FPS target starts fresh; removing the profile forgets it.
+
 ## 0.3.0
 
 - Standby card on the home screen: screen-off hours, deep sleep, battery used and days a full

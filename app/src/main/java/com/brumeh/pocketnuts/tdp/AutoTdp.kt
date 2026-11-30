@@ -1,5 +1,7 @@
 package com.brumeh.pocketnuts.tdp
 
+import kotlinx.serialization.Serializable
+
 /** AutoTDP: holds a target FPS with the lowest clocks it can (cut slowly, give back fast). */
 
 /** What one control cycle (~2 s) saw of the game in front. */
@@ -36,6 +38,18 @@ data class AutoState(
     /** Rendering cycles in a row without a drop, for re-probing the floors. */
     val calmCycles: Int = 0,
     val action: AutoAction = AutoAction.WAITING,
+)
+
+/**
+ * What AutoTDP learned for one game, kept across reboots so it does not start from the ceiling
+ * every time. Frequencies rather than step indexes, so it still applies if the profile's ceiling
+ * changes; tied to the target it was learned for.
+ */
+@Serializable
+data class Learned(
+    val targetFps: Int,
+    val levels: Map<String, Long>,
+    val floors: Map<String, Long>,
 )
 
 object AutoTdp {
@@ -191,6 +205,28 @@ object AutoTdp {
             val steps = cpuSteps[path].orEmpty().map { it.toLong() }.filter { it <= max }.sortedDescending()
             Domain(path, (listOf(max) + steps.filter { it < max }).map { it.toString() })
         }
+    }
+
+    /** The levels and floors of [state] as frequencies, to save. */
+    fun learn(domains: List<Domain>, state: AutoState, targetFps: Int): Learned {
+        fun freqs(m: Map<String, Int>) = domains.mapNotNull { d ->
+            m[d.path]?.let { d.path to d.steps[it.coerceIn(0, d.steps.lastIndex)].toLong() }
+        }.toMap()
+        return Learned(targetFps, freqs(state.levels), freqs(state.floors))
+    }
+
+    /**
+     * Where to start a game again: one step above what it last ran at (a menu or a heavier first
+     * scene then has some headroom), with its floors as they were. Nothing saved, or saved for
+     * another target: from the ceiling.
+     */
+    fun resume(learned: Learned?, domains: List<Domain>, targetFps: Int): AutoState {
+        if (learned == null || learned.targetFps != targetFps) return AutoState()
+        // First step at or below a saved frequency; a ceiling now below it means index 0.
+        fun index(d: Domain, hz: Long) = d.steps.indexOfFirst { it.toLong() <= hz }.takeIf { it >= 0 } ?: d.steps.lastIndex
+        val levels = domains.mapNotNull { d -> learned.levels[d.path]?.let { d.path to (index(d, it) - 1).coerceAtLeast(0) } }.toMap()
+        val floors = domains.mapNotNull { d -> learned.floors[d.path]?.let { d.path to index(d, it) } }.toMap()
+        return AutoState(levels = levels, floors = floors)
     }
 
     /** Node → value of the current levels. */

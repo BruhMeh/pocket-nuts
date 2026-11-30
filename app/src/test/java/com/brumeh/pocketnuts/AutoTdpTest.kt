@@ -141,6 +141,32 @@ class AutoTdpTest {
         assertEquals(AutoAction.HOLDING, run(state, smooth).action)
     }
 
+    @Test fun resumesOneStepAboveWhatItLearned() {
+        val state = AutoState(levels = mapOf(mid to 2, prime to 1, gpu to 1), floors = mapOf(mid to 2, gpu to 1))
+        val learned = AutoTdp.learn(domains, state, 60)
+        assertEquals(mapOf(mid to 1708800L, prime to 2131200L, gpu to 860000000L), learned.levels)
+
+        val resumed = AutoTdp.resume(learned, domains, 60)
+        // One step of headroom on every cut domain; floors as they were.
+        assertEquals(mapOf(mid to 1, prime to 0, gpu to 0), resumed.levels)
+        assertEquals(mapOf(mid to 2, gpu to 1), resumed.floors)
+    }
+
+    @Test fun anotherTargetOrNothingSavedStartsFromTheCeiling() {
+        val learned = AutoTdp.learn(domains, AutoState(levels = mapOf(mid to 2)), 60)
+        assertEquals(AutoState(), AutoTdp.resume(learned, domains, 30))
+        assertEquals(AutoState(), AutoTdp.resume(null, domains, 60))
+    }
+
+    @Test fun aLowerCeilingKeepsTheLearnedFrequencies() {
+        // The profile now caps the mid cluster at 2227200: the learned 1708800 is index 1 there.
+        val lower = listOf(Domain(mid, listOf("2227200", "1708800")))
+        val learned = AutoTdp.learn(domains, AutoState(levels = mapOf(mid to 2), floors = mapOf(mid to 2)), 60)
+        val resumed = AutoTdp.resume(learned, lower, 60)
+        assertEquals(mapOf(mid to 0), resumed.levels)
+        assertEquals(mapOf(mid to 1), resumed.floors)
+    }
+
     @Test fun domainsStartAtTheCeiling() {
         val d = AutoTdp.domains(
             mapOf(prime to "1593600", gpu to "680000000"),

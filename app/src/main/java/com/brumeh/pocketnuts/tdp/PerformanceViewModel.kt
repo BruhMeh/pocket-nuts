@@ -113,6 +113,7 @@ class PerformanceViewModel(app: Application) : AndroidViewModel(app) {
 
     fun removeGame(pkg: String) {
         repo.update { it.copy(games = it.games - pkg) }
+        repo.forgetLearned(pkg)
         edit(null)
     }
 

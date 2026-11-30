@@ -13,6 +13,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.updateAndGet
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 
 /** What the control loop did last. */
@@ -124,6 +126,22 @@ class TdpRepository(
 
     /** AutoTDP state per game, for this run of the service (floors learned while playing). */
     private val autoStates = mutableMapOf<String, AutoState>()
+
+    /** The same, kept on disk: a game picks up where it was after a reboot or a service restart. */
+    private var learned: Map<String, Learned> = prefs.getString(KEY_LEARNED, null)
+        ?.let { runCatching { json.decodeFromString(learnedSerializer, it) }.getOrNull() }
+        ?: emptyMap()
+
+    private fun saveLearned(pkg: String, l: Learned) {
+        learned = learned + (pkg to l)
+        prefs.edit { putString(KEY_LEARNED, json.encodeToString(learnedSerializer, learned)) }
+    }
+
+    /** A removed profile takes what was learned with it. */
+    fun forgetLearned(pkg: String) {
+        learned = learned - pkg
+        prefs.edit { putString(KEY_LEARNED, json.encodeToString(learnedSerializer, learned)) }
+    }
     private var lastStat: Map<Int, Pair<Long, Long>> = emptyMap()
 
     /** The caps AutoTDP picks this cycle for [pkg], and the frames it based that on. */
@@ -153,8 +171,12 @@ class TdpRepository(
         }
         val hot = listOfNotNull(live.cpuTemp, live.gpuTemp).any { it >= AutoTdp.HOT_C }
 
-        val next = AutoTdp.next(autoStates[pkg] ?: AutoState(), domains, targetFps, sample, util, hot)
+        val before = autoStates[pkg] ?: AutoTdp.resume(learned[pkg], domains, targetFps)
+        val next = AutoTdp.next(before, domains, targetFps, sample, util, hot)
         autoStates[pkg] = next
+        if (next.levels != before.levels || next.floors != before.floors) {
+            saveLearned(pkg, AutoTdp.learn(domains, next, targetFps))
+        }
         if (next.action != AutoAction.HOLDING && next.action != AutoAction.WAITING) {
             Log.i(TAG, "auto $pkg fps=${sample?.fps} late=${sample?.late} ${next.action} levels=${next.levels} util=$util")
         }
@@ -249,6 +271,8 @@ class TdpRepository(
         private const val KEY_STATE = "control_state"
         private const val KEY_STATE_BOOT = "control_state_boot"
         private const val KEY_REFRESH_ORIGINAL = "refresh_original"
+        private const val KEY_LEARNED = "auto_learned"
+        private val learnedSerializer = MapSerializer(String.serializer(), Learned.serializer())
         private const val TS_BEGIN = "__ts_begin__"
         private const val TS_END = "__ts_end__"
     }
