@@ -261,7 +261,7 @@
     <string name="nav_optimize">Optimize</string>
     <string name="nav_fixes">Fixes</string>
     <string name="hero_label">Your device</string>
-    <string name="hero_recognized">Recognized: preset and fixes for this model</string>
+    <string name="hero_recognized">Recognized: settings made for this model</string>
     <string name="hero_unknown">Not in the list yet: generic profile</string>
     <string name="hero_access_root">Root · all features</string>
     <string name="hero_access_shizuku">Shizuku · all but CPU and GPU limits</string>
