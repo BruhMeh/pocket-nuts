@@ -23,11 +23,13 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Keeps the clock caps in place and follows the game in front, every [PERIOD_MS]. */
 class TdpService : Service() {
     private val repo get() = (application as PocketNutsApp).tdp
     private var loop: Job? = null
+    private val overlay by lazy { OverlayWindow(this) }
 
     override fun onBind(intent: Intent?) = null
 
@@ -42,6 +44,7 @@ class TdpService : Service() {
             loop = scope.launch {
                 while (isActive) {
                     runCatching { repo.cycle() }
+                    runCatching { withContext(Dispatchers.Main) { drawOverlay() } }
                     delay(PERIOD_MS)
                 }
             }
@@ -49,7 +52,23 @@ class TdpService : Service() {
         return START_STICKY
     }
 
+    private suspend fun drawOverlay() {
+        val s = repo.settings.value
+        if (s.overlay == OverlayMode.OFF) return overlay.hide()
+        val r = repo.runtime.value
+        val text = if (s.overlay == OverlayMode.COMPACT) {
+            OverlayText.compact(r, ::getString)
+        } else {
+            val profile = r.activeProfile?.let { pkg ->
+                runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
+            } ?: getString(R.string.tdp_default)
+            OverlayText.full(r, repo.hardware()?.cpu.orEmpty(), profile, ::getString)
+        }
+        overlay.show(text, s.overlay, s.overlayCorner)
+    }
+
     override fun onDestroy() {
+        overlay.hide()
         val running = loop
         loop = null
         // Outlives the service: stop the loop first, so it cannot write again after the restore.

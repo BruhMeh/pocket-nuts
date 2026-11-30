@@ -3,6 +3,8 @@ package com.brumeh.pocketnuts.tdp
 import android.app.Application
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.provider.Settings
+import com.brumeh.pocketnuts.shell.Privilege
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.brumeh.pocketnuts.PocketNutsApp
@@ -32,6 +34,8 @@ data class PerformanceUiState(
     /** Launchable apps, loaded when the picker opens. */
     val apps: List<AppEntry>? = null,
     val labels: Map<String, String> = emptyMap(),
+    /** "Display over other apps" granted, for the overlay. */
+    val overlayAllowed: Boolean = false,
 ) {
     val editingCaps: ClockCaps get() = editing?.let { settings.games[it] } ?: settings.default
 }
@@ -73,8 +77,39 @@ class PerformanceViewModel(app: Application) : AndroidViewModel(app) {
     fun setEnabled(on: Boolean) {
         repo.update { it.copy(enabled = on) }
         val ctx = getApplication<Application>()
-        if (on) TdpService.start(ctx) else TdpService.stop(ctx)
+        when {
+            on -> TdpService.start(ctx)
+            // The overlay keeps the service running: only hand the clocks back.
+            repo.settings.value.overlay != OverlayMode.OFF -> viewModelScope.launch { repo.restore() }
+            else -> TdpService.stop(ctx)
+        }
     }
+
+    fun setOverlay(mode: OverlayMode) {
+        repo.update { it.copy(overlay = mode) }
+        val ctx = getApplication<Application>()
+        if (mode == OverlayMode.OFF) {
+            if (!repo.settings.value.enabled) TdpService.stop(ctx)
+            return
+        }
+        viewModelScope.launch {
+            grantOverlay()
+            TdpService.start(ctx)
+        }
+    }
+
+    fun setOverlayCorner(corner: OverlayCorner) = repo.update { it.copy(overlayCorner = corner) }
+
+    /** With root or Shizuku the permission is one app op; otherwise the user allows it in Settings. */
+    private suspend fun grantOverlay() {
+        val ctx = getApplication<Application>()
+        if (!Settings.canDrawOverlays(ctx)) {
+            runCatching { deps.shell.exec(Privilege.SHELL, "appops set ${ctx.packageName} SYSTEM_ALERT_WINDOW allow") }
+        }
+        refreshOverlayAllowed()
+    }
+
+    fun refreshOverlayAllowed() = _state.update { it.copy(overlayAllowed = Settings.canDrawOverlays(getApplication())) }
 
     fun edit(pkg: String?) = _state.update { it.copy(editing = pkg) }
 

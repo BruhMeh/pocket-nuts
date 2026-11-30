@@ -23,9 +23,20 @@ data class TdpSettings(
     val enabled: Boolean = false,
     val default: ClockCaps = ClockCaps(),
     val games: Map<String, ClockCaps> = emptyMap(),
+    val overlay: OverlayMode = OverlayMode.OFF,
+    val overlayCorner: OverlayCorner = OverlayCorner.TOP_START,
 ) {
     fun capsFor(pkg: String?): ClockCaps = games[pkg] ?: default
+
+    /** The service runs for clock control, the overlay, or both. */
+    val serviceNeeded: Boolean get() = enabled || overlay != OverlayMode.OFF
 }
+
+@Serializable
+enum class OverlayMode { OFF, COMPACT, FULL }
+
+@Serializable
+enum class OverlayCorner { TOP_START, TOP_END, BOTTOM_START, BOTTOM_END }
 
 /**
  * What the control loop remembers between cycles, kept on disk so a killed service can still

@@ -331,4 +331,23 @@
     <string name="tdp_remove_text">Its clock limits, refresh rate and AutoTDP target are deleted. The game goes back to the default profile.</string>
     <string name="debloat_search">Search by name or package</string>
     <string name="ob_s1_offline">No internet connection, so Shizuku cannot be downloaded. Connect to Wi-Fi and tap Install Shizuku again. Already have the Shizuku APK? Install it, and this step is checked by itself.</string>
+    <string name="ov_cut">cutting</string>
+    <string name="ov_raised">raising</string>
+    <string name="ov_reverted">undid cut</string>
+    <string name="ov_holding">holding</string>
+    <string name="ov_waiting">waiting</string>
+    <string name="ov_late">late</string>
+    <string name="ov_auto_off">AutoTDP off</string>
+    <string name="ov_charging">charging</string>
+    <string name="ov_title">Overlay</string>
+    <string name="ov_desc">Shows FPS, clocks and what AutoTDP is doing on top of the game. Compact is one line; Full is everything, for tuning by hand.</string>
+    <string name="ov_mode_off">Off</string>
+    <string name="ov_mode_compact">Compact</string>
+    <string name="ov_mode_full">Full</string>
+    <string name="ov_permission">Allow Pocket Nuts to display over other apps to see the overlay.</string>
+    <string name="ov_permission_open">Open settings</string>
+    <string name="ov_top_left">Top left</string>
+    <string name="ov_top_right">Top right</string>
+    <string name="ov_bottom_left">Bottom left</string>
+    <string name="ov_bottom_right">Bottom right</string>
 </resources>

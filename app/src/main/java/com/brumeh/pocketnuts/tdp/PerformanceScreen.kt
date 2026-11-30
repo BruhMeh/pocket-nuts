@@ -1,6 +1,9 @@
 package com.brumeh.pocketnuts.tdp
 
 import android.Manifest
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import android.content.pm.PackageManager
 import android.hardware.display.DisplayManager
 import android.os.Build
@@ -72,6 +75,7 @@ fun PerformanceScreen(onBack: () -> Unit, vm: PerformanceViewModel = viewModel()
     val s by vm.state.collectAsStateWithLifecycle()
     LifecycleResumeEffect(Unit) {
         vm.startLive()
+        vm.refreshOverlayAllowed()
         onPauseOrDispose { vm.stopLive() }
     }
     var picking by remember { mutableStateOf(false) }
@@ -109,6 +113,7 @@ fun PerformanceScreen(onBack: () -> Unit, vm: PerformanceViewModel = viewModel()
                                 Column(Modifier.weight(3f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                     ControlCard(s, vm)
                                     limits()
+                                    OverlayCard(s, vm)
                                 }
                                 Column(Modifier.weight(2f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                     LiveCard(s, hw.cpu)
@@ -117,6 +122,7 @@ fun PerformanceScreen(onBack: () -> Unit, vm: PerformanceViewModel = viewModel()
                         } else {
                             ControlCard(s, vm)
                             limits()
+                            OverlayCard(s, vm)
                             LiveCard(s, hw.cpu)
                         }
                     }
@@ -177,6 +183,44 @@ private fun ControlCard(s: PerformanceUiState, vm: PerformanceViewModel) {
         val ours = s.runtime.gpuHeldMhz ?: s.hw?.gpu?.frequencies?.maxOrNull()?.let { (it / 1_000_000).toInt() }
         if (live?.gpuCapMhz != null && ours != null && live.gpuCapMhz < ours) {
             Warn(stringResource(R.string.tdp_aya_gpu_limit, live.gpuCapMhz))
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun OverlayCard(s: PerformanceUiState, vm: PerformanceViewModel) {
+    val context = LocalContext.current
+    SectionCard(stringResource(R.string.ov_title)) {
+        Muted(stringResource(R.string.ov_desc))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(
+                OverlayMode.OFF to R.string.ov_mode_off,
+                OverlayMode.COMPACT to R.string.ov_mode_compact,
+                OverlayMode.FULL to R.string.ov_mode_full,
+            ).forEach { (mode, label) ->
+                FilterChip(selected = s.settings.overlay == mode, onClick = { vm.setOverlay(mode) }, label = { Text(stringResource(label)) })
+            }
+        }
+        if (s.settings.overlay == OverlayMode.OFF) return@SectionCard
+        if (!s.overlayAllowed) {
+            Warn(stringResource(R.string.ov_permission))
+            TextButton(onClick = {
+                context.startActivity(
+                    Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            }) { Text(stringResource(R.string.ov_permission_open)) }
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(
+                OverlayCorner.TOP_START to R.string.ov_top_left,
+                OverlayCorner.TOP_END to R.string.ov_top_right,
+                OverlayCorner.BOTTOM_START to R.string.ov_bottom_left,
+                OverlayCorner.BOTTOM_END to R.string.ov_bottom_right,
+            ).forEach { (corner, label) ->
+                FilterChip(selected = s.settings.overlayCorner == corner, onClick = { vm.setOverlayCorner(corner) }, label = { Text(stringResource(label)) })
+            }
         }
     }
 }

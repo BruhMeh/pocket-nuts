@@ -22,7 +22,7 @@ class BootReceiver : BroadcastReceiver() {
         val app = context.applicationContext as PocketNutsApp
         // Android only lets a background app start a foreground service from BOOT_COMPLETED;
         // the try in PocketNutsApp.onCreate is refused when the process started earlier.
-        if (app.tdp.settings.value.enabled) runCatching { TdpService.start(context) }
+        if (app.tdp.settings.value.serviceNeeded) runCatching { TdpService.start(context) }
         val repo = app.optimizations
         if (!repo.reapplyAtBoot || repo.wanted.isEmpty()) return
 

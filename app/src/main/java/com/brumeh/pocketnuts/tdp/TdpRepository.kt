@@ -31,6 +31,11 @@ data class TdpRuntime(
     val autoAction: AutoAction? = null,
     /** GPU cap Pocket Nuts holds now, MHz; null when it holds none. */
     val gpuHeldMhz: Int? = null,
+    /** For the overlay (read while it or AutoTDP is on): late frames, live readings, load. */
+    val late: Int? = null,
+    val live: TelemetrySample? = null,
+    /** policy id → load of its busiest core, %. */
+    val cpuLoad: Map<Int, Int> = emptyMap(),
 )
 
 /**
@@ -87,7 +92,7 @@ class TdpRepository(
     suspend fun cycle() {
         val hw = hardware() ?: return
         val nodes = ClockPlan.nodes(hw)
-        val zones = if (anyAuto) telemetry.zones() else null
+        val zones = if (anyAuto || _settings.value.overlay != OverlayMode.OFF) telemetry.zones() else null
         val r = shell.exec(Privilege.ROOT, readScript(nodes, zones), timeoutMs = 10_000)
         if (!r.ok) return
         // One app in front per display, focused one first. On the Pocket DS the game keeps running on
@@ -102,27 +107,43 @@ class TdpRepository(
         val fg = profile ?: inFront.firstOrNull()
         val before = state.takeIf { it.system.isNotEmpty() } ?: ClockPlan.initialState(hw, current)
         val caps = settings.capsFor(profile)
-        val auto = caps.autoFps?.takeIf { fg != null }?.let { autoCaps(hw, caps, before, fg!!, it, r.output, zones.orEmpty()) }
-        val step = ClockPlan.step(auto?.first ?: caps, before, current, hw.gpu?.frequencies.orEmpty(), governor)
-        if (step.writes.isNotEmpty()) {
-            if (!shell.exec(Privilege.ROOT, writeScript(step.writes)).ok) return
+        // Shared by AutoTDP and the overlay.
+        val frames = zones?.let { z ->
+            val stat = AutoTdp.parseProcStat(r.output.lineSequence().filter { it.startsWith("cpu") })
+            val load = AutoTdp.coreLoad(lastStat, stat)
+            lastStat = stat
+            Frames(r.output.substringAfter(TS_BEGIN, "").substringBefore(TS_END), load, Telemetry.parse(r.output, z))
         }
-        if (step.overridden.isNotEmpty()) Log.i(TAG, "re-asserted caps raised by someone else: ${step.overridden}")
-        if (step.state != before) state = step.state
-        applyRefresh(caps.refreshHz)
+        val control = settings.enabled
+        val auto = if (!control || frames == null) null else caps.autoFps?.takeIf { fg != null }?.let { autoCaps(hw, caps, before, fg!!, it, frames) }
+        // The overlay alone: no clock is touched.
+        val step = if (control) ClockPlan.step(auto?.first ?: caps, before, current, hw.gpu?.frequencies.orEmpty(), governor) else null
+        if (step != null) {
+            if (step.writes.isNotEmpty() && !shell.exec(Privilege.ROOT, writeScript(step.writes)).ok) return
+            if (step.overridden.isNotEmpty()) Log.i(TAG, "re-asserted caps raised by someone else: ${step.overridden}")
+            if (step.state != before) state = step.state
+            applyRefresh(caps.refreshHz)
+        }
+        val sample = auto?.second ?: frames?.let { f -> fg?.let { AutoTdp.parseTimestats(f.timestats, it, caps.autoFps ?: 60) } }
         _runtime.update {
             it.copy(
-                running = true,
+                running = control,
                 foreground = fg,
                 activeProfile = profile,
-                overrides = it.overrides + step.overridden.size,
+                overrides = it.overrides + (step?.overridden?.size ?: 0),
                 autoFps = auto?.let { caps.autoFps },
-                fps = auto?.second?.fps,
+                fps = sample?.fps,
                 autoAction = auto?.let { autoStates[fg]?.action },
-                gpuHeldMhz = step.state.ours[ClockPlan.GPU_MAX_FREQ]?.toLongOrNull()?.let { (it / 1_000_000).toInt() },
+                gpuHeldMhz = step?.state?.ours?.get(ClockPlan.GPU_MAX_FREQ)?.toLongOrNull()?.let { (it / 1_000_000).toInt() },
+                late = sample?.late,
+                live = frames?.live,
+                cpuLoad = frames?.let { f -> hw.cpu.associate { p -> p.id to (p.cpus.maxOfOrNull { f.load[it] ?: 0 } ?: 0) } }.orEmpty(),
             )
         }
     }
+
+    /** One cycle's SurfaceFlinger dump, per-core load and live readings. */
+    private class Frames(val timestats: String, val load: Map<Int, Int>, val live: TelemetrySample)
 
     /** AutoTDP state per game, for this run of the service (floors learned while playing). */
     private val autoStates = mutableMapOf<String, AutoState>()
@@ -151,20 +172,16 @@ class TdpRepository(
         before: ControlState,
         pkg: String,
         targetFps: Int,
-        output: String,
-        zones: List<ThermalZone>,
+        frames: Frames,
     ): Pair<ClockCaps, FrameSample?> {
         val gpuFreqs = hw.gpu?.frequencies.orEmpty()
         val policies = hw.cpu.associateBy { ClockPlan.cpuMaxPath(it.id) }
         val ceiling = ClockPlan.target(caps, before.system, gpuFreqs)
         val domains = AutoTdp.domains(ceiling, policies.mapValues { it.value.available }, gpuFreqs)
 
-        val timestats = output.substringAfter(TS_BEGIN, "").substringBefore(TS_END)
-        val sample = AutoTdp.parseTimestats(timestats, pkg, targetFps)
-        val stat = AutoTdp.parseProcStat(output.lineSequence().filter { it.startsWith("cpu") })
-        val load = AutoTdp.coreLoad(lastStat, stat)
-        lastStat = stat
-        val live = Telemetry.parse(output, zones)
+        val sample = AutoTdp.parseTimestats(frames.timestats, pkg, targetFps)
+        val load = frames.load
+        val live = frames.live
         val util = domains.associate { d ->
             d.path to if (d.isGpu) live.gpuBusy ?: 0
             else policies[d.path]?.cpus?.maxOfOrNull { load[it] ?: 0 } ?: 0

@@ -5,6 +5,10 @@
 - AutoTDP remembers what it learned per game (clocks and floors) across reboots and service
   restarts, and starts one step above it, instead of from the profile's limits every time. Changing
   the FPS target starts fresh; removing the profile forgets it.
+- In-game overlay, in Performance: Compact (FPS, what AutoTDP is doing, watts, temperature in one
+  line) or Full (every cluster's clock, cap and load, GPU, temperatures, late frames), in any corner.
+  It works with clock control off too. With root or Shizuku the "display over other apps"
+  permission is granted by itself.
 
 ## 0.3.0
 
