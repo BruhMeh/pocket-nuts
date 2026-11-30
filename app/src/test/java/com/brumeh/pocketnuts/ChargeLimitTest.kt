@@ -34,6 +34,11 @@ class ChargeLimitTest {
     @Test fun picksTheBackendFromWhatExists() {
         assertEquals(ChargeBackend.QCOM, ChargeLimit.backend("/sys/class/qcom-battery/restrict_chg\n"))
         assertEquals(ChargeBackend.AYANEO, ChargeLimit.backend("/sys/class/seevision/bypass/bypass_enable\n"))
+        // Pocket MICRO 2: both; AYANEO's bypass needs no root.
+        assertEquals(
+            ChargeBackend.AYANEO,
+            ChargeLimit.backend("/sys/class/qcom-battery/restrict_chg\n/sys/class/seevision/bypass/bypass_enable\n"),
+        )
         assertNull(ChargeLimit.backend(""))
     }
 }

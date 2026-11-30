@@ -7,6 +7,10 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.Image
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -118,15 +122,20 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun SideRail(current: Screen, hs: HomeState, onSelect: (Screen) -> Unit) {
     NavigationRail(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
-        Spacer(Modifier.height(8.dp))
-        Image(painterResource(R.drawable.ic_launcher_foreground), contentDescription = null, modifier = Modifier.size(56.dp))
-        Spacer(Modifier.height(8.dp))
+        // Short screens (Pocket MICRO 2): no logo, and the items scroll instead of being cut off.
+        Column(Modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (LocalConfiguration.current.screenHeightDp >= 480) {
+            Spacer(Modifier.height(8.dp))
+            Image(painterResource(R.drawable.ic_launcher_foreground), contentDescription = null, modifier = Modifier.size(56.dp))
+            Spacer(Modifier.height(8.dp))
+        }
         RailItem(Screen.HOME, current, Icons.Default.Home, R.string.nav_home, true, onSelect)
         RailItem(Screen.DEBLOAT, current, Icons.Default.DeleteSweep, R.string.tool_debloat, hs.canDebloat, onSelect)
         RailItem(Screen.OPTIMIZE, current, Icons.Default.Speed, R.string.nav_optimize, hs.canOptimize, onSelect)
         RailItem(Screen.PERFORMANCE, current, Icons.Default.Tune, R.string.tool_performance, hs.canPerformance, onSelect)
         RailItem(Screen.BATTERY, current, Icons.Default.BatteryChargingFull, R.string.nav_battery, hs.canBattery, onSelect)
         RailItem(Screen.DEVICE, current, Icons.Default.Build, R.string.nav_device, hs.canDevice, onSelect)
+        }
     }
 }
 

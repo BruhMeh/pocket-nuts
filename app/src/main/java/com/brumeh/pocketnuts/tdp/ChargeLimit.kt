@@ -33,9 +33,10 @@ object ChargeLimit {
     private const val AYA = "ayaneo/share/bypass_power_supply"
     const val DETECT = "ls $Q/restrict_chg /sys/class/seevision/bypass/bypass_enable 2>/dev/null"
 
+    /** AYANEO's own bypass first: the Micro 2 has both, and that one needs no root. */
     fun backend(ls: String): ChargeBackend? = when {
-        "restrict_chg" in ls -> ChargeBackend.QCOM
         "bypass_enable" in ls -> ChargeBackend.AYANEO
+        "restrict_chg" in ls -> ChargeBackend.QCOM
         else -> null
     }
 
@@ -54,8 +55,9 @@ object ChargeLimit {
             if (stop) "echo 0 > $Q/restrict_cur; echo 1 > $Q/restrict_chg"
             else "echo 0 > $Q/restrict_chg; echo 1000000 > $Q/restrict_cur"
         ChargeBackend.AYANEO ->
-            if (stop) "settings put system ${AYA}_battery $limit; settings put system ${AYA}_status 1"
-            else "settings put system ${AYA}_status 0"
+            // AYANEO's service follows mode, not status: mode 1 turns bypass on, mode 0 off.
+            if (stop) "settings put system ${AYA}_battery $limit; settings put system ${AYA}_mode 1; settings put system ${AYA}_status 1"
+            else "settings put system ${AYA}_mode 0; settings put system ${AYA}_status 0"
     }
 }
 
