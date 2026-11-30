@@ -1,18 +1,16 @@
 <p align="center">
-  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/BruhMeh/pocket-nuts"><img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="40"></a>
-  <a href="https://www.buymeacoffee.com/Brumeh"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-violet.png" alt="Buy Me A Coffee" height="40"></a>
-</p>
-<p align="center"><img src="docs/icon-512.png" width="128" alt="Pocket Nuts icon"></p>
-
-<h1 align="center">Pocket Nuts</h1>
-<p align="center"><b>N</b>ative <b>U</b>tility &amp; <b>T</b>uning <b>S</b>uite · <i>Pocket these nuts.</i></p>
-
-<p align="center">
   <a href="https://github.com/BruhMeh/pocket-nuts/releases/latest"><img src="https://img.shields.io/github/v/release/BruhMeh/pocket-nuts?color=FF6A2B" alt="Latest release"></a>
   <a href="https://github.com/BruhMeh/pocket-nuts/releases"><img src="https://img.shields.io/github/downloads/BruhMeh/pocket-nuts/total?color=FF6A2B" alt="Downloads"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/BruhMeh/pocket-nuts" alt="License: GPL-3.0"></a>
   <img src="https://img.shields.io/badge/Android-11%2B-3DDC84?logo=android&amp;logoColor=white" alt="Android 11 or newer">
+  <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/BruhMeh/pocket-nuts"><img src="https://img.shields.io/badge/Obtainium-add_app-6E4FBF?logo=obtainium&amp;logoColor=white" alt="Add to Obtainium"></a>
+  <a href="https://www.buymeacoffee.com/Brumeh"><img src="https://img.shields.io/badge/Buy_me_a_coffee-FFDD00?logo=buymeacoffee&amp;logoColor=black" alt="Buy Me A Coffee"></a>
 </p>
+
+<p align="center"><img src="docs/icon-512.png" width="128" alt="Pocket Nuts icon"></p>
+
+<h1 align="center">Pocket Nuts</h1>
+<p align="center"><b>N</b>ative <b>U</b>tility &amp; <b>T</b>uning <b>S</b>uite · <i>Pocket these nuts.</i></p>
 
 Pocket Nuts debloats and tunes AYANEO and Konkr Android handhelds. It recognizes your model, loads
 a debloat preset made for it, applies system optimizations for gaming and emulation, sets CPU and
