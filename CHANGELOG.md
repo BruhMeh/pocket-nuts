@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.4.0
 
 - AutoTDP remembers what it learned per game (clocks and floors) across reboots and service
   restarts, and starts one step above it, instead of from the profile's limits every time. Changing

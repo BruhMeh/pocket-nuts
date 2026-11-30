@@ -50,6 +50,8 @@ be undone from the app.
   - **AutoTDP:** holds an FPS target (30 up to the screen's refresh rate) with the lowest clocks it can, under the profile's
     limits, and gives clocks back on heavier scenes;
   - screen refresh rate per profile on high-refresh screens;
+  - AutoTDP remembers what it learned per game, so the next session starts close to it;
+  - in-game overlay, compact (one line) or full (every clock, load and temperature);
   - live clocks, load, temperatures and battery draw;
   - follows AyaSettings mode changes instead of fighting them, and puts the clocks back when turned
     off.

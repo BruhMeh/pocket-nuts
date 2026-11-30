@@ -179,11 +179,26 @@ AYANEO Gaming".
 What to expect:
 
 - It goes down one step at a time, so the first minute or two of a game run at higher clocks.
+- It remembers what it learned per game, also after a reboot, and next time starts one step above
+  it. Changing the FPS target starts fresh; removing the profile forgets it.
 - After a heavy scene it keeps clocks higher for a while, then tries lower again every ~20 seconds
   of calm play.
 - It never raises clocks while the chip is very hot (85 °C).
 - If a game drops frames even with AutoTDP off or the profile at Max, that is the game or emulator's
   limit on your device; AutoTDP cannot add performance above the maximum.
+
+### Overlay
+
+To see AutoTDP at work over the game, pick a mode in the **Overlay** card on the Performance screen:
+
+- **Compact:** one line with FPS and target, what AutoTDP is doing, battery draw and the hottest
+  temperature.
+- **Full:** for tuning by hand: FPS and late frames, the profile in use, every CPU cluster's clock,
+  cap and load, the GPU, temperatures and battery draw.
+
+Choose the corner it sits in. It never takes touches, so the game keeps every input. It works with
+**Clock control** off too (then nothing is limited, it only shows). With root or Shizuku the
+"Display over other apps" permission is granted by itself; otherwise **Open settings** and allow it.
 
 ## 8. Help add your device
 
