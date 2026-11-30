@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One-color Pocket Nuts mark: notifications draw only the shape, so the ring is cut out of the
+     nut and the bolt sits inside it. Also the launcher's monochrome (themed) layer. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M54,22 L81.7,38 L81.7,70 L54,86 L26.3,70 L26.3,38 Z M37,54 a17,17 0 1,0 34,0 a17,17 0 1,0 -34,0 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M57,40 L46,56 L53,56 L50,68 L62,51 L55,51 Z" />
+</vector>

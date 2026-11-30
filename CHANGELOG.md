@@ -13,6 +13,8 @@
 - Performance: the preset the limits match is highlighted (or Custom), CPU clusters have names, a
   dot marks the profile in use, removing a profile asks first.
 - Debloat: search, and the header scrolls away with the list.
+- Notification icon: a one-color nut with the ring and bolt (it was a plain white hexagon). The
+  same shape is the launcher icon's monochrome layer for Android 13+ themed icons.
 
 ## 0.2.3
 
