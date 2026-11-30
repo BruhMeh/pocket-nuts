@@ -95,8 +95,12 @@ with Shizuku only, Android does not let apps change CPU or GPU clocks.
 
 1. Download `PocketNuts-<version>-release.apk` from
    [Releases](https://github.com/BruhMeh/pocket-nuts/releases) and install it.
-2. To get updates automatically, add this repository to
-   [Obtainium](https://github.com/ImranR98/Obtainium).
+2. To get updates automatically, add it to [Obtainium](https://github.com/ImranR98/Obtainium):
+   with Obtainium installed, open
+   [this link on the handheld](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/BruhMeh/pocket-nuts)
+   and confirm. You can also add `https://github.com/BruhMeh/pocket-nuts` by hand.
+
+   <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/BruhMeh/pocket-nuts"><img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="48"></a>
 
 ## Help add your device
 
