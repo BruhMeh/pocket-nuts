@@ -25,11 +25,15 @@ data class TdpSettings(
     val games: Map<String, ClockCaps> = emptyMap(),
     val overlay: OverlayMode = OverlayMode.OFF,
     val overlayCorner: OverlayCorner = OverlayCorner.TOP_START,
+    val charge: ChargeSettings = ChargeSettings(),
 ) {
     fun capsFor(pkg: String?): ClockCaps = games[pkg] ?: default
 
     /** The service runs for clock control, the overlay, or both. */
-    val serviceNeeded: Boolean get() = enabled || overlay != OverlayMode.OFF
+    val serviceNeeded: Boolean get() = enabled || overlay != OverlayMode.OFF || charge.enabled
+
+    /** Clock control or the overlay: the 2 s loop has work. */
+    val clocksOrOverlay: Boolean get() = enabled || overlay != OverlayMode.OFF
 }
 
 @Serializable

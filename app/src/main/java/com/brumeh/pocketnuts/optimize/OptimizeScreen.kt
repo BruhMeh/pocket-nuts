@@ -36,6 +36,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import com.brumeh.pocketnuts.tdp.ChargeBackend
+import com.brumeh.pocketnuts.tdp.ChargeLimit
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -131,6 +139,7 @@ private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Bo
                                 }
                             }
                         }
+                        if (!fixes && s.chargeBackend != null) ChargeCard(s, vm)
                         if (!fixes && s.hasRoot) DisplayCard(s, vm)
                         if (!fixes) MaintenanceCard(s, vm)
                     }
@@ -291,6 +300,52 @@ private fun Badge(text: String, color: Color) {
             .background(color.copy(alpha = 0.12f), RoundedCornerShape(6.dp))
             .padding(horizontal = 6.dp, vertical = 2.dp),
     )
+}
+
+@Composable
+private fun ChargeCard(s: OptimizeUiState, vm: OptimizeViewModel) {
+    val context = LocalContext.current
+    val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    val c = s.charge
+    SectionCard(stringResource(R.string.charge_title)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.charge_limit_switch), Modifier.weight(1f))
+            Switch(
+                checked = c.enabled,
+                onCheckedChange = { on ->
+                    // The fast-charger warning is a notification.
+                    if (on && Build.VERSION.SDK_INT >= 33 &&
+                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                    ) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    vm.setChargeLimit(on)
+                },
+            )
+        }
+        var level by remember(c.limit) { mutableFloatStateOf(c.limit.toFloat()) }
+        Text(stringResource(R.string.charge_limit_value, level.roundToInt()), color = if (c.enabled) Color.Unspecified else MaterialTheme.colorScheme.onSurfaceVariant)
+        Slider(
+            value = level,
+            onValueChange = { level = (it / 5).roundToInt() * 5f },
+            onValueChangeFinished = { vm.setChargeLevel(level.roundToInt()) },
+            valueRange = ChargeLimit.MIN.toFloat()..ChargeLimit.MAX.toFloat(),
+            steps = (ChargeLimit.MAX - ChargeLimit.MIN) / 5 - 1,
+            enabled = c.enabled,
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.charge_bypass), Modifier.weight(1f))
+            Switch(checked = c.bypass, onCheckedChange = vm::setBypass, enabled = c.enabled)
+        }
+        val limit = level.roundToInt()
+        Text(
+            if (c.bypass) stringResource(R.string.charge_bypass_desc, limit)
+            else stringResource(R.string.charge_resume_desc, limit, limit - ChargeLimit.RESUME_GAP),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (s.chargeBackend == ChargeBackend.QCOM) {
+            Text(stringResource(R.string.charge_fast_warning), style = MaterialTheme.typography.bodySmall, color = WarnColor)
+        }
+    }
 }
 
 @Composable

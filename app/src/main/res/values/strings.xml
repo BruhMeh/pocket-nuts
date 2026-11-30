@@ -356,4 +356,14 @@
     <string name="disp_saturation">Color saturation</string>
     <string name="disp_saturation_desc">Stronger colors, mostly useful on IPS screens. 1.00 is stock. Re-applied after a reboot (root).</string>
     <string name="disp_reset">Back to stock</string>
+    <string name="charge_title">Charging</string>
+    <string name="charge_limit_switch">Limit charging</string>
+    <string name="charge_limit_value">Limit: %d%%</string>
+    <string name="charge_bypass">Bypass charging</string>
+    <string name="charge_bypass_desc">Holds the battery at %d%%: the device runs from the charger and the battery stays put.</string>
+    <string name="charge_resume_desc">Charging stops at %1$d%% and only starts again when the battery drops to %2$d%% (5%% under the limit).</string>
+    <string name="charge_fast_warning">USB-C PD fast chargers ignore the limit on this model: use a regular 5 V charger. You get a notification if it charges past the limit.</string>
+    <string name="charge_channel">Charge limit</string>
+    <string name="charge_fast_title">Fast charger: limit not held</string>
+    <string name="charge_fast_text">This charger keeps charging past %d%%. Unplug it, or use a regular 5 V charger to keep the limit.</string>
 </resources>

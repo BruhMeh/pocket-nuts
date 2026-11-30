@@ -79,8 +79,8 @@ class PerformanceViewModel(app: Application) : AndroidViewModel(app) {
         val ctx = getApplication<Application>()
         when {
             on -> TdpService.start(ctx)
-            // The overlay keeps the service running: only hand the clocks back.
-            repo.settings.value.overlay != OverlayMode.OFF -> viewModelScope.launch { repo.restore() }
+            // The overlay or the charge limit keeps the service running: only hand the clocks back.
+            repo.settings.value.serviceNeeded -> viewModelScope.launch { repo.restore() }
             else -> TdpService.stop(ctx)
         }
     }
@@ -89,7 +89,7 @@ class PerformanceViewModel(app: Application) : AndroidViewModel(app) {
         repo.update { it.copy(overlay = mode) }
         val ctx = getApplication<Application>()
         if (mode == OverlayMode.OFF) {
-            if (!repo.settings.value.enabled) TdpService.stop(ctx)
+            if (!repo.settings.value.serviceNeeded) TdpService.stop(ctx)
             return
         }
         viewModelScope.launch {

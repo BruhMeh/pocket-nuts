@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Charge limit, in System optimization: stop charging at 50–90%, and only charge again 5% under the
+  limit; or bypass charging, which holds the battery at the limit and runs the device from the
+  charger. With root on the Pocket ACE, VERT and S2 Pro (regular chargers only: USB-C PD fast
+  charging ignores it, and a notification says so), and with Shizuku on the Pocket MICRO 2 through
+  AYANEO's own bypass.
+
 ## 0.4.1
 
 - Overlay: fan speed, battery time left at the current draw, and the 1% low FPS in Full mode.

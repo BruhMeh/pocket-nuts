@@ -5,7 +5,10 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.IntentFilter
+import android.os.BatteryManager
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
@@ -33,6 +36,62 @@ class TdpService : Service() {
 
     override fun onBind(intent: Intent?) = null
 
+    private val app get() = application as PocketNutsApp
+    private var battery: Intent? = null
+    private var warned = false
+    /** Level when charging was stopped, to see whether it keeps rising anyway. */
+    private var stopLevel: Int? = null
+
+    private val batteryReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            battery = intent
+            scope.launch { applyCharge() }
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        // Sticky: delivers the current level right away.
+        registerReceiver(batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        // Slider or switch moved: apply now, not at the next level change.
+        settingsJob = scope.launch { repo.settings.collect { applyCharge() } }
+    }
+
+    private var settingsJob: Job? = null
+
+    private suspend fun applyCharge() {
+        val i = battery ?: return
+        val level = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) * 100 / i.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
+        if (level < 0) return
+        val plugged = i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
+        val s = repo.settings.value.charge
+        app.charge.update(level, plugged, s)
+        // The level keeps rising with charging stopped: a fast (PD) charger ignores it. The status is
+        // no help (the ACE says "Charging" at 0 mA) and the sign of the current differs per vendor.
+        val held = plugged && app.charge.stopped == true
+        stopLevel = if (held) stopLevel ?: level else null
+        if (held && level >= stopLevel!! + 2 && !warned) warnFastCharger(s.limit)
+        if (!held) {
+            warned = false
+            getSystemService(NotificationManager::class.java).cancel(WARN_ID)
+        }
+    }
+
+    private fun warnFastCharger(limit: Int) {
+        warned = true
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(NotificationChannel(WARN_CHANNEL, getString(R.string.charge_channel), NotificationManager.IMPORTANCE_DEFAULT))
+        nm.notify(
+            WARN_ID,
+            NotificationCompat.Builder(this, WARN_CHANNEL)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle(getString(R.string.charge_fast_title))
+                .setContentText(getString(R.string.charge_fast_text, limit))
+                .setStyle(NotificationCompat.BigTextStyle().bigText(getString(R.string.charge_fast_text, limit)))
+                .build(),
+        )
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         ServiceCompat.startForeground(
             this,
@@ -43,7 +102,8 @@ class TdpService : Service() {
         if (loop == null) {
             loop = scope.launch {
                 while (isActive) {
-                    runCatching { repo.cycle() }
+                    // Running only for the charge limit: nothing to read every 2 s.
+                    if (repo.settings.value.clocksOrOverlay) runCatching { repo.cycle() }
                     runCatching { withContext(Dispatchers.Main) { drawOverlay() } }
                     delay(PERIOD_MS)
                 }
@@ -69,12 +129,15 @@ class TdpService : Service() {
 
     override fun onDestroy() {
         overlay.hide()
+        runCatching { unregisterReceiver(batteryReceiver) }
+        settingsJob?.cancel()
         val running = loop
         loop = null
         // Outlives the service: stop the loop first, so it cannot write again after the restore.
         scope.launch {
             running?.cancelAndJoin()
             repo.restore()
+            app.charge.release()
         }
         super.onDestroy()
     }
@@ -99,6 +162,8 @@ class TdpService : Service() {
     companion object {
         private const val CHANNEL = "tdp"
         private const val NOTIFICATION_ID = 1
+        private const val WARN_ID = 2
+        private const val WARN_CHANNEL = "charge"
         const val PERIOD_MS = 2_000L
 
         /** Lives as long as the process; the restore after a stop runs here. */
