@@ -20,7 +20,7 @@ enum class ChargeBackend(val privilege: Privilege) {
     /** Qualcomm `qcom-battery` restrict (ACE, Vert, S2 Pro). USB-C PD fast charging bypasses it. */
     QCOM(Privilege.ROOT),
 
-    /** AYANEO's own bypass setting, applied by its kernel driver (Pocket MICRO 2). */
+    /** AYANEO's own bypass setting, applied by its firmware (Pocket MICRO 2, S2 Pro). */
     AYANEO(Privilege.SHELL),
 }
 
@@ -31,12 +31,14 @@ object ChargeLimit {
 
     private const val Q = "/sys/class/qcom-battery"
     private const val AYA = "ayaneo/share/bypass_power_supply"
-    const val DETECT = "ls $Q/restrict_chg /sys/class/seevision/bypass/bypass_enable 2>/dev/null"
+    /** Prints "aya" where AYANEO's own charge setting exists (MICRO 2, S2 Pro), "qcom" for the Qualcomm restrict. */
+    const val DETECT = "[ \"\$(settings get system ${AYA}_status)\" != null ] && echo aya; " +
+        "[ -e /sys/class/seevision/bypass/bypass_enable ] && echo aya; [ -e $Q/restrict_chg ] && echo qcom"
 
-    /** AYANEO's own bypass first: the Micro 2 has both, and that one needs no root. */
-    fun backend(ls: String): ChargeBackend? = when {
-        "bypass_enable" in ls -> ChargeBackend.AYANEO
-        "restrict_chg" in ls -> ChargeBackend.QCOM
+    /** AYANEO's own setting first: it needs no root, and its firmware applies it the way its menu does. */
+    fun backend(out: String): ChargeBackend? = when {
+        "aya" in out -> ChargeBackend.AYANEO
+        "qcom" in out -> ChargeBackend.QCOM
         else -> null
     }
 
@@ -55,9 +57,10 @@ object ChargeLimit {
             if (stop) "echo 0 > $Q/restrict_cur; echo 1 > $Q/restrict_chg"
             else "echo 0 > $Q/restrict_chg; echo 1000000 > $Q/restrict_cur"
         ChargeBackend.AYANEO ->
-            // AYANEO's service follows mode, not status: mode 1 turns bypass on, mode 0 off.
+            // AYANEO's service follows mode and battery, not status: mode 1 runs from the charger now;
+            // mode 0 charges up to `battery` (S2 Pro), so releasing also lifts the limit to 100.
             if (stop) "settings put system ${AYA}_battery $limit; settings put system ${AYA}_mode 1; settings put system ${AYA}_status 1"
-            else "settings put system ${AYA}_mode 0; settings put system ${AYA}_status 0"
+            else "settings put system ${AYA}_battery 100; settings put system ${AYA}_mode 0; settings put system ${AYA}_status 0"
     }
 }
 

@@ -9,9 +9,9 @@
   applied, needs reboot).
 - Charge limit: stop charging at 50–90%, and only charge again 5% under the
   limit; or bypass charging, which holds the battery at the limit and runs the device from the
-  charger. With root on the Pocket ACE, VERT and S2 Pro (regular chargers only: USB-C PD fast
-  charging ignores it, and a notification says so), and with Shizuku on the Pocket MICRO 2 through
-  AYANEO's own bypass.
+  charger. With root on the Pocket ACE and VERT (regular chargers only: USB-C PD fast
+  charging ignores it, and a notification says so), and with Shizuku on the Pocket MICRO 2 and S2 Pro
+  through AYANEO's own charge setting.
 
 ## 0.4.1
 
