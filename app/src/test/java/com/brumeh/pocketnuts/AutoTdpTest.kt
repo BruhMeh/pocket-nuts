@@ -202,6 +202,30 @@ class AutoTdpTest {
         assertNull(AutoTdp.parseTimestats(dump, "com.retroarch.aarch64", 60))
     }
 
+    @Test fun readsALayerNamedWithoutThePackageByItsUid() {
+        // Captured on the Pocket ACE with The Knight Witch in GameNative (uid 10175), trimmed.
+        val dump = """
+            uid = 10175
+            layerName = gndrm-scanout#2174
+            packageName =
+            totalFrames = 120
+            averageFPS = 62.500
+            present2present histogram is as below:
+            0ms=0 16ms=118 33ms=2
+            uid = 1000
+            layerName = app.gamenative/app.gamenative.MainActivity#2102
+            totalFrames = 4
+            averageFPS = 2.000
+            present2present histogram is as below:
+            0ms=0 500ms=4
+        """.trimIndent()
+        assertEquals(62.5, AutoTdp.parseTimestats(dump, "app.gamenative", 60, uid = 10175)!!.fps, 0.01)
+        // Without the uid only the activity window matches: the 2 FPS users saw.
+        assertEquals(2.0, AutoTdp.parseTimestats(dump, "app.gamenative", 60)!!.fps, 0.01)
+        // A system uid owns layers of other apps too: never matched by uid.
+        assertEquals(2.0, AutoTdp.parseTimestats(dump, "app.gamenative", 60, uid = 1000)!!.fps, 0.01)
+    }
+
     @Test fun coreLoadFromProcStat() {
         val a = AutoTdp.parseProcStat(sequenceOf("cpu0 100 0 100 800 0 0 0 0 0 0", "cpu 1 2 3 4 5"))
         val b = AutoTdp.parseProcStat(sequenceOf("cpu0 160 0 140 900 0 0 0 0 0 0"))

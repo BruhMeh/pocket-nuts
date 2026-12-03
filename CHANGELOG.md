@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: the overlay and AutoTDP read the wrong FPS (1–2) for PC games in GameNative and DroidDeck.
+  They draw into a surface named without the app's package (`gndrm-scanout`,
+  `droiddeck_wayland_game`); it is now matched by the app's uid. AutoTDP never cut clocks there
+  before, since it saw too few frames.
+
 ## 0.5.0
 
 - Debloat presets are named by chip (SG8275, SM8475, SM8650, SM8250, SM8750P, MT6785) instead of by

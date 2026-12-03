@@ -73,6 +73,9 @@ object AutoTdp {
     /** Hot enough to never raise clocks, only hold or cut. */
     const val HOT_C = 85f
 
+    /** android.os.Process.FIRST_APPLICATION_UID, kept here so the parser stays plain Kotlin. */
+    private const val FIRST_APP_UID = 10_000
+
     /**
      * One decision. [util] is each domain's load in % (busiest core of a CPU cluster, GPU busy).
      */
@@ -237,12 +240,20 @@ object AutoTdp {
 
     /**
      * The game's layer in `dumpsys SurfaceFlinger --timestats -dump`: average FPS and how many
-     * frames came late, from its present-to-present histogram.
+     * frames came late, from its present-to-present histogram. A layer is the game's by its name
+     * or by its owner [uid] (printed just before `layerName`): surfaces an app creates itself have
+     * no package in the name (GameNative draws into `gndrm-scanout#…`).
      */
-    fun parseTimestats(dump: String, pkg: String, targetFps: Int): FrameSample? {
+    fun parseTimestats(dump: String, pkg: String, targetFps: Int, uid: Int? = null): FrameSample? {
         val budgetMs = 1000.0 / targetFps
-        return dump.split("layerName = ").drop(1)
-            .filter { it.substringBefore('\n').contains("$pkg/") || it.substringBefore('\n').contains("[$pkg") }
+        val parts = dump.split("layerName = ")
+        // System uids own other layers too: only an app's own uid identifies its surfaces.
+        val appUid = uid?.takeIf { it >= FIRST_APP_UID }?.toString()
+        return parts.drop(1).filterIndexed { i, block ->
+            val name = block.substringBefore('\n')
+            name.contains("$pkg/") || name.contains("[$pkg") ||
+                (appUid != null && Regex("""uid = (\d+)\s*$""").find(parts[i])?.groupValues?.get(1) == appUid)
+        }
             .mapNotNull { block ->
                 val frames = Regex("""totalFrames = (\d+)""").find(block)?.groupValues?.get(1)?.toIntOrNull() ?: return@mapNotNull null
                 val fps = Regex("""averageFPS = ([\d.]+)""").find(block)?.groupValues?.get(1)?.toDoubleOrNull() ?: 0.0

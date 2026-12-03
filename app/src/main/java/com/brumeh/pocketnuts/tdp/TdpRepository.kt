@@ -51,6 +51,7 @@ class TdpRepository(
 ) {
     private val prefs = context.getSharedPreferences("tdp", Context.MODE_PRIVATE)
     private val resolver = context.contentResolver
+    private val packages = context.packageManager
     private val json = Json { ignoreUnknownKeys = true }
 
     private val _settings = MutableStateFlow(
@@ -125,7 +126,7 @@ class TdpRepository(
             if (step.state != before) state = step.state
             applyRefresh(caps.refreshHz)
         }
-        val sample = auto?.second ?: frames?.let { f -> fg?.let { AutoTdp.parseTimestats(f.timestats, it, caps.autoFps ?: 60) } }
+        val sample = auto?.second ?: frames?.let { f -> fg?.let { AutoTdp.parseTimestats(f.timestats, it, caps.autoFps ?: 60, uidOf(it)) } }
         _runtime.update {
             it.copy(
                 running = control,
@@ -167,6 +168,11 @@ class TdpRepository(
     }
     private var lastStat: Map<Int, Pair<Long, Long>> = emptyMap()
 
+    /** Package → uid, to find the layers a game draws into under its own names. */
+    private val uids = mutableMapOf<String, Int?>()
+
+    private fun uidOf(pkg: String): Int? = uids.getOrPut(pkg) { runCatching { packages.getPackageUid(pkg, 0) }.getOrNull() }
+
     /** The caps AutoTDP picks this cycle for [pkg], and the frames it based that on. */
     private fun autoCaps(
         hw: HardwareSnapshot,
@@ -181,7 +187,7 @@ class TdpRepository(
         val ceiling = ClockPlan.target(caps, before.system, gpuFreqs)
         val domains = AutoTdp.domains(ceiling, policies.mapValues { it.value.available }, gpuFreqs)
 
-        val sample = AutoTdp.parseTimestats(frames.timestats, pkg, targetFps)
+        val sample = AutoTdp.parseTimestats(frames.timestats, pkg, targetFps, uidOf(pkg))
         val load = frames.load
         val live = frames.live
         val util = domains.associate { d ->
