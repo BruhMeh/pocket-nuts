@@ -55,6 +55,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -226,7 +227,7 @@ private fun Welcome(s: HomeState, onShare: () -> Unit, onNext: () -> Unit) {
                 features()
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                Button(onClick = onNext, modifier = Modifier.focusRing()) { Text(stringResource(R.string.ob_continue)) }
+                Button(onClick = onNext, modifier = Modifier.testTag("ob_continue").focusRing()) { Text(stringResource(R.string.ob_continue)) }
             }
         }
     }
@@ -300,7 +301,7 @@ private fun Access(s: HomeState, vm: HomeViewModel, onDone: () -> Unit) {
                             }
                         },
                         enabled = !(current == 0 && busy),
-                        modifier = Modifier.focusRing(),
+                        modifier = Modifier.testTag("ob_access_action").focusRing(),
                     ) {
                         Text(
                             stringResource(
@@ -329,7 +330,7 @@ private fun Access(s: HomeState, vm: HomeViewModel, onDone: () -> Unit) {
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Muted(stringResource(R.string.ob_root_hint))
-        TextButton(onClick = onDone, modifier = Modifier.focusRing()) { Text(stringResource(R.string.ob_skip)) }
+        TextButton(onClick = onDone, modifier = Modifier.testTag("ob_skip").focusRing()) { Text(stringResource(R.string.ob_skip)) }
     }
 }
 
@@ -440,7 +441,7 @@ private fun Ready(s: HomeState, onFinish: (Screen) -> Unit) {
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Muted(stringResource(R.string.ob_later))
-        Button(onClick = { onFinish(Screen.HOME) }, modifier = Modifier.focusRing()) { Text(stringResource(R.string.ob_home)) }
+        Button(onClick = { onFinish(Screen.HOME) }, modifier = Modifier.testTag("ob_home").focusRing()) { Text(stringResource(R.string.ob_home)) }
     }
 }
 

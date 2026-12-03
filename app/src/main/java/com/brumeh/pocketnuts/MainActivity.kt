@@ -30,6 +30,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Text
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -59,6 +61,7 @@ import com.brumeh.pocketnuts.ui.theme.PocketNutsTheme
 enum class Screen { HOME, DEBLOAT, OPTIMIZE, PERFORMANCE, BATTERY, DEVICE, SETUP }
 
 class MainActivity : ComponentActivity() {
+    @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -102,13 +105,16 @@ class MainActivity : ComponentActivity() {
                 }
                 // Most of these handhelds are held sideways: there the sections stay one press away.
                 val cfg = LocalConfiguration.current
-                if (screen != Screen.SETUP && cfg.screenWidthDp >= 600 && cfg.screenWidthDp > cfg.screenHeightDp) {
-                    Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-                        SideRail(screen, hs) { screen = it }
-                        Box(Modifier.weight(1f)) { content() }
+                // Semantics only (invisible): exposes Modifier.testTag as a resource-id for uiautomator.
+                Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
+                    if (screen != Screen.SETUP && cfg.screenWidthDp >= 600 && cfg.screenWidthDp > cfg.screenHeightDp) {
+                        Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                            SideRail(screen, hs) { screen = it }
+                            Box(Modifier.weight(1f)) { content() }
+                        }
+                    } else {
+                        content()
                     }
-                } else {
-                    content()
                 }
             }
         }
