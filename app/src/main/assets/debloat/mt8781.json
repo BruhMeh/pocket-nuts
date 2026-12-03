@@ -1,0 +1,221 @@
+{
+  "name": "MT8781 (Helio G99), AYANEO firmware",
+  "description": "",
+  "createdDate": 1796305415557,
+  "version": "1.0",
+  "apps": [
+    {
+      "packageName": "com.android.backupconfirm"
+    },
+    {
+      "packageName": "com.android.bips"
+    },
+    {
+      "packageName": "com.android.bluetoothmidiservice"
+    },
+    {
+      "packageName": "com.android.bookmarkprovider"
+    },
+    {
+      "packageName": "com.android.carrierconfig"
+    },
+    {
+      "packageName": "com.android.chrome"
+    },
+    {
+      "packageName": "com.android.cts.ctsshim"
+    },
+    {
+      "packageName": "com.android.dreams.basic"
+    },
+    {
+      "packageName": "com.android.dynsystem"
+    },
+    {
+      "packageName": "com.android.egg"
+    },
+    {
+      "packageName": "com.android.emergency"
+    },
+    {
+      "packageName": "com.android.hotspot2.osulogin"
+    },
+    {
+      "packageName": "com.android.htmlviewer"
+    },
+    {
+      "packageName": "com.android.internal.display.cutout.emulation.corner"
+    },
+    {
+      "packageName": "com.android.internal.display.cutout.emulation.double"
+    },
+    {
+      "packageName": "com.android.internal.display.cutout.emulation.hole"
+    },
+    {
+      "packageName": "com.android.internal.display.cutout.emulation.tall"
+    },
+    {
+      "packageName": "com.android.internal.display.cutout.emulation.waterfall"
+    },
+    {
+      "packageName": "com.android.internal.systemui.navbar.gestural_extra_wide_back"
+    },
+    {
+      "packageName": "com.android.internal.systemui.navbar.gestural_narrow_back"
+    },
+    {
+      "packageName": "com.android.internal.systemui.navbar.gestural_wide_back"
+    },
+    {
+      "packageName": "com.android.internal.systemui.navbar.threebutton"
+    },
+    {
+      "packageName": "com.android.managedprovisioning"
+    },
+    {
+      "packageName": "com.android.ons"
+    },
+    {
+      "packageName": "com.android.pacprocessor"
+    },
+    {
+      "packageName": "com.android.printspooler"
+    },
+    {
+      "packageName": "com.android.providers.calendar"
+    },
+    {
+      "packageName": "com.android.providers.contacts"
+    },
+    {
+      "packageName": "com.android.providers.downloads.ui"
+    },
+    {
+      "packageName": "com.android.providers.partnerbookmarks"
+    },
+    {
+      "packageName": "com.android.proxyhandler"
+    },
+    {
+      "packageName": "com.android.sharedstoragebackup"
+    },
+    {
+      "packageName": "com.android.simappdialog"
+    },
+    {
+      "packageName": "com.android.soundpicker"
+    },
+    {
+      "packageName": "com.android.theme.font.notoserifsource"
+    },
+    {
+      "packageName": "com.android.traceur"
+    },
+    {
+      "packageName": "com.android.vpndialogs"
+    },
+    {
+      "packageName": "com.android.wallpaper"
+    },
+    {
+      "packageName": "com.android.wallpaperbackup"
+    },
+    {
+      "packageName": "com.android.wallpapercropper"
+    },
+    {
+      "packageName": "com.android.wallpaperpicker"
+    },
+    {
+      "packageName": "com.debug.loggerui"
+    },
+    {
+      "packageName": "com.google.android.adservices.api"
+    },
+    {
+      "packageName": "com.google.android.apps.nbu.files"
+    },
+    {
+      "packageName": "com.google.android.apps.restore"
+    },
+    {
+      "packageName": "com.google.android.apps.wellbeing"
+    },
+    {
+      "packageName": "com.google.android.captiveportallogin"
+    },
+    {
+      "packageName": "com.google.android.cellbroadcastservice"
+    },
+    {
+      "packageName": "com.google.android.federatedcompute"
+    },
+    {
+      "packageName": "com.google.android.feedback"
+    },
+    {
+      "packageName": "com.google.android.gms.location.history"
+    },
+    {
+      "packageName": "com.google.android.gmsintegration"
+    },
+    {
+      "packageName": "com.google.android.ondevicepersonalization.services"
+    },
+    {
+      "packageName": "com.google.android.onetimeinitializer"
+    },
+    {
+      "packageName": "com.google.android.overlay.gmsconfig.geotz"
+    },
+    {
+      "packageName": "com.google.android.overlay.modules.captiveportallogin.forframework"
+    },
+    {
+      "packageName": "com.google.android.overlay.modules.permissioncontroller"
+    },
+    {
+      "packageName": "com.google.android.overlay.modules.permissioncontroller.forframework"
+    },
+    {
+      "packageName": "com.google.android.partnersetup"
+    },
+    {
+      "packageName": "com.google.android.printservice.recommendation"
+    },
+    {
+      "packageName": "com.google.android.setupwizard"
+    },
+    {
+      "packageName": "com.google.android.syncadapters.calendar"
+    },
+    {
+      "packageName": "com.google.android.tts"
+    },
+    {
+      "packageName": "com.google.mainline.adservices"
+    },
+    {
+      "packageName": "com.google.mainline.telemetry"
+    },
+    {
+      "packageName": "com.mediatek.MtkSettingsResOverlay"
+    },
+    {
+      "packageName": "com.mediatek.SettingsProviderResOverlay"
+    },
+    {
+      "packageName": "com.mediatek.capctrl.service"
+    },
+    {
+      "packageName": "com.mediatek.cellbroadcastuiresoverlay"
+    },
+    {
+      "packageName": "com.mediatek.gbaservice"
+    },
+    {
+      "packageName": "com.mediatek.location.lppe.main"
+    }
+  ]
+}

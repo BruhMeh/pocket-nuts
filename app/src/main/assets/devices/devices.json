@@ -217,6 +217,21 @@
       "form": "square"
     },
     {
+      "id": "pocket_micro_classic",
+      "name": "AYANEO Pocket Micro Classic",
+      "match": {
+        "device": [
+          "Pocket_Micro_Classic"
+        ],
+        "product": [
+          "Pocket_Micro_Classic"
+        ]
+      },
+      "debloatPreset": "debloat/mt8781.json",
+      "fixes": [],
+      "form": "square"
+    },
+    {
       "id": "pocket_fit_elite",
       "name": "AYANEO Pocket FIT Elite",
       "match": {
