@@ -143,7 +143,7 @@
     <string name="opt_speed_compile_desc">Apps installed or updated from now on are compiled with the speed filter instead of speed-profile.</string>
     <string name="maint_run">Run</string>
     <string name="maint_compile_title">Compile all apps (speed)</string>
-    <string name="maint_compile_desc">Ahead-of-time compiles every enabled app. Takes several minutes: keep the app open.</string>
+    <string name="maint_compile_desc">Ahead-of-time compiles every enabled app, then frees the space compiled code of debloated apps takes. Takes several minutes: keep the app open.</string>
     <string name="maint_fstrim_title">Trim storage</string>
     <string name="maint_fstrim_desc">Runs fstrim on the internal storage.</string>
     <string name="maint_caches_title">Clear all app caches</string>

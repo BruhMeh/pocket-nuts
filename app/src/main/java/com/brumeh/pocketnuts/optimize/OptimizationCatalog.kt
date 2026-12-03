@@ -304,7 +304,8 @@ object OptimizationCatalog {
             tweaks = listOf(
                 PropTweak("pm.dexopt.install", "speed"),
                 PropTweak("pm.dexopt.install-bulk", "speed"),
-                PropTweak("pm.dexopt.bg-dexopt", "speed"),
+                // Not pm.dexopt.bg-dexopt: the background job also compiles debloated apps, and at
+                // speed they take hundreds of MB. Apps already at speed are not downgraded by it.
             ),
             volatile = true,
             requirement = Requirement.ROOT,

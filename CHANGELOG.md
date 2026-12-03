@@ -6,6 +6,9 @@
   They draw into a surface named without the app's package (`gndrm-scanout`,
   `droiddeck_wayland_game`); it is now matched by the app's uid. AutoTDP never cut clocks there
   before, since it saw too few frames.
+- Compile all apps (speed) now frees the compiled code of debloated apps afterwards (about 440 MB
+  on the Pocket ACE, 570 MB on the S2 Pro), and "Compile new apps fully" no longer makes Android's
+  background job compile them at speed. Debloated apps stay uninstalled either way.
 
 ## 0.5.0
 

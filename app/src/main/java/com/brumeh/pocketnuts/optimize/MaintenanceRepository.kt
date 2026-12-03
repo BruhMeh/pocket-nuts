@@ -59,7 +59,18 @@ class MaintenanceRepository(private val shell: ShellManager) {
             val r = shell.exec(Privilege.SHELL, "cmd package compile -m speed $pkg", 10 * 60_000L)
             if (r.ok && r.output.contains("Success")) ok++ else failed += pkg
         }
+        // Debloated apps stay on the system partition, and Android's background dexopt compiles
+        // them too (seen on the S2 Pro: 34 MB for Digital Wellbeing alone). They stay uninstalled;
+        // only their compiled code goes, so the space comes back.
+        shell.exec(Privilege.SHELL, DELETE_REMOVED_DEXOPT, 5 * 60_000L)
         onProgress(MaintenanceProgress(packages.size, packages.size, null))
         return MaintenanceResult(ok, failed)
+    }
+
+    companion object {
+        /** `cmd package delete-dexopt` for every package uninstalled for user 0. */
+        internal const val DELETE_REMOVED_DEXOPT =
+            "I=\$(pm list packages --user 0); for p in \$(pm list packages -u --user 0 | cut -d: -f2); do " +
+                "echo \"\$I\" | grep -qx \"package:\$p\" || cmd package delete-dexopt \$p >/dev/null 2>&1; done"
     }
 }

@@ -144,7 +144,7 @@
     <string name="opt_speed_compile_desc">Apps instalados ou atualizados a partir de agora são compilados com o filtro speed em vez de speed-profile.</string>
     <string name="maint_run">Executar</string>
     <string name="maint_compile_title">Compilar todos os apps (speed)</string>
-    <string name="maint_compile_desc">Compila antecipadamente todos os apps ativos. Leva vários minutos: mantenha o app aberto.</string>
+    <string name="maint_compile_desc">Compila antecipadamente todos os apps ativos e depois libera o espaço do código compilado dos apps removidos no debloat. Leva vários minutos: mantenha o app aberto.</string>
     <string name="maint_fstrim_title">Otimizar armazenamento (trim)</string>
     <string name="maint_fstrim_desc">Roda o fstrim no armazenamento interno.</string>
     <string name="maint_caches_title">Limpar o cache de todos os apps</string>
