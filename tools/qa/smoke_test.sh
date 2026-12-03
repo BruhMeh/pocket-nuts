@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# Pocket Nuts device smoke/regression test. Run before each major release on every handheld.
+# Checks, over adb, that a build installs, the model is recognized with the right profile, the
+# debloat count matches the preset, and nothing crashes on launch.
+#
+# Usage: tools/qa/smoke_test.sh <adb-serial> [path-to-release.apk]
+# Needs: adb, python3 (or python). It only installs and reads; it does not debloat or change settings.
+set -u
+# Git Bash on Windows: don't rewrite device paths like /sdcard; convert local paths for adb/python.
+export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL="*" 2>/dev/null || true
+if command -v cygpath >/dev/null 2>&1; then NATIVE(){ cygpath -m "$1"; }; else NATIVE(){ echo "$1"; }; fi
+PY=python3; command -v python3 >/dev/null 2>&1 || PY=python
+PKG=com.brumeh.pocketnuts
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+SERIAL="${1:?usage: smoke_test.sh <adb-serial> [apk]}"
+APK="${2:-$(ls -t "$ROOT"/app/build/outputs/apk/release/*.apk 2>/dev/null | head -1)}"
+A() { adb -s "$SERIAL" "$@"; }
+pass=0; fail=0
+ok() { echo "  PASS: $1"; pass=$((pass+1)); }
+no() { echo "  FAIL: $1"; fail=$((fail+1)); }
+dump() { A shell uiautomator dump /sdcard/pn_ui.xml >/dev/null 2>&1; A exec-out cat /sdcard/pn_ui.xml; }
+
+[ -f "$APK" ] || { echo "No APK. Build with: ./gradlew assembleRelease"; exit 2; }
+A get-state >/dev/null 2>&1 || { echo "Device $SERIAL not connected"; exit 2; }
+
+MODEL=$(A shell getprop ro.product.model | tr -d '\r')
+DEVICE=$(A shell getprop ro.product.device | tr -d '\r')
+PRODUCT=$(A shell getprop ro.product.name | tr -d '\r')
+echo "== $MODEL ($DEVICE) =="
+
+# Expected profile + preset from devices.json (strip any CR the Windows python adds).
+INFO=$("$PY" - "$(NATIVE "$ROOT/app/src/main/assets/devices/devices.json")" "$DEVICE" "$PRODUCT" "$MODEL" <<'PY' | tr -d '\r'
+import json,sys
+cat=json.load(open(sys.argv[1],encoding="utf-8")); dev,prod,model=sys.argv[2:5]
+best=("","")
+for p in cat["profiles"]:
+    m=p.get("match",{})
+    if model in m.get("model",[]) or dev in m.get("device",[]) or prod in m.get("product",[]):
+        best=(p["id"], p.get("debloatPreset","")); break
+print((best[0] or "GENERIC"), (best[1] or "debloat/generic.json"))
+PY
+)
+PROFILE=${INFO% *}; PRESET=${INFO#* }
+echo "  profile=$PROFILE preset=$PRESET"
+
+# Expected picked count = preset packages present on this device.
+TMPF="${TMPDIR:-/tmp}/pn_pkgs.$$"
+A shell 'pm list packages -u' | sed 's/package://' | tr -d '\r' | sort > "$TMPF"
+EXPECT=$("$PY" - "$(NATIVE "$ROOT/app/src/main/assets/$PRESET")" "$(NATIVE "$TMPF")" <<'PY' | tr -d '\r'
+import json,sys
+apps={a["packageName"] if isinstance(a,dict) else a for a in json.load(open(sys.argv[1],encoding="utf-8"))["apps"]}
+have=set(open(sys.argv[2]).read().split())
+print(len(apps&have))
+PY
+)
+rm -f "$TMPF"
+
+INST=$(A install -r "$(NATIVE "$APK")" 2>&1); echo "$INST" | grep -q Success || INST=$(A install -r "$(NATIVE "$APK")" 2>&1)
+echo "$INST" | grep -q Success && ok "APK installs" || no "APK installs ($INST)"
+A logcat -c 2>/dev/null
+A shell pm clear "$PKG" >/dev/null 2>&1
+A shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+sleep 6
+UI=$(dump)
+echo "$UI" | grep -q "$MODEL" && ok "model shown on first screen" || no "model shown ($MODEL)"
+if [ "$PROFILE" = "GENERIC" ]; then
+  echo "$UI" | grep -qiE "generic|not recognized" && ok "generic profile shown" || no "generic profile shown"
+else
+  echo "$UI" | grep -qi "settings made for this model" && ok "recognized as a known model" || no "recognized"
+fi
+# The "N apps picked" line sits below the fold on short screens: scroll with the D-pad to reveal it.
+SHOWN=""
+for _ in 1 2 3 4; do
+  SHOWN=$(dump | grep -oE '[0-9]+ apps picked' | grep -oE '[0-9]+' | head -1)
+  [ -n "$SHOWN" ] && break
+  A shell input keyevent 20 >/dev/null 2>&1
+done
+[ "${SHOWN:-x}" = "$EXPECT" ] && ok "debloat count $SHOWN matches preset ($EXPECT)" || no "debloat count: shown=${SHOWN:-none} expected=$EXPECT"
+sleep 2
+CRASH=$(A logcat -d 2>/dev/null | grep -iE "FATAL EXCEPTION|ANR in $PKG" | head -1)
+[ -z "$CRASH" ] && ok "no crash in logcat" || no "crash: $CRASH"
+
+echo "== $MODEL: $pass passed, $fail failed =="
+exit $((fail>0))
