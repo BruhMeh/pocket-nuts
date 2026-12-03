@@ -123,7 +123,10 @@ class PerformanceViewModel(app: Application) : AndroidViewModel(app) {
                     val started = runCatching {
                         java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US).parse(f.name.take(15))!!.time
                     }.getOrDefault(f.lastModified())
-                    RecordedSession(f, stats.game?.let { label(getApplication<Application>().packageManager, it) } ?: f.name, stats, started)
+                    val name = stats.game?.let { g ->
+                        label(getApplication<Application>().packageManager, g, repo.pcGames.value + listOfNotNull(stats.title?.let { g to it }))
+                    }
+                    RecordedSession(f, name ?: f.name, stats, started)
                 }
             }
             _state.update { it.copy(sessions = list) }
@@ -198,7 +201,9 @@ class PerformanceViewModel(app: Application) : AndroidViewModel(app) {
             val apps = withContext(Dispatchers.Default) {
                 val pm = getApplication<Application>().packageManager
                 val own = getApplication<Application>().packageName
-                pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
+                // Windows games seen inside GameNative, DroidDeck or Winlator first: they are not apps.
+                val pcGames = repo.pcGames.value.keys.map { AppEntry(it, label(pm, it)) }.sortedBy { it.label.lowercase() }
+                pcGames + pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
                     .map { it.activityInfo.packageName }
                     .distinct()
                     .filter { it != own }
@@ -222,7 +227,7 @@ class PerformanceViewModel(app: Application) : AndroidViewModel(app) {
         return s.games.keys.associateWith { label(pm, it) }
     }
 
-    private fun label(pm: PackageManager, pkg: String): String = runCatching {
-        pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
-    }.getOrDefault(pkg)
+    /** An app's label, or "The Knight Witch (DroidDeck)" for a Windows game inside one. */
+    private fun label(pm: PackageManager, key: String, titles: Map<String, String> = repo.pcGames.value): String =
+        PcGames.label(pm, key, titles)
 }

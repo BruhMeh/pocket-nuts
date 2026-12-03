@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- PC games in GameNative, DroidDeck and Winlator are told apart: each one gets its own profile,
+  its own AutoTDP learning and its own recorded sessions, instead of all sharing the emulator's.
+  Pocket Nuts finds the game's Windows process (`TheKnightWitch.exe`) every few seconds, and lists
+  the games it has seen at the top of **Add game** (The Knight Witch (DroidDeck)).
+
 ## 0.6.0
 
 - Fixed: the overlay and AutoTDP read the wrong FPS (1–2) for PC games in GameNative and DroidDeck.

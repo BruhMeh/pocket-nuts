@@ -133,7 +133,10 @@ for your games, then set every limit in Pocket Nuts. One tool decides, and nothi
 
 1. Turn on **Clock control**. A notification stays while it runs; allow notifications when asked.
 2. Under **Limits**, the **Default** profile applies to every app without its own profile.
-3. Tap **Add game** and pick a game or emulator to give it its own profile.
+3. Tap **Add game** and pick a game or emulator to give it its own profile. PC games in GameNative,
+   DroidDeck or Winlator are listed on their own at the top, such as **The Knight Witch
+   (DroidDeck)**, once they have run with Clock control, the overlay or session recording on.
+   Each one gets its own profile instead of sharing the emulator's.
 4. For each profile, choose a preset or move the sliders:
    - **Max:** no limit from Pocket Nuts; the clocks follow AyaSettings.
    - **Gaming:** the same clocks as AYANEO's own Gaming mode (only on models where it was
@@ -183,16 +186,16 @@ AYANEO Gaming".
 | **holding** | On target, keeping the clocks. |
 | **lowered a clock** | It had headroom and cut one step. |
 | **undid the last cut** | The last cut caused hitches: it went back and will not cut that deep again for now. |
-| **raised clocks for a heavier scene** | FPS dropped: it gave clocks back (half of every cut at once on a big drop). |
+| **raised clocks for a heavier scene** | FPS dropped: it gave clocks back to the part holding the frames back (half of its cut at once on a big drop). |
 
 What to expect:
 
 - It goes down one step at a time, so the first minute or two of a game run at higher clocks.
 - It remembers what it learned per game, also after a reboot, and next time starts one step above
-  it. Changing the FPS target starts fresh; removing the profile forgets it.
+  it. PC games inside GameNative, DroidDeck or Winlator are remembered one by one, not per emulator. Changing the FPS target starts fresh; removing the profile forgets it.
 - After a heavy scene it keeps clocks higher for a while, then tries lower again every ~20 seconds
   of calm play.
-- It never raises clocks while the chip is very hot (85 °C).
+- It never raises clocks while the chip is very hot (95 °C, where the kernel starts throttling it).
 - If a game drops frames even with AutoTDP off or the profile at Max, that is the game or emulator's
   limit on your device; AutoTDP cannot add performance above the maximum.
 

@@ -102,7 +102,10 @@ class TdpRepository(
         val hw = hardware() ?: return
         val nodes = ClockPlan.nodes(hw)
         val zones = if (anyAuto || _settings.value.overlay != OverlayMode.OFF || _settings.value.record) telemetry.zones() else null
-        val r = shell.exec(Privilege.ROOT, readScript(nodes, zones), timeoutMs = 10_000)
+        // A ps costs ~70 ms with a game running (ACE): look for a Windows game every few cycles, and
+        // right after the app in front changes.
+        val probe = probeIn <= 0 || lastFocused != pcGameFor
+        val r = shell.exec(Privilege.ROOT, readScript(nodes, zones, probe), timeoutMs = 10_000)
         if (!r.ok) return
         // One app in front per display, focused one first. On the Pocket DS the game keeps running on
         // the top screen while the bottom one has focus, so a game with a profile wins over focus.
@@ -112,8 +115,23 @@ class TdpRepository(
         val governor = read[governorPath(hw)]
 
         val settings = _settings.value
-        val profile = inFront.firstOrNull { it in settings.games }
-        val fg = profile ?: inFront.firstOrNull()
+        val focused = inFront.firstOrNull()
+        lastFocused = focused
+        if (probe) {
+            pcGame = focused?.let(::uidOf)?.let { PcGames.parse(r.output, it) }
+            pcGameFor = focused
+            probeIn = PROBE_EVERY
+        } else {
+            probeIn--
+        }
+        // A Windows game inside GameNative, DroidDeck or Winlator has a key of its own.
+        val game = pcGame?.takeIf { focused != null && focused == pcGameFor }?.let { g ->
+            PcGames.key(focused!!, g).also { rememberPcGame(it, g.title) }
+        }
+        val profile = (listOfNotNull(game) + inFront).firstOrNull { it in settings.games }
+        // The package in front (frames are read by package); the key (profile, learning, sessions).
+        val fg = profile?.let { PcGames.split(it).first } ?: focused
+        val key = if (fg == focused) game ?: fg else fg
         val before = state.takeIf { it.system.isNotEmpty() } ?: ClockPlan.initialState(hw, current)
         val caps = settings.capsFor(profile)
         // Shared by AutoTDP and the overlay.
@@ -124,7 +142,7 @@ class TdpRepository(
             Frames(r.output.substringAfter(TS_BEGIN, "").substringBefore(TS_END), load, Telemetry.parse(r.output, z))
         }
         val control = settings.enabled
-        val auto = if (!control || frames == null) null else caps.autoFps?.takeIf { fg != null }?.let { autoCaps(hw, caps, before, fg!!, it, frames) }
+        val auto = if (!control || frames == null) null else caps.autoFps?.takeIf { fg != null }?.let { autoCaps(hw, caps, before, fg!!, key!!, it, frames) }
         // The overlay alone: no clock is touched.
         val step = if (control) ClockPlan.step(auto?.caps ?: caps, before, current, hw.gpu?.frequencies.orEmpty(), governor) else null
         if (step != null) {
@@ -137,12 +155,12 @@ class TdpRepository(
         _runtime.update {
             it.copy(
                 running = control,
-                foreground = fg,
+                foreground = key,
                 activeProfile = profile,
                 overrides = it.overrides + (step?.overridden?.size ?: 0),
                 autoFps = auto?.let { caps.autoFps },
                 fps = sample?.fps,
-                autoAction = auto?.let { autoStates[fg]?.action },
+                autoAction = auto?.let { autoStates[key]?.action },
                 gpuHeldMhz = step?.state?.ours?.get(ClockPlan.GPU_MAX_FREQ)?.toLongOrNull()?.let { (it / 1_000_000).toInt() },
                 late = sample?.late,
                 low1 = sample?.low1,
@@ -155,17 +173,19 @@ class TdpRepository(
             val trace = auto?.trace ?: view(hw, caps, before, frames).let { v ->
                 AutoTdp.traceLine(v.domains, AutoState(), null, caps.autoFps ?: 60, sample, v.util, v.hot, frames.live)
             }
-            runCatching { sessions.append(fg, trace) { sessionHeader(fg, hw, before.system, governor) } }
+            runCatching { sessions.append(key!!, trace) { sessionHeader(key, hw, before.system, governor) } }
                 .onFailure { Log.w(TAG, "session recording failed", it) }
         }
     }
 
     /** First lines of a recorded session: what it ran on, and the clock tables to replay it with. */
-    private fun sessionHeader(pkg: String, hw: HardwareSnapshot, system: Map<String, String>, governor: String?) = buildString {
+    private fun sessionHeader(key: String, hw: HardwareSnapshot, system: Map<String, String>, governor: String?) = buildString {
         fun clean(s: String) = s.trim().replace(Regex("""\s+"""), "_")
         appendLine("# Pocket Nuts session v1")
         appendLine("# app=${BuildConfig.VERSION_NAME} model=${clean(Build.MODEL)} device=${clean(Build.DEVICE)} android=${Build.VERSION.SDK_INT} build=${clean(Build.DISPLAY)}")
-        appendLine("# game=$pkg governor=${governor?.trim() ?: "?"}")
+        appendLine("# game=$key")
+        _pcGames.value[key]?.let { appendLine("# title=$it") }
+        appendLine("# governor=${governor?.trim() ?: "?"}")
         appendLine("# ceiling " + system.entries.joinToString(" ") { (path, v) -> "${AutoTdp.domainKey(path)}=${v.trim()}" })
         appendLine(
             "# steps " + hw.cpu.joinToString(" ") { "cpu${it.id}=${it.available.joinToString(",")}" } +
@@ -213,6 +233,27 @@ class TdpRepository(
     }
     private var lastStat: Map<Int, Pair<Long, Long>> = emptyMap()
 
+    /** The Windows game [pcGameFor] ran at the last look, and cycles until the next look. */
+    private var pcGame: PcGames.PcGame? = null
+    private var pcGameFor: String? = null
+    private var lastFocused: String? = null
+    private var probeIn = 0
+
+    private val _pcGames = MutableStateFlow(
+        prefs.getString(KEY_PC_GAMES, null)
+            ?.let { runCatching { json.decodeFromString(titlesSerializer, it) }.getOrNull() }
+            ?: emptyMap(),
+    )
+
+    /** Windows games seen inside an app: key → title, for profiles and sessions. */
+    val pcGames: StateFlow<Map<String, String>> = _pcGames.asStateFlow()
+
+    private fun rememberPcGame(key: String, title: String) {
+        if (_pcGames.value[key] == title) return
+        val all = _pcGames.updateAndGet { it + (key to title) }
+        prefs.edit { putString(KEY_PC_GAMES, json.encodeToString(titlesSerializer, all)) }
+    }
+
     /** Package → uid, to find the layers a game draws into under its own names. */
     private val uids = mutableMapOf<String, Int?>()
 
@@ -226,16 +267,17 @@ class TdpRepository(
         caps: ClockCaps,
         before: ControlState,
         pkg: String,
+        key: String,
         targetFps: Int,
         frames: Frames,
     ): AutoResult {
         val v = view(hw, caps, before, frames)
         val sample = AutoTdp.parseTimestats(frames.timestats, pkg, targetFps, uidOf(pkg))
-        val was = autoStates[pkg] ?: AutoTdp.resume(learned[pkg], v.domains, targetFps)
+        val was = autoStates[key] ?: AutoTdp.resume(learned[key], v.domains, targetFps)
         val next = AutoTdp.next(was, v.domains, targetFps, sample, v.util, v.hot)
-        autoStates[pkg] = next
+        autoStates[key] = next
         if (next.levels != was.levels || next.floors != was.floors) {
-            saveLearned(pkg, AutoTdp.learn(v.domains, next, targetFps))
+            saveLearned(key, AutoTdp.learn(v.domains, next, targetFps))
         }
         if (next.action != AutoAction.HOLDING && next.action != AutoAction.WAITING) {
             Log.i(TAG, "auto $pkg fps=${sample?.fps} late=${sample?.late} ${next.action} levels=${next.levels} util=${v.util}")
@@ -312,8 +354,9 @@ class TdpRepository(
      * Few processes per cycle: each one costs 25–60 ms while a game runs (Pocket ACE), and a `cat`
      * per node made a cycle take ~8 s instead of ~2.
      */
-    private fun readScript(nodes: List<String>, zones: List<ThermalZone>?) = buildString {
+    private fun readScript(nodes: List<String>, zones: List<ThermalZone>?, probe: Boolean) = buildString {
         appendLine("dumpsys activity activities | grep topResumedActivity | sed 's/^/fg|/'")
+        if (probe) appendLine(PcGames.SCRIPT)
         appendLine("grep -H . ${nodes.joinToString(" ")} ${hw?.let(::governorPath).orEmpty()} 2>/dev/null")
         if (zones != null) {
             if (!timestatsOn) appendLine("dumpsys SurfaceFlinger --timestats -enable >/dev/null")
@@ -334,6 +377,9 @@ class TdpRepository(
         private const val KEY_STATE_BOOT = "control_state_boot"
         private const val KEY_REFRESH_ORIGINAL = "refresh_original"
         private const val KEY_LEARNED = "auto_learned"
+        private const val KEY_PC_GAMES = "pc_games"
+        private const val PROBE_EVERY = 5
+        private val titlesSerializer = MapSerializer(String.serializer(), String.serializer())
         private val learnedSerializer = MapSerializer(String.serializer(), Learned.serializer())
         private const val TS_BEGIN = "__ts_begin__"
         private const val TS_END = "__ts_end__"

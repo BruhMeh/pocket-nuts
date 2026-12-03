@@ -119,9 +119,8 @@ class TdpService : Service() {
         val text = if (s.overlay == OverlayMode.COMPACT) {
             OverlayText.compact(r, ::getString)
         } else {
-            val profile = r.activeProfile?.let { pkg ->
-                runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
-            } ?: getString(R.string.tdp_default)
+            val profile = r.activeProfile?.let { PcGames.label(packageManager, it, repo.pcGames.value) }
+                ?: getString(R.string.tdp_default)
             OverlayText.full(r, repo.hardware()?.cpu.orEmpty(), profile, ::getString)
         }
         overlay.show(text, s.overlay, s.overlayCorner)

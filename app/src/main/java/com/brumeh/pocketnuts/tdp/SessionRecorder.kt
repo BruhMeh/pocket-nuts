@@ -21,16 +21,20 @@ class SessionRecorder(private val context: Context) {
     private var lastAt = 0L
     private var lines = 0
 
-    /** Appends one cycle for [pkg]: a new file starts when the game changes or after a minute without frames. */
+    /**
+     * Appends one cycle for [key] (a package, or `<package>/<game>.exe` for a Windows game): a new
+     * file starts when the game changes or after a minute without frames.
+     */
     @Synchronized
-    fun append(pkg: String, line: String, header: () -> String) {
+    fun append(key: String, line: String, header: () -> String) {
         val now = System.currentTimeMillis()
-        if (current == null || pkg != currentPkg || now - lastAt > GAP_MS) {
+        if (current == null || key != currentPkg || now - lastAt > GAP_MS) {
             dropIfShort()
             dir.mkdirs()
             val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date(now))
-            current = File(dir, "${stamp}_$pkg$EXT").apply { writeText(header()) }
-            currentPkg = pkg
+            val name = key.replace(Regex("[^A-Za-z0-9._-]+"), "_")
+            current = File(dir, "${stamp}_$name$EXT").apply { writeText(header()) }
+            currentPkg = key
             startedAt = now
             lines = 0
             sessions().drop(KEEP).forEach { it.delete() }
@@ -76,7 +80,10 @@ class SessionRecorder(private val context: Context) {
 
 /** What a recorded session amounts to, for the list on the Performance screen. */
 data class SessionStats(
+    /** The package, or `<package>/<game>.exe` for a Windows game. */
     val game: String?,
+    /** A Windows game's title ("The Knight Witch"). */
+    val title: String?,
     val seconds: Int,
     val avgFps: Double?,
     /** Cycles under 96% of the AutoTDP target, out of [renderCycles]; null without AutoTDP. */
@@ -88,7 +95,10 @@ data class SessionStats(
 ) {
     companion object {
         fun of(text: String): SessionStats {
-            val game = Regex("""^# game=(\S+)""", RegexOption.MULTILINE).find(text)?.groupValues?.get(1)
+            fun header(name: String) =
+                Regex("""^# $name=(.+)$""", RegexOption.MULTILINE).find(text)?.groupValues?.get(1)?.trim()
+            // Older headers had "game=<pkg> governor=<gov>" on one line.
+            val game = header("game")?.substringBefore(" governor=")
             val cycles = text.lineSequence().filter { it.startsWith("trace ") }.map { line ->
                 Regex("""(\w+)=(\S+)""").findAll(line).associate { it.groupValues[1] to it.groupValues[2] }
             }.toList()
@@ -97,6 +107,7 @@ data class SessionStats(
             val watts = cycles.mapNotNull { it["w"]?.toDoubleOrNull()?.takeIf { w -> w > 0 } }
             return SessionStats(
                 game = game,
+                title = header("title"),
                 seconds = cycles.lastOrNull()?.get("at")?.toDoubleOrNull()?.toInt() ?: 0,
                 avgFps = render.mapNotNull { it["fps"]?.toDoubleOrNull() }.takeIf { it.isNotEmpty() }?.average(),
                 missed = auto.takeIf { it.isNotEmpty() }?.count { c ->
