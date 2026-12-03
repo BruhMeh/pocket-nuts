@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
 - Debloat presets are named by chip (SG8275, SM8475, SM8650, SM8250, SM8750P, MT6785) instead of by
   model; the DMG and DS presets were the same list and are now one.
@@ -20,6 +20,8 @@
   VERT: with root, fast charging included. Pocket ACE, DMG, DS, S and S mini: with root; USB-C PD
   fast chargers that use the fast-charge chip ignore it (ACE, DMG, DS, S; not the S mini), and a
   notification says so.
+- Fixed: the app changed the screen orientation when it opened on models with auto-rotate on
+  (Pocket Micro Classic); it now keeps the launcher's orientation.
 
 ## 0.4.1
 
