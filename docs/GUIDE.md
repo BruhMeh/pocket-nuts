@@ -211,6 +211,20 @@ Choose the corner it sits in. It never takes touches, so the game keeps every in
 **Clock control** off too (then nothing is limited, it only shows). With root or Shizuku the
 "Display over other apps" permission is granted by itself; otherwise **Open settings** and allow it.
 
+### Session recording
+
+To help tune AutoTDP for your model and your games, turn on **Record play sessions** at the bottom
+of the Performance screen and play as usual. Every 2 seconds while a game draws, it saves the FPS,
+late frames, each CPU cluster's and the GPU's load and clock, temperatures, fan speed and battery
+draw, and what AutoTDP decided. It works with AutoTDP off too.
+
+Each game session becomes one entry (a minute without frames, or another app in front, starts a
+new one) with its length, average FPS, battery draw and top temperature. **Share** sends the file;
+attach it to a GitHub issue or post it on Discord with the game and the emulator you used. A
+session holds the model, its Android build and the game's package name; nothing else, and it stays
+on the device until you share it. Battery draw is only recorded off the charger, so play unplugged
+if you can. The 30 most recent sessions are kept.
+
 ## 8. Help add your device
 
 If your model shows the generic profile, send a device report. It contains no personal data (no

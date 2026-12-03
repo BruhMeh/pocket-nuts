@@ -143,6 +143,13 @@
     <string name="opt_speed_compile_title">Compilar apps novos por completo</string>
     <string name="opt_speed_compile_desc">Apps instalados ou atualizados a partir de agora são compilados com o filtro speed em vez de speed-profile.</string>
     <string name="maint_run">Executar</string>
+    <string name="rec_title">Gravação de sessões</string>
+    <string name="rec_switch">Gravar sessões de jogo</string>
+    <string name="rec_desc">Enquanto um jogo roda, salva FPS, uso, clocks, temperaturas e consumo a cada 2 segundos. Compartilhar uma sessão ajuda a ajustar o AutoTDP para este modelo.</string>
+    <string name="rec_empty">Jogue por um minuto ou mais: a sessão aparece aqui.</string>
+    <string name="rec_share">Compartilhar sessão</string>
+    <string name="rec_privacy">Uma sessão traz este modelo, a versão do Android e o nome do pacote do jogo; nada além disso. Ela fica no aparelho até você compartilhar.</string>
+    <string name="rec_delete_all">Apagar todas as sessões</string>
     <string name="update_title">Pocket Nuts %1$s disponível</string>
     <string name="update_desc">Você tem a %1$s. A atualização instala por cima desta e mantém suas configurações.</string>
     <string name="update_install">Atualizar</string>

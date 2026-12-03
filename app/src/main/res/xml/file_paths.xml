@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Device reports shared from the Home screen. -->
+<!-- Device reports shared from the Home screen, recorded sessions from Performance. -->
 <paths>
     <cache-path name="reports" path="reports/" />
+    <files-path name="sessions" path="sessions/" />
 </paths>

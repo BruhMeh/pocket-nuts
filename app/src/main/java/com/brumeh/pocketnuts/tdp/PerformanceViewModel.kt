@@ -36,9 +36,16 @@ data class PerformanceUiState(
     val labels: Map<String, String> = emptyMap(),
     /** "Display over other apps" granted, for the overlay. */
     val overlayAllowed: Boolean = false,
+    /** Recorded sessions, newest first. */
+    val sessions: List<RecordedSession> = emptyList(),
+    /** Share intent of a session, consumed by the screen. */
+    val shareIntent: Intent? = null,
 ) {
     val editingCaps: ClockCaps get() = editing?.let { settings.games[it] } ?: settings.default
 }
+
+/** [started]: when it began (epoch ms), from the file name. */
+data class RecordedSession(val file: java.io.File, val label: String, val stats: SessionStats, val started: Long)
 
 class PerformanceViewModel(app: Application) : AndroidViewModel(app) {
     private val deps = app as PocketNutsApp
@@ -99,6 +106,39 @@ class PerformanceViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun setOverlayCorner(corner: OverlayCorner) = repo.update { it.copy(overlayCorner = corner) }
+
+    fun setRecord(on: Boolean) {
+        repo.update { it.copy(record = on) }
+        val ctx = getApplication<Application>()
+        if (on) TdpService.start(ctx) else if (!repo.settings.value.serviceNeeded) TdpService.stop(ctx)
+    }
+
+    fun loadSessions() {
+        viewModelScope.launch {
+            val list = withContext(Dispatchers.IO) {
+                repo.sessions.sessions().mapNotNull { f ->
+                    val stats = SessionStats.of(f.readText())
+                    // The one being recorded may still be a few seconds of something else.
+                    if (stats.renderCycles < SessionRecorder.MIN_LINES) return@mapNotNull null
+                    val started = runCatching {
+                        java.text.SimpleDateFormat("yyyyMMdd-HHmmss", java.util.Locale.US).parse(f.name.take(15))!!.time
+                    }.getOrDefault(f.lastModified())
+                    RecordedSession(f, stats.game?.let { label(getApplication<Application>().packageManager, it) } ?: f.name, stats, started)
+                }
+            }
+            _state.update { it.copy(sessions = list) }
+        }
+    }
+
+    fun shareSession(s: RecordedSession) =
+        _state.update { it.copy(shareIntent = repo.sessions.shareIntent(s.file, android.os.Build.MODEL)) }
+
+    fun shareShown() = _state.update { it.copy(shareIntent = null) }
+
+    fun deleteSessions() {
+        viewModelScope.launch(Dispatchers.IO) { repo.sessions.deleteAll() }
+        _state.update { it.copy(sessions = emptyList()) }
+    }
 
     /** With root or Shizuku the permission is one app op; otherwise the user allows it in Settings. */
     private suspend fun grantOverlay() {

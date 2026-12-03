@@ -1,10 +1,13 @@
 package com.brumeh.pocketnuts.tdp
 
 import android.content.Context
+import android.os.Build
 import android.provider.Settings
 import android.util.Log
 import androidx.core.content.edit
+import com.brumeh.pocketnuts.BuildConfig
 import com.brumeh.pocketnuts.device.HardwareProbe
+import com.brumeh.pocketnuts.device.CpuPolicy
 import com.brumeh.pocketnuts.device.HardwareSnapshot
 import com.brumeh.pocketnuts.shell.Privilege
 import com.brumeh.pocketnuts.shell.ShellManager
@@ -52,6 +55,10 @@ class TdpRepository(
     private val prefs = context.getSharedPreferences("tdp", Context.MODE_PRIVATE)
     private val resolver = context.contentResolver
     private val packages = context.packageManager
+    private val ownPackage = context.packageName
+
+    /** Recorded play sessions (Performance › Session recording). */
+    val sessions = SessionRecorder(context)
     private val json = Json { ignoreUnknownKeys = true }
 
     private val _settings = MutableStateFlow(
@@ -94,7 +101,7 @@ class TdpRepository(
     suspend fun cycle() {
         val hw = hardware() ?: return
         val nodes = ClockPlan.nodes(hw)
-        val zones = if (anyAuto || _settings.value.overlay != OverlayMode.OFF) telemetry.zones() else null
+        val zones = if (anyAuto || _settings.value.overlay != OverlayMode.OFF || _settings.value.record) telemetry.zones() else null
         val r = shell.exec(Privilege.ROOT, readScript(nodes, zones), timeoutMs = 10_000)
         if (!r.ok) return
         // One app in front per display, focused one first. On the Pocket DS the game keeps running on
@@ -119,14 +126,14 @@ class TdpRepository(
         val control = settings.enabled
         val auto = if (!control || frames == null) null else caps.autoFps?.takeIf { fg != null }?.let { autoCaps(hw, caps, before, fg!!, it, frames) }
         // The overlay alone: no clock is touched.
-        val step = if (control) ClockPlan.step(auto?.first ?: caps, before, current, hw.gpu?.frequencies.orEmpty(), governor) else null
+        val step = if (control) ClockPlan.step(auto?.caps ?: caps, before, current, hw.gpu?.frequencies.orEmpty(), governor) else null
         if (step != null) {
             if (step.writes.isNotEmpty() && !shell.exec(Privilege.ROOT, writeScript(step.writes)).ok) return
             if (step.overridden.isNotEmpty()) Log.i(TAG, "re-asserted caps raised by someone else: ${step.overridden}")
             if (step.state != before) state = step.state
             applyRefresh(caps.refreshHz)
         }
-        val sample = auto?.second ?: frames?.let { f -> fg?.let { AutoTdp.parseTimestats(f.timestats, it, caps.autoFps ?: 60, uidOf(it)) } }
+        val sample = auto?.sample ?: frames?.let { f -> fg?.let { AutoTdp.parseTimestats(f.timestats, it, caps.autoFps ?: 60, uidOf(it)) } }
         _runtime.update {
             it.copy(
                 running = control,
@@ -143,6 +150,44 @@ class TdpRepository(
                 cpuLoad = frames?.let { f -> hw.cpu.associate { p -> p.id to (p.cpus.maxOfOrNull { f.load[it] ?: 0 } ?: 0) } }.orEmpty(),
             )
         }
+        // Only cycles where the app in front draws: a launcher or a paused game adds nothing.
+        if (settings.record && fg != null && fg != ownPackage && frames != null && (sample?.frames ?: 0) > 0) {
+            val trace = auto?.trace ?: view(hw, caps, before, frames).let { v ->
+                AutoTdp.traceLine(v.domains, AutoState(), null, caps.autoFps ?: 60, sample, v.util, v.hot, frames.live)
+            }
+            runCatching { sessions.append(fg, trace) { sessionHeader(fg, hw, before.system, governor) } }
+                .onFailure { Log.w(TAG, "session recording failed", it) }
+        }
+    }
+
+    /** First lines of a recorded session: what it ran on, and the clock tables to replay it with. */
+    private fun sessionHeader(pkg: String, hw: HardwareSnapshot, system: Map<String, String>, governor: String?) = buildString {
+        fun clean(s: String) = s.trim().replace(Regex("""\s+"""), "_")
+        appendLine("# Pocket Nuts session v1")
+        appendLine("# app=${BuildConfig.VERSION_NAME} model=${clean(Build.MODEL)} device=${clean(Build.DEVICE)} android=${Build.VERSION.SDK_INT} build=${clean(Build.DISPLAY)}")
+        appendLine("# game=$pkg governor=${governor?.trim() ?: "?"}")
+        appendLine("# ceiling " + system.entries.joinToString(" ") { (path, v) -> "${AutoTdp.domainKey(path)}=${v.trim()}" })
+        appendLine(
+            "# steps " + hw.cpu.joinToString(" ") { "cpu${it.id}=${it.available.joinToString(",")}" } +
+                (hw.gpu?.let { " gpu=${it.frequencies.joinToString(",")}" } ?: ""),
+        )
+        appendLine("# per cycle: at target fps frames late low1 hot w t skin fan act, then key:level:floor:load%:ourMHz:effectiveMHz:currentMHz per domain")
+    }
+
+    /** The clock domains under [caps] and each one's load this cycle, as AutoTDP sees them. */
+    private class View(val domains: List<Domain>, val policies: Map<String, CpuPolicy>, val util: Map<String, Int>, val hot: Boolean)
+
+    private fun view(hw: HardwareSnapshot, caps: ClockCaps, before: ControlState, frames: Frames): View {
+        val gpuFreqs = hw.gpu?.frequencies.orEmpty()
+        val policies = hw.cpu.associateBy { ClockPlan.cpuMaxPath(it.id) }
+        val ceiling = ClockPlan.target(caps, before.system, gpuFreqs)
+        val domains = AutoTdp.domains(ceiling, policies.mapValues { it.value.available }, gpuFreqs)
+        val live = frames.live
+        val util = domains.associate { d ->
+            d.path to if (d.isGpu) live.gpuBusy ?: 0
+            else policies[d.path]?.cpus?.maxOfOrNull { frames.load[it] ?: 0 } ?: 0
+        }
+        return View(domains, policies, util, listOfNotNull(live.cpuTemp, live.gpuTemp).any { it >= AutoTdp.HOT_C })
     }
 
     /** One cycle's SurfaceFlinger dump, per-core load and live readings. */
@@ -173,7 +218,9 @@ class TdpRepository(
 
     private fun uidOf(pkg: String): Int? = uids.getOrPut(pkg) { runCatching { packages.getPackageUid(pkg, 0) }.getOrNull() }
 
-    /** The caps AutoTDP picks this cycle for [pkg], and the frames it based that on. */
+    /** The caps AutoTDP picks this cycle, the frames it based that on, and the cycle as a trace line. */
+    private class AutoResult(val caps: ClockCaps, val sample: FrameSample?, val trace: String)
+
     private fun autoCaps(
         hw: HardwareSnapshot,
         caps: ClockCaps,
@@ -181,39 +228,26 @@ class TdpRepository(
         pkg: String,
         targetFps: Int,
         frames: Frames,
-    ): Pair<ClockCaps, FrameSample?> {
-        val gpuFreqs = hw.gpu?.frequencies.orEmpty()
-        val policies = hw.cpu.associateBy { ClockPlan.cpuMaxPath(it.id) }
-        val ceiling = ClockPlan.target(caps, before.system, gpuFreqs)
-        val domains = AutoTdp.domains(ceiling, policies.mapValues { it.value.available }, gpuFreqs)
-
+    ): AutoResult {
+        val v = view(hw, caps, before, frames)
         val sample = AutoTdp.parseTimestats(frames.timestats, pkg, targetFps, uidOf(pkg))
-        val load = frames.load
-        val live = frames.live
-        val util = domains.associate { d ->
-            d.path to if (d.isGpu) live.gpuBusy ?: 0
-            else policies[d.path]?.cpus?.maxOfOrNull { load[it] ?: 0 } ?: 0
-        }
-        val hot = listOfNotNull(live.cpuTemp, live.gpuTemp).any { it >= AutoTdp.HOT_C }
-
-        val before = autoStates[pkg] ?: AutoTdp.resume(learned[pkg], domains, targetFps)
-        val next = AutoTdp.next(before, domains, targetFps, sample, util, hot)
+        val was = autoStates[pkg] ?: AutoTdp.resume(learned[pkg], v.domains, targetFps)
+        val next = AutoTdp.next(was, v.domains, targetFps, sample, v.util, v.hot)
         autoStates[pkg] = next
-        if (next.levels != before.levels || next.floors != before.floors) {
-            saveLearned(pkg, AutoTdp.learn(domains, next, targetFps))
+        if (next.levels != was.levels || next.floors != was.floors) {
+            saveLearned(pkg, AutoTdp.learn(v.domains, next, targetFps))
         }
         if (next.action != AutoAction.HOLDING && next.action != AutoAction.WAITING) {
-            Log.i(TAG, "auto $pkg fps=${sample?.fps} late=${sample?.late} ${next.action} levels=${next.levels} util=$util")
+            Log.i(TAG, "auto $pkg fps=${sample?.fps} late=${sample?.late} ${next.action} levels=${next.levels} util=${v.util}")
         }
-        // Every cycle, for replaying a play session (`adb logcat -s PocketNutsTdp:D`): the window's
-        // frames, each domain's load and the clocks it ran at, what was decided.
-        if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, AutoTdp.traceLine(domains, before, next, targetFps, sample, util, hot, live))
-        val values = AutoTdp.values(domains, next)
+        val values = AutoTdp.values(v.domains, next)
+        val gpuFreqs = hw.gpu?.frequencies.orEmpty()
         val picked = ClockCaps(
-            cpu = values.filterKeys { it in policies }.map { (path, v) -> policies.getValue(path).id to v.toInt() }.toMap(),
+            cpu = values.filterKeys { it in v.policies }.map { (path, f) -> v.policies.getValue(path).id to f.toInt() }.toMap(),
             gpuLevel = values[ClockPlan.GPU_MAX_FREQ]?.toLongOrNull()?.let { gpuFreqs.indexOf(it) }?.takeIf { it >= 0 },
         )
-        return picked to sample
+        val trace = AutoTdp.traceLine(v.domains, was, next, targetFps, sample, v.util, v.hot, frames.live)
+        return AutoResult(picked, sample, trace)
     }
 
     /** Hands every node we hold back to the system's value. */

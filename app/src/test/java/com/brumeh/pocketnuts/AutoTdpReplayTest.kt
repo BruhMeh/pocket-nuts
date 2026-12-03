@@ -11,7 +11,8 @@ import org.junit.Test
 
 /**
  * Closed-loop replay of a real play session: The Knight Witch on the Pocket ACE (DroidDeck,
- * ~23 min, AutoTDP 60 FPS), recorded with `setprop log.tag.PocketNutsTdp DEBUG`.
+ * ~23 min, AutoTDP 60 FPS), in the format Performance › Session recording saves. A session shared
+ * from another model or game becomes one more case here by dropping its file in `autotdp/`.
  *
  * Each recorded cycle gives every domain's work (load × the clock it ran at). The controller then
  * picks its own clocks; a domain loaded over [USABLE_PCT] at them drops frames. So a change to
@@ -26,31 +27,31 @@ class AutoTdpReplayTest {
 
     private class Cycle(val fps: Double, val frames: Int, val late: Int, val temp: Float, val domains: Map<String, Load>)
 
-    private fun trace(name: String): List<Cycle> =
-        javaClass.getResourceAsStream("/autotdp/$name")!!.bufferedReader().readLines().map { line ->
+    /** A session as the app records it: its header gives the model's clock tables. */
+    private class Session(val domains: List<Domain>, val cycles: List<Cycle>)
+
+    private fun session(name: String): Session {
+        val lines = javaClass.getResourceAsStream("/autotdp/$name")!!.bufferedReader().readLines()
+        fun header(key: String) = lines.first { it.startsWith("# $key ") }.removePrefix("# $key ").split(' ')
+            .associate { it.substringBefore('=') to it.substringAfter('=') }
+        val ceiling = header("ceiling")
+        val steps = header("steps").mapValues { (_, v) -> v.split(',').map { it.toLong() } }
+        fun path(key: String) = if (key == "gpu") ClockPlan.GPU_MAX_FREQ else ClockPlan.cpuMaxPath(key.removePrefix("cpu").toInt())
+        val domains = AutoTdp.domains(
+            ceiling.mapKeys { path(it.key) },
+            steps.filterKeys { it != "gpu" }.map { (k, v) -> path(k) to v.map { it.toInt() } }.toMap(),
+            steps["gpu"].orEmpty(),
+        )
+        val cycles = lines.filter { it.startsWith("trace ") }.map { line ->
             val kv = Regex("""(\w+)=(\S+)""").findAll(line).associate { it.groupValues[1] to it.groupValues[2] }
-            val domains = Regex("""(cpu\d+|gpu):(-?\d+):(-?\d+):(\d+):(\d+):(-?\d+):(-?\d+)""").findAll(line).associate { m ->
+            val loads = Regex("""(cpu\d+|gpu):(-?\d+):(-?\d+):(\d+):(\d+):(-?\d+):(-?\d+)""").findAll(line).associate { m ->
                 val g = m.groupValues
                 g[1] to Load(g[4].toInt(), g[5].toInt(), g[6].toInt(), g[7].toInt())
             }
-            Cycle(kv.getValue("fps").toDouble(), kv.getValue("frames").toInt(), kv.getValue("late").toInt(), kv.getValue("t").toFloat(), domains)
+            Cycle(kv.getValue("fps").toDouble(), kv.getValue("frames").toInt(), kv.getValue("late").toInt(), kv.getValue("t").toFloat(), loads)
         }
-
-    /** The ACE's clock tables (kHz, GPU Hz) and the ceilings AyaSettings' mode set in the session. */
-    private val aceDomains = AutoTdp.domains(
-        mapOf(
-            ClockPlan.cpuMaxPath(0) to "2016000",
-            ClockPlan.cpuMaxPath(3) to "2803200",
-            ClockPlan.cpuMaxPath(7) to "2956800",
-            ClockPlan.GPU_MAX_FREQ to "1000000000",
-        ),
-        mapOf(
-            ClockPlan.cpuMaxPath(0) to listOf(307200, 441600, 556800, 672000, 787200, 902400, 1017600, 1113600, 1228800, 1344000, 1459200, 1555200, 1670400, 1785600, 1900800, 2016000),
-            ClockPlan.cpuMaxPath(3) to listOf(499200, 614400, 729600, 844800, 940800, 1056000, 1171200, 1286400, 1401600, 1536000, 1651200, 1785600, 1920000, 2054400, 2188800, 2323200, 2457600, 2592000, 2707200),
-            ClockPlan.cpuMaxPath(7) to listOf(595200, 729600, 864000, 998400, 1132800, 1248000, 1363200, 1478400, 1593600, 1708800, 1843200, 1977600, 2092800, 2227200, 2342400, 2476800, 2592000, 2726400, 2841600, 2956800),
-        ),
-        listOf(1_000_000_000L, 860_000_000L, 827_000_000L, 794_000_000L, 746_000_000L, 719_000_000L, 680_000_000L, 615_000_000L, 550_000_000L, 475_000_000L, 401_000_000L, 348_000_000L, 295_000_000L, 220_000_000L, 124_800_000L),
-    )
+        return Session(domains, cycles)
+    }
 
     private class Result(val renderCycles: Int, val missed: Int, val late: Int, val capShare: Map<String, Double>, val raises: Int) {
         override fun toString() =
@@ -102,7 +103,8 @@ class AutoTdpReplayTest {
     private fun key(d: Domain) = if (d.isGpu) "gpu" else "cpu" + d.path.substringAfter("/policy").substringBefore('/')
 
     @Test fun holdsTheTargetThroughARealSessionWhileCuttingDeep() {
-        val r = replay(trace("ace_knight_witch.trace"), aceDomains)
+        val session = session("ace_knight_witch.trace")
+        val r = replay(session.cycles, session.domains)
         println("ACE Knight Witch replay: $r")
         // The session ran at 86–95 °C: recovery must not wait for the device to cool down. 36 of
         // its 578 rendering cycles miss the target even at full clocks.

@@ -264,14 +264,14 @@ object AutoTdp {
     }
 
     /**
-     * One cycle as a log line, replayed by AutoTdpReplayTest: the window's frames, then per domain
-     * `key:level:floor:load%:ourMHz:effectiveMHz:currentMHz` for the clocks the window ran at
-     * ([before]), and what [next] decided.
+     * One cycle of a recorded session, replayed by AutoTdpReplayTest: the window's frames, then per
+     * domain `key:level:floor:load%:ourMHz:effectiveMHz:currentMHz` for the clocks the window ran at
+     * ([before]), and what [next] decided (`OFF` without AutoTDP).
      */
     fun traceLine(
         domains: List<Domain>,
         before: AutoState,
-        next: AutoState,
+        next: AutoState?,
         targetFps: Int,
         sample: FrameSample?,
         util: Map<String, Int>,
@@ -279,19 +279,22 @@ object AutoTdp {
         live: TelemetrySample,
     ): String = buildString {
         append("trace target=$targetFps")
-        append(" fps=${sample?.fps ?: -1} frames=${sample?.frames ?: 0} late=${sample?.late ?: 0}")
+        append(" fps=${sample?.fps ?: -1} frames=${sample?.frames ?: 0} late=${sample?.late ?: 0} low1=${sample?.low1 ?: -1}")
         append(" hot=${if (hot) 1 else 0} w=${live.watts ?: -1} t=${listOfNotNull(live.cpuTemp, live.gpuTemp).maxOrNull() ?: -1}")
-        append(" act=${next.action}")
+        append(" skin=${live.skinTemp ?: -1} fan=${live.fanRpm ?: -1} act=${next?.action ?: "OFF"}")
         domains.forEach { d ->
             val lvl = (before.levels[d.path] ?: 0).coerceIn(0, d.steps.lastIndex)
             val ours = d.steps[lvl].toLong() / if (d.isGpu) 1_000_000 else 1_000
             val policy = Regex("""policy(\d+)""").find(d.path)?.groupValues?.get(1)?.toInt()
             val eff = if (d.isGpu) live.gpuCapMhz else live.cpuCapMhz[policy]
             val cur = if (d.isGpu) live.gpuMhz else live.cpuMhz[policy]
-            val key = if (d.isGpu) "gpu" else "cpu$policy"
-            append(" $key:$lvl:${before.floors[d.path] ?: -1}:${util[d.path] ?: 0}:$ours:${eff ?: -1}:${cur ?: -1}")
+            append(" ${domainKey(d.path)}:$lvl:${before.floors[d.path] ?: -1}:${util[d.path] ?: 0}:$ours:${eff ?: -1}:${cur ?: -1}")
         }
     }
+
+    /** `cpu7` for policy 7's node, `gpu` for the GPU's: the names a recorded session uses. */
+    fun domainKey(path: String): String =
+        if (path == ClockPlan.GPU_MAX_FREQ) "gpu" else "cpu" + path.substringAfter("/policy").substringBefore('/')
 
     /** The levels and floors of [state] as frequencies, to save. */
     fun learn(domains: List<Domain>, state: AutoState, targetFps: Int): Learned {

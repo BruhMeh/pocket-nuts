@@ -142,6 +142,13 @@
     <string name="opt_speed_compile_title">Fully compile new apps</string>
     <string name="opt_speed_compile_desc">Apps installed or updated from now on are compiled with the speed filter instead of speed-profile.</string>
     <string name="maint_run">Run</string>
+    <string name="rec_title">Session recording</string>
+    <string name="rec_switch">Record play sessions</string>
+    <string name="rec_desc">While a game runs, saves FPS, load, clocks, temperatures and power every 2 seconds. Sharing a session helps tune AutoTDP for this model.</string>
+    <string name="rec_empty">Play for a minute or more: the session shows up here.</string>
+    <string name="rec_share">Share session</string>
+    <string name="rec_privacy">A session holds this model, its Android build and the game\'s package name; nothing else. It stays on the device until you share it.</string>
+    <string name="rec_delete_all">Delete all sessions</string>
     <string name="update_title">Pocket Nuts %1$s is available</string>
     <string name="update_desc">You have %1$s. The update installs over this one and keeps your settings.</string>
     <string name="update_install">Update</string>

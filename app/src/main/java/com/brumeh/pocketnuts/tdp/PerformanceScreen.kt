@@ -33,6 +33,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -76,9 +78,17 @@ fun PerformanceScreen(onBack: () -> Unit, vm: PerformanceViewModel = viewModel()
     LifecycleResumeEffect(Unit) {
         vm.startLive()
         vm.refreshOverlayAllowed()
+        vm.loadSessions()
         onPauseOrDispose { vm.stopLive() }
     }
     var picking by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    LaunchedEffect(s.shareIntent) {
+        s.shareIntent?.let { intent ->
+            runCatching { context.startActivity(Intent.createChooser(intent, null)) }
+            vm.shareShown()
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -117,6 +127,7 @@ fun PerformanceScreen(onBack: () -> Unit, vm: PerformanceViewModel = viewModel()
                                 }
                                 Column(Modifier.weight(2f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                     LiveCard(s, hw.cpu)
+                                    SessionsCard(s, vm)
                                 }
                             }
                         } else {
@@ -124,6 +135,7 @@ fun PerformanceScreen(onBack: () -> Unit, vm: PerformanceViewModel = viewModel()
                             limits()
                             OverlayCard(s, vm)
                             LiveCard(s, hw.cpu)
+                            SessionsCard(s, vm)
                         }
                     }
                 }
@@ -222,6 +234,50 @@ private fun OverlayCard(s: PerformanceUiState, vm: PerformanceViewModel) {
                 FilterChip(selected = s.settings.overlayCorner == corner, onClick = { vm.setOverlayCorner(corner) }, label = { Text(stringResource(label)) })
             }
         }
+    }
+}
+
+/** Recorded play sessions, shared by the user to tune AutoTDP for models and games we cannot test. */
+@Composable
+private fun SessionsCard(s: PerformanceUiState, vm: PerformanceViewModel) {
+    val context = LocalContext.current
+    SectionCard(stringResource(R.string.rec_title)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.rec_switch))
+                Muted(stringResource(R.string.rec_desc))
+            }
+            Switch(checked = s.settings.record, onCheckedChange = vm::setRecord)
+        }
+        if (s.sessions.isEmpty()) {
+            if (s.settings.record) Muted(stringResource(R.string.rec_empty))
+            return@SectionCard
+        }
+        s.sessions.take(10).forEach { rec ->
+            val st = rec.stats
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(rec.label, style = MaterialTheme.typography.bodyMedium)
+                    Muted(
+                        listOfNotNull(
+                            android.text.format.DateUtils.formatDateTime(
+                                context,
+                                rec.started,
+                                android.text.format.DateUtils.FORMAT_SHOW_DATE or android.text.format.DateUtils.FORMAT_SHOW_TIME or
+                                    android.text.format.DateUtils.FORMAT_ABBREV_MONTH or android.text.format.DateUtils.FORMAT_NO_YEAR,
+                            ),
+                            "%d:%02d".format(st.seconds / 60, st.seconds % 60),
+                            st.avgFps?.let { "%.0f FPS".format(it) },
+                            st.avgWatts?.let { "%.1f W".format(it) },
+                            st.maxTemp?.let { "%.0f °C".format(it) },
+                        ).joinToString(" · "),
+                    )
+                }
+                IconButton(onClick = { vm.shareSession(rec) }) { Icon(Icons.Default.Share, stringResource(R.string.rec_share)) }
+            }
+        }
+        Muted(stringResource(R.string.rec_privacy))
+        TextButton(onClick = vm::deleteSessions) { Text(stringResource(R.string.rec_delete_all)) }
     }
 }
 

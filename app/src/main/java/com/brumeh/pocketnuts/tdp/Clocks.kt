@@ -26,14 +26,16 @@ data class TdpSettings(
     val overlay: OverlayMode = OverlayMode.OFF,
     val overlayCorner: OverlayCorner = OverlayCorner.TOP_START,
     val charge: ChargeSettings = ChargeSettings(),
+    /** Session recording: every cycle with a game in front goes to a file, for tuning AutoTDP. */
+    val record: Boolean = false,
 ) {
     fun capsFor(pkg: String?): ClockCaps = games[pkg] ?: default
 
     /** The service runs for clock control, the overlay, or both. */
-    val serviceNeeded: Boolean get() = enabled || overlay != OverlayMode.OFF || charge.enabled
+    val serviceNeeded: Boolean get() = enabled || overlay != OverlayMode.OFF || charge.enabled || record
 
     /** Clock control or the overlay: the 2 s loop has work. */
-    val clocksOrOverlay: Boolean get() = enabled || overlay != OverlayMode.OFF
+    val clocksOrOverlay: Boolean get() = enabled || overlay != OverlayMode.OFF || record
 }
 
 @Serializable

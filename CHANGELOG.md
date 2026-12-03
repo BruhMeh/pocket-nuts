@@ -17,8 +17,10 @@
   top as the limit, the GPU was raised and kept at 680 MHz for nothing. Replaying a 23-minute
   session of The Knight Witch (ACE): half the late frames of 0.5.0, GPU held at 36% of its top
   instead of 62%.
-- Per-cycle AutoTDP trace for tuning: `adb shell setprop log.tag.PocketNutsTdp DEBUG`, then
-  `adb logcat -s PocketNutsTdp:D`.
+- **Session recording** (Performance): while a game runs, saves FPS, late frames, each domain's
+  load and clock, temperatures, fan and battery draw every 2 seconds, with or without AutoTDP. Each
+  session shows its length, average FPS, draw and top temperature, and can be shared as a file to
+  help tune AutoTDP for more models and games: a shared session replays in the unit tests as is.
 - **Update** card on the Home screen when a newer Pocket Nuts is on GitHub: one tap downloads and
   installs it over the current one, keeping the settings, and reopens the app. Only a newer
   version signed like the installed one is accepted. After the first update, Android 12+ installs
