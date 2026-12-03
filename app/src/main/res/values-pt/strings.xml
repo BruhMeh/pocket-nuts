@@ -362,7 +362,7 @@
     <string name="charge_bypass">Bypass charging</string>
     <string name="charge_bypass_desc">Mantém a bateria em %d%%: o aparelho roda direto da tomada e a bateria fica parada.</string>
     <string name="charge_resume_desc">A carga para em %1$d%% e só volta quando a bateria cair para %2$d%% (5%% abaixo do limite).</string>
-    <string name="charge_fast_warning">Carregadores rápidos USB-C PD ignoram o limite neste modelo: use um carregador comum de 5 V. Você recebe uma notificação se ele passar do limite.</string>
+    <string name="charge_fast_warning">Alguns carregadores rápidos USB-C PD podem ignorar o limite neste modelo. Se ele passar do limite, você recebe uma notificação: aí use um carregador comum de 5 V.</string>
     <string name="charge_channel">Limite de carga</string>
     <string name="charge_fast_title">Carregador rápido: limite não mantido</string>
     <string name="charge_fast_text">Este carregador continua carregando acima de %d%%. Desconecte, ou use um carregador comum de 5 V para manter o limite.</string>

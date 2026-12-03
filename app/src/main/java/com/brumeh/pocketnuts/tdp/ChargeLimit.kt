@@ -17,7 +17,7 @@ data class ChargeSettings(
 
 /** How this model stops charging while the charger keeps powering it. */
 enum class ChargeBackend(val privilege: Privilege) {
-    /** Qualcomm `qcom-battery` restrict (ACE, Pocket S, S mini). USB-C PD fast charging bypasses it. */
+    /** Qualcomm `qcom-battery` restrict (ACE, Pocket S, S mini). Ignored while the hl7139 charge pump runs (ACE on PD/PPS). */
     QCOM(Privilege.ROOT),
 
     /** The battery's `online` switch (Vert): stops fast charging too. */

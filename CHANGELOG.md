@@ -11,8 +11,8 @@
 - Charge limit: stop charging at 50–90%, and only charge again 5% under the
   limit; or bypass charging, which holds the battery at the limit and runs the device from the
   charger. Pocket MICRO 2 and S2 Pro: through AYANEO's own charge setting, with Shizuku. Pocket
-  VERT: with root, fast charging included. Pocket ACE, DMG, S and S mini: with root, on regular
-  chargers only (USB-C PD fast charging ignores it, and a notification says so).
+  VERT: with root, fast charging included. Pocket ACE, DMG, S and S mini: with root; some USB-C PD
+  fast chargers ignore it (the ACE's did, the S mini's did not), and a notification says so.
 
 ## 0.4.1
 

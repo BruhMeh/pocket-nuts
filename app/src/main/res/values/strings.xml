@@ -362,7 +362,7 @@
     <string name="charge_bypass">Bypass charging</string>
     <string name="charge_bypass_desc">Holds the battery at %d%%: the device runs from the charger and the battery stays put.</string>
     <string name="charge_resume_desc">Charging stops at %1$d%% and only starts again when the battery drops to %2$d%% (5%% under the limit).</string>
-    <string name="charge_fast_warning">USB-C PD fast chargers ignore the limit on this model: use a regular 5 V charger. You get a notification if it charges past the limit.</string>
+    <string name="charge_fast_warning">Some USB-C PD fast chargers may ignore the limit on this model. If it charges past the limit, you get a notification: then use a regular 5 V charger.</string>
     <string name="charge_channel">Charge limit</string>
     <string name="charge_fast_title">Fast charger: limit not held</string>
     <string name="charge_fast_text">This charger keeps charging past %d%%. Unplug it, or use a regular 5 V charger to keep the limit.</string>
