@@ -2,6 +2,8 @@ package com.brumeh.pocketnuts
 
 import com.brumeh.pocketnuts.device.CpuPolicy
 import com.brumeh.pocketnuts.tdp.AutoAction
+import com.brumeh.pocketnuts.tdp.AutoTdp
+import com.brumeh.pocketnuts.tdp.ClockPlan
 import com.brumeh.pocketnuts.tdp.OverlayText
 import com.brumeh.pocketnuts.tdp.TdpRuntime
 import com.brumeh.pocketnuts.tdp.TelemetrySample
@@ -17,6 +19,8 @@ class OverlayTextTest {
             R.string.ov_charging -> "charging"
             R.string.ov_fan -> "fan"
             R.string.ov_left -> "left"
+            R.string.ov_system_limit -> "mode limit"
+            R.string.ov_system_limit_full -> "AyaSettings mode or heat limits"
             else -> "?"
         }
     }
@@ -49,5 +53,13 @@ class OverlayTextTest {
             ).joinToString("\n"),
             OverlayText.full(r, cpu, "Default", label),
         )
+    }
+
+    @Test fun theSystemLimitReplacesTheActionAndGetsItsOwnLine() {
+        val limit = AutoTdp.SystemLimit(ClockPlan.cpuMaxPath(0), 1593, 2016)
+        val r = TdpRuntime(fps = 52.0, autoFps = 60, autoAction = AutoAction.CUT, live = live, systemLimit = limit)
+        assertEquals("52/60 FPS · mode limit · 7.3 W · 61°C", OverlayText.compact(r, label))
+        val lines = OverlayText.full(r, cpu, "Default", label).lines()
+        assertEquals("AyaSettings mode or heat limits: CPU 0-3 1593/2016 MHz", lines[2])
     }
 }

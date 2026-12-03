@@ -349,6 +349,9 @@
     <string name="ov_cut">cortando</string>
     <string name="ov_raised">subindo</string>
     <string name="ov_reverted">desfez corte</string>
+    <string name="ov_system_limit">limite do modo</string>
+    <string name="ov_system_limit_full">Limite do modo do AyaSettings ou do calor</string>
+    <string name="tdp_system_limit">O AutoTDP não tem mais o que devolver: %1$s está em %2$d de %3$d MHz, o limite do modo do AyaSettings (ou do calor), e o jogo está abaixo do alvo. Use AyaSettings › Performance › Max para ter mais FPS.</string>
     <string name="ov_holding">segurando</string>
     <string name="ov_waiting">aguardando</string>
     <string name="ov_late">atrasados</string>

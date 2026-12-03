@@ -274,6 +274,42 @@ class AutoTdpTest {
         assertEquals(2.0, AutoTdp.parseTimestats(dump, "app.gamenative", 60, uid = 1000)!!.fps, 0.01)
     }
 
+    // The ACE after a reboot: AyaSettings' Gaming mode holds the prime core at 1593 of 2956 MHz.
+    private val gamingMode = listOf(
+        Domain(mid, listOf("2803200", "2707200")),
+        Domain(prime, listOf("1593600", "1478400")),
+        Domain(gpu, listOf("680000000", "615000000"), isGpu = true),
+    )
+    private val gamingSystem = mapOf(mid to 2803, prime to 1593, gpu to 680)
+    private val tops = mapOf(mid to 2707, prime to 2956, gpu to 1000)
+    private val missed = FrameSample(fps = 52.0, frames = 114, late = 20)
+
+    @Test fun reportsTheModeHoldingAPrimeBoundGame() {
+        val limit = AutoTdp.systemLimit(gamingMode, emptyMap(), mapOf(mid to 40, prime to 97, gpu to 50), missed, 60, gamingSystem, tops)
+        assertEquals(AutoTdp.SystemLimit(prime, 1593, 2956), limit)
+    }
+
+    @Test fun noModeLimitWhenItIsNotTheCause() {
+        val busy = mapOf(mid to 40, prime to 97, gpu to 50)
+        // On target: nothing to explain.
+        assertNull(AutoTdp.systemLimit(gamingMode, emptyMap(), busy, smooth, 60, gamingSystem, tops))
+        // AutoTDP cut the prime core itself: it gives clocks back on its own.
+        assertNull(AutoTdp.systemLimit(gamingMode, mapOf(prime to 1), busy, missed, 60, gamingSystem, tops))
+        // The busiest domain is not near its limit.
+        assertNull(AutoTdp.systemLimit(gamingMode, emptyMap(), mapOf(mid to 60, prime to 70, gpu to 50), missed, 60, gamingSystem, tops))
+        // Max mode: 2956 is the top outside boost (3360), so nothing to report.
+        val max = listOf(Domain(prime, listOf("2956800", "2841600")))
+        assertNull(AutoTdp.systemLimit(max, emptyMap(), mapOf(prime to 97), missed, 60, mapOf(prime to 2956), tops))
+        // The user's own profile caps the prime core lower than the mode: their choice.
+        val profile = listOf(Domain(prime, listOf("1132800", "998400")))
+        assertNull(AutoTdp.systemLimit(profile, emptyMap(), mapOf(prime to 97), missed, 60, mapOf(prime to 1593), tops))
+    }
+
+    @Test fun reportsTheGpuHeldByTheMode() {
+        val limit = AutoTdp.systemLimit(gamingMode, emptyMap(), mapOf(mid to 30, prime to 40, gpu to 98), missed, 60, gamingSystem, tops)
+        assertEquals(AutoTdp.SystemLimit(gpu, 680, 1000), limit)
+    }
+
     @Test fun coreLoadFromProcStat() {
         val a = AutoTdp.parseProcStat(sequenceOf("cpu0 100 0 100 800 0 0 0 0 0 0", "cpu 1 2 3 4 5"))
         val b = AutoTdp.parseProcStat(sequenceOf("cpu0 160 0 140 900 0 0 0 0 0 0"))

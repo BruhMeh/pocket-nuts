@@ -34,7 +34,8 @@ object OverlayText {
         val hottest = listOfNotNull(t?.cpuTemp, t?.gpuTemp).maxOrNull()
         return listOfNotNull(
             "${fps(r)}${r.autoFps?.let { "/$it" } ?: ""} FPS",
-            action(r.autoAction, label),
+            // Nothing AutoTDP does matters more than the system's limit holding the game back.
+            if (r.systemLimit != null) label(R.string.ov_system_limit) else action(r.autoAction, label),
             t?.watts?.let { "%.1f W".format(it) },
             t?.batteryMinutes?.let(::left),
             hottest?.let { "%.0f°C".format(it) },
@@ -49,6 +50,11 @@ object OverlayText {
             (r.low1?.let { "   1%% %.0f".format(it) } ?: "") +
             (r.late?.let { "   ${label(R.string.ov_late)} $it" } ?: "")
         lines += "$profile · " + (action(r.autoAction, label)?.let { "AutoTDP: $it" } ?: label(R.string.ov_auto_off))
+        r.systemLimit?.let { lim ->
+            val domain = cpu.firstOrNull { ClockPlan.cpuMaxPath(it.id) == lim.path }
+                ?.let { p -> "CPU " + if (p.cpus.size > 1) "${p.cpus.first()}-${p.cpus.last()}" else p.cpus.joinToString() } ?: "GPU"
+            lines += "${label(R.string.ov_system_limit_full)}: $domain ${lim.mhz}/${lim.maxMhz} MHz"
+        }
         cpu.forEach { p ->
             val cores = if (p.cpus.size > 1) "${p.cpus.first()}-${p.cpus.last()}" else p.cpus.joinToString()
             lines += "CPU %-4s %4d/%-4d MHz %3d%%".format(cores, t?.cpuMhz?.get(p.id) ?: 0, t?.cpuCapMhz?.get(p.id) ?: 0, r.cpuLoad[p.id] ?: 0)

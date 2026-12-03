@@ -292,6 +292,42 @@ object AutoTdp {
         }
     }
 
+    /** A domain held below what the hardware can do by the system: [mhz] of [maxMhz]. */
+    data class SystemLimit(val path: String, val mhz: Int, val maxMhz: Int)
+
+    /**
+     * The domain holding the frames back at a limit the system set (AyaSettings' mode, or heat),
+     * when AutoTDP has nothing left to give: frames under the target, the busiest domain loaded and
+     * not cut by AutoTDP, and its limit under the hardware's top clock. After a reboot the ACE came
+     * back in AyaSettings' Gaming mode (prime core at 1593 of 2956 MHz) and a prime-bound game
+     * stayed under its target with no reason shown.
+     *
+     * [systemMhz]: per domain, the lower of the system's limit and the effective one (heat).
+     * [topMhz]: the hardware's top clock outside boost. A limit the profile itself sets is the
+     * user's choice, not reported.
+     */
+    fun systemLimit(
+        domains: List<Domain>,
+        levels: Map<String, Int>,
+        util: Map<String, Int>,
+        sample: FrameSample?,
+        targetFps: Int,
+        systemMhz: Map<String, Int>,
+        topMhz: Map<String, Int>,
+    ): SystemLimit? {
+        if (sample == null || sample.frames < MIN_FRAMES || sample.fps >= targetFps * 0.96) return null
+        val busiest = domains.maxByOrNull { util[it.path] ?: 0 } ?: return null
+        if ((util[busiest.path] ?: 0) < LIMIT_PCT || (levels[busiest.path] ?: 0) > 0) return null
+        val system = systemMhz[busiest.path] ?: return null
+        val top = topMhz[busiest.path] ?: return null
+        val ceiling = busiest.steps.first().toLong() / if (busiest.isGpu) 1_000_000 else 1_000
+        if (ceiling < system * 0.98) return null
+        return SystemLimit(busiest.path, system, top).takeIf { system < top * 0.97 }
+    }
+
+    /** Load at which the busiest domain counts as the one holding the frames back. */
+    private const val LIMIT_PCT = 90
+
     /** `cpu7` for policy 7's node, `gpu` for the GPU's: the names a recorded session uses. */
     fun domainKey(path: String): String =
         if (path == ClockPlan.GPU_MAX_FREQ) "gpu" else "cpu" + path.substringAfter("/policy").substringBefore('/')

@@ -188,6 +188,12 @@ AYANEO Gaming".
 | **undid the last cut** | The last cut caused hitches: it went back and will not cut that deep again for now. |
 | **raised clocks for a heavier scene** | FPS dropped: it gave clocks back to the part holding the frames back (half of its cut at once on a big drop). |
 
+If the game stays under the target while the part holding it back is already at the limit of
+**AyaSettings' mode** (or of heat), AutoTDP has nothing left to give. The Performance screen says
+which part and at what clock, and the overlay shows **mode limit**. After a reboot AyaSettings may
+come back in Gaming mode, which on the Pocket ACE holds the prime core at 1593 of 2956 MHz: set
+**AyaSettings › Performance › Max** for more FPS.
+
 What to expect:
 
 - It goes down one step at a time, so the first minute or two of a game run at higher clocks.

@@ -189,6 +189,12 @@ private fun ControlCard(s: PerformanceUiState, vm: PerformanceViewModel) {
             }
         }
         if (s.runtime.overrides > 0) Warn(stringResource(R.string.tdp_overrides, s.runtime.overrides))
+        s.runtime.systemLimit?.let { lim ->
+            val cpu = s.hw?.cpu.orEmpty()
+            val i = cpu.indexOfFirst { ClockPlan.cpuMaxPath(it.id) == lim.path }
+            val name = if (i < 0) "GPU" else stringResource(clusterName(i, cpu.size), cores(cpu[i]))
+            Warn(stringResource(R.string.tdp_system_limit, name, lim.mhz, lim.maxMhz))
+        }
         val live = s.live
         // No kernel node tells whose cap it is (ours moves thermal_pwrlevel on the ACE, AyaSettings'
         // moves devfreq max_freq on the Vert): blame AyaSettings only below the cap we hold.

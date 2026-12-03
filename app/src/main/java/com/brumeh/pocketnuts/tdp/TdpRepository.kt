@@ -40,6 +40,8 @@ data class TdpRuntime(
     val live: TelemetrySample? = null,
     /** policy id → load of its busiest core, %. */
     val cpuLoad: Map<Int, Int> = emptyMap(),
+    /** AutoTDP is held back by the system's limit (AyaSettings' mode or heat) on this domain. */
+    val systemLimit: AutoTdp.SystemLimit? = null,
 )
 
 /**
@@ -152,6 +154,8 @@ class TdpRepository(
             applyRefresh(caps.refreshHz)
         }
         val sample = auto?.sample ?: frames?.let { f -> fg?.let { AutoTdp.parseTimestats(f.timestats, it, caps.autoFps ?: 60, uidOf(it)) } }
+        limitStreak = if (auto?.limit != null) limitStreak + 1 else 0
+        val limit = auto?.limit?.takeIf { limitStreak >= LIMIT_CYCLES }
         _runtime.update {
             it.copy(
                 running = control,
@@ -166,6 +170,7 @@ class TdpRepository(
                 low1 = sample?.low1,
                 live = frames?.live,
                 cpuLoad = frames?.let { f -> hw.cpu.associate { p -> p.id to (p.cpus.maxOfOrNull { f.load[it] ?: 0 } ?: 0) } }.orEmpty(),
+                systemLimit = limit,
             )
         }
         // Only cycles where the app in front draws: a launcher or a paused game adds nothing.
@@ -239,6 +244,9 @@ class TdpRepository(
     private var lastFocused: String? = null
     private var probeIn = 0
 
+    /** Cycles in a row AutoTDP was held back by the system's limit: shown from [LIMIT_CYCLES]. */
+    private var limitStreak = 0
+
     private val _pcGames = MutableStateFlow(
         prefs.getString(KEY_PC_GAMES, null)
             ?.let { runCatching { json.decodeFromString(titlesSerializer, it) }.getOrNull() }
@@ -260,7 +268,7 @@ class TdpRepository(
     private fun uidOf(pkg: String): Int? = uids.getOrPut(pkg) { runCatching { packages.getPackageUid(pkg, 0) }.getOrNull() }
 
     /** The caps AutoTDP picks this cycle, the frames it based that on, and the cycle as a trace line. */
-    private class AutoResult(val caps: ClockCaps, val sample: FrameSample?, val trace: String)
+    private class AutoResult(val caps: ClockCaps, val sample: FrameSample?, val trace: String, val limit: AutoTdp.SystemLimit?)
 
     private fun autoCaps(
         hw: HardwareSnapshot,
@@ -289,7 +297,16 @@ class TdpRepository(
             gpuLevel = values[ClockPlan.GPU_MAX_FREQ]?.toLongOrNull()?.let { gpuFreqs.indexOf(it) }?.takeIf { it >= 0 },
         )
         val trace = AutoTdp.traceLine(v.domains, was, next, targetFps, sample, v.util, v.hot, frames.live)
-        return AutoResult(picked, sample, trace)
+        val live = frames.live
+        val systemMhz = v.domains.associate { d ->
+            val sys = before.system[d.path]?.trim()?.toLongOrNull()?.let { it / if (d.isGpu) 1_000_000 else 1_000 }?.toInt()
+            val eff = if (d.isGpu) live.gpuCapMhz else live.cpuCapMhz[v.policies[d.path]?.id]
+            d.path to listOfNotNull(sys, eff).minOrNull()
+        }.filterValues { it != null }.mapValues { it.value!! }
+        val topMhz = v.policies.mapValues { (_, p) -> (p.available.maxOrNull() ?: p.hwMax) / 1_000 } +
+            listOfNotNull(gpuFreqs.firstOrNull()?.let { ClockPlan.GPU_MAX_FREQ to (it / 1_000_000).toInt() })
+        val limit = AutoTdp.systemLimit(v.domains, was.levels, v.util, sample, targetFps, systemMhz, topMhz)
+        return AutoResult(picked, sample, trace, limit)
     }
 
     /** Hands every node we hold back to the system's value. */
@@ -379,6 +396,7 @@ class TdpRepository(
         private const val KEY_LEARNED = "auto_learned"
         private const val KEY_PC_GAMES = "pc_games"
         private const val PROBE_EVERY = 5
+        private const val LIMIT_CYCLES = 2
         private val titlesSerializer = MapSerializer(String.serializer(), String.serializer())
         private val learnedSerializer = MapSerializer(String.serializer(), Learned.serializer())
         private const val TS_BEGIN = "__ts_begin__"
