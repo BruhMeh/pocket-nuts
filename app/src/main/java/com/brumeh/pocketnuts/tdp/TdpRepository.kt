@@ -205,6 +205,9 @@ class TdpRepository(
         if (next.action != AutoAction.HOLDING && next.action != AutoAction.WAITING) {
             Log.i(TAG, "auto $pkg fps=${sample?.fps} late=${sample?.late} ${next.action} levels=${next.levels} util=$util")
         }
+        // Every cycle, for replaying a play session (`adb logcat -s PocketNutsTdp:D`): the window's
+        // frames, each domain's load and the clocks it ran at, what was decided.
+        if (Log.isLoggable(TAG, Log.DEBUG)) Log.d(TAG, AutoTdp.traceLine(domains, before, next, targetFps, sample, util, hot, live))
         val values = AutoTdp.values(domains, next)
         val picked = ClockCaps(
             cpu = values.filterKeys { it in policies }.map { (path, v) -> policies.getValue(path).id to v.toInt() }.toMap(),

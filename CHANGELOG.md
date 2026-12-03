@@ -6,6 +6,19 @@
   They draw into a surface named without the app's package (`gndrm-scanout`,
   `droiddeck_wayland_game`); it is now matched by the app's uid. AutoTDP never cut clocks there
   before, since it saw too few frames.
+- AutoTDP cuts deeper, mostly on the prime core: a domain at under 25% load goes down two steps at a
+  time; a big FPS drop gives clocks back only to the domains doing the work (an idle prime core kept
+  half of its cut for the rest of the session before); idle floors are re-probed two steps at a time.
+- AutoTDP no longer re-probes a domain near its limit (65% load or more), which brought a short
+  hitch back every ~25 s.
+- AutoTDP gives clocks back up to 95 °C (the kernel's own first throttling point) instead of
+  85 °C. The Pocket ACE runs games at 86–95 °C, so FPS drops were never recovered there.
+- AutoTDP gives clocks back only to the domain holding the frames back: with the prime core at its
+  top as the limit, the GPU was raised and kept at 680 MHz for nothing. Replaying a 23-minute
+  session of The Knight Witch (ACE): half the late frames of 0.5.0, GPU held at 36% of its top
+  instead of 62%.
+- Per-cycle AutoTDP trace for tuning: `adb shell setprop log.tag.PocketNutsTdp DEBUG`, then
+  `adb logcat -s PocketNutsTdp:D`.
 - Compile all apps (speed) now frees the compiled code of debloated apps afterwards (about 440 MB
   on the Pocket ACE, 570 MB on the S2 Pro), and "Compile new apps fully" no longer makes Android's
   background job compile them at speed. Debloated apps stay uninstalled either way.

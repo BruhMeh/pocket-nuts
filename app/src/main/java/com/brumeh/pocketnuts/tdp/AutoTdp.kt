@@ -37,6 +37,8 @@ data class AutoState(
     val lastCut: String? = null,
     /** Cycles since [lastCut] was made. */
     val cutAge: Int = 0,
+    /** Steps [lastCut] went down, all undone if it is blamed. */
+    val lastCutSteps: Int = 1,
     /** Rendering cycles in a row without a drop, for re-probing the floors. */
     val calmCycles: Int = 0,
     val action: AutoAction = AutoAction.WAITING,
@@ -61,6 +63,24 @@ object AutoTdp {
     private const val RAISE_STEPS = 2
     private const val BUSY_PCT = 75
 
+    /**
+     * A cut domain this close to the busiest domain's load may be what holds the frames back, and
+     * gets clocks back on a drop; less loaded ones do not. In The Knight Witch (ACE, DroidDeck)
+     * the prime core, uncut at 97%, was the limit: giving steps back to the next busiest cut
+     * domain, the GPU at 74% of 124 MHz, sent it to 680 MHz and floored it there for nothing.
+     */
+    private const val NEAR_PCT = 10
+
+    /**
+     * Below this load a domain is cut two steps at a time. The prime core sat at 7–14% in The
+     * Knight Witch (DroidDeck, ACE) from 3360 down to 864 MHz with no FPS lost: one step per cycle
+     * took most of a minute to get there.
+     */
+    private const val IDLE_PCT = 25
+
+    /** At or above this load a floor is not re-probed: the domain has no headroom to give. */
+    private const val PROBE_PCT = 65
+
     /** A hitch can show up a cycle after the cut that caused it (DMG, DuckStation). */
     private const val BLAME_CYCLES = 2
 
@@ -70,8 +90,13 @@ object AutoTdp {
      */
     private const val REPROBE_CYCLES = 8
 
-    /** Hot enough to never raise clocks, only hold or cut. */
-    const val HOT_C = 85f
+    /**
+     * Hot enough to never raise clocks, only hold or cut: the first passive trip of the CPU and GPU
+     * zones on the SG8275 models, where the kernel starts throttling anyway. At 85 °C the ACE was
+     * "hot" for 86% of a Knight Witch session (86–95 °C is its normal), and a prime-bound scene
+     * stayed at 50–55 FPS for minutes with nothing given back.
+     */
+    const val HOT_C = 95f
 
     /** android.os.Process.FIRST_APPLICATION_UID, kept here so the parser stays plain Kotlin. */
     private const val FIRST_APP_UID = 10_000
@@ -95,14 +120,21 @@ object AutoTdp {
             return state.copy(levels = levels, goodCycles = 0, lastCut = null, action = AutoAction.WAITING)
         }
         if (sample.fps < targetFps * 0.9 && !hot && levels.values.any { it > 0 }) {
-            // Well below the target (game resumed from a menu, a much heavier scene): half of every
-            // cut back at once, instead of two steps a cycle for half a minute of stutter.
+            // Well below the target (game resumed from a menu, a much heavier scene): half of the
+            // cuts back at once, instead of two steps a cycle for half a minute of stutter.
             // The halved levels also become floors: the game just showed it needs that much (DQ8 in
             // ARMSX2 on the ACE fell to 20 FPS again each time the cuts went back to the bottom).
-            val halved = levels.mapValues { it.value / 2 }
+            // Only for the domains that may be the limit: halving them all kept the prime core at
+            // half its cut for good after one scene change, at 7% load (The Knight Witch in
+            // GameNative on the ACE, where the GPU was the one at 78%).
+            val working = limiting(domains, levels, util).map { it.path }.toSet()
+            if (working.isEmpty()) return state.copy(levels = levels, goodCycles = 0, lastCut = null, action = AutoAction.HOLDING)
+            val halved = levels.mapValues { (path, lvl) -> if (path in working) lvl / 2 else lvl }
             return state.copy(
                 levels = halved,
-                floors = state.floors + halved.filter { (path, lvl) -> lvl < (state.floors[path] ?: Int.MAX_VALUE) },
+                floors = state.floors + halved.filter { (path, lvl) ->
+                    path in working && lvl < (state.floors[path] ?: Int.MAX_VALUE)
+                },
                 goodCycles = 0,
                 lastCut = null,
                 calmCycles = 0,
@@ -116,10 +148,19 @@ object AutoTdp {
 
         if (bad) return badCycle(state.copy(calmCycles = 0), domains, levels, util, hot)
 
-        // Floors come from one heavy moment; after a calm stretch every floor allows one step more.
+        // Floors come from one heavy moment; after a calm stretch a floor allows one step more, two
+        // on an idle domain. Not on a domain near its limit: re-probing the ACE's mid cores at 72–76%
+        // load brought a hitch back every ~25 s (The Knight Witch, DroidDeck).
         val calm = state.calmCycles + 1
         val probe = calm >= REPROBE_CYCLES && state.floors.isNotEmpty()
-        val floors = if (probe) state.floors.mapValues { it.value + 1 } else state.floors
+        val floors = if (!probe) state.floors else state.floors.mapValues { (path, floor) ->
+            val load = util[path] ?: 0
+            floor + when {
+                load < IDLE_PCT -> 2
+                load < PROBE_PCT -> 1
+                else -> 0
+            }
+        }
         val probed = state.copy(floors = floors, calmCycles = if (probe) 0 else calm)
         return calmCycle(probed, domains, levels, util, good)
     }
@@ -134,7 +175,7 @@ object AutoTdp {
         val blamed = state.lastCut
         if (blamed != null && blamed in levels) {
             // The cut we just made broke it: undo it and never go that deep again.
-            val back = (levels.getValue(blamed) - 1).coerceAtLeast(0)
+            val back = (levels.getValue(blamed) - state.lastCutSteps).coerceAtLeast(0)
             return state.copy(
                 levels = levels + (blamed to back),
                 floors = state.floors + (blamed to back),
@@ -145,7 +186,7 @@ object AutoTdp {
         }
         if (hot) return state.copy(levels = levels, goodCycles = 0, lastCut = null, action = AutoAction.HOLDING)
         // Heavier scene: give the busiest cut domain its clocks back, fast.
-        val busiest = domains.filter { levels.getValue(it.path) > 0 }.maxByOrNull { util[it.path] ?: 0 }
+        val busiest = limiting(domains, levels, util).maxByOrNull { util[it.path] ?: 0 }
             ?: return state.copy(levels = levels, goodCycles = 0, lastCut = null, action = AutoAction.HOLDING)
         val up = (levels.getValue(busiest.path) - RAISE_STEPS).coerceAtLeast(0)
         // And remember it: cutting it right back is what made the controller oscillate.
@@ -156,6 +197,12 @@ object AutoTdp {
             lastCut = null,
             action = AutoAction.RAISED,
         )
+    }
+
+    /** Cut domains loaded about as much as the busiest domain, cut or not. */
+    private fun limiting(domains: List<Domain>, levels: Map<String, Int>, util: Map<String, Int>): List<Domain> {
+        val top = domains.maxOfOrNull { util[it.path] ?: 0 } ?: return emptyList()
+        return domains.filter { levels.getValue(it.path) > 0 && (util[it.path] ?: 0) >= top - NEAR_PCT }
     }
 
     private fun calmCycle(
@@ -185,11 +232,15 @@ object AutoTdp {
             .sortedWith(compareBy<Domain>({ util[it.path] ?: 0 }, { it.isGpu }).thenByDescending { domains.indexOf(it) })
             .firstOrNull()
             ?: return state.copy(levels = levels, goodCycles = streak, lastCut = stillBlamed, cutAge = aged, action = AutoAction.HOLDING)
+        val from = levels.getValue(candidate.path)
+        val steps = if ((util[candidate.path] ?: 0) < IDLE_PCT) 2 else 1
+        val to = minOf(from + steps, candidate.steps.lastIndex, state.floors[candidate.path] ?: Int.MAX_VALUE)
         return state.copy(
-            levels = levels + (candidate.path to levels.getValue(candidate.path) + 1),
+            levels = levels + (candidate.path to to),
             goodCycles = 0,
             lastCut = candidate.path,
             cutAge = 0,
+            lastCutSteps = to - from,
             action = AutoAction.CUT,
         )
     }
@@ -209,6 +260,36 @@ object AutoTdp {
         } else {
             val steps = cpuSteps[path].orEmpty().map { it.toLong() }.filter { it <= max }.sortedDescending()
             Domain(path, (listOf(max) + steps.filter { it < max }).map { it.toString() })
+        }
+    }
+
+    /**
+     * One cycle as a log line, replayed by AutoTdpReplayTest: the window's frames, then per domain
+     * `key:level:floor:load%:ourMHz:effectiveMHz:currentMHz` for the clocks the window ran at
+     * ([before]), and what [next] decided.
+     */
+    fun traceLine(
+        domains: List<Domain>,
+        before: AutoState,
+        next: AutoState,
+        targetFps: Int,
+        sample: FrameSample?,
+        util: Map<String, Int>,
+        hot: Boolean,
+        live: TelemetrySample,
+    ): String = buildString {
+        append("trace target=$targetFps")
+        append(" fps=${sample?.fps ?: -1} frames=${sample?.frames ?: 0} late=${sample?.late ?: 0}")
+        append(" hot=${if (hot) 1 else 0} w=${live.watts ?: -1} t=${listOfNotNull(live.cpuTemp, live.gpuTemp).maxOrNull() ?: -1}")
+        append(" act=${next.action}")
+        domains.forEach { d ->
+            val lvl = (before.levels[d.path] ?: 0).coerceIn(0, d.steps.lastIndex)
+            val ours = d.steps[lvl].toLong() / if (d.isGpu) 1_000_000 else 1_000
+            val policy = Regex("""policy(\d+)""").find(d.path)?.groupValues?.get(1)?.toInt()
+            val eff = if (d.isGpu) live.gpuCapMhz else live.cpuCapMhz[policy]
+            val cur = if (d.isGpu) live.gpuMhz else live.cpuMhz[policy]
+            val key = if (d.isGpu) "gpu" else "cpu$policy"
+            append(" $key:$lvl:${before.floors[d.path] ?: -1}:${util[d.path] ?: 0}:$ours:${eff ?: -1}:${cur ?: -1}")
         }
     }
 

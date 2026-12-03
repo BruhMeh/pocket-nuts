@@ -88,8 +88,8 @@ class AutoTdpTest {
         val hitch = run(borderline, FrameSample(fps = 59.6, frames = 360, late = 16))
         assertEquals(AutoAction.REVERTED, hitch.action)
         assertEquals(0, hitch.levels[prime])
-        // Two cycles on, it is no longer the cut's fault.
-        val later = run(run(borderline, FrameSample(fps = 62.0, frames = 370, late = 3)), dropped)
+        // Two cycles on, it is no longer the cut's fault: the busiest domain gets its clocks back.
+        val later = run(run(borderline, FrameSample(fps = 62.0, frames = 370, late = 3)), dropped, mapOf(mid to 40, prime to 70, gpu to 60))
         assertEquals(AutoAction.RAISED, later.action)
     }
 
@@ -108,22 +108,70 @@ class AutoTdpTest {
         assertEquals(AutoAction.WAITING, s.action)
     }
 
-    @Test fun aBigMissGivesHalfOfEveryCutBackAtOnce() {
+    @Test fun aBigMissGivesHalfOfEveryWorkingCutBackAtOnce() {
         val state = AutoState(levels = mapOf(mid to 2, prime to 2, gpu to 1))
-        val s = run(state, FrameSample(fps = 40.0, frames = 200, late = 40))
+        val busy = mapOf(mid to 65, prime to 62, gpu to 70)
+        val s = run(state, FrameSample(fps = 40.0, frames = 200, late = 40), busy)
         assertEquals(AutoAction.RAISED, s.action)
         assertEquals(mapOf(mid to 1, prime to 1, gpu to 0), s.levels)
         // And it does not go back below that: the next cuts stop at the new floors.
-        val later = run(run(run(s, smooth), smooth), smooth)
+        val later = run(run(run(s, smooth, busy), smooth, busy), smooth, busy)
         assertEquals(mapOf(mid to 1, prime to 1, gpu to 0), later.levels)
+    }
+
+    @Test fun anIdleDomainIsCutTwoStepsAndABlamedCutIsUndoneWhole() {
+        val idlePrime = mapOf(mid to 50, prime to 10, gpu to 60)
+        val cut = run(AutoState(goodCycles = 1), smooth, idlePrime)
+        assertEquals(AutoAction.CUT, cut.action)
+        assertEquals(2, cut.levels[prime])
+        val back = run(cut, dropped, idlePrime)
+        assertEquals(AutoAction.REVERTED, back.action)
+        assertEquals(0, back.levels[prime])
+        assertEquals(0, back.floors[prime])
+    }
+
+    @Test fun aDoubleCutStopsAtTheFloorAndTheLastStep() {
+        val idle = mapOf(mid to 50, prime to 10, gpu to 60)
+        val floored = run(AutoState(levels = mapOf(prime to 0), floors = mapOf(prime to 1), goodCycles = 1), smooth, idle)
+        assertEquals(1, floored.levels[prime])
+        val bottom = run(AutoState(levels = mapOf(prime to 1), goodCycles = 1), smooth, idle)
+        assertEquals(2, bottom.levels[prime]) // three steps: index 2 is the slowest
+    }
+
+    @Test fun reprobesAnIdleFloorTwoStepsAndABusyOneNot() {
+        var s = AutoState(levels = mapOf(mid to 0, prime to 0, gpu to 2), floors = mapOf(mid to 0, prime to 0))
+        val load = mapOf(mid to 70, prime to 10, gpu to 80)
+        repeat(8) { s = run(s, smooth, load) }
+        assertEquals(mapOf(mid to 0, prime to 2), s.floors)
+    }
+
+    @Test fun aBigMissLeavesAnIdleDomainCut() {
+        // Measured on the ACE in GameNative: 51 FPS at a scene change, GPU at 78%, prime at 7%.
+        val state = AutoState(levels = mapOf(mid to 0, prime to 2, gpu to 2))
+        val s = run(state, FrameSample(fps = 51.0, frames = 100, late = 16), mapOf(mid to 40, prime to 7, gpu to 78))
+        assertEquals(AutoAction.RAISED, s.action)
+        assertEquals(mapOf(mid to 0, prime to 2, gpu to 1), s.levels)
+        assertEquals(mapOf(gpu to 1), s.floors) // the prime can still go deeper later
+    }
+
+    @Test fun nothingComesBackWhenTheLimitIsAnUncutDomain() {
+        // The Knight Witch on the ACE: the prime core, uncut, at 97%; the GPU cut and at 74%.
+        val state = AutoState(levels = mapOf(mid to 2, prime to 0, gpu to 2))
+        val load = mapOf(mid to 40, prime to 97, gpu to 74)
+        val drop = run(state, FrameSample(fps = 40.0, frames = 200, late = 40), load)
+        assertEquals(AutoAction.HOLDING, drop.action)
+        assertEquals(state.levels, drop.levels)
+        val hitch = run(state, dropped, load)
+        assertEquals(AutoAction.HOLDING, hitch.action)
+        assertEquals(state.levels, hitch.levels)
     }
 
     @Test fun floorsAreReprobedOneStepAfterACalmStretch() {
         // A heavy scene left the GPU floored at level 0; the rest is already at the bottom.
         var s = AutoState(levels = mapOf(mid to 2, prime to 2, gpu to 0), floors = mapOf(gpu to 0))
-        repeat(7) { s = run(s, smooth, util = mapOf(mid to 50, prime to 50, gpu to 10)) }
+        repeat(7) { s = run(s, smooth, util = mapOf(mid to 50, prime to 50, gpu to 40)) }
         assertEquals(0, s.levels[gpu]) // still floored
-        s = run(s, smooth, util = mapOf(mid to 50, prime to 50, gpu to 10))
+        s = run(s, smooth, util = mapOf(mid to 50, prime to 50, gpu to 40))
         assertEquals(1, s.floors[gpu]) // 8 calm cycles: one step deeper allowed
         assertEquals(1, s.levels[gpu])
         // A drop resets the count: no probe right after it.
