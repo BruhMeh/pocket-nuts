@@ -17,8 +17,11 @@ data class ChargeSettings(
 
 /** How this model stops charging while the charger keeps powering it. */
 enum class ChargeBackend(val privilege: Privilege) {
-    /** Qualcomm `qcom-battery` restrict (ACE, Vert, S2 Pro). USB-C PD fast charging bypasses it. */
+    /** Qualcomm `qcom-battery` restrict (ACE, Pocket S, S mini). USB-C PD fast charging bypasses it. */
     QCOM(Privilege.ROOT),
+
+    /** The battery's `online` switch (Vert): stops fast charging too. */
+    ONLINE(Privilege.ROOT),
 
     /** AYANEO's own bypass setting, applied by its firmware (Pocket MICRO 2, S2 Pro). */
     AYANEO(Privilege.SHELL),
@@ -31,13 +34,15 @@ object ChargeLimit {
 
     private const val Q = "/sys/class/qcom-battery"
     private const val AYA = "ayaneo/share/bypass_power_supply"
-    /** Prints "aya" where AYANEO's own charge setting exists (MICRO 2, S2 Pro), "qcom" for the Qualcomm restrict. */
+    private const val ONLINE = "/sys/class/power_supply/battery/online"
+    /** Prints "aya" where AYANEO's own charge setting exists (MICRO 2, S2 Pro), "online" and "qcom" for the battery switches. */
     const val DETECT = "[ \"\$(settings get system ${AYA}_status)\" != null ] && echo aya; " +
-        "[ -e /sys/class/seevision/bypass/bypass_enable ] && echo aya; [ -e $Q/restrict_chg ] && echo qcom"
+        "[ -e /sys/class/seevision/bypass/bypass_enable ] && echo aya; [ -e $ONLINE ] && echo online; [ -e $Q/restrict_chg ] && echo qcom"
 
-    /** AYANEO's own setting first: it needs no root, and its firmware applies it the way its menu does. */
+    /** AYANEO's own setting first (no root, its firmware applies it), then the switch that also stops fast charging. */
     fun backend(out: String): ChargeBackend? = when {
         "aya" in out -> ChargeBackend.AYANEO
+        "online" in out -> ChargeBackend.ONLINE
         "qcom" in out -> ChargeBackend.QCOM
         else -> null
     }
@@ -56,6 +61,7 @@ object ChargeLimit {
         ChargeBackend.QCOM ->
             if (stop) "echo 0 > $Q/restrict_cur; echo 1 > $Q/restrict_chg"
             else "echo 0 > $Q/restrict_chg; echo 1000000 > $Q/restrict_cur"
+        ChargeBackend.ONLINE -> "echo ${if (stop) 0 else 1} > $ONLINE"
         ChargeBackend.AYANEO ->
             // AYANEO's service follows mode and battery, not status: mode 1 runs from the charger now;
             // mode 0 charges up to `battery` (S2 Pro), so releasing also lifts the limit to 100.

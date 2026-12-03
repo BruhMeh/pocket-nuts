@@ -36,6 +36,8 @@ class ChargeLimitTest {
         assertEquals(ChargeBackend.AYANEO, ChargeLimit.backend("aya\n"))
         // MICRO 2 and S2 Pro have both: AYANEO's setting needs no root.
         assertEquals(ChargeBackend.AYANEO, ChargeLimit.backend("aya\naya\nqcom\n"))
+        // Pocket VERT: the battery switch stops fast charging, so it beats the restrict.
+        assertEquals(ChargeBackend.ONLINE, ChargeLimit.backend("online\nqcom\n"))
         assertNull(ChargeLimit.backend(""))
     }
 }
