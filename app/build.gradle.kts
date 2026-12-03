@@ -22,8 +22,8 @@ android {
         // Pocket Air Mini ships Android 11, Konkr Pocket Advance 12, DMG and Micro 2 13, Vert 14.
         minSdk = 30
         targetSdk = 35
-        versionCode = 9
-        versionName = "0.5.0"
+        versionCode = 10
+        versionName = "0.6.0"
     }
 
     signingConfigs {

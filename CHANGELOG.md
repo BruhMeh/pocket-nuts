@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.6.0
 
 - Fixed: the overlay and AutoTDP read the wrong FPS (1–2) for PC games in GameNative and DroidDeck.
   They draw into a surface named without the app's package (`gndrm-scanout`,
