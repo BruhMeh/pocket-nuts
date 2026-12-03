@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Updating from the Home screen no longer stops at Android's "Install unknown apps" screen the first
+  time: with Shizuku or root, Pocket Nuts allows its own installs before handing the update to the
+  installer, as it already does for the overlay.
+
 ## 0.7.0
 
 - AutoTDP modes, per profile: **Smooth** holds the target most strictly and cuts the least,

@@ -51,7 +51,7 @@ class PocketNutsApp : Application() {
         telemetry = Telemetry(shell)
         tdp = TdpRepository(this, shell, hardware, telemetry)
         charge = ChargeController(shell)
-        updater = AppUpdater(this)
+        updater = AppUpdater(this, shell)
         // Process restarted (crash, update) with clock control on: the service puts it back.
         // Refused when the app is in the background; BootReceiver covers the boot.
         if (tdp.settings.value.serviceNeeded) runCatching { TdpService.start(this) }

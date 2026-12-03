@@ -8,6 +8,8 @@ import androidx.core.content.edit
 import com.brumeh.pocketnuts.BuildConfig
 import com.brumeh.pocketnuts.MainActivity
 import com.brumeh.pocketnuts.shell.Apk
+import com.brumeh.pocketnuts.shell.Privilege
+import com.brumeh.pocketnuts.shell.ShellManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -43,7 +45,7 @@ data class Release(val version: String, val page: String, val apk: String)
  * package, signed with the certificate this install is signed with, and a higher version code, so
  * a tampered or older file is never installed (Android would also refuse another signer).
  */
-class AppUpdater(private val context: Context) {
+class AppUpdater(private val context: Context, private val shell: ShellManager) {
     private val prefs = context.getSharedPreferences("update", Context.MODE_PRIVATE)
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -88,12 +90,23 @@ class AppUpdater(private val context: Context) {
             _state.value = UpdateState.Installing(release)
             // Android kills this process to replace the app; the package-replaced broadcast reopens it.
             prefs.edit(commit = true) { putBoolean(KEY_REOPEN, true) }
+            allowInstalls()
             withContext(Dispatchers.IO) { Apk.installWithSession(context, apkFile, TARGET, quiet = true) }
         } catch (e: java.io.IOException) {
             _state.value = UpdateState.Failed(release, e.message ?: e.toString(), offline = true)
         } catch (e: Exception) {
             _state.value = UpdateState.Failed(release, e.message ?: e.toString())
         }
+    }
+
+    /**
+     * Without "Install unknown apps" for Pocket Nuts, Android stops at a Settings screen and drops
+     * the install, so the user had to allow it, come back and tap Update again (Pocket ACE, whose
+     * Shizuku was installed through root). With Shizuku or root it is one app op, as for the overlay.
+     */
+    private suspend fun allowInstalls() {
+        if (context.packageManager.canRequestPackageInstalls() || !shell.status.value.hasShell) return
+        runCatching { shell.exec(Privilege.SHELL, "appops set ${context.packageName} REQUEST_INSTALL_PACKAGES allow") }
     }
 
     /** The installer's answer when it did not replace the app (cancelled or failed). */
