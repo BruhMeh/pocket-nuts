@@ -10,9 +10,11 @@ data class BackendsStatus(
     val xsu: Boolean = false,
     val root: Boolean = false,
     val shizuku: ShizukuState = ShizukuState.NOT_INSTALLED,
+    /** Shizuku was started as root, so it grants ROOT-level commands too. */
+    val shizukuRoot: Boolean = false,
     val checked: Boolean = false,
 ) {
-    val hasRoot: Boolean get() = xsu || root
+    val hasRoot: Boolean get() = xsu || root || shizukuRoot
     val hasShell: Boolean get() = hasRoot || shizuku == ShizukuState.READY
 
     fun supports(privilege: Privilege): Boolean = when (privilege) {
@@ -42,6 +44,7 @@ class ShellManager(context: Context) {
                 shizuku.refreshState()
                 shizuku.state.value
             },
+            shizukuRoot = shizuku.isReady() && shizuku.isRoot(),
             checked = true,
         )
         _status.value = s
@@ -51,7 +54,8 @@ class ShellManager(context: Context) {
     suspend fun shellFor(privilege: Privilege): PrivilegedShell? {
         if (xsu.isReady()) return xsu
         if (root.isReady()) return root
-        if (privilege == Privilege.SHELL && shizuku.isReady()) return shizuku
+        // A root-started Shizuku (AYANEO's option) covers ROOT work too.
+        if (shizuku.isReady() && (privilege == Privilege.SHELL || shizuku.isRoot())) return shizuku
         return null
     }
 

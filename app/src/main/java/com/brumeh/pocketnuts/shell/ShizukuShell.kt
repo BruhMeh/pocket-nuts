@@ -77,6 +77,10 @@ class ShizukuShell(private val context: Context) : PrivilegedShell {
         return _state.value == ShizukuState.READY
     }
 
+    /** The Shizuku server's uid: 0 when it was started as root (AYANEO's "start Shizuku as root"),
+     * so its spawned commands run as root and cover ROOT-level work, not just SHELL. */
+    fun isRoot(): Boolean = runCatching { Shizuku.pingBinder() && Shizuku.getUid() == 0 }.getOrDefault(false)
+
     override suspend fun exec(command: String, timeoutMs: Long): ShellResult {
         if (!isReady()) throw NoBackendException(Privilege.SHELL)
         val marker = CommandWrapper.newMarker()
