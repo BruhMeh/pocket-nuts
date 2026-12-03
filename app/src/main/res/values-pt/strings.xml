@@ -262,6 +262,12 @@
     <string name="tdp_refresh_title">Taxa da tela</string>
     <string name="tdp_refresh_desc">Um jogo a 30 ou 60 FPS não precisa de tela a 120 Hz: uma taxa menor economiza bateria. Padrão mantém a configuração do sistema.</string>
     <string name="tdp_auto_title">AutoTDP</string>
+    <string name="tdp_style_smooth">Suave</string>
+    <string name="tdp_style_balanced">Equilibrado</string>
+    <string name="tdp_style_aggressive">Agressivo</string>
+    <string name="tdp_style_smooth_desc">Segura o alvo com mais rigor e corta menos. O que mais gasta bateria e esquenta dos três.</string>
+    <string name="tdp_style_balanced_desc">Corta onde tem folga e devolve clock aos primeiros engasgos.</string>
+    <string name="tdp_style_aggressive_desc">Corta o máximo e aceita um quadro atrasado de vez em quando. O que menos gasta bateria e esquenta dos três.</string>
     <string name="tdp_auto_desc">Segura o FPS alvo com os menores clocks possíveis, nunca acima dos limites acima.</string>
     <string name="tdp_auto_status">AutoTDP · %1$s de %2$d FPS · %3$s</string>
     <string name="tdp_auto_waiting">esperando o jogo (menu ou carregando)</string>

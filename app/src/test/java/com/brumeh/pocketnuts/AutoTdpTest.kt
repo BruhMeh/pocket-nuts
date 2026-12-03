@@ -2,6 +2,7 @@ package com.brumeh.pocketnuts
 
 import com.brumeh.pocketnuts.tdp.AutoAction
 import com.brumeh.pocketnuts.tdp.AutoState
+import com.brumeh.pocketnuts.tdp.AutoStyle
 import com.brumeh.pocketnuts.tdp.AutoTdp
 import com.brumeh.pocketnuts.tdp.ClockPlan
 import com.brumeh.pocketnuts.tdp.Domain
@@ -318,6 +319,24 @@ class AutoTdpTest {
     @Test fun reportsTheGpuHeldByTheMode() {
         val limit = AutoTdp.systemLimit(gamingMode, emptyMap(), mapOf(mid to 30, prime to 40, gpu to 98), missed, 60, gamingSystem, tops)
         assertEquals(AutoTdp.SystemLimit(gpu, 680, 1000), limit)
+    }
+
+    @Test fun stylesDifferInWhatCountsAsSmoothAndWhatCanBeCut() {
+        val atNinetySix = FrameSample(fps = 57.8, frames = 127, late = 3)
+        val state = AutoState(goodCycles = 5)
+        // 96% of 60 with 3 late frames: a hitch for Smooth, fine for Balanced, a cut for Aggressive.
+        assertEquals(AutoAction.HOLDING, AutoTdp.next(state, domains, 60, atNinetySix, quietLoad, false, AutoStyle.CONSERVATIVE).action)
+        assertEquals(AutoAction.HOLDING, AutoTdp.next(state, domains, 60, atNinetySix, quietLoad, false, AutoStyle.MODERATE).action)
+        assertEquals(AutoAction.CUT, AutoTdp.next(state, domains, 60, atNinetySix, quietLoad, false, AutoStyle.AGGRESSIVE).action)
+        // A domain at 80%: only Aggressive still cuts it.
+        val busy = mapOf(mid to 80, prime to 80, gpu to 80)
+        assertEquals(AutoAction.HOLDING, AutoTdp.next(state, domains, 60, smooth, busy, false, AutoStyle.MODERATE).action)
+        assertEquals(AutoAction.CUT, AutoTdp.next(state, domains, 60, smooth, busy, false, AutoStyle.AGGRESSIVE).action)
+    }
+
+    @Test fun eachStyleLearnsUnderItsOwnKey() {
+        assertEquals("app.gamenative/Hades.exe", AutoTdp.learnedKey("app.gamenative/Hades.exe", AutoStyle.MODERATE))
+        assertEquals("app.gamenative/Hades.exe#AGGRESSIVE", AutoTdp.learnedKey("app.gamenative/Hades.exe", AutoStyle.AGGRESSIVE))
     }
 
     @Test fun coreLoadFromProcStat() {

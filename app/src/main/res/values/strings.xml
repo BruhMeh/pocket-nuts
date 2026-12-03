@@ -262,6 +262,12 @@
     <string name="tdp_refresh_title">Screen refresh rate</string>
     <string name="tdp_refresh_desc">A game at 30 or 60 FPS does not need a 120 Hz screen: a lower rate saves battery. Default keeps your system setting.</string>
     <string name="tdp_auto_title">AutoTDP</string>
+    <string name="tdp_style_smooth">Smooth</string>
+    <string name="tdp_style_balanced">Balanced</string>
+    <string name="tdp_style_aggressive">Aggressive</string>
+    <string name="tdp_style_smooth_desc">Holds the target most strictly and cuts the least. Most battery and heat of the three.</string>
+    <string name="tdp_style_balanced_desc">Cuts where there is room and gives clocks back at the first hitches.</string>
+    <string name="tdp_style_aggressive_desc">Cuts the deepest and accepts the odd late frame. Least battery and heat of the three.</string>
     <string name="tdp_auto_desc">Holds the FPS target with the lowest clocks it can, never above the limits above.</string>
     <string name="tdp_auto_status">AutoTDP · %1$s of %2$d FPS · %3$s</string>
     <string name="tdp_auto_waiting">waiting for the game (menu or loading)</string>

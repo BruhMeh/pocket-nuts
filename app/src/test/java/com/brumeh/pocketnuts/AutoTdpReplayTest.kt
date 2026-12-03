@@ -2,6 +2,7 @@ package com.brumeh.pocketnuts
 
 import com.brumeh.pocketnuts.tdp.AutoAction
 import com.brumeh.pocketnuts.tdp.AutoState
+import com.brumeh.pocketnuts.tdp.AutoStyle
 import com.brumeh.pocketnuts.tdp.AutoTdp
 import com.brumeh.pocketnuts.tdp.ClockPlan
 import com.brumeh.pocketnuts.tdp.Domain
@@ -30,8 +31,9 @@ class AutoTdpReplayTest {
     /** A session as the app records it: its header gives the model's clock tables. */
     private class Session(val domains: List<Domain>, val cycles: List<Cycle>)
 
-    private fun session(name: String): Session {
-        val lines = javaClass.getResourceAsStream("/autotdp/$name")!!.bufferedReader().readLines()
+    private fun session(name: String): Session = sessionFrom(javaClass.getResourceAsStream("/autotdp/$name")!!.bufferedReader().readLines())
+
+    private fun sessionFrom(lines: List<String>): Session {
         fun header(key: String) = lines.first { it.startsWith("# $key ") }.removePrefix("# $key ").split(' ')
             .associate { it.substringBefore('=') to it.substringAfter('=') }
         val ceiling = header("ceiling")
@@ -53,16 +55,23 @@ class AutoTdpReplayTest {
         return Session(domains, cycles)
     }
 
-    private class Result(val renderCycles: Int, val missed: Int, val late: Int, val capShare: Map<String, Double>, val raises: Int) {
+    private class Result(
+        val renderCycles: Int,
+        val missed: Int,
+        val late: Int,
+        val capShare: Map<String, Double>,
+        val raises: Int,
+        val avgFps: Double = 0.0,
+    ) {
         override fun toString() =
             "missed=$missed/$renderCycles late=$late raises=$raises caps=" +
                 capShare.entries.joinToString { (k, v) -> "${k.substringAfterLast("/policy").substringBefore('/').ifEmpty { "gpu" }}=${"%.2f".format(v)}" }
     }
 
-    private fun replay(cycles: List<Cycle>, domains: List<Domain>, target: Int = 60): Result {
+    private fun replay(cycles: List<Cycle>, domains: List<Domain>, target: Int = 60, style: AutoStyle = AutoStyle.MODERATE): Result {
         val full = target * 1.04 // vsync-locked games report ~62.5 at 60
         var state = AutoState()
-        var render = 0; var missed = 0; var late = 0; var raises = 0
+        var render = 0; var missed = 0; var late = 0; var raises = 0; var fpsSum = 0.0
         val capSum = domains.associate { it.path to 0.0 }.toMutableMap()
         for (c in cycles) {
             val caps = AutoTdp.values(domains, state)
@@ -91,13 +100,14 @@ class AutoTdpReplayTest {
                 val lateNow = if (saturation <= 1.0) (if (recordedSaturated) 1 else c.late)
                 else (frames * (1 - 1 / saturation) * 3).toInt().coerceAtMost(frames)
                 if (fps < target * 0.96) missed++
+                fpsSum += fps
                 late += lateNow
                 FrameSample(fps, frames, lateNow)
             }
-            state = AutoTdp.next(state, domains, target, sample, util, c.temp >= AutoTdp.HOT_C)
+            state = AutoTdp.next(state, domains, target, sample, util, c.temp >= AutoTdp.HOT_C, style)
             if (state.action == AutoAction.RAISED) raises++
         }
-        return Result(render, missed, late, capSum.mapValues { it.value / cycles.size }, raises)
+        return Result(render, missed, late, capSum.mapValues { it.value / cycles.size }, raises, fpsSum / maxOf(1, render))
     }
 
     private fun key(d: Domain) = if (d.isGpu) "gpu" else "cpu" + d.path.substringAfter("/policy").substringBefore('/')
@@ -116,6 +126,45 @@ class AutoTdpReplayTest {
         assertTrue("GPU barely cut: $r", r.capShare.getValue(ClockPlan.GPU_MAX_FREQ) < 0.5)
         assertTrue("mid cores barely cut: $r", r.capShare.getValue(ClockPlan.cpuMaxPath(3)) < 0.8)
     }
+
+    @Test fun smoothMissesLessAndAggressiveCutsMore() {
+        // The 23-minute session (prime core and GPU limited) and one held by the mid cores at their top.
+        listOf("ace_knight_witch.trace", "ace_knight_witch_mid_cores.trace").forEach { name ->
+            val s = session(name)
+            val (smooth, balanced, aggressive) = AutoStyle.entries.map { replay(s.cycles, s.domains, style = it) }
+            println("$name: smooth $smooth | balanced $balanced | aggressive $aggressive")
+            assertTrue("$name misses: $smooth / $balanced", smooth.missed <= balanced.missed)
+            assertTrue("$name misses: $balanced / $aggressive", balanced.missed <= aggressive.missed)
+            assertTrue("$name late: $smooth / $aggressive", smooth.late <= aggressive.late)
+            val gpu = listOf(smooth, balanced, aggressive).map { it.capShare.getValue(ClockPlan.GPU_MAX_FREQ) }
+            assertTrue("$name GPU caps: $gpu", gpu[0] > gpu[1] && gpu[1] > gpu[2])
+            val cpu = listOf(smooth, balanced, aggressive).map { r -> r.capShare.filterKeys { it != ClockPlan.GPU_MAX_FREQ }.values.sum() }
+            assertTrue("$name CPU caps: $cpu", cpu[0] >= cpu[1] && cpu[1] >= cpu[2])
+        }
+    }
+
+    /**
+     * Every session in REPLAY_DIR (sessions shared or pulled from devices) under each AutoTDP
+     * style; prints a table and checks nothing. Skipped without REPLAY_DIR.
+     */
+    @Test fun stylesReport() {
+        val dir = System.getenv("REPLAY_DIR")?.let { java.io.File(it) } ?: return
+        println("session|style|cycles|avgFps|missed%|late/cycle|raises|caps")
+        dir.walk().filter { it.name.endsWith(".trace") }.sortedBy { it.name }.forEach { f ->
+            val s = runCatching { sessionFrom(f.readLines()) }.getOrNull() ?: return@forEach
+            if (s.cycles.count { it.frames >= AutoTdp.MIN_FRAMES } < 20) return@forEach
+            AutoStyle.entries.forEach { style ->
+                val r = replay(s.cycles, s.domains, style = style)
+                println(
+                    "${f.name.take(48)}|$style|${r.renderCycles}|${"%.1f".format(r.avgFps)}|" +
+                        "${"%.1f".format(100.0 * r.missed / r.renderCycles)}|${"%.2f".format(r.late.toDouble() / r.renderCycles)}|" +
+                        "${r.raises}|" + r.capShare.entries.joinToString(" ") { (k, v) -> "${keyOf(k)}=${"%.2f".format(v)}" },
+                )
+            }
+        }
+    }
+
+    private fun keyOf(path: String) = if (path == ClockPlan.GPU_MAX_FREQ) "gpu" else "cpu" + path.substringAfter("/policy").substringBefore('/')
 
     private companion object {
         /** Load at which a domain starts dropping frames. */

@@ -13,6 +13,8 @@ data class ClockCaps(
     val gpuLevel: Int? = null,
     /** AutoTDP target: the caps above become the ceiling it works under. Null = fixed caps. */
     val autoFps: Int? = null,
+    /** How hard AutoTDP cuts under [autoFps]. */
+    val autoStyle: AutoStyle = AutoStyle.MODERATE,
     /** Screen refresh rate while this profile is active (Hz). Null = the user's own setting. */
     val refreshHz: Int? = null,
 )

@@ -388,7 +388,7 @@ private fun LimitsCard(
         }
         val rates = displayRates()
         if (rates.size > 1) RefreshRow(rates, caps.refreshHz, onSet = vm::setRefreshHz)
-        AutoRow(rates.maxOrNull() ?: 60, caps.autoFps, onSet = vm::setAutoFps)
+        AutoRow(rates.maxOrNull() ?: 60, caps.autoFps, caps.autoStyle, onSet = vm::setAutoFps, onStyle = vm::setAutoStyle)
         s.editing?.let { pkg ->
             var confirm by remember { mutableStateOf(false) }
             TextButton(onClick = { confirm = true }) { Text(stringResource(R.string.tdp_remove_profile)) }
@@ -435,7 +435,7 @@ private fun RefreshRow(rates: List<Int>, refreshHz: Int?, onSet: (Int?) -> Unit)
 /** AutoTDP on/off and its FPS target; the sliders above become its ceiling. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AutoRow(maxHz: Int, autoFps: Int?, onSet: (Int?) -> Unit) {
+private fun AutoRow(maxHz: Int, autoFps: Int?, style: AutoStyle, onSet: (Int?) -> Unit, onStyle: (AutoStyle) -> Unit) {
     // A target above what a panel can show is never reached: offer only what one can display.
     val targets = listOf(30, 40, 45, 60, 90, 120, 144, 165).filter { it <= maxHz }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -452,6 +452,24 @@ private fun AutoRow(maxHz: Int, autoFps: Int?, onSet: (Int?) -> Unit) {
                     FilterChip(selected = autoFps == fps, onClick = { onSet(fps) }, label = { Text("$fps FPS") })
                 }
             }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(
+                    AutoStyle.CONSERVATIVE to R.string.tdp_style_smooth,
+                    AutoStyle.MODERATE to R.string.tdp_style_balanced,
+                    AutoStyle.AGGRESSIVE to R.string.tdp_style_aggressive,
+                ).forEach { (s, label) ->
+                    FilterChip(selected = style == s, onClick = { onStyle(s) }, label = { Text(stringResource(label)) })
+                }
+            }
+            Muted(
+                stringResource(
+                    when (style) {
+                        AutoStyle.CONSERVATIVE -> R.string.tdp_style_smooth_desc
+                        AutoStyle.MODERATE -> R.string.tdp_style_balanced_desc
+                        AutoStyle.AGGRESSIVE -> R.string.tdp_style_aggressive_desc
+                    },
+                ),
+            )
         }
     }
 }

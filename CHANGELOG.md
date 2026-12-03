@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- AutoTDP modes, per profile: **Smooth** holds the target most strictly and cuts the least,
+  **Balanced** is the behavior so far and stays the default, **Aggressive** cuts the deepest and
+  accepts the odd late frame. Replaying 55 minutes of The Knight Witch on the Pocket ACE: about
+  the same average FPS in all three (59.4, 59.3, 59.2), the GPU held on average at 55%, 41% and 31%
+  of its top, late frames from 6.2 to 7.4 per 2 s. Each mode learns its own cuts per game.
 - PC games in GameNative, DroidDeck and Winlator are told apart: each one gets its own profile,
   its own AutoTDP learning and its own recorded sessions, instead of all sharing the emulator's.
   Pocket Nuts finds the game's Windows process (`TheKnightWitch.exe`) every few seconds, and lists

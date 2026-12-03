@@ -178,7 +178,18 @@ AYANEO Gaming".
    others. The target belongs to the app, so in an emulator that runs games at both rates (ARMSX2:
    Dragon Quest VIII at 30, Dark Cloud at 60), change it when you switch games. With a target above what the game can reach, AutoTDP keeps clocks high for
    nothing; with a target below it, the game runs slower than it should.
-3. Play. The status line under **Active now** shows what AutoTDP is doing:
+3. Pick the mode:
+   - **Smooth:** holds the target most strictly and cuts the least. For games where every hitch
+     shows, at the cost of more battery and heat.
+   - **Balanced** (default): cuts where there is room and gives clocks back at the first hitches.
+   - **Aggressive:** cuts the deepest and accepts the odd late frame, for the most battery and the
+     least heat.
+
+   In 55 minutes of The Knight Witch on the Pocket ACE replayed under each mode, the average FPS
+   was about the same (59.4, 59.3 and 59.2): most drops there come from the game itself. What
+   changed was the clocks, with the GPU held on average at 55%, 41% and 31% of its top, and late
+   frames went from 6.2 to 7.4 per 2 seconds. Each mode learns its own cuts per game.
+4. Play. The status line under **Active now** shows what AutoTDP is doing:
 
 | Status | Meaning |
 |---|---|

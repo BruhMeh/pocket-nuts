@@ -179,7 +179,7 @@ class TdpRepository(
                 overrides = it.overrides + (step?.overridden?.size ?: 0),
                 autoFps = auto?.let { caps.autoFps },
                 fps = sample?.fps,
-                autoAction = auto?.let { autoStates[key]?.action },
+                autoAction = auto?.action,
                 gpuHeldMhz = step?.state?.ours?.get(ClockPlan.GPU_MAX_FREQ)?.toLongOrNull()?.let { (it / 1_000_000).toInt() },
                 late = sample?.late,
                 low1 = sample?.low1,
@@ -249,7 +249,7 @@ class TdpRepository(
 
     /** A removed profile takes what was learned with it. */
     fun forgetLearned(pkg: String) {
-        learned = learned - pkg
+        learned = learned.filterKeys { it != pkg && !it.startsWith("$pkg#") }
         prefs.edit { putString(KEY_LEARNED, json.encodeToString(learnedSerializer, learned)) }
     }
     private var lastStat: Map<Int, Pair<Long, Long>> = emptyMap()
@@ -292,6 +292,7 @@ class TdpRepository(
         val trace: String,
         val limit: AutoTdp.SystemLimit?,
         val atTop: Set<String>,
+        val action: AutoAction,
     )
 
     private fun autoCaps(
@@ -305,11 +306,13 @@ class TdpRepository(
     ): AutoResult {
         val v = view(hw, caps, before, frames)
         val sample = AutoTdp.parseTimestats(frames.timestats, pkg, targetFps, uidOf(pkg))
-        val was = autoStates[key] ?: AutoTdp.resume(learned[key], v.domains, targetFps)
-        val next = AutoTdp.next(was, v.domains, targetFps, sample, v.util, v.hot)
-        autoStates[key] = next
+        val style = caps.autoStyle
+        val lk = AutoTdp.learnedKey(key, style)
+        val was = autoStates[lk] ?: AutoTdp.resume(learned[lk], v.domains, targetFps)
+        val next = AutoTdp.next(was, v.domains, targetFps, sample, v.util, v.hot, style)
+        autoStates[lk] = next
         if (next.levels != was.levels || next.floors != was.floors) {
-            saveLearned(key, AutoTdp.learn(v.domains, next, targetFps))
+            saveLearned(lk, AutoTdp.learn(v.domains, next, targetFps))
         }
         if (next.action != AutoAction.HOLDING && next.action != AutoAction.WAITING) {
             Log.i(TAG, "auto $pkg fps=${sample?.fps} late=${sample?.late} ${next.action} levels=${next.levels} util=${v.util}")
@@ -320,7 +323,7 @@ class TdpRepository(
             cpu = values.filterKeys { it in v.policies }.map { (path, f) -> v.policies.getValue(path).id to f.toInt() }.toMap(),
             gpuLevel = values[ClockPlan.GPU_MAX_FREQ]?.toLongOrNull()?.let { gpuFreqs.indexOf(it) }?.takeIf { it >= 0 },
         )
-        val trace = AutoTdp.traceLine(v.domains, was, next, targetFps, sample, v.util, v.hot, frames.live)
+        val trace = AutoTdp.traceLine(v.domains, was, next, targetFps, sample, v.util, v.hot, frames.live, style)
         val live = frames.live
         val systemMhz = v.domains.associate { d ->
             val sys = before.system[d.path]?.trim()?.toLongOrNull()?.let { it / if (d.isGpu) 1_000_000 else 1_000 }?.toInt()
@@ -331,7 +334,7 @@ class TdpRepository(
             listOfNotNull(gpuFreqs.firstOrNull()?.let { ClockPlan.GPU_MAX_FREQ to (it / 1_000_000).toInt() })
         val limit = AutoTdp.systemLimit(v.domains, was.levels, v.util, sample, targetFps, systemMhz, topMhz)
         val atTop = systemMhz.filter { (path, mhz) -> topMhz[path]?.let { mhz >= it * 0.97 } == true }.keys
-        return AutoResult(picked, sample, trace, limit, atTop)
+        return AutoResult(picked, sample, trace, limit, atTop, next.action)
     }
 
     /** Hands every node we hold back to the system's value. */

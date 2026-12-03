@@ -22,6 +22,27 @@ data class Domain(
     val isGpu: Boolean = false,
 )
 
+/**
+ * How hard AutoTDP cuts. [okFps]/[badFps]: share of the target a window must reach to count as
+ * smooth / below which it counts as a drop; [okLate]/[badLate]: late frames allowed, as (count,
+ * share of frames), the larger wins; [busyPct]: a domain this loaded is never cut; [reprobeCycles]:
+ * calm cycles before floors may go deeper; [cutAfter]: smooth cycles before the first cut.
+ */
+@Serializable
+enum class AutoStyle(
+    val okFps: Double,
+    val badFps: Double,
+    val okLate: Pair<Double, Double>,
+    val badLate: Pair<Double, Double>,
+    val busyPct: Int,
+    val reprobeCycles: Int,
+    val cutAfter: Int,
+) {
+    CONSERVATIVE(0.98, 0.97, 1.0 to 0.003, 3.0 to 0.008, 65, 16, 3),
+    MODERATE(0.97, 0.96, 2.0 to 0.005, 4.0 to 0.012, 75, 8, 2),
+    AGGRESSIVE(0.95, 0.92, 4.0 to 0.010, 8.0 to 0.025, 85, 4, 1),
+}
+
 enum class AutoAction { WAITING, HOLDING, CUT, REVERTED, RAISED }
 
 /**
@@ -59,9 +80,7 @@ data class Learned(
 object AutoTdp {
     /** Below this many frames per cycle the game is in a menu, loading or paused: hold. */
     const val MIN_FRAMES = 20
-    private const val CUT_AFTER_GOOD_CYCLES = 2
     private const val RAISE_STEPS = 2
-    private const val BUSY_PCT = 75
 
     /**
      * A cut domain this close to the busiest domain's load may be what holds the frames back, and
@@ -88,7 +107,6 @@ object AutoTdp {
      * Calm cycles (~2.2 s each) before every floor may go one step deeper. A floor comes from one
      * heavy moment, and DQ8 on the ACE then stayed at those clocks for the rest of the session.
      */
-    private const val REPROBE_CYCLES = 8
 
     /**
      * Hot enough to never raise clocks, only hold or cut: the first passive trip of the CPU and GPU
@@ -111,6 +129,7 @@ object AutoTdp {
         sample: FrameSample?,
         util: Map<String, Int>,
         hot: Boolean,
+        style: AutoStyle = AutoStyle.MODERATE,
     ): AutoState {
         val levels = domains.associate { d -> d.path to (state.levels[d.path] ?: 0).coerceIn(0, d.steps.lastIndex) }
         // Too few frames: menu, loading or paused. Far more than the target: an emulator's own menu
@@ -143,8 +162,10 @@ object AutoTdp {
         }
         // A couple of late frames per window show up even at full clocks; more is a visible hitch
         // (Crash Bandicoot in DuckStation, DMG: 1–2 at Gaming clocks, 4–7 at the bottom).
-        val good = sample.fps >= targetFps * 0.97 && sample.late <= maxOf(2.0, sample.frames * 0.005)
-        val bad = sample.fps < targetFps * 0.96 || sample.late > maxOf(4.0, sample.frames * 0.012)
+        val good = sample.fps >= targetFps * style.okFps &&
+            sample.late <= maxOf(style.okLate.first, sample.frames * style.okLate.second)
+        val bad = sample.fps < targetFps * style.badFps ||
+            sample.late > maxOf(style.badLate.first, sample.frames * style.badLate.second)
 
         if (bad) return badCycle(state.copy(calmCycles = 0), domains, levels, util, hot)
 
@@ -152,7 +173,7 @@ object AutoTdp {
         // on an idle domain. Not on a domain near its limit: re-probing the ACE's mid cores at 72–76%
         // load brought a hitch back every ~25 s (The Knight Witch, DroidDeck).
         val calm = state.calmCycles + 1
-        val probe = calm >= REPROBE_CYCLES && state.floors.isNotEmpty()
+        val probe = calm >= style.reprobeCycles && state.floors.isNotEmpty()
         val floors = if (!probe) state.floors else state.floors.mapValues { (path, floor) ->
             val load = util[path] ?: 0
             floor + when {
@@ -162,7 +183,7 @@ object AutoTdp {
             }
         }
         val probed = state.copy(floors = floors, calmCycles = if (probe) 0 else calm)
-        return calmCycle(probed, domains, levels, util, good)
+        return calmCycle(probed, domains, levels, util, good, style)
     }
 
     private fun badCycle(
@@ -211,10 +232,11 @@ object AutoTdp {
         levels: Map<String, Int>,
         util: Map<String, Int>,
         good: Boolean,
+        style: AutoStyle,
     ): AutoState {
         val streak = if (good) state.goodCycles + 1 else 0
         // While cuts keep working, go down one step per cycle; after anything else, wait for two.
-        val needed = if (state.action == AutoAction.CUT) 1 else CUT_AFTER_GOOD_CYCLES
+        val needed = if (state.action == AutoAction.CUT) 1 else style.cutAfter
         val aged = state.cutAge + 1
         val stillBlamed = state.lastCut?.takeIf { aged < BLAME_CYCLES }
         if (streak < needed) {
@@ -227,7 +249,7 @@ object AutoTdp {
                 val lvl = levels.getValue(d.path)
                 // A domain this busy has no headroom left: cutting it only trades FPS for hitches.
                 lvl < d.steps.lastIndex && lvl < (state.floors[d.path] ?: Int.MAX_VALUE) &&
-                    (util[d.path] ?: 0) < BUSY_PCT
+                    (util[d.path] ?: 0) < style.busyPct
             }
             .sortedWith(compareBy<Domain>({ util[it.path] ?: 0 }, { it.isGpu }).thenByDescending { domains.indexOf(it) })
             .firstOrNull()
@@ -277,11 +299,13 @@ object AutoTdp {
         util: Map<String, Int>,
         hot: Boolean,
         live: TelemetrySample,
+        style: AutoStyle? = null,
     ): String = buildString {
         append("trace target=$targetFps")
         append(" fps=${sample?.fps ?: -1} frames=${sample?.frames ?: 0} late=${sample?.late ?: 0} low1=${sample?.low1 ?: -1}")
         append(" hot=${if (hot) 1 else 0} w=${live.watts ?: -1} t=${listOfNotNull(live.cpuTemp, live.gpuTemp).maxOrNull() ?: -1}")
         append(" skin=${live.skinTemp ?: -1} fan=${live.fanRpm ?: -1} act=${next?.action ?: "OFF"}")
+        if (style != null) append(" style=$style")
         domains.forEach { d ->
             val lvl = (before.levels[d.path] ?: 0).coerceIn(0, d.steps.lastIndex)
             val ours = d.steps[lvl].toLong() / if (d.isGpu) 1_000_000 else 1_000
@@ -343,6 +367,13 @@ object AutoTdp {
     /** `cpu7` for policy 7's node, `gpu` for the GPU's: the names a recorded session uses. */
     fun domainKey(path: String): String =
         if (path == ClockPlan.GPU_MAX_FREQ) "gpu" else "cpu" + path.substringAfter("/policy").substringBefore('/')
+
+    /**
+     * Where what AutoTDP learned for [key] is kept under [style]: each mode learns its own floors,
+     * so switching modes does not carry another mode's cuts over. The default mode keeps the plain
+     * key that 0.6.0 used.
+     */
+    fun learnedKey(key: String, style: AutoStyle) = if (style == AutoStyle.MODERATE) key else "$key#$style"
 
     /** The levels and floors of [state] as frequencies, to save. */
     fun learn(domains: List<Domain>, state: AutoState, targetFps: Int): Learned {
