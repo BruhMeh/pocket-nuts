@@ -12,7 +12,7 @@
           "AYANEO_PocketDMG"
         ]
       },
-      "debloatPreset": "debloat/pocket_dmg.json",
+      "debloatPreset": "debloat/sg8275.json",
       "fixes": [],
       "presets": {
         "gaming": {
@@ -37,7 +37,7 @@
           "AYANEO_PocketVERT"
         ]
       },
-      "debloatPreset": "debloat/pocket_vert.json",
+      "debloatPreset": "debloat/sm8475.json",
       "fixes": [],
       "form": "vertical"
     },
@@ -52,7 +52,7 @@
           "AYANEO_PocketACE"
         ]
       },
-      "debloatPreset": "debloat/pocket_dmg.json",
+      "debloatPreset": "debloat/sg8275.json",
       "fixes": [],
       "presets": {
         "gaming": {
@@ -77,7 +77,7 @@
           "AYANEO_PocketDS"
         ]
       },
-      "debloatPreset": "debloat/pocket_ds.json",
+      "debloatPreset": "debloat/sg8275.json",
       "fixes": [],
       "presets": {
         "gaming": {
@@ -102,7 +102,7 @@
           "AYANEO_PocketS2_Pro"
         ]
       },
-      "debloatPreset": "debloat/pocket_s2_pro.json",
+      "debloatPreset": "debloat/sm8650.json",
       "fixes": [
         "vsync_fix"
       ],
@@ -127,7 +127,7 @@
           "AYANEO Pocket MICRO 2"
         ]
       },
-      "debloatPreset": "debloat/pocket_micro2.json",
+      "debloatPreset": "debloat/sm8250.json",
       "fixes": [
         "hide_navbar"
       ],
@@ -147,7 +147,7 @@
           "BW03"
         ]
       },
-      "debloatPreset": "debloat/konkr_pocket_advance.json",
+      "debloatPreset": "debloat/mt6785_konkr.json",
       "fixes": [],
       "form": "square"
     },
@@ -165,7 +165,7 @@
           "MP40AY"
         ]
       },
-      "debloatPreset": "debloat/pocket_air_mini.json",
+      "debloatPreset": "debloat/mt6785_ayaneo.json",
       "fixes": [
         "screen_ghosting"
       ],
@@ -182,7 +182,7 @@
           "AYANEO_PocketEVO"
         ]
       },
-      "debloatPreset": "debloat/pocket_dmg.json",
+      "debloatPreset": "debloat/sg8275.json",
       "fixes": [],
       "form": "wide"
     },
@@ -197,7 +197,7 @@
           "AYANEO_PocketS"
         ]
       },
-      "debloatPreset": "debloat/pocket_dmg.json",
+      "debloatPreset": "debloat/sg8275.json",
       "fixes": [],
       "form": "wide"
     },
@@ -212,7 +212,7 @@
           "AYANEO_PocketSmini"
         ]
       },
-      "debloatPreset": "debloat/pocket_dmg.json",
+      "debloatPreset": "debloat/sg8275.json",
       "fixes": [],
       "form": "square"
     },
@@ -227,7 +227,7 @@
           "AYANEO_Pocket_FIT_Elite"
         ]
       },
-      "debloatPreset": "debloat/pocket_fit_elite.json",
+      "debloatPreset": "debloat/sm8750p.json",
       "fixes": [],
       "form": "wide"
     }

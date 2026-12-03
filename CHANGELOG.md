@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Debloat presets are named by chip (SG8275, SM8475, SM8650, SM8250, SM8750P, MT6785) instead of by
+  model; the DMG and DS presets were the same list and are now one.
 - Profiles for the AYANEO Pocket S and Pocket S mini (DMG debloat preset).
 - New **Battery** tab (charge limit, bypass charging, and the standby card from the home screen) and
   **Device** tab (this model's fixes and the display settings).
