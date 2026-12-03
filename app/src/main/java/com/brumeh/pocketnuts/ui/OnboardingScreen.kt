@@ -328,6 +328,28 @@ private fun Access(s: HomeState, vm: HomeViewModel, onDone: () -> Unit) {
             }
         }
     }
+    // AYANEO/Konkr with no app root: offer the root-Shizuku path, which unlocks every feature.
+    if (s.info.isAyaneoFamily && !s.backends.hasRoot) {
+        Panel(tint = HeroTint) {
+            Text(stringResource(R.string.ob_rootsz_title), style = MaterialTheme.typography.titleMedium)
+            Muted(stringResource(R.string.ob_rootsz_sub))
+            val saved = s.rootStarterPath
+            if (saved == null) {
+                Button(
+                    onClick = vm::saveRootStarter,
+                    enabled = s.backends.shizuku != ShizukuState.NOT_INSTALLED,
+                    modifier = Modifier.testTag("ob_rootsz_save").focusRing(),
+                ) { Text(stringResource(R.string.ob_rootsz_save)) }
+                if (s.backends.shizuku == ShizukuState.NOT_INSTALLED) Muted(stringResource(R.string.ob_rootsz_need_shizuku))
+            } else {
+                Text(stringResource(R.string.ob_rootsz_steps, saved), style = MaterialTheme.typography.bodyLarge)
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    OutlinedButton(onClick = vm::openShizuku, modifier = Modifier.focusRing()) { Text(stringResource(R.string.shizuku_open)) }
+                    Button(onClick = vm::requestShizukuPermission, modifier = Modifier.focusRing()) { Text(stringResource(R.string.ob_s5_do)) }
+                }
+            }
+        }
+    }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Muted(stringResource(R.string.ob_root_hint))
         TextButton(onClick = onDone, modifier = Modifier.testTag("ob_skip").focusRing()) { Text(stringResource(R.string.ob_skip)) }

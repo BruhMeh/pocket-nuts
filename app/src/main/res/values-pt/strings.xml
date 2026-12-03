@@ -377,4 +377,9 @@
     <string name="charge_unsupported">Este modelo, ou este acesso, não consegue limitar a carga.</string>
     <string name="opt_more">Mais</string>
     <string name="opt_less">Menos</string>
+    <string name="ob_rootsz_title">Desbloquear tudo (root)</string>
+    <string name="ob_rootsz_sub">O Shizuku pode rodar como root neste modelo, o que libera o Performance e o limite de carga (não só o básico). Usa o Root Script da própria AYANEO, sem PC.</string>
+    <string name="ob_rootsz_save">Salvar script root</string>
+    <string name="ob_rootsz_need_shizuku">Instale o Shizuku primeiro (passo 1 acima).</string>
+    <string name="ob_rootsz_steps">Salvo em %1$s. Abra o AyaSettings ou Handheld Settings, vá em Dispositivo e Root Script, e escolha esse arquivo. O Shizuku passa a rodar como root. Volte e permita o Pocket Nuts.</string>
 </resources>

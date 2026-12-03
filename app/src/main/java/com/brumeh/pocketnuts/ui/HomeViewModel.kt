@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.brumeh.pocketnuts.PocketNutsApp
 import com.brumeh.pocketnuts.device.DeviceInfo
 import com.brumeh.pocketnuts.device.DeviceProfile
+import com.brumeh.pocketnuts.shell.RootStarter
 import com.brumeh.pocketnuts.device.HardwareSnapshot
 import com.brumeh.pocketnuts.debloat.DebloatRepository
 import com.brumeh.pocketnuts.debloat.PkgState
@@ -31,6 +32,8 @@ data class HomeState(
     /** Share intent of a freshly generated device report, consumed by the screen. */
     val reportIntent: Intent? = null,
     val tools: ToolStatus = ToolStatus(),
+    /** Where the "start Shizuku as root" script was saved, shown after the user taps save. */
+    val rootStarterPath: String? = null,
 ) {
     val canDebloat: Boolean get() = debloatCount != null && backends.hasShell
     val canOptimize: Boolean get() = backends.hasShell
@@ -129,6 +132,13 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             deps.shizukuInstaller.startWithRoot()
             refresh()
         }
+    }
+
+    /** Writes the "start Shizuku as root" script to Downloads for AYANEO's Root Script. */
+    fun saveRootStarter() {
+        val cmd = deps.shizukuInstaller.starterCommand() ?: return
+        val path = RootStarter.saveToDownloads(getApplication(), cmd)
+        _state.update { it.copy(rootStarterPath = path) }
     }
 
     fun openShizuku() = deps.shizukuInstaller.openShizuku()

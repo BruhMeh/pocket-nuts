@@ -377,4 +377,9 @@
     <string name="charge_unsupported">This model, or this access, cannot limit charging.</string>
     <string name="opt_more">More</string>
     <string name="opt_less">Less</string>
+    <string name="ob_rootsz_title">Unlock everything (root)</string>
+    <string name="ob_rootsz_sub">Shizuku can run as root on this model, which unlocks Performance and the charge limit (not just the basics). It uses AYANEO\'s own Root Script, no PC needed.</string>
+    <string name="ob_rootsz_save">Save root script</string>
+    <string name="ob_rootsz_need_shizuku">Install Shizuku first (step 1 above).</string>
+    <string name="ob_rootsz_steps">Saved to %1$s. Open AyaSettings or Handheld Settings, go to Device and Root Script, and pick that file. Shizuku then runs as root. Come back and allow Pocket Nuts.</string>
 </resources>
