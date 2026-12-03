@@ -7,8 +7,9 @@
   Pocket Nuts finds the game's Windows process (`TheKnightWitch.exe`) every few seconds, and lists
   the games it has seen at the top of **Add game** (The Knight Witch (DroidDeck)).
 - AutoTDP says when the game is under its target because AyaSettings' mode (or heat) holds the part
-  that limits it, with nothing left for AutoTDP to give: the Performance screen names the part and
-  its clock, and the overlay shows "mode limit". After a reboot the Pocket ACE comes back in
+  that limits it, with nothing left for AutoTDP to give: the overlay shows "mode limit", and the
+  Performance screen names the game, the part and its clock, still for 30 minutes after the game
+  leaves the front. After a reboot the Pocket ACE comes back in
   AyaSettings' Gaming mode, with the prime core at 1593 of 2956 MHz.
 
 ## 0.6.0

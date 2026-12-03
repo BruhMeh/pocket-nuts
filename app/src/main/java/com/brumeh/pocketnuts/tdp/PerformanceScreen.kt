@@ -189,11 +189,18 @@ private fun ControlCard(s: PerformanceUiState, vm: PerformanceViewModel) {
             }
         }
         if (s.runtime.overrides > 0) Warn(stringResource(R.string.tdp_overrides, s.runtime.overrides))
-        s.runtime.systemLimit?.let { lim ->
+        // Now (the game on the other screen of a Pocket DS), else the last time: here the game is not in front.
+        val last = s.runtime.lastLimit
+        (s.runtime.systemLimit ?: last?.limit)?.let { lim ->
             val cpu = s.hw?.cpu.orEmpty()
             val i = cpu.indexOfFirst { ClockPlan.cpuMaxPath(it.id) == lim.path }
             val name = if (i < 0) "GPU" else stringResource(clusterName(i, cpu.size), cores(cpu[i]))
-            Warn(stringResource(R.string.tdp_system_limit, name, lim.mhz, lim.maxMhz))
+            if (s.runtime.systemLimit != null || last == null) {
+                Warn(stringResource(R.string.tdp_system_limit, name, lim.mhz, lim.maxMhz))
+            } else {
+                val ago = android.text.format.DateUtils.getRelativeTimeSpanString(last.at).toString()
+                Warn(stringResource(R.string.tdp_system_limit_last, last.label, ago, name, lim.mhz, lim.maxMhz))
+            }
         }
         val live = s.live
         // No kernel node tells whose cap it is (ours moves thermal_pwrlevel on the ACE, AyaSettings'

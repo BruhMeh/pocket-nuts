@@ -326,7 +326,19 @@ object AutoTdp {
     }
 
     /** Load at which the busiest domain counts as the one holding the frames back. */
-    private const val LIMIT_PCT = 90
+    private const val LIMIT_PCT = 85
+
+    /** Cycles [shownLimit] looks back over. */
+    const val LIMIT_WINDOW = 5
+
+    /**
+     * The limit to show, from [systemLimit] over the last [LIMIT_WINDOW] cycles (oldest first): the
+     * latest one, once at least 2 of them had one. A limited game swings around its target (43–60
+     * FPS in The Knight Witch on the ACE), so two misses in a row were rare and the warning never
+     * showed.
+     */
+    fun shownLimit(recent: List<SystemLimit?>): SystemLimit? =
+        recent.takeLast(LIMIT_WINDOW).filterNotNull().takeIf { it.size >= 2 }?.last()
 
     /** `cpu7` for policy 7's node, `gpu` for the GPU's: the names a recorded session uses. */
     fun domainKey(path: String): String =

@@ -351,6 +351,7 @@
     <string name="ov_reverted">undid cut</string>
     <string name="ov_holding">holding</string>
     <string name="ov_system_limit">mode limit</string>
+    <string name="tdp_system_limit_last">%1$s (%2$s): the game was under its target and AutoTDP had nothing left to give. %3$s was at %4$d of %5$d MHz, the limit of AyaSettings\' mode (or heat). Set AyaSettings › Performance › Max for more FPS.</string>
     <string name="ov_system_limit_full">AyaSettings mode or heat limits</string>
     <string name="tdp_system_limit">AutoTDP has nothing left to give: %1$s is at %2$d of %3$d MHz, the limit of AyaSettings\' mode (or heat), and the game is under its target. Set AyaSettings › Performance › Max for more FPS.</string>
     <string name="ov_waiting">waiting</string>

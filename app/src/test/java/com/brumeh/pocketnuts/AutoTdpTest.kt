@@ -305,6 +305,16 @@ class AutoTdpTest {
         assertNull(AutoTdp.systemLimit(profile, emptyMap(), mapOf(prime to 97), missed, 60, mapOf(prime to 1593), tops))
     }
 
+    @Test fun showsTheLimitWhenTheGameSwingsAroundItsTarget() {
+        val l = AutoTdp.SystemLimit(prime, 1593, 2956)
+        // Cycles 12-20 of a session on the ACE: limited, recovered, limited again.
+        val seen = listOf(l, null, null, l, null, null, null, l, null)
+        val shown = seen.indices.map { AutoTdp.shownLimit(seen.subList(0, it + 1)) }
+        // Shown while 2 of the last 5 cycles had it.
+        assertEquals(listOf(null, null, null, l, l, null, null, l, null), shown)
+        assertNull(AutoTdp.shownLimit(listOf(l, null, null, null, null)))
+    }
+
     @Test fun reportsTheGpuHeldByTheMode() {
         val limit = AutoTdp.systemLimit(gamingMode, emptyMap(), mapOf(mid to 30, prime to 40, gpu to 98), missed, 60, gamingSystem, tops)
         assertEquals(AutoTdp.SystemLimit(gpu, 680, 1000), limit)
