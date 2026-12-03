@@ -216,6 +216,33 @@
     },
     {
       "packageName": "com.mediatek.location.lppe.main"
+    },
+    {
+      "packageName": "com.android.agingtest"
+    },
+    {
+      "packageName": "com.android.factorytest"
+    },
+    {
+      "packageName": "com.android.quicksearchbox"
+    },
+    {
+      "packageName": "com.google.android.nearby.halfsheet"
+    },
+    {
+      "packageName": "com.google.android.uwb.resources"
+    },
+    {
+      "packageName": "com.mediatek.voicecommand"
+    },
+    {
+      "packageName": "com.mediatek.voiceunlock"
+    },
+    {
+      "packageName": "com.mediatek.lbs.em2.ui"
+    },
+    {
+      "packageName": "com.mediatek.simprocessor"
     }
   ]
 }

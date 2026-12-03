@@ -6,6 +6,8 @@
   model; the DMG and DS presets were the same list and are now one.
 - Profiles for the AYANEO Pocket S and Pocket S mini (SG8275 debloat preset) and the Pocket Micro
   Classic (new MT8781 preset).
+- A root-started Shizuku (AYANEO's "start Shizuku as root") now unlocks the root-only features
+  (Performance, charge limit) on devices without xsu/su.
 - New **Battery** tab (charge limit, bypass charging, and the standby card from the home screen) and
   **Device** tab (this model's fixes and the display settings).
 - System optimization is shorter: items this model cannot use are hidden, each description is one
