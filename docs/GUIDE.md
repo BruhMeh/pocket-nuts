@@ -97,7 +97,8 @@ mostly useful on IPS screens. It is re-applied after a reboot; **Back to stock**
 
 **Maintenance** (bottom of the screen):
 
-- **Compile all apps (speed):** takes several minutes; keep the screen on.
+- **Compile all apps (speed):** takes several minutes; keep the screen on. At the end it frees the
+  space the compiled code of debloated apps takes (Android compiles them too); they stay uninstalled.
 - **Trim storage:** runs fstrim on the internal storage.
 - **Clear all app caches:** also deletes AyaWindow recordings that are still being processed.
 

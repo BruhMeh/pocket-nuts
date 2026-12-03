@@ -158,7 +158,7 @@
     <string name="update_failed">Update failed: %1$s</string>
     <string name="update_rejected">Not installed: the downloaded file is not a newer Pocket Nuts signed like this one.</string>
     <string name="maint_compile_title">Compile all apps (speed)</string>
-    <string name="maint_compile_desc">Ahead-of-time compiles every enabled app, then frees the space compiled code of debloated apps takes. Takes several minutes: keep the app open.</string>
+    <string name="maint_compile_desc">Ahead-of-time compiles every enabled app, then frees the space taken by the compiled code of debloated apps. Takes several minutes: keep the app open.</string>
     <string name="maint_fstrim_title">Trim storage</string>
     <string name="maint_fstrim_desc">Runs fstrim on the internal storage.</string>
     <string name="maint_caches_title">Clear all app caches</string>
