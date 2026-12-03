@@ -187,6 +187,36 @@
       "form": "wide"
     },
     {
+      "id": "pocket_s",
+      "name": "AYANEO Pocket S",
+      "match": {
+        "device": [
+          "PocketS"
+        ],
+        "product": [
+          "AYANEO_PocketS"
+        ]
+      },
+      "debloatPreset": "debloat/pocket_dmg.json",
+      "fixes": [],
+      "form": "wide"
+    },
+    {
+      "id": "pocket_s_mini",
+      "name": "AYANEO Pocket S mini",
+      "match": {
+        "device": [
+          "PocketSmini"
+        ],
+        "product": [
+          "AYANEO_PocketSmini"
+        ]
+      },
+      "debloatPreset": "debloat/pocket_dmg.json",
+      "fixes": [],
+      "form": "square"
+    },
+    {
       "id": "pocket_fit_elite",
       "name": "AYANEO Pocket FIT Elite",
       "match": {

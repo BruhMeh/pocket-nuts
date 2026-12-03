@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Profiles for the AYANEO Pocket S and Pocket S mini (DMG debloat preset).
 - New **Battery** tab (charge limit, bypass charging, and the standby card from the home screen) and
   **Device** tab (this model's fixes and the display settings).
 - System optimization is shorter: items this model cannot use are hidden, each description is one

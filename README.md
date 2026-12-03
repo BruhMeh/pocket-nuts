@@ -74,6 +74,8 @@ be undone from the app.
 | AYANEO Pocket VERT | ✅ | ✅ | |
 | AYANEO Pocket ACE | ✅ | ✅ | |
 | AYANEO Pocket DS | ✅ | ✅ | |
+| AYANEO Pocket S | ✅ | ✅ | |
+| AYANEO Pocket S mini | ✅ | ✅ | |
 | AYANEO Pocket S2 Pro | ✅ | ✅ | Vsync fix |
 | AYANEO Pocket EVO | ✅ | ✅ | |
 | AYANEO Pocket FIT Elite | ✅ | ✅ | |
