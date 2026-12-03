@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.7.0
 
 - AutoTDP modes, per profile: **Smooth** holds the target most strictly and cuts the least,
   **Balanced** is the behavior so far and stays the default, **Aggressive** cuts the deepest and
