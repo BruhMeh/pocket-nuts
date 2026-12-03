@@ -44,6 +44,11 @@ it with the adb command that card shows.
   and fixes made for it; the other labels say which system access it uses and the chip. If your
   model is not registered, the app uses a generic profile; please send a report with **Share
   device report** (see section 8).
+- **Update:** when a newer Pocket Nuts is on GitHub, a card says so. **Update** downloads it and
+  installs it over this one, keeping your settings; the app closes and opens again by itself. The
+  first time Android asks to confirm; later updates install without asking (Android 12+). It only
+  installs a newer version signed like the one you have. **What's new** opens the release notes.
+  The app looks for updates at most every 6 hours; the refresh button looks right away.
 - **Tools:** Debloat, System optimization, Performance and Device fixes, each with what it has done
   so far. With the device held sideways they also stay in a bar on the left on every screen.
 - **CPU and GPU:** the clocks and the limits in place right now. A warning shows when something

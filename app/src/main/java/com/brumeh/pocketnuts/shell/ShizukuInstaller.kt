@@ -1,13 +1,11 @@
 package com.brumeh.pocketnuts.shell
 
-import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInfo
 import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
-import android.os.Build
 import com.brumeh.pocketnuts.optimize.sq
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,9 +15,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
-import java.net.HttpURLConnection
-import java.net.URL
-import java.security.MessageDigest
 
 sealed interface ShizukuSetupState {
     data object Idle : ShizukuSetupState
@@ -53,7 +48,7 @@ class ShizukuInstaller(
         try {
             _state.value = ShizukuSetupState.Downloading(null)
             val url = withContext(Dispatchers.IO) { latestApkUrl() }
-            withContext(Dispatchers.IO) { download(url, apkFile) { _state.value = ShizukuSetupState.Downloading(it) } }
+            withContext(Dispatchers.IO) { Apk.download(url, apkFile) { _state.value = ShizukuSetupState.Downloading(it) } }
             check(verify(apkFile)) { "signature check failed" }
             _state.value = ShizukuSetupState.Installing
             val status = shell.status.value
@@ -63,7 +58,7 @@ class ShizukuInstaller(
                 check(r.ok && r.output.contains("Success")) { r.output.ifBlank { "pm install failed" } }
                 _state.value = ShizukuSetupState.Idle
             } else {
-                installWithSession(apkFile)
+                Apk.installWithSession(context, apkFile, TARGET)
                 _state.value = ShizukuSetupState.WaitingForUser
             }
         } catch (e: java.io.IOException) {
@@ -110,74 +105,16 @@ class ShizukuInstaller(
     }
 
     private fun latestApkUrl(): String {
-        val conn = (URL(RELEASE_API).openConnection() as HttpURLConnection).apply {
-            setRequestProperty("Accept", "application/vnd.github+json")
-            connectTimeout = 15_000
-            readTimeout = 15_000
-        }
-        val body = conn.inputStream.bufferedReader().use { it.readText() }
-        return pickApkAsset(body) ?: error("no APK in the latest Shizuku release")
-    }
-
-    private fun download(url: String, target: File, onProgress: (Float?) -> Unit) {
-        target.parentFile?.mkdirs()
-        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-            instanceFollowRedirects = true
-            connectTimeout = 15_000
-            readTimeout = 30_000
-        }
-        val total = conn.contentLengthLong.takeIf { it > 0 }
-        conn.inputStream.use { input ->
-            target.outputStream().use { out ->
-                val buf = ByteArray(64 * 1024)
-                var done = 0L
-                while (true) {
-                    val n = input.read(buf)
-                    if (n < 0) break
-                    out.write(buf, 0, n)
-                    done += n
-                    onProgress(total?.let { done.toFloat() / it })
-                }
-            }
-        }
+        return pickApkAsset(Apk.get(RELEASE_API)) ?: error("no APK in the latest Shizuku release")
     }
 
     private fun verify(apk: File): Boolean {
-        val pm = context.packageManager
-        val info = if (Build.VERSION.SDK_INT >= 33) {
-            pm.getPackageArchiveInfo(
-                apk.absolutePath,
-                PackageManager.PackageInfoFlags.of(PackageManager.GET_SIGNING_CERTIFICATES.toLong()),
-            )
-        } else {
-            @Suppress("DEPRECATION")
-            pm.getPackageArchiveInfo(apk.absolutePath, PackageManager.GET_SIGNING_CERTIFICATES)
-        } ?: return false
+        val info = Apk.archiveInfo(context, apk) ?: return false
         return info.packageName == ShizukuShell.SHIZUKU_PACKAGE && isRikkaSigned(info)
     }
 
     private fun isRikkaSigned(info: PackageInfo): Boolean =
-        info.signingInfo?.apkContentsSigners.orEmpty().any { sha256(it.toByteArray()) == RIKKA_CERT_SHA256 }
-
-    private fun installWithSession(apk: File) {
-        val installer = context.packageManager.packageInstaller
-        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
-        val sessionId = installer.createSession(params)
-        installer.openSession(sessionId).use { session ->
-            session.openWrite("shizuku.apk", 0, apk.length()).use { out ->
-                apk.inputStream().use { it.copyTo(out) }
-                session.fsync(out)
-            }
-            val intent = Intent(context, InstallResultReceiver::class.java)
-            val pending = PendingIntent.getBroadcast(
-                context,
-                sessionId,
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
-            )
-            session.commit(pending.intentSender)
-        }
-    }
+        RIKKA_CERT_SHA256 in Apk.signers(info)
 
     /** Final result of the system installer session. */
     internal fun onSessionResult(status: Int, message: String?) {
@@ -199,8 +136,13 @@ class ShizukuInstaller(
                 context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 return
             }
-            (context.applicationContext as? com.brumeh.pocketnuts.PocketNutsApp)?.shizukuInstaller
-                ?.onSessionResult(status, intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE))
+            val app = context.applicationContext as? com.brumeh.pocketnuts.PocketNutsApp ?: return
+            val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
+            if (intent.getStringExtra(Apk.EXTRA_TARGET) == com.brumeh.pocketnuts.update.AppUpdater.TARGET) {
+                app.updater.onSessionResult(status, message)
+            } else {
+                app.shizukuInstaller.onSessionResult(status, message)
+            }
         }
     }
 
@@ -208,7 +150,9 @@ class ShizukuInstaller(
         private const val LEGACY_START_SCRIPT =
             "/storage/emulated/0/Android/data/moe.shizuku.privileged.api/start.sh"
 
-        private const val RELEASE_API ="https://api.github.com/repos/RikkaApps/Shizuku/releases/latest"
+        private const val TARGET = "shizuku"
+
+        private const val RELEASE_API = "https://api.github.com/repos/RikkaApps/Shizuku/releases/latest"
 
         /** Signing certificate of Shizuku (CN=Rikka): GitHub release and Play Store build match. */
         const val RIKKA_CERT_SHA256 = "268b5590e868fb08bae7e0ac413564cd1ff88f5ccff74af9dbd0dc918e30db30"
@@ -228,7 +172,5 @@ class ShizukuInstaller(
                 .sortedBy { if (it.name.contains("release")) 0 else 1 }
                 .firstOrNull { !it.name.contains("debug") }
                 ?.browser_download_url
-
-        private fun sha256(bytes: ByteArray): String =
-            MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }    }
+    }
 }

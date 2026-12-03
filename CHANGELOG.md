@@ -19,6 +19,12 @@
   instead of 62%.
 - Per-cycle AutoTDP trace for tuning: `adb shell setprop log.tag.PocketNutsTdp DEBUG`, then
   `adb logcat -s PocketNutsTdp:D`.
+- **Update** card on the Home screen when a newer Pocket Nuts is on GitHub: one tap downloads and
+  installs it over the current one, keeping the settings, and reopens the app. Only a newer
+  version signed like the installed one is accepted. After the first update, Android 12+ installs
+  the next ones without asking.
+- After an update, clock control, the overlay and the charge limit start again by themselves; before,
+  they waited for the app to be opened.
 - Compile all apps (speed) now frees the compiled code of debloated apps afterwards (about 440 MB
   on the Pocket ACE, 570 MB on the S2 Pro), and "Compile new apps fully" no longer makes Android's
   background job compile them at speed. Debloated apps stay uninstalled either way.

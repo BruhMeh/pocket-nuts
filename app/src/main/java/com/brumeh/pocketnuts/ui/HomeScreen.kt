@@ -52,6 +52,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.brumeh.pocketnuts.shell.ShizukuSetupState
+import com.brumeh.pocketnuts.update.UpdateState
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -111,7 +112,7 @@ fun HomeScreen(onOpen: (Screen) -> Unit, vm: HomeViewModel = viewModel()) {
                     if (state.loading) {
                         CircularProgressIndicator(Modifier.size(24.dp).padding(end = 4.dp), strokeWidth = 2.dp)
                     }
-                    IconButton(onClick = vm::refresh) { Icon(Icons.Default.Refresh, stringResource(R.string.refresh)) }
+                    IconButton(onClick = { vm.refresh(force = true) }) { Icon(Icons.Default.Refresh, stringResource(R.string.refresh)) }
                 },
             )
         },
@@ -128,6 +129,8 @@ fun HomeScreen(onOpen: (Screen) -> Unit, vm: HomeViewModel = viewModel()) {
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 DeviceHero(state, onShareReport = vm::shareReport)
+                val update by vm.update.collectAsStateWithLifecycle()
+                UpdateCard(update, onInstall = vm::installUpdate)
                 // The hero already says which access works; the card is only for setting it up
                 // (also after a reboot, when Shizuku has stopped).
                 val access: @Composable () -> Unit = {
@@ -156,6 +159,47 @@ fun HomeScreen(onOpen: (Screen) -> Unit, vm: HomeViewModel = viewModel()) {
                     AboutCard()
                 }
             }
+        }
+    }
+}
+
+/** A newer Pocket Nuts on GitHub: one tap downloads it and installs it in place. */
+@Composable
+private fun UpdateCard(update: UpdateState, onInstall: () -> Unit) {
+    val release = when (update) {
+        UpdateState.None -> return
+        is UpdateState.Available -> update.release
+        is UpdateState.Downloading -> update.release
+        is UpdateState.Installing -> update.release
+        is UpdateState.Failed -> update.release
+    }
+    val context = LocalContext.current
+    SectionCard(stringResource(R.string.update_title, release.version)) {
+        when (update) {
+            is UpdateState.Downloading -> {
+                val p = update.progress
+                if (p != null) LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
+                else LinearProgressIndicator(Modifier.fillMaxWidth())
+                Muted(stringResource(R.string.update_downloading))
+            }
+            is UpdateState.Installing -> Muted(stringResource(R.string.update_installing))
+            is UpdateState.Failed -> Text(
+                when {
+                    update.offline -> stringResource(R.string.ob_s1_offline)
+                    update.rejected -> stringResource(R.string.update_rejected)
+                    else -> stringResource(R.string.update_failed, update.reason)
+                },
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodySmall,
+            )
+            else -> Muted(stringResource(R.string.update_desc, BuildConfig.VERSION_NAME))
+        }
+        val busy = update is UpdateState.Downloading || update is UpdateState.Installing
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Button(onClick = onInstall, enabled = !busy) { Text(stringResource(R.string.update_install)) }
+            OutlinedButton(onClick = {
+                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(release.page))) }
+            }) { Text(stringResource(R.string.update_notes)) }
         }
     }
 }

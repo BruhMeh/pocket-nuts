@@ -12,6 +12,7 @@ import com.brumeh.pocketnuts.tdp.ChargeController
 import com.brumeh.pocketnuts.tdp.TdpRepository
 import com.brumeh.pocketnuts.tdp.TdpService
 import com.brumeh.pocketnuts.tdp.Telemetry
+import com.brumeh.pocketnuts.update.AppUpdater
 
 /** Manual DI: one instance of each service for the whole app. */
 class PocketNutsApp : Application() {
@@ -35,6 +36,8 @@ class PocketNutsApp : Application() {
         private set
     lateinit var charge: ChargeController
         private set
+    lateinit var updater: AppUpdater
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -48,6 +51,7 @@ class PocketNutsApp : Application() {
         telemetry = Telemetry(shell)
         tdp = TdpRepository(this, shell, hardware, telemetry)
         charge = ChargeController(shell)
+        updater = AppUpdater(this)
         // Process restarted (crash, update) with clock control on: the service puts it back.
         // Refused when the app is in the background; BootReceiver covers the boot.
         if (tdp.settings.value.serviceNeeded) runCatching { TdpService.start(this) }

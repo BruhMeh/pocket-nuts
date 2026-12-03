@@ -74,7 +74,9 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun refresh() {
+    /** [force]: the refresh button, which also asks GitHub for a new version right away. */
+    fun refresh(force: Boolean = false) {
+        viewModelScope.launch { deps.updater.check(force) }
         viewModelScope.launch {
             _state.update { it.copy(loading = true) }
             val backends = deps.shell.refresh()
@@ -113,6 +115,12 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     val tdpSettings = deps.tdp.settings
+
+    val update = deps.updater.state
+
+    fun installUpdate() {
+        viewModelScope.launch { deps.updater.install() }
+    }
 
     fun requestShizukuPermission() = deps.shell.shizuku.requestPermission()
 

@@ -143,6 +143,14 @@
     <string name="opt_speed_compile_title">Compilar apps novos por completo</string>
     <string name="opt_speed_compile_desc">Apps instalados ou atualizados a partir de agora são compilados com o filtro speed em vez de speed-profile.</string>
     <string name="maint_run">Executar</string>
+    <string name="update_title">Pocket Nuts %1$s disponível</string>
+    <string name="update_desc">Você tem a %1$s. A atualização instala por cima desta e mantém suas configurações.</string>
+    <string name="update_install">Atualizar</string>
+    <string name="update_notes">Novidades</string>
+    <string name="update_downloading">Baixando a atualização…</string>
+    <string name="update_installing">Instalando. O Pocket Nuts fecha e abre de novo sozinho.</string>
+    <string name="update_failed">A atualização falhou: %1$s</string>
+    <string name="update_rejected">Não instalado: o arquivo baixado não é um Pocket Nuts mais novo assinado como este.</string>
     <string name="maint_compile_title">Compilar todos os apps (speed)</string>
     <string name="maint_compile_desc">Compila antecipadamente todos os apps ativos e depois libera o espaço do código compilado dos apps removidos no debloat. Leva vários minutos: mantenha o app aberto.</string>
     <string name="maint_fstrim_title">Otimizar armazenamento (trim)</string>

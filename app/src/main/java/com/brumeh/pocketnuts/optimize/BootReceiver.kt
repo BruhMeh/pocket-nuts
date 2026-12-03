@@ -13,16 +13,22 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * After a reboot, re-applies the items the user turned on that are no longer applied. Needs a backend that works at boot (xsu or su); Shizuku is normally not
+ * After an update of Pocket Nuts, starts the service again (and reopens the app if the update was
+ * started from it). After a reboot, also re-applies the items the user turned on that are no longer applied. Needs a backend that works at boot (xsu or su); Shizuku is normally not
  * running yet at this point.
  */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
+        val replaced = intent.action == Intent.ACTION_MY_PACKAGE_REPLACED
+        if (intent.action != Intent.ACTION_BOOT_COMPLETED && !replaced) return
         val app = context.applicationContext as PocketNutsApp
-        // Android only lets a background app start a foreground service from BOOT_COMPLETED;
+        // Android only lets a background app start a foreground service from these broadcasts;
         // the try in PocketNutsApp.onCreate is refused when the process started earlier.
         if (app.tdp.settings.value.serviceNeeded) runCatching { TdpService.start(context) }
+        if (replaced) {
+            app.updater.onReplaced()
+            return
+        }
         val repo = app.optimizations
         if (!repo.reapplyAtBoot || !repo.hasBootWork) return
 
