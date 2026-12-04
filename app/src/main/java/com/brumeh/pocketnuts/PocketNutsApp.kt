@@ -9,6 +9,7 @@ import com.brumeh.pocketnuts.optimize.OptimizationRepository
 import com.brumeh.pocketnuts.shell.ShellManager
 import com.brumeh.pocketnuts.shell.ShizukuInstaller
 import com.brumeh.pocketnuts.tdp.ChargeController
+import com.brumeh.pocketnuts.tdp.Watchdog
 import com.brumeh.pocketnuts.tdp.TdpRepository
 import com.brumeh.pocketnuts.tdp.TdpService
 import com.brumeh.pocketnuts.tdp.Telemetry
@@ -49,8 +50,9 @@ class PocketNutsApp : Application() {
         shizukuInstaller = ShizukuInstaller(this, shell)
         deviceReport = DeviceReport(this, shell, devices)
         telemetry = Telemetry(shell)
-        tdp = TdpRepository(this, shell, hardware, telemetry)
-        charge = ChargeController(shell)
+        val watchdog = Watchdog(shell)
+        tdp = TdpRepository(this, shell, hardware, telemetry, watchdog)
+        charge = ChargeController(shell, watchdog)
         updater = AppUpdater(this, shell)
         // Process restarted (crash, update) with clock control on: the service puts it back.
         // Refused when the app is in the background; BootReceiver covers the boot.

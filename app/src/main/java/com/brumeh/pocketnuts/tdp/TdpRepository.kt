@@ -48,6 +48,12 @@ data class TdpRuntime(
     val fanCustom: Boolean? = null,
     /** On the charger with "no limits on the charger": clocks and AutoTDP are left to the system. */
     val chargerFree: Boolean = false,
+    /** Only the launcher or Pocket Nuts is in front: the overlay hides. */
+    val onHome: Boolean = false,
+    /** Time the app in front has been played (screen on), ms. */
+    val playedMs: Long = 0,
+    /** AutoTDP's power limit for the game in front, W. */
+    val powerLimit: Int? = null,
 )
 
 /** The system's limit held [label] back on [limit]'s domain, at [at] (epoch ms). */
@@ -62,6 +68,7 @@ class TdpRepository(
     private val shell: ShellManager,
     private val probe: HardwareProbe,
     private val telemetry: Telemetry,
+    private val watchdog: Watchdog,
 ) {
     private val prefs = context.getSharedPreferences("tdp", Context.MODE_PRIVATE)
     private val resolver = context.contentResolver
@@ -132,6 +139,7 @@ class TdpRepository(
         // The quick panel covers the game: it keeps the game's profile, not Pocket Nuts'.
         val inFront = if (holdProfile && lastInFront.isNotEmpty()) lastInFront else ClockPlan.inFront(r.output)
         lastInFront = inFront
+        val onHome = inFront.all { it == ownPackage || it in homes }
         val read = Telemetry.grepLines(r.output).toMap()
         val current = read.filterKeys { it in nodes }
         val governor = read[governorPath(hw)]
@@ -181,6 +189,13 @@ class TdpRepository(
         if (recentLimits.size > AutoTdp.LIMIT_WINDOW) recentLimits.removeFirst()
         val limit = AutoTdp.shownLimit(recentLimits)
         val now = System.currentTimeMillis()
+        // Play time: a trip to the launcher keeps it, another game starts over; a gap (screen off) does not count.
+        val tick = android.os.SystemClock.elapsedRealtime()
+        if (!onHome) {
+            if (key != playedKey) playedMs = 0 else playedMs += (tick - lastTick).coerceIn(0, MAX_TICK_MS)
+            playedKey = key
+        }
+        lastTick = tick
         lastLimit = when {
             limit != null && key != null -> LastLimit(PcGames.label(packages, key, _pcGames.value), limit, now)
             // Stale once the mode was raised (the advice was followed) or after a while.
@@ -194,6 +209,7 @@ class TdpRepository(
                 activeProfile = profile,
                 overrides = it.overrides + (step?.overridden?.size ?: 0),
                 autoFps = auto?.let { caps.autoFps },
+                powerLimit = auto?.let { caps.watts },
                 fps = sample?.fps,
                 autoAction = auto?.action,
                 gpuHeldMhz = step?.state?.ours?.get(ClockPlan.GPU_MAX_FREQ)?.toLongOrNull()?.let { (it / 1_000_000).toInt() },
@@ -205,6 +221,8 @@ class TdpRepository(
                 lastLimit = lastLimit,
                 fanCustom = fan?.ayaWindowMode?.let { m -> m == FanPlan.CUSTOM_MODE },
                 chargerFree = settings.chargerFree && plugged,
+                onHome = onHome,
+                playedMs = playedMs,
             )
         }
         // Only cycles where the app in front draws: a launcher or a paused game adds nothing.
@@ -215,6 +233,15 @@ class TdpRepository(
             runCatching { sessions.append(key!!, trace) { sessionHeader(key, hw, before.system, governor) } }
                 .onFailure { Log.w(TAG, "session recording failed", it) }
         }
+        guard()
+    }
+
+    /** What [watchdog] runs if the app dies now: the nodes we hold, the fan curve and the refresh rate back. */
+    private suspend fun guard() {
+        val clocks = ClockPlan.release(state).takeIf { it.isNotEmpty() }?.let(::writeScript)
+        val fan = fanDriver?.let { d -> FanPlan.release(fanState)?.let { FanPlan.writeScript(d, it) } }
+        val refresh = prefs.getString(KEY_REFRESH_ORIGINAL, null)?.let(::refreshBack)
+        watchdog.set("tdp", Privilege.ROOT, listOfNotNull(clocks, fan, refresh).joinToString("\n"))
     }
 
     /** First lines of a recorded session: what it ran on, and the clock tables to replay it with. */
@@ -324,6 +351,9 @@ class TdpRepository(
         val action: AutoAction,
     )
 
+    /** Battery draw, smoothed over a few cycles: one reading swings with each frame's load. */
+    private var draw: Float? = null
+
     private fun autoCaps(
         hw: HardwareSnapshot,
         caps: ClockCaps,
@@ -338,7 +368,11 @@ class TdpRepository(
         val style = caps.autoStyle
         val lk = AutoTdp.learnedKey(key, style)
         val was = autoStates[lk] ?: AutoTdp.resume(learned[lk], v.domains, targetFps)
-        val next = AutoTdp.next(was, v.domains, targetFps, sample, v.util, v.hot, style)
+        // Over the power limit, clocks are held like when hot: frames can drop, the draw does not climb.
+        val w = frames.live.watts
+        draw = if (w == null) null else draw?.let { it * 0.6f + w * 0.4f } ?: w
+        val overBudget = caps.watts != null && (draw ?: 0f) > caps.watts
+        val next = AutoTdp.next(was, v.domains, targetFps, sample, v.util, v.hot || overBudget, style)
         autoStates[lk] = next
         if (next.levels != was.levels || next.floors != was.floors) {
             saveLearned(lk, AutoTdp.learn(v.domains, next, targetFps))
@@ -368,17 +402,39 @@ class TdpRepository(
 
     /** Hands every node we hold back to the system's value. */
     suspend fun restore() {
-        val driver = fanDriver
-        if (driver != null) FanPlan.release(fanState)?.let { w -> if (shell.exec(Privilege.ROOT, FanPlan.writeScript(driver, w)).ok) fanState = FanState() }
-        autoFan = FanPlan.AUTO_START
+        releaseFan()
         val writes = ClockPlan.release(state)
         val ok = writes.isEmpty() || shell.exec(Privilege.ROOT, writeScript(writes)).ok
         if (ok) prefs.edit { remove(KEY_STATE) }
-        if (timestatsOn) runCatching { shell.exec(Privilege.SHELL, "dumpsys SurfaceFlinger --timestats -disable") }
-        timestatsOn = false
+        stopTimestats()
         autoStates.clear()
         applyRefresh(null)
         _runtime.value = TdpRuntime()
+        guard()
+    }
+
+    /**
+     * Screen off: the fan goes back to the user's curve, so a warm device winds down on its own, and
+     * SurfaceFlinger stops keeping stats. Clock caps stay (nothing runs to hold back). The next
+     * [cycle] takes both back.
+     */
+    suspend fun pause() {
+        releaseFan()
+        stopTimestats()
+        // The first cycle after waking has no load to compare with; AutoTDP holds on its few frames.
+        lastStat = emptyMap()
+        guard()
+    }
+
+    private suspend fun releaseFan() {
+        val driver = fanDriver
+        if (driver != null) FanPlan.release(fanState)?.let { w -> if (shell.exec(Privilege.ROOT, FanPlan.writeScript(driver, w)).ok) fanState = FanState() }
+        autoFan = FanPlan.AUTO_START
+    }
+
+    private suspend fun stopTimestats() {
+        if (timestatsOn) runCatching { shell.exec(Privilege.SHELL, "dumpsys SurfaceFlinger --timestats -disable") }
+        timestatsOn = false
     }
 
     /** Refresh rate set by the active profile; -1 = not known yet this run (forces a first check). */
@@ -405,12 +461,17 @@ class TdpRepository(
                 refreshApplied = null
                 return
             }
-            val (peak, min) = saved.split('|')
-            "${restoreSetting("peak_refresh_rate", peak)}; ${restoreSetting("min_refresh_rate", min)}"
+            refreshBack(saved)
         }
         if (!shell.exec(Privilege.ROOT, script).ok) return
         if (hz == null) prefs.edit { remove(KEY_REFRESH_ORIGINAL) }
         refreshApplied = hz
+    }
+
+    /** The user's refresh rate back, from what [applyRefresh] saved ("peak|min"). */
+    private fun refreshBack(saved: String): String {
+        val (peak, min) = (saved.split('|') + "null").take(2)
+        return "${restoreSetting("peak_refresh_rate", peak)}; ${restoreSetting("min_refresh_rate", min)}"
     }
 
     private fun restoreSetting(name: String, value: String) =
@@ -439,6 +500,21 @@ class TdpRepository(
     suspend fun appBehind(skip: Set<String>): String? = runCatching {
         ClockPlan.appBehind(shell.exec(Privilege.SHELL, "dumpsys activity activities | grep 'Hist  #'").output, ownPackage, skip)
     }.getOrNull()
+
+    private var playedKey: String? = null
+    private var playedMs = 0L
+    private var lastTick = 0L
+
+    /**
+     * The launchers in use (the DS has one per screen): no overlay over them. The default ones only:
+     * Settings declares a fallback launcher too.
+     */
+    private val homes: Set<String> by lazy {
+        listOf(android.content.Intent.CATEGORY_HOME, android.content.Intent.CATEGORY_SECONDARY_HOME).mapNotNull { c ->
+            runCatching { packages.resolveActivity(android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(c), 0) }
+                .getOrNull()?.activityInfo?.packageName
+        }.toSet()
+    }
 
     /** Set while the quick panel is in front (see [cycle]). */
     @Volatile var holdProfile = false
@@ -508,6 +584,8 @@ class TdpRepository(
         private const val KEY_PC_GAMES = "pc_games"
         private const val PROBE_EVERY = 5
         private const val LAST_LIMIT_MS = 30 * 60_000L
+        /** Longer between two cycles: the device slept. */
+        private const val MAX_TICK_MS = 10_000L
         private val titlesSerializer = MapSerializer(String.serializer(), String.serializer())
         private val learnedSerializer = MapSerializer(String.serializer(), Learned.serializer())
         private const val TS_BEGIN = "__ts_begin__"

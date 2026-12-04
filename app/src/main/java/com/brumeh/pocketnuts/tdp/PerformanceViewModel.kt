@@ -178,6 +178,8 @@ class PerformanceViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setAutoStyle(style: AutoStyle) = editCaps { it.copy(autoStyle = style) }
 
+    fun setWatts(watts: Int?) = editCaps { it.copy(watts = watts) }
+
     fun setRefreshHz(hz: Int?) = editCaps { it.copy(refreshHz = hz) }
 
     fun setFan(mode: FanMode) = editCaps { it.copy(fan = mode) }

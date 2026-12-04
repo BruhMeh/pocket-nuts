@@ -54,6 +54,15 @@
     <string name="standby_used">Usou %1$d%% (%2$d mAh) · %3$s%%/h · %4$s mA</string>
     <string name="standby_estimate">A bateria cheia dura uns %1$s dias em standby</string>
     <string name="standby_since_charge">Desde a última carga, pelas estatísticas de bateria do Android.</string>
+    <string name="health_title">Saúde</string>
+    <string name="health_battery">Bateria %1$s de %2$s mAh (%3$s) · ciclos de carga %4$s</string>
+    <string name="health_charger">Carregador %1$s V · %2$s A (%3$s W)</string>
+    <string name="health_no_charger">Carregador desconectado</string>
+    <string name="health_storage">Desgaste do armazenamento %1$s · blocos reserva %2$s</string>
+    <string name="health_eol_normal">normais</string>
+    <string name="health_eol_warning" formatted="false">80% usados</string>
+    <string name="health_eol_urgent">quase no fim</string>
+    <string name="health_source">Como o kernel informa; – onde este modelo não informa.</string>
     <string name="hw_failed">Não foi possível ler os clocks.</string>
     <string name="hw_caps_active">Há limites de clock ativos: modo de performance do AyaSettings (GPU Limit) ou underclock da AyaWindow.</string>
     <string name="cpu_line">CPU %1$s · máx %2$s · limite %3$s · %4$s</string>
@@ -220,7 +229,7 @@
     <string name="caution_workprofile">Perfis de trabalho e a configuração de aparelho gerenciado param de funcionar.</string>
     <string name="caution_passpoint">O cadastro em redes Wi-Fi Passpoint (Hotspot 2.0) para de funcionar.</string>
     <string name="share_report">Compartilhar relatório do aparelho</string>
-    <string name="share_report_hint">Envie este relatório ao desenvolvedor para este modelo ganhar um perfil próprio.</string>
+    <string name="share_report_hint">Envie este relatório ao desenvolvedor: tem o que um perfil para este modelo precisa e os erros e avisos do próprio Pocket Nuts, para achar um bug.</string>
 
     <!-- Home: about -->
     <string name="section_about">Sobre</string>
@@ -268,6 +277,8 @@
     <string name="tdp_style_smooth_desc">Segura o alvo com mais rigor e corta menos. O que mais gasta bateria e esquenta dos três.</string>
     <string name="tdp_style_balanced_desc">Corta onde tem folga e devolve clock aos primeiros engasgos.</string>
     <string name="tdp_style_aggressive_desc">Corta o máximo e aceita um quadro atrasado de vez em quando. O que menos gasta bateria e esquenta dos três.</string>
+    <string name="tdp_power_limit">Limite de potência</string>
+    <string name="tdp_power_limit_desc">Na bateria, enquanto o consumo passa disso, o AutoTDP não devolve clocks: o FPS pode cair, o consumo não sobe.</string>
     <string name="tdp_auto_desc">Segura o FPS alvo com os menores clocks possíveis, nunca acima dos limites acima.</string>
     <string name="tdp_auto_status">AutoTDP · %1$s de %2$d FPS · %3$s</string>
     <string name="tdp_auto_waiting">esperando o jogo (menu ou carregando)</string>

@@ -79,7 +79,8 @@ object SettingsBackup {
      */
     fun sanitize(file: SettingsFile, device: String, knownOptimizations: Set<String>): SettingsFile {
         val sameModel = file.device == device
-        fun caps(c: ClockCaps) = if (sameModel) c else c.copy(cpu = emptyMap(), gpuLevel = null)
+        fun caps(c: ClockCaps) = (if (sameModel) c else c.copy(cpu = emptyMap(), gpuLevel = null))
+            .copy(watts = c.watts?.coerceIn(ClockCaps.MIN_WATTS, ClockCaps.MAX_WATTS))
         val p = file.performance
         return file.copy(
             performance = p.copy(

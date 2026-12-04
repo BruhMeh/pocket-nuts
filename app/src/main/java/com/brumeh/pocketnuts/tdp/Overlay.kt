@@ -36,7 +36,7 @@ object OverlayText {
             "${fps(r)}${r.autoFps?.let { "/$it" } ?: ""} FPS",
             // Nothing AutoTDP does matters more than the system's limit holding the game back.
             if (r.systemLimit != null) label(R.string.ov_system_limit) else action(r.autoAction, label),
-            t?.watts?.let { "%.1f W".format(it) },
+            t?.watts?.let { "%.1f".format(it) + (r.powerLimit?.let { "/$it" } ?: "") + " W" },
             t?.batteryMinutes?.let(::left),
             hottest?.let { "%.0f°C".format(it) },
         ).joinToString(" · ")
@@ -49,7 +49,8 @@ object OverlayText {
         lines += "FPS ${fps(r)}${r.autoFps?.let { " / $it" } ?: ""}" +
             (r.low1?.let { "   1%% %.0f".format(it) } ?: "") +
             (r.late?.let { "   ${label(R.string.ov_late)} $it" } ?: "")
-        lines += "$profile · " + (action(r.autoAction, label)?.let { "AutoTDP: $it" } ?: label(R.string.ov_auto_off))
+        lines += "$profile · " + (action(r.autoAction, label)?.let { "AutoTDP: $it" } ?: label(R.string.ov_auto_off)) +
+            (r.playedMs.takeIf { it >= 60_000 }?.let { " · ${left((it / 60_000).toInt())}" } ?: "")
         r.systemLimit?.let { lim ->
             val domain = cpu.firstOrNull { ClockPlan.cpuMaxPath(it.id) == lim.path }
                 ?.let { p -> "CPU " + if (p.cpus.size > 1) "${p.cpus.first()}-${p.cpus.last()}" else p.cpus.joinToString() } ?: "GPU"
@@ -66,7 +67,7 @@ object OverlayText {
             t?.skinTemp?.let { "skin %.0f°".format(it) },
             t?.fanRpm?.let { "${label(R.string.ov_fan)} $it rpm" },
         ).joinToString("  ")
-        lines += t?.watts?.let { w -> "%.1f W".format(w) + (t.batteryMinutes?.let { "  ·  ${left(it)} ${label(R.string.ov_left)}" } ?: "") }
+        lines += t?.watts?.let { w -> "%.1f".format(w) + (r.powerLimit?.let { "/$it" } ?: "") + " W" + (t.batteryMinutes?.let { "  ·  ${left(it)} ${label(R.string.ov_left)}" } ?: "") }
             ?: label(R.string.ov_charging)
         return lines.joinToString("\n")
     }

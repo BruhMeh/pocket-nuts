@@ -55,6 +55,15 @@
     <string name="standby_used">Used %1$d%% (%2$d mAh) · %3$s%%/h · %4$s mA</string>
     <string name="standby_estimate">Full battery lasts about %1$s days in standby</string>
     <string name="standby_since_charge">Since the last charge, from Android\'s battery stats.</string>
+    <string name="health_title">Health</string>
+    <string name="health_battery">Battery %1$s of %2$s mAh (%3$s) · charge cycles %4$s</string>
+    <string name="health_charger">Charger %1$s V · %2$s A (%3$s W)</string>
+    <string name="health_no_charger">Charger not connected</string>
+    <string name="health_storage">Storage wear %1$s · spare blocks %2$s</string>
+    <string name="health_eol_normal">normal</string>
+    <string name="health_eol_warning" formatted="false">80% used</string>
+    <string name="health_eol_urgent">almost gone</string>
+    <string name="health_source">As the kernel reports it; – where this model does not.</string>
     <string name="hw_failed">Could not read the clocks.</string>
     <string name="hw_caps_active">Clock limits are active: AyaSettings performance mode (GPU Limit) or AyaWindow\'s underclock.</string>
     <string name="cpu_line">CPU %1$s · max %2$s · limit %3$s · %4$s</string>
@@ -219,7 +228,7 @@
     <string name="caution_workprofile">Work profiles and managed device setup stop working.</string>
     <string name="caution_passpoint">Passpoint (Hotspot 2.0) Wi-Fi sign-up stops working.</string>
     <string name="share_report">Share device report</string>
-    <string name="share_report_hint">Send this report to the developer so this model gets its own profile.</string>
+    <string name="share_report_hint">Send this report to the developer: it has what a profile for this model needs and Pocket Nuts\' own crashes and warnings, to find a bug.</string>
 
     <!-- Home: about -->
     <string name="section_about">About</string>
@@ -268,6 +277,8 @@
     <string name="tdp_style_smooth_desc">Holds the target most strictly and cuts the least. Most battery and heat of the three.</string>
     <string name="tdp_style_balanced_desc">Cuts where there is room and gives clocks back at the first hitches.</string>
     <string name="tdp_style_aggressive_desc">Cuts the deepest and accepts the odd late frame. Least battery and heat of the three.</string>
+    <string name="tdp_power_limit">Power limit</string>
+    <string name="tdp_power_limit_desc">On battery, while the draw is over this, AutoTDP gives no clocks back: frames can drop, the draw does not climb.</string>
     <string name="tdp_auto_desc">Holds the FPS target with the lowest clocks it can, never above the limits above.</string>
     <string name="tdp_auto_status">AutoTDP · %1$s of %2$d FPS · %3$s</string>
     <string name="tdp_auto_waiting">waiting for the game (menu or loading)</string>

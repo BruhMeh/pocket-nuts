@@ -62,4 +62,12 @@ class OverlayTextTest {
         val lines = OverlayText.full(r, cpu, "Default", label).lines()
         assertEquals("AyaSettings mode or heat limits: CPU 0-3 1593/2016 MHz", lines[2])
     }
+
+    @Test fun showsThePowerLimitAndPlayTime() {
+        val r = TdpRuntime(fps = 60.0, autoFps = 60, autoAction = AutoAction.CUT, live = live, powerLimit = 9, playedMs = 75 * 60_000L)
+        assertEquals("60/60 FPS · cutting · 7.3/9 W · 61°C", OverlayText.compact(r, label))
+        val lines = OverlayText.full(r, cpu, "Default", label).lines()
+        assertEquals("Default · AutoTDP: cutting · 1h15", lines[1])
+        assertEquals("7.3/9 W", lines.last())
+    }
 }

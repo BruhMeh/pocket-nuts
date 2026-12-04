@@ -440,7 +440,7 @@ private fun LimitsCard(
         }
         val rates = displayRates()
         if (rates.size > 1) RefreshRow(rates, caps.refreshHz, onSet = vm::setRefreshHz)
-        AutoRow(rates.maxOrNull() ?: 60, caps.autoFps, caps.autoStyle, onSet = vm::setAutoFps, onStyle = vm::setAutoStyle)
+        AutoRow(rates.maxOrNull() ?: 60, caps.autoFps, caps.autoStyle, onSet = vm::setAutoFps, onStyle = vm::setAutoStyle, watts = caps.watts, onWatts = vm::setWatts)
         if (s.fanSupported) FanRow(caps.fan, custom = s.runtime.fanCustom, onSet = vm::setFan)
         if (s.editing != null) OverlayRow(caps.overlay, onSet = vm::setProfileOverlay)
         s.editing?.let { pkg ->
@@ -532,7 +532,16 @@ internal fun OverlayRow(overlay: OverlayMode?, compact: Boolean = false, onSet: 
 /** AutoTDP on/off and its FPS target; the sliders above become its ceiling. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun AutoRow(maxHz: Int, autoFps: Int?, style: AutoStyle, compact: Boolean = false, onSet: (Int?) -> Unit, onStyle: (AutoStyle) -> Unit) {
+internal fun AutoRow(
+    maxHz: Int,
+    autoFps: Int?,
+    style: AutoStyle,
+    compact: Boolean = false,
+    onSet: (Int?) -> Unit,
+    onStyle: (AutoStyle) -> Unit,
+    watts: Int? = null,
+    onWatts: ((Int?) -> Unit)? = null,
+) {
     // A target above what a panel can show is never reached: offer only what one can display.
     val targets = listOf(30, 40, 45, 60, 90, 120, 144, 165).filter { it <= maxHz }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -567,6 +576,20 @@ internal fun AutoRow(maxHz: Int, autoFps: Int?, style: AutoStyle, compact: Boole
                     },
                 ),
             )
+            if (onWatts != null && !compact) {
+                // MIN..MAX W, then "No limit" at the end like the clock sliders.
+                val count = ClockCaps.MAX_WATTS - ClockCaps.MIN_WATTS + 2
+                val noLimit = stringResource(R.string.tdp_no_limit)
+                StepSlider(
+                    key = "watts$watts",
+                    label = stringResource(R.string.tdp_power_limit),
+                    count = count,
+                    position = watts?.let { it - ClockCaps.MIN_WATTS } ?: (count - 1),
+                    text = { p -> if (p == count - 1) noLimit else "${p + ClockCaps.MIN_WATTS} W" },
+                    onSet = { p -> onWatts(if (p == count - 1) null else p + ClockCaps.MIN_WATTS) },
+                )
+                Muted(stringResource(R.string.tdp_power_limit_desc))
+            }
         }
     }
 }

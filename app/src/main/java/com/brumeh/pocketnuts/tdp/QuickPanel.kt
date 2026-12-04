@@ -27,6 +27,17 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.focusGroup
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -84,6 +95,20 @@ class QuickPanelActivity : ComponentActivity() {
         super.onPause()
     }
 
+    /** Sections on screen (index → requester) and the one holding focus, for L1/R1. */
+    private val sections = mutableMapOf<Int, FocusRequester>()
+    private var focused = -1
+
+    @Composable
+    private fun Section(index: Int, content: @Composable () -> Unit) {
+        val requester = remember { FocusRequester() }
+        DisposableEffect(index) {
+            sections[index] = requester
+            onDispose { sections.remove(index) }
+        }
+        Column(Modifier.focusRequester(requester).onFocusChanged { if (it.hasFocus) focused = index }.focusGroup()) { content() }
+    }
+
     @Composable
     private fun Panel(key: String?) {
         val settings by repo.settings.collectAsStateWithLifecycle()
@@ -96,7 +121,20 @@ class QuickPanelActivity : ComponentActivity() {
         }
         Surface(shape = MaterialTheme.shapes.large, tonalElevation = 6.dp) {
             Column(
-                Modifier.widthIn(max = 560.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
+                Modifier.widthIn(max = 560.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp)
+                    // L1/R1 jump between sections, as the bumpers switch tabs in other handheld panels.
+                    .onPreviewKeyEvent { e ->
+                        if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                        val step = when (e.key) {
+                            Key.ButtonR1 -> 1
+                            Key.ButtonL1 -> -1
+                            else -> return@onPreviewKeyEvent false
+                        }
+                        val shown = sections.keys.sorted()
+                        val i = shown.indexOf(focused)
+                        shown.getOrNull((if (i < 0) 0 else i + step).mod(shown.size))?.let { sections[it]?.requestFocus() }
+                        true
+                    },
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 val name = key?.let { PcGames.label(packageManager, it, repo.pcGames.value) } ?: stringResource(R.string.tdp_default)
@@ -104,22 +142,26 @@ class QuickPanelActivity : ComponentActivity() {
                 if (key != null && key !in settings.games) Muted(stringResource(R.string.panel_new_profile))
                 if (!settings.enabled) Muted(stringResource(R.string.panel_control_off))
                 runtime.fps?.let { fps -> Mono(stringResource(R.string.panel_fps, "%.0f".format(fps))) }
-                AutoRow(
-                    displayRates().maxOrNull() ?: 60,
-                    caps.autoFps,
-                    caps.autoStyle,
-                    compact = true,
-                    onSet = { fps -> edit { it.copy(autoFps = fps) } },
-                    onStyle = { style -> edit { it.copy(autoStyle = style) } },
-                )
-                if (repo.fanDriver != null) FanRow(caps.fan, runtime.fanCustom, compact = true) { mode -> edit { it.copy(fan = mode) } }
-                if (key != null) OverlayRow(caps.overlay, compact = true) { mode -> edit { it.copy(overlay = mode) } }
+                Section(0) {
+                    AutoRow(
+                        displayRates().maxOrNull() ?: 60,
+                        caps.autoFps,
+                        caps.autoStyle,
+                        compact = true,
+                        onSet = { fps -> edit { it.copy(autoFps = fps) } },
+                        onStyle = { style -> edit { it.copy(autoStyle = style) } },
+                    )
+                }
+                if (repo.fanDriver != null) Section(1) { FanRow(caps.fan, runtime.fanCustom, compact = true) { mode -> edit { it.copy(fan = mode) } } }
+                if (key != null) Section(2) { OverlayRow(caps.overlay, compact = true) { mode -> edit { it.copy(overlay = mode) } } }
+                Section(3) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = {
                         startActivity(Intent(this@QuickPanelActivity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                         finish()
                     }) { Text(stringResource(R.string.panel_open_app)) }
                     TextButton(onClick = ::finish) { Text(stringResource(R.string.panel_close)) }
+                }
                 }
             }
         }

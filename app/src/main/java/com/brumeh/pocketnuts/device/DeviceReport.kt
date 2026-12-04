@@ -32,7 +32,7 @@ class DeviceReport(
         val script = context.assets.open(SCRIPT_ASSET).bufferedReader().use { it.readText() }
             // /data/local/tmp is writable by shell and root and works while the device is locked.
             .replace(SDCARD_OUT, TMP_OUT)
-        val r = shell.exec(Privilege.SHELL, "$script\ncat $TMP_OUT; rm -f $TMP_OUT", timeoutMs = 120_000)
+        val r = shell.exec(Privilege.SHELL, "$script\ncat $TMP_OUT; rm -f $TMP_OUT\n${appLog(context.packageName)}", timeoutMs = 120_000)
         val text = r.output.substringAfter(HEADER, missingDelimiterValue = "")
         return if (text.isBlank()) null else HEADER + text
     }
@@ -67,6 +67,16 @@ class DeviceReport(
     }
 
     companion object {
+        /**
+         * Pocket Nuts' own crashes and warnings, to find a bug. Shell warnings lose their command and
+         * output: those can name the game in front.
+         */
+        fun appLog(pkg: String) = """
+            echo "== app_log =="
+            logcat -d -b crash 2>/dev/null | grep -B1 -A40 'Process: $pkg' | tail -n 200
+            logcat -d -v time -s PocketNutsTdp:W PocketNutsAuto:W PocketNutsBoot:W PocketNutsOpt:W PocketNutsShell:W 2>/dev/null | sed 's/ cmd=.*//' | tail -n 100
+        """.trimIndent()
+
         private const val SCRIPT_ASSET = "collect_device_report.sh"
         private const val SDCARD_OUT = "/sdcard/Download/pocketnuts_device_report.txt"
         private const val TMP_OUT = "/data/local/tmp/pocketnuts_device_report.txt"

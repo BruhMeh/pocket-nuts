@@ -21,7 +21,14 @@ data class ClockCaps(
     val overlay: OverlayMode? = null,
     /** Fan while this profile is active (through AyaWindow's Custom curve). */
     val fan: FanMode = FanMode.AYANEO,
-)
+    /** AutoTDP's power limit on battery, W: over it, clocks are not given back. Null = none. */
+    val watts: Int? = null,
+) {
+    companion object {
+        const val MIN_WATTS = 4
+        const val MAX_WATTS = 20
+    }
+}
 
 /** Default caps plus one set per game (package name). */
 @Serializable

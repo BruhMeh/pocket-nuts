@@ -12,6 +12,7 @@ import android.os.BatteryManager
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
+import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -33,6 +34,7 @@ class TdpService : Service() {
     private val repo get() = (application as PocketNutsApp).tdp
     private var loop: Job? = null
     private val overlay by lazy { OverlayWindow(this) }
+    private val power by lazy { getSystemService(PowerManager::class.java) }
 
     override fun onBind(intent: Intent?) = null
 
@@ -102,10 +104,22 @@ class TdpService : Service() {
         )
         if (loop == null) {
             loop = scope.launch {
+                var asleep = false
                 while (isActive) {
-                    // Running only for the charge limit: nothing to read every 2 s.
-                    if (repo.settings.value.clocksOrOverlay) runCatching { repo.cycle() }
-                    runCatching { withContext(Dispatchers.Main) { drawOverlay() } }
+                    // Screen off: let go of the fan and stop reading until it is back on. The charge
+                    // limit keeps working, on battery broadcasts.
+                    if (!power.isInteractive) {
+                        if (!asleep) {
+                            asleep = true
+                            runCatching { withContext(Dispatchers.Main) { overlay.hide() } }
+                            runCatching { repo.pause() }
+                        }
+                    } else {
+                        asleep = false
+                        // Running only for the charge limit: nothing to read every 2 s.
+                        if (repo.settings.value.clocksOrOverlay) runCatching { repo.cycle() }
+                        runCatching { withContext(Dispatchers.Main) { drawOverlay() } }
+                    }
                     delay(PERIOD_MS)
                 }
             }
@@ -117,7 +131,7 @@ class TdpService : Service() {
         val s = repo.settings.value
         val r = repo.runtime.value
         val mode = s.overlayFor(r.activeProfile)
-        if (mode == OverlayMode.OFF) return overlay.hide()
+        if (mode == OverlayMode.OFF || r.onHome) return overlay.hide()
         val text = if (mode == OverlayMode.COMPACT) {
             OverlayText.compact(r, ::getString)
         } else {

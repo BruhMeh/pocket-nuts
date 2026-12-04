@@ -68,6 +68,10 @@ orange), **A** selects, **B** goes back, and left/right move a slider one step a
   battery stats: hours with the screen off, how much of that was deep sleep, % and mAh used, and
   how many days a full battery would last in standby. Needs Shizuku, xsu or root. Use it to compare
   before and after a debloat or an optimization: charge to full, unplug and check after a night.
+- **Health** (Battery screen): the battery's capacity left against its design and its charge
+  cycles, what the charger gives right now (volts, amps, watts), and storage wear with the state of
+  its spare blocks, as the kernel reports them. A dash means this model does not report that value.
+  Needs Shizuku, xsu or root.
 - **Settings backup:** **Export** saves your performance profiles (clock limits, AutoTDP, fan,
   overlay, refresh rate), the charge limit and the optimizations you turned on to a `.json` file
   where you choose (Downloads by default). **Import** puts them back, for example after a factory
@@ -148,6 +152,13 @@ Max) and AyaWindow. Pocket Nuts adds its own limits **under** them: for each par
 **Recommended setup:** set **AyaSettings › Performance › Max** and turn off AyaWindow's underclock
 for your games, then set every limit in Pocket Nuts. One tool decides, and nothing fights.
 
+With the screen off Pocket Nuts hands the fan back to your own curve, so a warm device cools down by
+itself, and stops reading until the screen comes back on. The charge limit keeps working.
+
+If Pocket Nuts is closed without stopping clock control (forced to stop, crashed, updated), a small
+root or Shizuku process it leaves behind puts the clocks, fan curve, refresh rate and charging back
+within a few seconds.
+
 ### Setting it up
 
 1. Turn on **Clock control**. A notification stays while it runs; allow notifications when asked.
@@ -226,6 +237,10 @@ AYANEO Gaming".
    was about the same (59.4, 59.3 and 59.2): most drops there come from the game itself. What
    changed was the clocks, with the GPU held on average at 55%, 41% and 31% of its top, and late
    frames went from 6.2 to 7.4 per 2 seconds. Each mode learns its own cuts per game.
+
+   Optionally set a **Power limit** in watts. On battery, while the draw is over it, AutoTDP gives
+   no clocks back (it can still cut), the same as when the chip is hot: the FPS can drop, the draw
+   does not climb. The overlay shows the draw against it (7.3/9 W). On the charger it does nothing.
 4. Play. The status line under **Active now** shows what AutoTDP is doing:
 
 | Status | Meaning |
@@ -266,6 +281,9 @@ To see AutoTDP at work over the game, pick a mode in the **Overlay** card on the
 Battery draw and time left show only on battery: while charging the reading is the charger's. FPS
 is the average of the last 2 seconds, so it takes a moment to follow a menu or a scene change.
 
+It hides on the launcher and inside Pocket Nuts, and comes back over the next game. **Full** also
+shows how long the game in front has been played (screen-on time; a trip to the launcher keeps it).
+
 Choose the corner it sits in. It never takes touches, so the game keeps every input. It works with
 **Clock control** off too (then nothing is limited, it only shows). With root or Shizuku the
 "Display over other apps" permission is granted by itself; otherwise **Open settings** and allow it.
@@ -286,7 +304,7 @@ Two tiles change things without leaving the game. Add them by editing the Quick 
   out until that profile (or the default one) has an FPS target and Clock control is on.
 - **Quick panel:** opens a small window over the game with its AutoTDP target and mode, fan and
   overlay. A game without a profile gets one, from the default profile, on its first change. It
-  works with the D-pad and **B** closes it. The same panel opens from **Quick panel** in Pocket
+  works with the D-pad, **L1** and **R1** jump between its sections and **B** closes it. The same panel opens from **Quick panel** in Pocket
   Nuts' notification.
 
 ### Automation
@@ -328,8 +346,10 @@ if you can. The 30 most recent sessions are kept.
 
 ## 8. Help add your device
 
-If your model shows the generic profile, send a device report. It contains no personal data (no
-serial number, accounts, Wi-Fi networks or installed apps).
+If your model shows the generic profile, or to report a bug, send a device report. It contains no
+personal data (no serial number, accounts, Wi-Fi networks or installed apps). With Shizuku, xsu or
+root it also has Pocket Nuts' own recent crashes and warnings, without the commands and output
+that could name a game.
 
 - In the app: **Device › Share device report**.
 - Without the app: see [device-report/README.md](../device-report/README.md).

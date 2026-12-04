@@ -48,6 +48,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.brumeh.pocketnuts.PocketNutsApp
 import com.brumeh.pocketnuts.R
+import com.brumeh.pocketnuts.device.HealthStats
 import com.brumeh.pocketnuts.device.StandbyStats
 import com.brumeh.pocketnuts.shell.Privilege
 import com.brumeh.pocketnuts.tdp.ChargeBackend
@@ -70,6 +71,7 @@ data class BatteryUiState(
     /** How this model limits charging, when this access can use it; null hides the card. */
     val chargeBackend: ChargeBackend? = null,
     val standby: StandbyStats? = null,
+    val health: HealthStats? = null,
 )
 
 class BatteryViewModel(app: Application) : AndroidViewModel(app) {
@@ -88,7 +90,10 @@ class BatteryViewModel(app: Application) : AndroidViewModel(app) {
             val standby = if (backends.hasShell) {
                 runCatching { StandbyStats.parse(deps.shell.exec(Privilege.SHELL, StandbyStats.COMMAND).output) }.getOrNull()
             } else null
-            _state.update { it.copy(loading = false, hasShell = backends.hasShell, chargeBackend = charge, standby = standby) }
+            val health = if (backends.hasShell) {
+                runCatching { HealthStats.parse(deps.shell.exec(Privilege.SHELL, HealthStats.COMMAND).output) }.getOrNull()
+            } else null
+            _state.update { it.copy(loading = false, hasShell = backends.hasShell, chargeBackend = charge, standby = standby, health = health) }
         }
     }
 
@@ -129,6 +134,7 @@ fun BatteryScreen(onBack: () -> Unit, vm: BatteryViewModel = viewModel()) {
                 if (s.chargeBackend != null) ChargeCard(s, vm)
                 else if (!s.loading) SectionCard(stringResource(R.string.charge_title)) { Muted(stringResource(R.string.charge_unsupported)) }
                 StandbyCard(s)
+                HealthCard(s)
             }
         }
     }
@@ -211,6 +217,38 @@ private fun StandbyCard(state: BatteryUiState) {
                 )
                 s.standbyDays?.let { Text(stringResource(R.string.standby_estimate, "%.1f".format(it)), fontFamily = FontFamily.Monospace, style = mono) }
                 Text(stringResource(R.string.standby_since_charge), color = muted, style = mono)
+            }
+        }
+    }
+}
+
+/** Battery wear, the charger now and storage wear, from the kernel. */
+@Composable
+private fun HealthCard(state: BatteryUiState) {
+    SectionCard(stringResource(R.string.health_title)) {
+        val muted = MaterialTheme.colorScheme.onSurfaceVariant
+        val h = state.health
+        when {
+            !state.hasShell && !state.loading -> Text(stringResource(R.string.standby_needs_shell), color = muted)
+            h == null -> Text(stringResource(R.string.loading), color = muted)
+            else -> {
+                val mono = MaterialTheme.typography.bodySmall
+                @Composable fun line(text: String) = Text(text, fontFamily = FontFamily.Monospace, style = mono)
+                fun or(v: Any?) = v?.toString() ?: "–"
+                line(stringResource(R.string.health_battery, or(h.fullMah), or(h.designMah), h.capacityPct?.let { "$it%" } ?: "–", or(h.cycles)))
+                line(
+                    if (h.chargerVolts == null) stringResource(R.string.health_no_charger)
+                    else stringResource(R.string.health_charger, "%.1f".format(h.chargerVolts), h.chargerAmps?.let { "%.2f".format(it) } ?: "–", h.chargerWatts?.let { "%.1f".format(it) } ?: "–"),
+                )
+                val wear = h.storageLevel?.let { if (it > 10) ">100%" else "${(it - 1) * 10}–${it * 10}%" } ?: "–"
+                val eol = when (h.storageEol) {
+                    1 -> stringResource(R.string.health_eol_normal)
+                    2 -> stringResource(R.string.health_eol_warning)
+                    3 -> stringResource(R.string.health_eol_urgent)
+                    else -> "–"
+                }
+                line(stringResource(R.string.health_storage, wear, eol))
+                Text(stringResource(R.string.health_source), color = muted, style = mono)
             }
         }
     }

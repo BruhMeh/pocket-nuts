@@ -71,7 +71,7 @@ object ChargeLimit {
 }
 
 /** Applies [ChargeSettings] as the battery level changes; driven by [TdpService]. */
-class ChargeController(private val shell: ShellManager) {
+class ChargeController(private val shell: ShellManager, private val watchdog: Watchdog) {
     private val lock = Mutex()
     private var detected = false
     private var backend: ChargeBackend? = null
@@ -98,6 +98,8 @@ class ChargeController(private val shell: ShellManager) {
         if (ok) {
             stopped = stop
             writtenLimit = s.limit
+            // Killed with charging stopped, the device would never charge again until a reboot.
+            watchdog.set("charge", b.privilege, if (stop) ChargeLimit.command(b, stop = false, s.limit) else null)
         }
     }
 
