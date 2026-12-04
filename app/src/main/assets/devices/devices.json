@@ -38,7 +38,9 @@
         ]
       },
       "debloatPreset": "debloat/sm8475.json",
-      "fixes": [],
+      "fixes": [
+        "vsync_fix"
+      ],
       "form": "vertical"
     },
     {
@@ -242,8 +244,36 @@
       "form": "square"
     },
     {
-      "id": "pocket_fit_elite",
-      "name": "AYANEO Pocket FIT Elite",
+      "id": "konkr_pocket_fit",
+      "name": "Konkr Pocket FIT",
+      "match": {
+        "device": [
+          "PocketFIT"
+        ],
+        "product": [
+          "AYANEO_Pocket_FIT"
+        ]
+      },
+      "debloatPreset": "debloat/sm8650.json",
+      "fixes": [
+        "vsync_fix"
+      ],
+      "presets": {
+        "gaming": {
+          "cpu": {
+            "0": 2265600,
+            "2": 3148800,
+            "5": 2956800,
+            "7": 3302400
+          },
+          "gpuMhz": 903
+        }
+      },
+      "form": "wide"
+    },
+    {
+      "id": "konkr_pocket_fit_elite",
+      "name": "Konkr Pocket FIT Elite",
       "match": {
         "device": [
           "PocketFITElite"

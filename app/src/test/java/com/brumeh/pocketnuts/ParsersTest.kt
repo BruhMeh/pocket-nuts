@@ -99,7 +99,17 @@ class DeviceCatalogTest {
         assertEquals("pocket_ds", catalog.find(info("PocketDS", "AYANEO_PocketDS"))?.id)
         assertEquals("pocket_ace", catalog.find(info("PocketACE", "AYANEO_PocketACE"))?.id)
         assertEquals("pocket_evo", catalog.find(info("PocketEVO", "AYANEO_PocketEVO"))?.id)
-        assertEquals("pocket_fit_elite", catalog.find(info("PocketFITElite", "AYANEO_Pocket_FIT_Elite"))?.id)
+        assertEquals("konkr_pocket_fit_elite", catalog.find(info("PocketFITElite", "AYANEO_Pocket_FIT_Elite"))?.id)
+        assertEquals("konkr_pocket_fit", catalog.find(info("PocketFIT", "AYANEO_Pocket_FIT"))?.id)
+    }
+
+    @Test fun konkrModelsKeepTheirBrand() {
+        // Konkr is an AYANEO sub-brand and its firmware reports "AYANEO" names, but there is no
+        // "AYANEO Pocket FIT": both FIT models are Konkr's.
+        val konkr = setOf("konkr_pocket_fit", "konkr_pocket_fit_elite", "konkr_pocket_advance")
+        catalog.profiles.filter { it.id in konkr }.forEach { assertTrue(it.name, it.name.startsWith("Konkr ")) }
+        assertEquals(konkr, catalog.profiles.filter { it.id in konkr }.map { it.id }.toSet())
+        catalog.profiles.forEach { assertFalse(it.name, it.name.contains("AYANEO Pocket FIT")) }
         assertEquals("pocket_vert", catalog.find(info("other", "AYANEO_PocketVERT"))?.id)
         // Same "GT78-VN" identity, told apart by the firmware name.
         assertEquals("konkr_pocket_advance", catalog.find(info("GT78-VN", "GT78-VN", "GT78-VN", "BW03_20260918"))?.id)
