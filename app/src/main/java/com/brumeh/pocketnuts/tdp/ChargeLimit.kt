@@ -24,10 +24,10 @@ enum class ChargeBackend(val privilege: Privilege) {
     ONLINE(Privilege.ROOT),
 
     /**
-     * AYANEO's `ts_charger` supply (ACE, DMG, S mini): writing 1 to its `online` stops all charging,
-     * PD through the hl7139 too, and 0 resumes it; it always reads 1.
-     * shortcut: only on the models measured on a PD charger; the DS and Pocket S have it too, add each
-     * once a PD charger shows it does the same there.
+     * AYANEO's `ts_charger` supply on the G3x Gen2 (SG8275) models: writing 1 to its `online` stops all
+     * charging, PD through the hl7139 too, and 0 resumes it; it always reads 1. Measured on a PD
+     * charger on the ACE, DMG, Pocket S and S mini; the DS and EVO are assumed to match (same chip).
+     * Other chips with the node (the Vert) are not assumed.
      */
     TS(Privilege.ROOT),
 
@@ -46,7 +46,7 @@ object ChargeLimit {
     private const val TS = "/sys/class/power_supply/ts_charger/online"
     /** Prints "aya" where AYANEO's own charge setting exists (MICRO 2, S2 Pro); "online", "ts" and "qcom" for the switches. */
     const val DETECT = "[ \"\$(settings get system ${AYA}_status)\" != null ] && echo aya; " +
-        "[ -e /sys/class/seevision/bypass/bypass_enable ] && echo aya; [ -e $ONLINE ] && echo online; [ -e $TS ] && case \$(getprop ro.product.device) in PocketACE|PocketDMG|PocketSmini) echo ts;; esac; [ -e $Q/restrict_chg ] && echo qcom"
+        "[ -e /sys/class/seevision/bypass/bypass_enable ] && echo aya; [ -e $ONLINE ] && echo online; [ -e $TS ] && [ \"\$(getprop ro.soc.model)\" = SG8275 ] && echo ts; [ -e $Q/restrict_chg ] && echo qcom"
 
     /** AYANEO's own setting first (no root, its firmware applies it), then the switch that also stops fast charging. */
     fun backend(out: String): ChargeBackend? = when {
