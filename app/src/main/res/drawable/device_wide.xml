@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Horizontal 16:9 handheld (Pocket S2 Pro, ACE, EVO, FIT Elite). Generated from the approved Solid drawing (board E). -->
+<!-- Horizontal 16:9 handheld (Pocket S2 Pro, ACE, EVO, FIT Elite). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="200dp"

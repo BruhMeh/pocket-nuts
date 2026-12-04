@@ -203,7 +203,7 @@
 - Screen refresh rate per profile (screens with more than one rate): pin it while a game is in
   front, the user's own setting comes back when it leaves or control stops.
 - Vsync fix (Pocket S2 Pro): emulators that freeze at 0 FPS with vsync off get going again on
-  their own (a quick blink of the notification shade, same trick as AutoKick).
+  their own (a quick blink of the notification shade).
 
 ## 0.2.1
 
@@ -226,8 +226,7 @@
   under the profile's limits. Cuts one step at a time, undoes a cut that causes hitches, gives
   clocks back fast on heavier scenes, holds in menus and loading screens, and re-probes its floors
   after calm stretches. Tuned on the DMG (DuckStation) and the ACE (ARMSX2).
-- "Apply all" in System optimization also keeps already-applied items re-applied after reboots
-  (users coming from the scripts).
+- "Apply all" in System optimization also keeps already-applied items re-applied after reboots.
 - New icon: a hex nut with a lightning bolt.
 - Fixes: Shizuku is only started with root when it carries Rikka's signature; undo returns to the
   stock value for items that were applied before Pocket Nuts; long xsu commands no longer crash the
