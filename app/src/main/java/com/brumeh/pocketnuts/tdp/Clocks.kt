@@ -268,11 +268,12 @@ object ClockPlan {
 
     /**
      * The app under the quick panel: the first activity in the window stack (`* Hist  #0:` lines,
-     * top first) that is neither Pocket Nuts nor one of [skip] (the launcher).
+     * top first; one space on Android 11) that is not Pocket Nuts. None when that is one of [skip]
+     * (the launcher): apps further down are in the background.
      */
     fun appBehind(output: String, own: String, skip: Set<String>): String? =
         output.lineSequence().filter { it.trimStart().startsWith("* Hist") }.mapNotNull(::parseForeground)
-            .firstOrNull { it != own && it !in skip }
+            .firstOrNull { it != own }?.takeIf { it !in skip }
 
     /** `topResumedActivity=ActivityRecord{6959961 u0 com.ayaneo.home/.ui.main.MainActivity} t227}`. */
     fun parseForeground(line: String): String? =

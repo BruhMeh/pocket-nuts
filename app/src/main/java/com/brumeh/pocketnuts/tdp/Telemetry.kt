@@ -1,6 +1,5 @@
 package com.brumeh.pocketnuts.tdp
 
-import com.brumeh.pocketnuts.shell.Privilege
 import com.brumeh.pocketnuts.shell.ShellManager
 import kotlin.math.abs
 
@@ -42,19 +41,19 @@ class Telemetry(private val shell: ShellManager) {
     @Volatile private var zones: List<ThermalZone>? = null
 
     suspend fun zones(): List<ThermalZone> = zones ?: run {
-        val r = runCatching { shell.exec(Privilege.ROOT, "grep -H . $ZONE_TYPES", timeoutMs = 10_000) }.getOrNull()
+        val r = runCatching { shell.exec(shell.readPrivilege, "grep -H . $ZONE_TYPES", timeoutMs = 10_000) }.getOrNull()
         val found = parseZones(r?.output.orEmpty())
         // Trips differ per model (MediaTek, SM8250); read them instead of assuming Snapdragon's 95 °C.
         val dirs = found.filter { it.type.startsWith("cpu") || it.type.startsWith("gpu") }.map { it.tempPath.removeSuffix("/temp") }
         val trips = runCatching {
-            shell.exec(Privilege.ROOT, "grep -H . " + dirs.joinToString(" ") { "$it/trip_point_*_type $it/trip_point_*_temp" } + " 2>/dev/null", timeoutMs = 10_000)
+            shell.exec(shell.readPrivilege, "grep -H . " + dirs.joinToString(" ") { "$it/trip_point_*_type $it/trip_point_*_temp" } + " 2>/dev/null", timeoutMs = 10_000)
         }.getOrNull()
         withTrips(found, trips?.output.orEmpty()).also { if (r?.ok == true) zones = it }
     }
 
     suspend fun read(): TelemetrySample? {
         val z = zones()
-        val r = runCatching { shell.exec(Privilege.ROOT, script(z), timeoutMs = 10_000) }.getOrNull() ?: return null
+        val r = runCatching { shell.exec(shell.readPrivilege, script(z), timeoutMs = 10_000) }.getOrNull() ?: return null
         return if (r.output.isNotBlank()) parse(r.output, z) else null
     }
 

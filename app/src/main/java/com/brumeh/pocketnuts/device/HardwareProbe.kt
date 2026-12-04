@@ -42,13 +42,13 @@ data class GpuInfo(
 data class HardwareSnapshot(val cpu: List<CpuPolicy>, val gpu: GpuInfo?)
 
 /**
- * Reads the clock domains. Needs root: `scaling_max_freq` is not readable by shell on the DMG and
- * the KGSL power levels are root-only.
+ * Reads the clock domains. Complete with root: `scaling_max_freq` is not readable by shell on the
+ * DMG and the KGSL power levels are root-only. As shell (no root) the rest is there, for the overlay.
  */
 class HardwareProbe(private val shell: ShellManager) {
 
-    suspend fun read(): HardwareSnapshot? {
-        val r = runCatching { shell.exec(Privilege.ROOT, SCRIPT) }.getOrNull() ?: return null
+    suspend fun read(privilege: Privilege = Privilege.ROOT): HardwareSnapshot? {
+        val r = runCatching { shell.exec(privilege, SCRIPT) }.getOrNull() ?: return null
         if (!r.ok) return null
         return parse(r.output)
     }

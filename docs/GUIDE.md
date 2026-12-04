@@ -18,7 +18,9 @@ device card on the home screen says which one it uses:
 | **Shizuku** | An app that runs commands with adb rights | See below. |
 
 With xsu or root, every feature works. With Shizuku only, everything works except **Performance**
-(Android does not let apps change CPU or GPU clocks without root).
+(Android does not let apps change CPU or GPU clocks without root). The **overlay** still works with
+Shizuku: turn it on with the Overlay tile or for one game in the quick panel. Temperatures are
+missing on models that hide them from Shizuku (Pocket Air Mini).
 
 **Setting up Shizuku** (devices without xsu, such as the Konkr Pocket Advance, Pocket Air Mini and
 Pocket MICRO 2): the first start walks you through five steps, and each one is checked by itself,

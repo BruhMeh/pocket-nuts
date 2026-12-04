@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
+import android.view.ViewGroup
 import android.service.quicksettings.Tile
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -37,10 +38,14 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import com.brumeh.pocketnuts.MainActivity
 import com.brumeh.pocketnuts.PocketNutsApp
 import com.brumeh.pocketnuts.R
 import com.brumeh.pocketnuts.ui.theme.PocketNutsTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * A small window over the game: the AutoTDP target and mode, fan and overlay of the game in
@@ -108,7 +113,11 @@ class QuickPanelActivity : ComponentActivity() {
         }
         val shown = sections.keys.sorted()
         if (event.action == KeyEvent.ACTION_DOWN && shown.isNotEmpty()) {
+            // Read before leaving touch mode, which focuses the first section on its own.
             val i = shown.indexOf(focused)
+            // Opened by a touch (the tile), the window is in touch mode, where nothing takes focus:
+            // leave it, as the D-pad does.
+            if (window.decorView.isInTouchMode) findViewById<ViewGroup>(android.R.id.content).getChildAt(0)?.requestFocusFromTouch()
             sections[shown[(if (i < 0) 0 else i + step).mod(shown.size)]]?.requestFocus()
         }
         return true
@@ -130,9 +139,17 @@ class QuickPanelActivity : ComponentActivity() {
         val runtime by repo.runtime.collectAsStateWithLifecycle()
         val caps = settings.capsFor(key?.takeIf { it in settings.games })
         // A game without a profile gets one, from the default caps, on its first change.
-        fun edit(transform: (ClockCaps) -> ClockCaps) = repo.update { s ->
-            if (key == null) s.copy(default = transform(s.default))
-            else s.copy(games = s.games + (key to transform(s.games[key] ?: s.default)))
+        fun edit(transform: (ClockCaps) -> ClockCaps) {
+            repo.update { s ->
+                if (key == null) s.copy(default = transform(s.default))
+                else s.copy(games = s.games + (key to transform(s.games[key] ?: s.default)))
+            }
+            // Nothing may have needed the service yet (an overlay picked here is the first thing).
+            val now = repo.settings.value
+            if (now.serviceNeeded) lifecycleScope.launch {
+                if (now.overlayFor(key) != OverlayMode.OFF) withContext(Dispatchers.IO) { repo.grantOverlay() }
+                runCatching { TdpService.start(this@QuickPanelActivity) }
+            }
         }
         Surface(shape = MaterialTheme.shapes.large, tonalElevation = 6.dp) {
             Column(
@@ -142,9 +159,11 @@ class QuickPanelActivity : ComponentActivity() {
                 val name = key?.let { PcGames.label(packageManager, it, repo.pcGames.value) } ?: stringResource(R.string.tdp_default)
                 Text(name, style = MaterialTheme.typography.titleLarge)
                 if (key != null && key !in settings.games) Muted(stringResource(R.string.panel_new_profile))
-                if (!settings.enabled) Muted(stringResource(R.string.panel_control_off))
+                // Without root only the overlay works: AutoTDP and the fan write as root.
+                val root = (application as PocketNutsApp).shell.status.collectAsStateWithLifecycle().value.hasRoot
+                if (root && !settings.enabled) Muted(stringResource(R.string.panel_control_off))
                 runtime.fps?.let { fps -> Mono(stringResource(R.string.panel_fps, "%.0f".format(fps))) }
-                Section(0) {
+                if (root) Section(0) {
                     AutoRow(
                         displayRates().maxOrNull() ?: 60,
                         caps.autoFps,
@@ -154,7 +173,7 @@ class QuickPanelActivity : ComponentActivity() {
                         onStyle = { style -> edit { it.copy(autoStyle = style) } },
                     )
                 }
-                if (repo.fanDriver != null) Section(1) { FanRow(caps.fan, runtime.fanCustom, compact = true) { mode -> edit { it.copy(fan = mode) } } }
+                if (root && repo.fanDriver != null) Section(1) { FanRow(caps.fan, runtime.fanCustom, compact = true) { mode -> edit { it.copy(fan = mode) } } }
                 if (key != null) Section(2) { OverlayRow(caps.overlay, compact = true) { mode -> edit { it.copy(overlay = mode) } } }
                 Section(3) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

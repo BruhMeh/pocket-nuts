@@ -314,5 +314,14 @@ class TdpTest {
         assertEquals("com.retroarch.aarch64", ClockPlan.appBehind(stack, "com.brumeh.pocketnuts", setOf("com.ayaneo.home")))
         // Only the launcher behind: no game.
         assertNull(ClockPlan.appBehind(stack.lines().filterNot { "retroarch" in it }.joinToString("\n"), "com.brumeh.pocketnuts", setOf("com.ayaneo.home")))
+        // Pocket MICRO 2: the launcher is in front, an app further down is in the background.
+        val home = listOf(
+            "      * Hist  #0: ActivityRecord{9d4afad u0 com.ayaneo.home/.ui.main.LauncherActivity} t187}",
+            "    * Hist  #0: ActivityRecord{664cd79 u0 com.google.android.gms/.octarine.ui.OctarineActivity} t190}",
+        ).joinToString("\n")
+        assertNull(ClockPlan.appBehind(home, "com.brumeh.pocketnuts", setOf("com.ayaneo.home")))
+        // Android 11 (Pocket Air Mini): one space before the #.
+        val a11 = "      * Hist #0: ActivityRecord{52d5e1d u0 org.ppsspp.ppsspp/.PpssppActivity t205}"
+        assertEquals("org.ppsspp.ppsspp", ClockPlan.appBehind(a11, "com.brumeh.pocketnuts", setOf("com.ayaneo.home")))
     }
 }

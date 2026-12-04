@@ -11,8 +11,15 @@
 - Overlay: hidden on the launcher and inside Pocket Nuts; **Full** shows the play time of the game
   in front.
 - **Battery › Health:** battery capacity against design and charge cycles, charger input, and
-  storage wear.
-- Quick panel: **L1** and **R1** jump between sections.
+  storage wear. On MediaTek models (Micro Classic, Air Mini) it reads the design capacity and the
+  charger correctly.
+- Quick panel: **L1** and **R1** jump between sections, also right after it opens from a tap.
+- Gaming preset for the Pocket S (AYANEO's Gaming mode, measured).
+- The overlay works with Shizuku too (no root): from the Overlay tile or the quick panel. The quick
+  panel shows only what works without root.
+- Fixed: the quick panel named the wrong app (a background app, or none on Android 11), and picking
+  an overlay there did not show it until the app was opened.
+- Fixed: on Android 11 (Pocket Air Mini) the overlay and AutoTDP did not see the game in front.
 - The device report includes Pocket Nuts' own recent crashes and warnings, to help find bugs.
 - Fixed: turning clock control off could leave a core slower than before, when a momentary limit
   was in place as control started (Pocket S2 Pro prime core: 3052 instead of 3302 MHz).

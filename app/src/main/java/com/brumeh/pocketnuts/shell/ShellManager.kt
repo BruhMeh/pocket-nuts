@@ -35,6 +35,9 @@ class ShellManager(context: Context) {
     private val _status = MutableStateFlow(BackendsStatus())
     val status: StateFlow<BackendsStatus> = _status.asStateFlow()
 
+    /** For reads uid shell can do too: root when there is root, else Shizuku. */
+    val readPrivilege: Privilege get() = if (_status.value.hasRoot) Privilege.ROOT else Privilege.SHELL
+
     suspend fun refresh(): BackendsStatus {
         val s = BackendsStatus(
             xsu = xsu.isReady(),

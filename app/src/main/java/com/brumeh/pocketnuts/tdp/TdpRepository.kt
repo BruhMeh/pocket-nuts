@@ -95,8 +95,14 @@ class TdpRepository(
 
     /** Clock tables, read once: they never change at runtime. */
     private var hw: HardwareSnapshot? = null
+    private var hwBy: Privilege? = null
 
-    suspend fun hardware(): HardwareSnapshot? = hw ?: probe.read()?.also { hw = it }
+    /** Without root the tables are read as shell (some nodes missing), and again once root shows up. */
+    suspend fun hardware(): HardwareSnapshot? {
+        val p = shell.readPrivilege
+        if (hw == null || (p == Privilege.ROOT && hwBy != p)) probe.read(p)?.let { hw = it; hwBy = p }
+        return hw
+    }
 
     /** "Display over other apps": one app op with root or Shizuku; otherwise the user allows it in Settings. */
     suspend fun grantOverlay(): Boolean {
@@ -135,7 +141,8 @@ class TdpRepository(
         // A ps costs ~70 ms with a game running (ACE): look for a Windows game every few cycles, and
         // right after the app in front changes.
         val probe = probeIn <= 0 || lastFocused != pcGameFor
-        val r = shell.exec(Privilege.ROOT, readScript(nodes, zones, probe, fanDriver.takeIf { fanInUse }), timeoutMs = 10_000)
+        // Reads only: as shell without root, so the overlay works with Shizuku too.
+        val r = shell.exec(shell.readPrivilege, readScript(nodes, zones, probe, fanDriver.takeIf { fanInUse }), timeoutMs = 10_000)
         if (!r.ok) return
         // One app in front per display, focused one first. On the Pocket DS the game keeps running on
         // the top screen while the bottom one has focus, so a game with a profile wins over focus.
@@ -174,7 +181,8 @@ class TdpRepository(
             lastStat = stat
             Frames(r.output.substringAfter(TS_BEGIN, "").substringBefore(TS_END), load, Telemetry.parse(r.output, z))
         }
-        val control = settings.enabled
+        // Clocks, fan and refresh rate are written as root; a backup from a rooted model can carry this on.
+        val control = settings.enabled && shell.status.value.hasRoot
         val auto = if (!control || frames == null) null else caps.autoFps?.takeIf { fg != null }?.let { autoCaps(hw, caps, before, fg!!, key!!, it, frames) }
         // The overlay alone: no clock is touched.
         val step = if (control) ClockPlan.step(auto?.caps ?: caps, before, current, hw.gpu?.frequencies.orEmpty(), governor) else null
@@ -501,7 +509,7 @@ class TdpRepository(
 
     /** The app under the quick panel when the service has not seen one (control and overlay off). */
     suspend fun appBehind(skip: Set<String>): String? = runCatching {
-        ClockPlan.appBehind(shell.exec(Privilege.SHELL, "dumpsys activity activities | grep 'Hist  #'").output, ownPackage, skip)
+        ClockPlan.appBehind(shell.exec(Privilege.SHELL, "dumpsys activity activities | grep -E 'Hist +#'").output, ownPackage, skip)
     }.getOrNull()
 
     private var playedKey: String? = null
@@ -559,7 +567,8 @@ class TdpRepository(
      * per node made a cycle take ~8 s instead of ~2.
      */
     private fun readScript(nodes: List<String>, zones: List<ThermalZone>?, probe: Boolean, fan: FanDriver?) = buildString {
-        appendLine("dumpsys activity activities | grep topResumedActivity | sed 's/^/fg|/'")
+        // Android 11 has no topResumedActivity line: its ResumedActivity is the one in front.
+        appendLine("{ a=\"\$(dumpsys activity activities)\"; echo \"\$a\" | grep topResumedActivity || echo \"\$a\" | grep -E '^ *ResumedActivity:'; } | sed 's/^/fg|/'")
         if (probe) appendLine(PcGames.SCRIPT)
         appendLine("grep -H . ${nodes.joinToString(" ")} ${hw?.let(::governorPath).orEmpty()} 2>/dev/null")
         if (fan != null) appendLine(FanPlan.readScript(fan))
@@ -573,6 +582,8 @@ class TdpRepository(
             appendLine("grep '^cpu[0-9]' /proc/stat")
             appendLine(Telemetry.script(zones))
         }
+        // As shell some nodes are unreadable (thermal zones on the Air Mini): use what was read.
+        appendLine("true")
     }
 
     companion object {
