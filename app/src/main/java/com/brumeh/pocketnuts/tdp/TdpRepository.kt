@@ -46,6 +46,8 @@ data class TdpRuntime(
     val lastLimit: LastLimit? = null,
     /** AyaWindow's fan is in Custom, which a fan mode needs; null = not known (not read, or no root). */
     val fanCustom: Boolean? = null,
+    /** On the charger with "no limits on the charger": clocks and AutoTDP are left to the system. */
+    val chargerFree: Boolean = false,
 )
 
 /** The system's limit held [label] back on [limit]'s domain, at [at] (epoch ms). */
@@ -151,7 +153,7 @@ class TdpRepository(
         val fg = profile?.let { PcGames.split(it).first } ?: focused
         val key = if (fg == focused) game ?: fg else fg
         val before = state.takeIf { it.system.isNotEmpty() } ?: ClockPlan.initialState(hw, current)
-        val caps = settings.capsFor(profile)
+        val caps = settings.effectiveCaps(profile, plugged)
         // Shared by AutoTDP and the overlay.
         val frames = zones?.let { z ->
             val stat = AutoTdp.parseProcStat(r.output.lineSequence().filter { it.startsWith("cpu") })
@@ -200,6 +202,7 @@ class TdpRepository(
                 systemLimit = limit,
                 lastLimit = lastLimit,
                 fanCustom = fan?.ayaWindowMode?.let { m -> m == FanPlan.CUSTOM_MODE },
+                chargerFree = settings.chargerFree && plugged,
             )
         }
         // Only cycles where the app in front draws: a launcher or a paused game adds nothing.
@@ -419,6 +422,9 @@ class TdpRepository(
 
     /** AyaSettings switches the governor with its modes; the first policy is enough to see it. */
     private fun governorPath(hw: HardwareSnapshot) = "${ClockPlan.CPUFREQ}/policy${hw.cpu.first().id}/scaling_governor"
+
+    /** Charger connected, from the service's battery broadcasts. */
+    @Volatile var plugged = false
 
     /** Fan curve Pocket Nuts holds in AyaWindow's file; survives the service like [state]. */
     private var fanState: FanState

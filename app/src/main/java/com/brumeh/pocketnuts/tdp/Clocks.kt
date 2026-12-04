@@ -34,6 +34,8 @@ data class TdpSettings(
     val charge: ChargeSettings = ChargeSettings(),
     /** Session recording: every cycle with a game in front goes to a file, for tuning AutoTDP. */
     val record: Boolean = false,
+    /** On the charger, clock limits and AutoTDP are off for every profile (fan, overlay, refresh stay). */
+    val chargerFree: Boolean = false,
 ) {
     fun capsFor(pkg: String?): ClockCaps = games[pkg] ?: default
 
@@ -48,6 +50,10 @@ data class TdpSettings(
 
     /** Clock control or the overlay: the 2 s loop has work. */
     val clocksOrOverlay: Boolean get() = enabled || anyOverlay || record
+
+    /** [profile]'s caps as they apply now: with [chargerFree] on the charger, no clock limit and no AutoTDP. */
+    fun effectiveCaps(profile: String?, plugged: Boolean): ClockCaps =
+        capsFor(profile).let { if (chargerFree && plugged) it.copy(cpu = emptyMap(), gpuLevel = null, autoFps = null) else it }
 
     /** [caps] stored for [profile], or as the default caps when it has none. */
     fun withCaps(profile: String?, caps: ClockCaps): TdpSettings =

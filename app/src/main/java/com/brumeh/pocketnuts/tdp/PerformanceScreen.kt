@@ -172,9 +172,17 @@ private fun ControlCard(s: PerformanceUiState, vm: PerformanceViewModel) {
                 },
             )
         }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.tdp_charger_free))
+                Muted(stringResource(R.string.tdp_charger_free_desc))
+            }
+            Switch(checked = s.settings.chargerFree, onCheckedChange = vm::setChargerFree)
+        }
         if (s.runtime.running) {
             val name = s.runtime.activeProfile?.let { s.labels[it] ?: it } ?: stringResource(R.string.tdp_default)
             Text(stringResource(R.string.tdp_active, name), color = MaterialTheme.colorScheme.primary)
+            if (s.runtime.chargerFree) Muted(stringResource(R.string.tdp_charger_free_now))
             s.runtime.autoFps?.let { target ->
                 val action = stringResource(
                     when (s.runtime.autoAction) {

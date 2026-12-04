@@ -434,4 +434,7 @@
     <string name="backup_not_settings">Este não é um arquivo de configurações do Pocket Nuts.</string>
     <string name="backup_too_new">Este arquivo é de um Pocket Nuts mais novo: atualize o app primeiro.</string>
     <string name="backup_failed">Não foi possível ler ou gravar o arquivo.</string>
+    <string name="tdp_charger_free">Sem limites no carregador</string>
+    <string name="tdp_charger_free_desc">Na tomada, os limites de clock e o AutoTDP ficam desligados em todos os perfis; voltam quando você desconecta. Ventoinha, overlay e taxa da tela continuam seguindo o perfil.</string>
+    <string name="tdp_charger_free_now">No carregador: limites de clock e AutoTDP desligados.</string>
 </resources>

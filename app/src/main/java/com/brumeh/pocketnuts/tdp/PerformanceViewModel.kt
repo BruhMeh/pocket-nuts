@@ -117,6 +117,8 @@ class PerformanceViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun setChargerFree(on: Boolean) = repo.update { it.copy(chargerFree = on) }
+
     fun setOverlayCorner(corner: OverlayCorner) = repo.update { it.copy(overlayCorner = corner) }
 
     fun setRecord(on: Boolean) {

@@ -434,4 +434,7 @@
     <string name="backup_not_settings">This is not a Pocket Nuts settings file.</string>
     <string name="backup_too_new">This file is from a newer Pocket Nuts: update the app first.</string>
     <string name="backup_failed">Could not read or write the file.</string>
+    <string name="tdp_charger_free">No limits on the charger</string>
+    <string name="tdp_charger_free_desc">While plugged in, clock limits and AutoTDP are off for every profile; they come back when you unplug. Fan, overlay and refresh rate still follow the profile.</string>
+    <string name="tdp_charger_free_now">On the charger: clock limits and AutoTDP are off.</string>
 </resources>

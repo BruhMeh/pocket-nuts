@@ -278,4 +278,13 @@ class TdpTest {
         assertTrue(Telemetry.parse("${z}29/temp:96000", unread).hot)
         assertFalse(Telemetry.parse("${z}29/temp:94000", unread).hot)
     }
+
+    @Test
+    fun onTheChargerClockLimitsAndAutoTdpStepAside() {
+        val game = ClockCaps(cpu = mapOf(7 to 2131200), gpuLevel = 3, autoFps = 60, refreshHz = 60, fan = com.brumeh.pocketnuts.tdp.FanMode.QUIET)
+        val s = TdpSettings(chargerFree = true, games = mapOf("g" to game))
+        assertEquals(game, s.effectiveCaps("g", plugged = false))
+        assertEquals(ClockCaps(refreshHz = 60, fan = com.brumeh.pocketnuts.tdp.FanMode.QUIET), s.effectiveCaps("g", plugged = true))
+        assertEquals(game, s.copy(chargerFree = false).effectiveCaps("g", plugged = true))
+    }
 }

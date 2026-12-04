@@ -178,6 +178,10 @@ for your games, then set every limit in Pocket Nuts. One tool decides, and nothi
    active becomes the one that comes back.
 7. Remove a game's profile with **Remove this profile**.
 
+**No limits on the charger:** while the handheld is plugged in, clock limits and AutoTDP are off
+for every profile, for full speed when power does not matter; they come back as soon as you unplug.
+Fan, overlay and refresh rate keep following the profile.
+
 Pocket Nuts checks the app in front every 2 seconds and switches profiles on its own. **Active
 now** shows which profile is applied. Turning **Clock control** off puts every clock back as it
 was. After a reboot, control comes back by itself once you unlock the device.

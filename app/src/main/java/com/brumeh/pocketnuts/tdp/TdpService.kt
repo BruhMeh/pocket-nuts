@@ -64,6 +64,7 @@ class TdpService : Service() {
         val level = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) * 100 / i.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
         if (level < 0) return
         val plugged = i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
+        repo.plugged = plugged
         val s = repo.settings.value.charge
         app.charge.update(level, plugged, s)
         // The level keeps rising with charging stopped: a fast (PD) charger ignores it. The status is
