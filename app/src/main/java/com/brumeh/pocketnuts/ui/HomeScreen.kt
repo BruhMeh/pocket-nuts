@@ -134,6 +134,13 @@ fun HomeScreen(onOpen: (Screen) -> Unit, vm: HomeViewModel = viewModel()) {
                 // The hero already says which access works; the card is only for setting it up
                 // (also after a reboot, when Shizuku has stopped).
                 val access: @Composable () -> Unit = {
+                    // Shizuku without root runs now: prepare the restart after the next reboot.
+                    if (state.backends.shizuku == ShizukuState.READY && !state.backends.hasRoot && !state.rebootReady) {
+                        SectionCard(stringResource(R.string.reboot_title)) {
+                            Muted(stringResource(R.string.reboot_desc))
+                            Button(onClick = vm::prepareForReboots) { Text(stringResource(R.string.reboot_prepare)) }
+                        }
+                    }
                     if (state.backends.checked && !state.backends.hasShell) {
                         BackendsCard(state, onGrantShizuku = vm::requestShizukuPermission, onGuide = { onOpen(Screen.SETUP) }) {
                             ShizukuSetup(state, setup, vm)
@@ -417,6 +424,10 @@ private fun ShizukuSetup(state: HomeState, setup: ShizukuSetupState, vm: HomeVie
                     Text(stringResource(R.string.shizuku_start_root))
                 }
             } else {
+                if (vm.canStartWirelessDebugging) {
+                    Button(onClick = vm::startWirelessDebugging) { Text(stringResource(R.string.reboot_start)) }
+                    Muted(stringResource(R.string.reboot_start_hint))
+                }
                 Muted(stringResource(R.string.shizuku_start_hint))
                 vm.shizukuAdbCommand?.let { cmd ->
                     Text(cmd, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)

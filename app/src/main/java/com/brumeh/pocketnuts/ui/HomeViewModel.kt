@@ -43,6 +43,8 @@ data class HomeState(
     val tools: ToolStatus = ToolStatus(),
     /** Where the "start Shizuku as root" script was saved, shown after the user taps save. */
     val rootStarterPath: String? = null,
+    /** Pocket Nuts can turn Wireless debugging on after a reboot (see HomeViewModel.prepareForReboots). */
+    val rebootReady: Boolean = false,
     /** Settings backup: busy, and the last result to show. */
     val backupBusy: Boolean = false,
     val backupResult: BackupResult? = null,
@@ -84,6 +86,8 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             debloatCount = deps.devices.effectiveProfile
                 .let { runCatching { deps.devices.debloatPreset(it) }.getOrNull() }
                 ?.apps?.size,
+            rebootReady = app.checkSelfPermission(android.Manifest.permission.WRITE_SECURE_SETTINGS) ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED,
         ),
     )
     val state: StateFlow<HomeState> = _state.asStateFlow()
@@ -172,6 +176,38 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun openShizuku() = deps.shizukuInstaller.openShizuku()
+
+    /** Pocket Nuts may write secure settings: it can turn Wireless debugging on after a reboot. */
+    val canStartWirelessDebugging: Boolean
+        get() = getApplication<Application>().checkSelfPermission(android.Manifest.permission.WRITE_SECURE_SETTINGS) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
+
+    /**
+     * While Shizuku runs (uid shell), grants Pocket Nuts and Shizuku the right to write secure
+     * settings, which Android otherwise only gives over adb. After a reboot Pocket Nuts can then
+     * turn Wireless debugging on, and Shizuku versions with "Start on boot" can start by themselves.
+     */
+    fun prepareForReboots() {
+        viewModelScope.launch {
+            val own = getApplication<Application>().packageName
+            runCatching {
+                deps.shell.exec(
+                    Privilege.SHELL,
+                    "pm grant $own android.permission.WRITE_SECURE_SETTINGS; " +
+                        "pm grant moe.shizuku.privileged.api android.permission.WRITE_SECURE_SETTINGS 2>/dev/null; true",
+                )
+            }
+            _state.update { it.copy(rebootReady = canStartWirelessDebugging) }
+        }
+    }
+
+    /** After a reboot without root: Wireless debugging on, then Shizuku, where one tap starts it. */
+    fun startWirelessDebugging() {
+        runCatching {
+            android.provider.Settings.Global.putInt(getApplication<Application>().contentResolver, "adb_wifi_enabled", 1)
+        }
+        openShizuku()
+    }
 
     fun shareReport() {
         if (_state.value.reportBusy) return

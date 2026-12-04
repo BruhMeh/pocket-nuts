@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Without root, restarting Shizuku after a reboot is one tap: while Shizuku runs, **After a
+  reboot › Prepare** on the Home screen lets Pocket Nuts turn Wireless debugging on by itself
+  later, and gives Shizuku what its "Start on boot" option needs.
 - **Quick panel**: a small window over the game with its AutoTDP target and mode, fan and overlay,
   opened from a new Quick Settings tile or from Pocket Nuts' notification. It works with the D-pad,
   B closes it, and the game keeps its profile while it is open.

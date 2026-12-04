@@ -449,4 +449,9 @@
     <string name="panel_fps">Agora: %1$s FPS</string>
     <string name="panel_open_app">Abrir o Pocket Nuts</string>
     <string name="panel_close">Fechar</string>
+    <string name="reboot_title">Depois de reiniciar</string>
+    <string name="reboot_desc">Sem root, o Shizuku para quando o aparelho reinicia e precisa ser iniciado de novo pela Depuração sem fio. O Pocket Nuts pode ligar a Depuração sem fio para você nessa hora, e reiniciar o Shizuku vira um toque. Versões do Shizuku com \"Iniciar na inicialização\" também recebem o que precisam para iniciar sozinhas.</string>
+    <string name="reboot_prepare">Preparar</string>
+    <string name="reboot_start">Ligar a Depuração sem fio e abrir o Shizuku</string>
+    <string name="reboot_start_hint">Depois toque em Iniciar no Shizuku. O Wi-Fi precisa estar ligado.</string>
 </resources>

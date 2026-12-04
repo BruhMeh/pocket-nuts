@@ -22,6 +22,12 @@
     <!-- The in-game overlay. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
+    <!-- Granted through Shizuku while it runs: after a reboot without root, Pocket Nuts turns
+         Wireless debugging on by itself so Shizuku can be started with one tap. -->
+    <uses-permission
+        android:name="android.permission.WRITE_SECURE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
+
     <!-- To detect whether Shizuku is installed. -->
     <queries>
         <package android:name="moe.shizuku.privileged.api" />

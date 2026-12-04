@@ -38,6 +38,12 @@ Shizuku stops when the device reboots: open Shizuku and tap Start again. Until t
 shows a **System access** card with **Set up access step by step**. With a PC, you can also start
 it with the adb command that card shows.
 
+To make that one tap: while Shizuku runs, tap **Prepare** in the **After a reboot** card on the
+Home screen. After the next reboot, **Turn on Wireless debugging and open Shizuku** switches
+Wireless debugging on for you (Wi-Fi must be on); then tap Start in Shizuku. Shizuku versions
+that offer **Start on boot** also get the permission that option needs, so turn it on in Shizuku
+to have it start by itself.
+
 ## 2. Home screen
 
 Every screen works with the controller: the D-pad moves between controls (the focused one is tinted

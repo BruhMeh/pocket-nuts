@@ -449,4 +449,9 @@
     <string name="panel_fps">Now: %1$s FPS</string>
     <string name="panel_open_app">Open Pocket Nuts</string>
     <string name="panel_close">Close</string>
+    <string name="reboot_title">After a reboot</string>
+    <string name="reboot_desc">Without root, Shizuku stops when the handheld reboots and has to be started again through Wireless debugging. Pocket Nuts can turn Wireless debugging on for you then, so restarting Shizuku is one tap. Shizuku versions with \"Start on boot\" also get what they need to start by themselves.</string>
+    <string name="reboot_prepare">Prepare</string>
+    <string name="reboot_start">Turn on Wireless debugging and open Shizuku</string>
+    <string name="reboot_start_hint">Then tap Start in Shizuku. Wi-Fi must be on.</string>
 </resources>
