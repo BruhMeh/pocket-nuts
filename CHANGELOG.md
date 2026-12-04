@@ -15,8 +15,8 @@
   charger correctly.
 - Quick panel: **L1** and **R1** jump between sections, also right after it opens from a tap.
 - Gaming preset for the Pocket S (AYANEO's Gaming mode, measured).
-- Pocket ACE: the charge limit now stops USB-C PD fast charging too, through AYANEO's charger
-  switch. Before, a PD charger kept charging past the limit.
+- Pocket ACE, DMG and S mini: the charge limit now stops USB-C PD fast charging too, through
+  AYANEO's charger switch. Before, a PD charger kept charging past the limit.
 - Pocket MICRO 2: every feature without setup (clock limits, AutoTDP, fan, charge limit), through
   AYANEO's root daemon built into its firmware. Shizuku is no longer needed there.
 - The overlay works with Shizuku too (no root): from the Overlay tile or the quick panel. The quick
