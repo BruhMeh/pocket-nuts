@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.8.0
 
 - **Quick panel**: a small window over the game with its AutoTDP target and mode, fan and overlay,
   opened from a new Quick Settings tile or from Pocket Nuts' notification. It works with the D-pad,
