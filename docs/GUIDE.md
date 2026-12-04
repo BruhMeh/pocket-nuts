@@ -278,6 +278,10 @@ Two tiles change things without leaving the game. Add them by editing the Quick 
   no profile in front (or on the lock screen) it switches the overlay for all games.
 - **AutoTDP:** switches the mode of the game in front: Smooth, Balanced, Aggressive. It is greyed
   out until that profile (or the default one) has an FPS target and Clock control is on.
+- **Quick panel:** opens a small window over the game with its AutoTDP target and mode, fan and
+  overlay. A game without a profile gets one, from the default profile, on its first change. It
+  works with the D-pad and **B** closes it. The same panel opens from **Quick panel** in Pocket
+  Nuts' notification.
 
 ### Automation
 

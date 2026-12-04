@@ -443,4 +443,10 @@
     <string name="auto_token">Token: %1$s</string>
     <string name="auto_copy">Copy token</string>
     <string name="auto_how">Send the broadcast (or start an activity) with action com.brumeh.pocketnuts.action.SET and string extras: token, and any of control (true/false), overlay (off/compact/full), profile (package name; default profile if left out), fps (0 turns AutoTDP off), mode (smooth/balanced/aggressive), fan (ayaneo/quiet/balanced/cool/auto). For example:</string>
+    <string name="panel_title">Quick panel</string>
+    <string name="panel_new_profile">No profile for this game yet: the first change creates one from the default profile.</string>
+    <string name="panel_control_off">Clock control is off: AutoTDP and the fan act once it is on.</string>
+    <string name="panel_fps">Now: %1$s FPS</string>
+    <string name="panel_open_app">Open Pocket Nuts</string>
+    <string name="panel_close">Close</string>
 </resources>

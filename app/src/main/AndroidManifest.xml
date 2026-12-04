@@ -87,6 +87,25 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".tdp.QuickPanelActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|keyboard|navigation"
+            android:theme="@style/Theme.PocketNuts.Panel" />
+
+        <service
+            android:name=".tdp.QuickPanelTile"
+            android:exported="true"
+            android:icon="@drawable/ic_notification"
+            android:label="@string/panel_title"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
         <!-- Quick Settings: overlay and AutoTDP mode for the game in front. -->
         <service
             android:name=".tdp.OverlayTile"

@@ -446,7 +446,7 @@ private fun LimitsCard(
  * 60 Hz bottom screen while the game runs on the 165 Hz top one.
  */
 @Composable
-private fun displayRates(): List<Int> =
+internal fun displayRates(): List<Int> =
     LocalContext.current.getSystemService(DisplayManager::class.java)?.displays.orEmpty()
         .flatMap { it.supportedModes.toList() }.map { it.refreshRate.roundToInt() }.distinct().sorted()
 
@@ -469,7 +469,7 @@ private fun RefreshRow(rates: List<Int>, refreshHz: Int?, onSet: (Int?) -> Unit)
 /** Fan while the profile is active, through AyaWindow's Custom curve. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FanRow(fan: FanMode, custom: Boolean?, onSet: (FanMode) -> Unit) {
+internal fun FanRow(fan: FanMode, custom: Boolean?, onSet: (FanMode) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(stringResource(R.string.tdp_fan_title))
         val modes = listOf(
@@ -492,7 +492,7 @@ private fun FanRow(fan: FanMode, custom: Boolean?, onSet: (FanMode) -> Unit) {
 /** The overlay in this game only; Default follows the global setting. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun OverlayRow(overlay: OverlayMode?, onSet: (OverlayMode?) -> Unit) {
+internal fun OverlayRow(overlay: OverlayMode?, onSet: (OverlayMode?) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(stringResource(R.string.ov_title))
         Muted(stringResource(R.string.tdp_overlay_desc))
@@ -512,7 +512,7 @@ private fun OverlayRow(overlay: OverlayMode?, onSet: (OverlayMode?) -> Unit) {
 /** AutoTDP on/off and its FPS target; the sliders above become its ceiling. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AutoRow(maxHz: Int, autoFps: Int?, style: AutoStyle, onSet: (Int?) -> Unit, onStyle: (AutoStyle) -> Unit) {
+internal fun AutoRow(maxHz: Int, autoFps: Int?, style: AutoStyle, onSet: (Int?) -> Unit, onStyle: (AutoStyle) -> Unit) {
     // A target above what a panel can show is never reached: offer only what one can display.
     val targets = listOf(30, 40, 45, 60, 90, 120, 144, 165).filter { it <= maxHz }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -614,11 +614,11 @@ private fun mhz(v: Int) = "$v MHz"
 private fun temp(c: Float?) = c?.let { "${it.roundToInt()} °C" } ?: "?"
 
 @Composable
-private fun Muted(text: String) =
+internal fun Muted(text: String) =
     Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
 
 @Composable
-private fun Mono(text: String) = Text(text, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
+internal fun Mono(text: String) = Text(text, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
 
 @Composable
 private fun Warn(text: String) = Text(text, color = WarnColor, style = MaterialTheme.typography.bodySmall)

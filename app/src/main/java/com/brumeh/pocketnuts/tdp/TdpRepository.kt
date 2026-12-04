@@ -129,7 +129,9 @@ class TdpRepository(
         if (!r.ok) return
         // One app in front per display, focused one first. On the Pocket DS the game keeps running on
         // the top screen while the bottom one has focus, so a game with a profile wins over focus.
-        val inFront = ClockPlan.inFront(r.output)
+        // The quick panel covers the game: it keeps the game's profile, not Pocket Nuts'.
+        val inFront = if (holdProfile && lastInFront.isNotEmpty()) lastInFront else ClockPlan.inFront(r.output)
+        lastInFront = inFront
         val read = Telemetry.grepLines(r.output).toMap()
         val current = read.filterKeys { it in nodes }
         val governor = read[governorPath(hw)]
@@ -432,6 +434,10 @@ class TdpRepository(
     fun setAutomation(on: Boolean) {
         automationToken = if (on) java.security.SecureRandom().let { r -> (1..12).joinToString("") { "%02x".format(r.nextInt(256)) } } else null
     }
+
+    /** Set while the quick panel is in front (see [cycle]). */
+    @Volatile var holdProfile = false
+    private var lastInFront: List<String> = emptyList()
 
     /** Charger connected, from the service's battery broadcasts. */
     @Volatile var plugged = false

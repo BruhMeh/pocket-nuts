@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Quick panel**: a small window over the game with its AutoTDP target and mode, fan and overlay,
+  opened from a new Quick Settings tile or from Pocket Nuts' notification. It works with the D-pad,
+  B closes it, and the game keeps its profile while it is open.
 - **Automation** (Performance › Automation, off by default): Tasker, ES-DE, Daijisho and similar
   apps can turn clock control or the overlay on and off, and set a profile's AutoTDP target, mode
   and fan, with a broadcast or an activity intent that carries the token shown in the app.

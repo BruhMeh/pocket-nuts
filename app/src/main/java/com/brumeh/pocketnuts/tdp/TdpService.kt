@@ -156,6 +156,7 @@ class TdpService : Service() {
             .setContentTitle(getString(R.string.tdp_notification_title))
             .setContentText(getString(R.string.tdp_notification_text))
             .setContentIntent(open)
+            .addAction(0, getString(R.string.panel_title), QuickPanelActivity.pendingIntent(this))
             .setOngoing(true)
             .build()
     }
