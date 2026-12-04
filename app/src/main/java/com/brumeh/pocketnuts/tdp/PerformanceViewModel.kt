@@ -39,6 +39,8 @@ data class PerformanceUiState(
     val sessions: List<RecordedSession> = emptyList(),
     /** Share intent of a session, consumed by the screen. */
     val shareIntent: Intent? = null,
+    /** AyaWindow is installed: it drives the fan, and fan modes go through it. */
+    val fanSupported: Boolean = false,
 ) {
     val editingCaps: ClockCaps get() = editing?.let { settings.games[it] } ?: settings.default
 }
@@ -50,7 +52,11 @@ class PerformanceViewModel(app: Application) : AndroidViewModel(app) {
     private val deps = app as PocketNutsApp
     private val repo = deps.tdp
 
-    private val _state = MutableStateFlow(PerformanceUiState())
+    private val _state = MutableStateFlow(
+        PerformanceUiState(
+            fanSupported = runCatching { app.packageManager.getPackageInfo(FanPlan.AYAWINDOW, 0) }.isSuccess,
+        ),
+    )
     val state: StateFlow<PerformanceUiState> = _state.asStateFlow()
 
     private var live: Job? = null
@@ -168,6 +174,8 @@ class PerformanceViewModel(app: Application) : AndroidViewModel(app) {
     fun setAutoStyle(style: AutoStyle) = editCaps { it.copy(autoStyle = style) }
 
     fun setRefreshHz(hz: Int?) = editCaps { it.copy(refreshHz = hz) }
+
+    fun setFan(mode: FanMode) = editCaps { it.copy(fan = mode) }
 
     /** AYANEO's own Gaming mode for this model, when it was measured (devices.json). */
     val gaming = deps.devices.profile?.presets?.get("gaming")

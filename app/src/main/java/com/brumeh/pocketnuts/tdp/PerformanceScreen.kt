@@ -390,6 +390,7 @@ private fun LimitsCard(
         val rates = displayRates()
         if (rates.size > 1) RefreshRow(rates, caps.refreshHz, onSet = vm::setRefreshHz)
         AutoRow(rates.maxOrNull() ?: 60, caps.autoFps, caps.autoStyle, onSet = vm::setAutoFps, onStyle = vm::setAutoStyle)
+        if (s.fanSupported) FanRow(caps.fan, custom = s.runtime.fanCustom, onSet = vm::setFan)
         if (s.editing != null) OverlayRow(caps.overlay, onSet = vm::setProfileOverlay)
         s.editing?.let { pkg ->
             var confirm by remember { mutableStateOf(false) }
@@ -431,6 +432,29 @@ private fun RefreshRow(rates: List<Int>, refreshHz: Int?, onSet: (Int?) -> Unit)
                 FilterChip(selected = refreshHz == hz, onClick = { onSet(hz) }, label = { Text("$hz Hz") })
             }
         }
+    }
+}
+
+/** Fan while the profile is active, through AyaWindow's Custom curve. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FanRow(fan: FanMode, custom: Boolean?, onSet: (FanMode) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(stringResource(R.string.tdp_fan_title))
+        val modes = listOf(
+            FanMode.AYANEO to (R.string.tdp_fan_ayaneo to R.string.tdp_fan_ayaneo_desc),
+            FanMode.QUIET to (R.string.tdp_fan_quiet to R.string.tdp_fan_quiet_desc),
+            FanMode.BALANCED to (R.string.tdp_fan_balanced to R.string.tdp_fan_balanced_desc),
+            FanMode.COOL to (R.string.tdp_fan_cool to R.string.tdp_fan_cool_desc),
+            FanMode.AUTO to (R.string.tdp_fan_auto to R.string.tdp_fan_auto_desc),
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            modes.forEach { (mode, text) ->
+                FilterChip(selected = fan == mode, onClick = { onSet(mode) }, label = { Text(stringResource(text.first)) })
+            }
+        }
+        Muted(stringResource(modes.first { it.first == fan }.second.second))
+        if (fan != FanMode.AYANEO && custom == false) Warn(stringResource(R.string.tdp_fan_custom))
     }
 }
 

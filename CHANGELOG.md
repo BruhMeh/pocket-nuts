@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fan per profile, on models with AYANEO's game panel (AyaWindow): **Quiet**, **Balanced**,
+  **Cool** or **Auto** (holds about 75 °C with the least noise), or **AYANEO** to leave it as is.
+  Pocket Nuts sets AyaWindow's Custom fan curve, so AyaWindow must be in Custom; your own curve
+  comes back when control stops or the profile is on AYANEO. Works with root or Shizuku-as-root.
 - Quick Settings tiles: **Overlay** shows or hides the overlay in the game in front, and
   **AutoTDP** switches that game's mode (Smooth, Balanced, Aggressive) without leaving it.
 - Overlay per game: each game profile can show the overlay (Compact or Full), hide it, or follow

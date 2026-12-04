@@ -151,7 +151,21 @@ for your games, then set every limit in Pocket Nuts. One tool decides, and nothi
    screen): pin the screen to a rate while this profile is active. A game at 30 or 60 FPS does not
    need 120 Hz, and a lower rate saves battery. **Default** keeps your system setting, which comes
    back when the game leaves or control is turned off.
-6. Remove a game's profile with **Remove this profile**.
+6. **Fan** (models with AYANEO's game panel, AyaWindow): how loud the fan gets while this
+   profile is active.
+   - **AYANEO:** the fan follows AyaWindow, as without Pocket Nuts. This is the default.
+   - **Quiet:** slow until it gets hot. The device runs warmer.
+   - **Balanced:** speeds up steadily with temperature.
+   - **Cool:** fast early. The coolest and the loudest.
+   - **Auto:** Pocket Nuts sets the speed to hold about 75 °C with the least noise. At idle the fan
+     may stop.
+
+   These modes change AyaWindow's **Custom** fan curve, so set the fan to **Custom** in AyaWindow
+   once; the profile shows a warning when it is not. If Pocket Nuts stops, the last curve stays and
+   still speeds the fan up to full when hot. Turning **Clock control** off, or a profile on
+   **AYANEO**, puts your own Custom curve back. A curve you edit in AyaSettings while a mode is
+   active becomes the one that comes back.
+7. Remove a game's profile with **Remove this profile**.
 
 Pocket Nuts checks the app in front every 2 seconds and switches profiles on its own. **Active
 now** shows which profile is applied. Turning **Clock control** off puts every clock back as it

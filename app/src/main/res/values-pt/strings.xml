@@ -411,4 +411,16 @@
     <string name="tile_auto_off">Defina um alvo de FPS</string>
     <string name="tile_all_games">Todos os jogos</string>
     <string name="tdp_overlay_desc">Só neste jogo. Padrão segue o cartão Overlay.</string>
+    <string name="tdp_fan_title">Ventoinha</string>
+    <string name="tdp_fan_ayaneo">AYANEO</string>
+    <string name="tdp_fan_quiet">Silenciosa</string>
+    <string name="tdp_fan_balanced">Equilibrada</string>
+    <string name="tdp_fan_cool">Fria</string>
+    <string name="tdp_fan_auto">Auto</string>
+    <string name="tdp_fan_ayaneo_desc">A ventoinha segue o AyaWindow, como sem o Pocket Nuts.</string>
+    <string name="tdp_fan_quiet_desc">Devagar até esquentar. A mais silenciosa; o aparelho fica mais quente.</string>
+    <string name="tdp_fan_balanced_desc">Acelera aos poucos com a temperatura.</string>
+    <string name="tdp_fan_cool_desc">Rápida desde cedo. A mais fria e a mais barulhenta.</string>
+    <string name="tdp_fan_auto_desc">O Pocket Nuts ajusta a velocidade para segurar uns 75 °C com o mínimo de barulho. Se ele parar, a ventoinha ainda acelera no calor.</string>
+    <string name="tdp_fan_custom">Coloque a ventoinha em Custom no AyaWindow (o painel de jogo da AYANEO): o Pocket Nuts muda a curva Custom, e os outros modos do AyaWindow a ignoram.</string>
 </resources>

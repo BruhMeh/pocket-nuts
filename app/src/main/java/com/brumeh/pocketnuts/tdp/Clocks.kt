@@ -19,6 +19,8 @@ data class ClockCaps(
     val refreshHz: Int? = null,
     /** Overlay in this game. Null = the global setting (Performance › Overlay). */
     val overlay: OverlayMode? = null,
+    /** Fan while this profile is active (through AyaWindow's Custom curve). */
+    val fan: FanMode = FanMode.AYANEO,
 )
 
 /** Default caps plus one set per game (package name). */

@@ -44,6 +44,8 @@ data class TdpRuntime(
     val systemLimit: AutoTdp.SystemLimit? = null,
     /** The last time that happened, kept for the Performance screen: the game is no longer in front there. */
     val lastLimit: LastLimit? = null,
+    /** AyaWindow's fan is in Custom, which a fan mode needs; null = not known (not read, or no root). */
+    val fanCustom: Boolean? = null,
 )
 
 /** The system's limit held [label] back on [limit]'s domain, at [at] (epoch ms). */
@@ -117,11 +119,11 @@ class TdpRepository(
     suspend fun cycle() {
         val hw = hardware() ?: return
         val nodes = ClockPlan.nodes(hw)
-        val zones = if (anyAuto || _settings.value.anyOverlay || _settings.value.record) telemetry.zones() else null
+        val zones = if (anyAuto || anyFanAuto || _settings.value.anyOverlay || _settings.value.record) telemetry.zones() else null
         // A ps costs ~70 ms with a game running (ACE): look for a Windows game every few cycles, and
         // right after the app in front changes.
         val probe = probeIn <= 0 || lastFocused != pcGameFor
-        val r = shell.exec(Privilege.ROOT, readScript(nodes, zones, probe), timeoutMs = 10_000)
+        val r = shell.exec(Privilege.ROOT, readScript(nodes, zones, probe, fanInUse), timeoutMs = 10_000)
         if (!r.ok) return
         // One app in front per display, focused one first. On the Pocket DS the game keeps running on
         // the top screen while the bottom one has focus, so a game with a profile wins over focus.
@@ -167,6 +169,7 @@ class TdpRepository(
             if (step.state != before) state = step.state
             applyRefresh(caps.refreshHz)
         }
+        val fan = if (control) FanPlan.parse(r.output)?.let { applyFan(caps.fan, it, frames?.live) } else null
         val sample = auto?.sample ?: frames?.let { f -> fg?.let { AutoTdp.parseTimestats(f.timestats, it, caps.autoFps ?: 60, uidOf(it)) } }
         // A limited game swings around its target (43–60 FPS in The Knight Witch on the ACE), so
         // consecutive misses are rare: count them over the last few cycles.
@@ -196,6 +199,7 @@ class TdpRepository(
                 cpuLoad = frames?.let { f -> hw.cpu.associate { p -> p.id to (p.cpus.maxOfOrNull { f.load[it] ?: 0 } ?: 0) } }.orEmpty(),
                 systemLimit = limit,
                 lastLimit = lastLimit,
+                fanCustom = fan?.ayaWindowMode?.let { m -> m == FanPlan.AYAWINDOW_CUSTOM },
             )
         }
         // Only cycles where the app in front draws: a launcher or a paused game adds nothing.
@@ -348,6 +352,8 @@ class TdpRepository(
 
     /** Hands every node we hold back to the system's value. */
     suspend fun restore() {
+        FanPlan.release(fanState)?.let { w -> if (shell.exec(Privilege.ROOT, FanPlan.writeScript(w)).ok) fanState = FanState() }
+        autoFan = FanPlan.AUTO_START
         val writes = ClockPlan.release(state)
         val ok = writes.isEmpty() || shell.exec(Privilege.ROOT, writeScript(writes)).ok
         if (ok) prefs.edit { remove(KEY_STATE) }
@@ -402,16 +408,39 @@ class TdpRepository(
     /** AyaSettings switches the governor with its modes; the first policy is enough to see it. */
     private fun governorPath(hw: HardwareSnapshot) = "${ClockPlan.CPUFREQ}/policy${hw.cpu.first().id}/scaling_governor"
 
+    /** Fan curve Pocket Nuts holds in AyaWindow's file; survives the service like [state]. */
+    private var fanState: FanState
+        get() = prefs.getString(KEY_FAN, null)?.let { runCatching { json.decodeFromString(FanState.serializer(), it) }.getOrNull() } ?: FanState()
+        set(v) = prefs.edit { putString(KEY_FAN, json.encodeToString(FanState.serializer(), v)) }
+
+    /** Auto's current speed, %. */
+    private var autoFan = FanPlan.AUTO_START
+
+    private fun profiles() = _settings.value.let { s -> s.games.values + s.default }
+    private val fanInUse get() = profiles().any { it.fan != FanMode.AYANEO } || fanState.written != null
+    private val anyFanAuto get() = profiles().any { it.fan == FanMode.AUTO }
+
+    /** Puts [mode]'s curve in AyaWindow's file, or hands the user's back. */
+    private suspend fun applyFan(mode: FanMode, read: FanPlan.Read, live: TelemetrySample?): FanPlan.Read {
+        if (mode == FanMode.AUTO) autoFan = FanPlan.autoSpeed(autoFan, live?.let { listOfNotNull(it.cpuTemp, it.gpuTemp).maxOrNull() })
+        val before = fanState
+        val (next, write) = FanPlan.step(before, read.curve, FanPlan.curve(mode, autoFan))
+        if (write != null && !shell.exec(Privilege.ROOT, FanPlan.writeScript(write)).ok) return read
+        if (next != before) fanState = next
+        return read
+    }
+
     private val anyAuto get() = _settings.value.let { s -> (s.games.values + s.default).any { it.autoFps != null } }
 
     /**
      * Few processes per cycle: each one costs 25–60 ms while a game runs (Pocket ACE), and a `cat`
      * per node made a cycle take ~8 s instead of ~2.
      */
-    private fun readScript(nodes: List<String>, zones: List<ThermalZone>?, probe: Boolean) = buildString {
+    private fun readScript(nodes: List<String>, zones: List<ThermalZone>?, probe: Boolean, fan: Boolean) = buildString {
         appendLine("dumpsys activity activities | grep topResumedActivity | sed 's/^/fg|/'")
         if (probe) appendLine(PcGames.SCRIPT)
         appendLine("grep -H . ${nodes.joinToString(" ")} ${hw?.let(::governorPath).orEmpty()} 2>/dev/null")
+        if (fan) appendLine(FanPlan.READ_SCRIPT)
         if (zones != null) {
             if (!timestatsOn) appendLine("dumpsys SurfaceFlinger --timestats -enable >/dev/null")
             timestatsOn = true
@@ -431,6 +460,7 @@ class TdpRepository(
         private const val KEY_STATE_BOOT = "control_state_boot"
         private const val KEY_REFRESH_ORIGINAL = "refresh_original"
         private const val KEY_LEARNED = "auto_learned"
+        private const val KEY_FAN = "fan_state"
         private const val KEY_PC_GAMES = "pc_games"
         private const val PROBE_EVERY = 5
         private const val LAST_LIMIT_MS = 30 * 60_000L
