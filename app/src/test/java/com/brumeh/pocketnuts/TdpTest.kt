@@ -247,4 +247,29 @@ class TdpTest {
         // Without a profile, the default caps.
         assertEquals(AutoStyle.AGGRESSIVE, s.nextAutoStyle(null).default.autoStyle)
     }
+
+    @Test
+    fun eachZoneIsHotAtItsOwnFirstTrip() {
+        // Pocket S2 Pro: one CPU zone throttles from 90 °C, the others from 95; 125 °C is every zone's cap.
+        val z = "/sys/class/thermal/thermal_zone"
+        val zones = Telemetry.withTrips(
+            Telemetry.parseZones(
+                listOf("${z}26/type:cpu-1-2-1", "${z}22/type:cpu-1-1-0", "${z}41/type:gpuss-0", "${z}80/type:skin-msm-therm")
+                    .joinToString("\n"),
+            ),
+            listOf(
+                "${z}26/trip_point_0_type:passive", "${z}26/trip_point_0_temp:125000",
+                "${z}26/trip_point_2_type:passive", "${z}26/trip_point_2_temp:90000",
+                "${z}22/trip_point_0_type:passive", "${z}22/trip_point_0_temp:125000",
+                "${z}22/trip_point_1_type:passive", "${z}22/trip_point_1_temp:95000",
+                "${z}22/trip_point_2_type:critical", "${z}22/trip_point_2_temp:60000",
+            ).joinToString("\n"),
+        )
+        assertEquals(listOf(90f, 95f, null, null), zones.map { it.hotC })
+        fun hot(vararg temps: Pair<Int, Int>) = Telemetry.parse(temps.joinToString("\n") { (n, t) -> "$z$n/temp:$t" }, zones).hot
+        assertTrue(hot(26 to 91000))
+        assertFalse(hot(22 to 93000, 26 to 89000))
+        assertTrue(hot(41 to 96000)) // no trips read: the fallback
+        assertFalse(hot(80 to 99000)) // skin never counts
+    }
 }

@@ -241,7 +241,7 @@ class TdpRepository(
             d.path to if (d.isGpu) live.gpuBusy ?: 0
             else policies[d.path]?.cpus?.maxOfOrNull { frames.load[it] ?: 0 } ?: 0
         }
-        return View(domains, policies, util, listOfNotNull(live.cpuTemp, live.gpuTemp).any { it >= AutoTdp.HOT_C })
+        return View(domains, policies, util, live.hot)
     }
 
     /** One cycle's SurfaceFlinger dump, per-core load and live readings. */

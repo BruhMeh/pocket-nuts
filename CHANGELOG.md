@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- AutoTDP's "hot" point (where it stops giving clocks back) now comes from each CPU and GPU
+  sensor's own first throttling trip in the kernel, instead of 95 °C for every model. On the Pocket
+  S2 Pro one CPU sensor throttles from 90 °C; models whose trips cannot be read keep 95 °C.
 - Fan per profile, on models with AYANEO's game panel (AyaWindow): **Quiet**, **Balanced**,
   **Cool** or **Auto** (holds about 75 °C with the least noise), or **AYANEO** to leave it as is.
   Pocket Nuts sets AyaWindow's Custom fan curve, so AyaWindow must be in Custom; your own curve

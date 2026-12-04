@@ -23,10 +23,15 @@ data class TelemetrySample(
     /** Minutes left at the current draw; null while charging. */
     val batteryMinutes: Int? = null,
     val fanRpm: Int? = null,
+    /** A CPU or GPU zone is at its kernel's first throttling trip (see [ThermalZone.hotC]). */
+    val hot: Boolean = false,
 )
 
-/** A thermal zone worth reading, found once from all the zones' `type`. */
-data class ThermalZone(val type: String, val tempPath: String)
+/**
+ * A thermal zone worth reading, found once from all the zones' `type`. [hotC]: its lowest passive
+ * trip, where the kernel starts throttling; null when it has none (then [AutoTdp.HOT_C]).
+ */
+data class ThermalZone(val type: String, val tempPath: String, val hotC: Float? = null)
 
 /**
  * Reads everything with one `grep -H . <files>`: a process per file costs 25–60 ms while a game
@@ -37,7 +42,13 @@ class Telemetry(private val shell: ShellManager) {
 
     suspend fun zones(): List<ThermalZone> = zones ?: run {
         val r = runCatching { shell.exec(Privilege.ROOT, "grep -H . $ZONE_TYPES", timeoutMs = 10_000) }.getOrNull()
-        parseZones(r?.output.orEmpty()).also { if (r?.ok == true) zones = it }
+        val found = parseZones(r?.output.orEmpty())
+        // Trips differ per model and even per core (S2 Pro: one CPU zone at 90 °C, the rest at 95).
+        val dirs = found.filter { it.type.startsWith("cpu") || it.type.startsWith("gpu") }.map { it.tempPath.removeSuffix("/temp") }
+        val trips = runCatching {
+            shell.exec(Privilege.ROOT, "grep -H . " + dirs.joinToString(" ") { "$it/trip_point_*_type $it/trip_point_*_temp" } + " 2>/dev/null", timeoutMs = 10_000)
+        }.getOrNull()
+        withTrips(found, trips?.output.orEmpty()).also { if (r?.ok == true) zones = it }
     }
 
     suspend fun read(): TelemetrySample? {
@@ -62,6 +73,22 @@ class Telemetry(private val shell: ShellManager) {
                 listOfNotNull(all.firstOrNull { it.type.startsWith("skin") })
         }
 
+        /** Each zone's lowest passive (or hot) trip in °C, from `grep -H` of its `trip_point_*` files. */
+        fun withTrips(zones: List<ThermalZone>, output: String): List<ThermalZone> {
+            val trips = grepLines(output).groupBy({ (path, _) -> path.substringBefore("/trip_point_") }) { (path, v) ->
+                path.substringAfter("/trip_point_") to v
+            }
+            return zones.map { z ->
+                val t = trips[z.tempPath.removeSuffix("/temp")]?.toMap() ?: return@map z
+                val hot = t.filter { (k, v) -> k.endsWith("_type") && (v == "passive" || v == "hot") }.keys
+                    .mapNotNull { k -> t[k.removeSuffix("_type") + "_temp"]?.toFloatOrNull()?.div(1000f) }
+                    // A trip outside this range is a placeholder (125 °C on every Snapdragon zone is the cap, not the start).
+                    .filter { it in 50f..120f }
+                    .minOrNull()
+                z.copy(hotC = hot)
+            }
+        }
+
         /** Shell globs expand without a process; `2>/dev/null` hides nodes a kernel lacks. */
         fun script(zones: List<ThermalZone>): String = buildString {
             append("grep -H . $CPUFREQ/policy*/scaling_cur_freq $CPUFREQ/policy*/scaling_max_freq")
@@ -73,6 +100,8 @@ class Telemetry(private val shell: ShellManager) {
 
         fun parse(output: String, zones: List<ThermalZone>): TelemetrySample {
             val types = zones.associate { it.tempPath to it.type }
+            val hotAt = zones.associate { it.tempPath to (it.hotC ?: AutoTdp.HOT_C) }
+            var hot = false
             val cpu = mutableMapOf<Int, Int>()
             val cap = mutableMapOf<Int, Int>()
             val cpuTemps = mutableListOf<Float>()
@@ -101,6 +130,7 @@ class Telemetry(private val shell: ShellManager) {
                     path in types -> {
                         val c = v.toFloatOrNull()?.div(1000f)?.takeIf { it in 1f..150f } ?: return@forEach
                         val type = types.getValue(path)
+                        if (!type.startsWith("skin") && c >= hotAt.getValue(path)) hot = true
                         when {
                             type.startsWith("cpu") -> cpuTemps += c
                             type.startsWith("gpu") -> gpuTemps += c
@@ -123,6 +153,7 @@ class Telemetry(private val shell: ShellManager) {
                 skinTemp = skin,
                 watts = watts,
                 batteryMinutes = minutes,
+                hot = hot,
             )
         }
 

@@ -109,8 +109,9 @@ object AutoTdp {
      */
 
     /**
-     * Hot enough to never raise clocks, only hold or cut: the first passive trip of the CPU and GPU
-     * zones on the SG8275 models, where the kernel starts throttling anyway. At 85 °C the ACE was
+     * Hot enough to never raise clocks, only hold or cut, for a zone whose kernel trips could not be
+     * read: each zone is compared with its own first passive trip ([ThermalZone.hotC]), which is
+     * 95 °C on most SM8550 and SG8275 zones, where the kernel starts throttling anyway. At 85 °C the ACE was
      * "hot" for 86% of a Knight Witch session (86–95 °C is its normal), and a prime-bound scene
      * stayed at 50–55 FPS for minutes with nothing given back.
      */
