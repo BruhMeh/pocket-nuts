@@ -22,6 +22,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -45,7 +49,23 @@ class QuickPanelActivity : ComponentActivity() {
         val key = savedInstanceState?.getString(KEY) ?: repo.runtime.value.let { r -> r.activeProfile ?: r.foreground }
             ?.takeIf { it != packageName }
         intent.putExtra(KEY, key)
-        setContent { PocketNutsTheme { Panel(key) } }
+        setContent {
+            PocketNutsTheme {
+                // The service was not running, so it does not know the game: ask the window stack.
+                var game by rememberSaveable { mutableStateOf(key) }
+                var looked by rememberSaveable { mutableStateOf(key != null) }
+                LaunchedEffect(Unit) {
+                    if (!looked) {
+                        val home = packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)
+                            ?.activityInfo?.packageName
+                        game = repo.appBehind(setOfNotNull(home))
+                        intent.putExtra(KEY, game)
+                        looked = true
+                    }
+                }
+                if (looked) Panel(game)
+            }
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

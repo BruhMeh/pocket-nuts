@@ -435,6 +435,11 @@ class TdpRepository(
         automationToken = if (on) java.security.SecureRandom().let { r -> (1..12).joinToString("") { "%02x".format(r.nextInt(256)) } } else null
     }
 
+    /** The app under the quick panel when the service has not seen one (control and overlay off). */
+    suspend fun appBehind(skip: Set<String>): String? = runCatching {
+        ClockPlan.appBehind(shell.exec(Privilege.SHELL, "dumpsys activity activities | grep 'Hist  #'").output, ownPackage, skip)
+    }.getOrNull()
+
     /** Set while the quick panel is in front (see [cycle]). */
     @Volatile var holdProfile = false
     private var lastInFront: List<String> = emptyList()

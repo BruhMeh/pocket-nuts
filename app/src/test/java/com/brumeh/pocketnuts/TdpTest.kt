@@ -287,4 +287,17 @@ class TdpTest {
         assertEquals(ClockCaps(refreshHz = 60, fan = com.brumeh.pocketnuts.tdp.FanMode.QUIET), s.effectiveCaps("g", plugged = true))
         assertEquals(game, s.copy(chargerFree = false).effectiveCaps("g", plugged = true))
     }
+
+    @Test
+    fun findsTheGameUnderTheQuickPanel() {
+        val stack = listOf(
+            "    * Hist  #0: ActivityRecord{b64af6 u0 com.brumeh.pocketnuts/.tdp.QuickPanelActivity t315}",
+            "    mLastPausedActivity: ActivityRecord{d7e6e95 u0 com.retroarch.aarch64/com.retroarch.browser.retroactivity.RetroActivityFuture t312}",
+            "    * Hist  #0: ActivityRecord{d7e6e95 u0 com.retroarch.aarch64/com.retroarch.browser.retroactivity.RetroActivityFuture t312}",
+            "      * Hist  #0: ActivityRecord{1a61d1c u0 com.ayaneo.home/.ui.main.MainActivity t310}",
+        ).joinToString("\n")
+        assertEquals("com.retroarch.aarch64", ClockPlan.appBehind(stack, "com.brumeh.pocketnuts", setOf("com.ayaneo.home")))
+        // Only the launcher behind: no game.
+        assertNull(ClockPlan.appBehind(stack.lines().filterNot { "retroarch" in it }.joinToString("\n"), "com.brumeh.pocketnuts", setOf("com.ayaneo.home")))
+    }
 }

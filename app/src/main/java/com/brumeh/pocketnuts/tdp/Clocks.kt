@@ -246,6 +246,14 @@ object ClockPlan {
     fun inFront(output: String): List<String> =
         output.lineSequence().filter { it.startsWith("fg|") }.mapNotNull(::parseForeground).distinct().toList()
 
+    /**
+     * The app under the quick panel: the first activity in the window stack (`* Hist  #0:` lines,
+     * top first) that is neither Pocket Nuts nor one of [skip] (the launcher).
+     */
+    fun appBehind(output: String, own: String, skip: Set<String>): String? =
+        output.lineSequence().filter { it.trimStart().startsWith("* Hist") }.mapNotNull(::parseForeground)
+            .firstOrNull { it != own && it !in skip }
+
     /** `topResumedActivity=ActivityRecord{6959961 u0 com.ayaneo.home/.ui.main.MainActivity} t227}`. */
     fun parseForeground(line: String): String? =
         Regex("""\{\S+ u\d+ ([\w.]+)/""").find(line)?.groupValues?.get(1)
