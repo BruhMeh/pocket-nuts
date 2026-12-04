@@ -8,13 +8,15 @@ import kotlinx.coroutines.flow.asStateFlow
 
 data class BackendsStatus(
     val xsu: Boolean = false,
+    /** AYANEO's root daemon socket (Pocket MICRO 2). */
+    val agentd: Boolean = false,
     val root: Boolean = false,
     val shizuku: ShizukuState = ShizukuState.NOT_INSTALLED,
     /** Shizuku was started as root, so it grants ROOT-level commands too. */
     val shizukuRoot: Boolean = false,
     val checked: Boolean = false,
 ) {
-    val hasRoot: Boolean get() = xsu || root || shizukuRoot
+    val hasRoot: Boolean get() = xsu || agentd || root || shizukuRoot
     val hasShell: Boolean get() = hasRoot || shizuku == ShizukuState.READY
 
     fun supports(privilege: Privilege): Boolean = when (privilege) {
@@ -29,6 +31,7 @@ data class BackendsStatus(
  */
 class ShellManager(context: Context) {
     val xsu = XsuShell(context.cacheDir)
+    val agentd = AgentdShell(context.cacheDir)
     val root = RootShell()
     val shizuku = ShizukuShell(context.applicationContext)
 
@@ -39,10 +42,13 @@ class ShellManager(context: Context) {
     val readPrivilege: Privilege get() = if (_status.value.hasRoot) Privilege.ROOT else Privilege.SHELL
 
     suspend fun refresh(): BackendsStatus {
+        val x = xsu.isReady()
+        val a = !x && agentd.isReady()
         val s = BackendsStatus(
-            xsu = xsu.isReady(),
-            // Only probe su when there is no xsu, so Magisk does not pop a prompt for nothing.
-            root = if (xsu.isReady()) false else root.isReady(),
+            xsu = x,
+            agentd = a,
+            // Only probe su without AYANEO's root, so Magisk does not pop a prompt for nothing.
+            root = if (x || a) false else root.isReady(),
             shizuku = run {
                 shizuku.refreshState()
                 shizuku.state.value
@@ -56,6 +62,7 @@ class ShellManager(context: Context) {
 
     suspend fun shellFor(privilege: Privilege): PrivilegedShell? {
         if (xsu.isReady()) return xsu
+        if (agentd.isReady()) return agentd
         if (root.isReady()) return root
         // A root-started Shizuku (AYANEO's option) covers ROOT work too.
         if (shizuku.isReady() && (privilege == Privilege.SHELL || shizuku.isRoot())) return shizuku

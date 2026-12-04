@@ -14,16 +14,17 @@ device card on the home screen says which one it uses:
 | Access | What it is | What you need to do |
 |---|---|---|
 | **Ayaneo xsu (root)** | A root helper built into most AYANEO firmwares | Nothing. It only comes up after you unlock the device once after a reboot. |
+| **Ayaneo root daemon (root)** | AYANEO's root service on the Pocket MICRO 2 | Nothing. |
 | **Root (su)** | Magisk or similar | Allow Pocket Nuts when the root prompt shows up. |
 | **Shizuku** | An app that runs commands with adb rights | See below. |
 
-With xsu or root, every feature works. With Shizuku only, everything works except **Performance**
+With xsu, the root daemon or root, every feature works. With Shizuku only, everything works except **Performance**
 (Android does not let apps change CPU or GPU clocks without root). The **overlay** still works with
 Shizuku: turn it on with the Overlay tile or for one game in the quick panel. Temperatures are
 missing on models that hide them from Shizuku (Pocket Air Mini).
 
-**Setting up Shizuku** (devices without xsu, such as the Konkr Pocket Advance, Pocket Air Mini and
-Pocket MICRO 2): the first start walks you through five steps, and each one is checked by itself,
+**Setting up Shizuku** (devices without AYANEO root, such as the Konkr Pocket Advance and Pocket Air
+Mini): the first start walks you through five steps, and each one is checked by itself,
 so you just follow the screen:
 
 1. **Install Shizuku**: the app downloads the official release and checks its signature. It needs

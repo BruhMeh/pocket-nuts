@@ -11,6 +11,7 @@ enum class Privilege {
 
 enum class BackendKind(val label: String, val privilege: Privilege) {
     XSU("Ayaneo xsu", Privilege.ROOT),
+    AGENTD("Ayaneo root daemon", Privilege.ROOT),
     ROOT("Root (su)", Privilege.ROOT),
     SHIZUKU("Shizuku", Privilege.SHELL),
 }

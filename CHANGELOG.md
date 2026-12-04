@@ -15,6 +15,8 @@
   charger correctly.
 - Quick panel: **L1** and **R1** jump between sections, also right after it opens from a tap.
 - Gaming preset for the Pocket S (AYANEO's Gaming mode, measured).
+- Pocket MICRO 2: every feature without setup (clock limits, AutoTDP, fan, charge limit), through
+  AYANEO's root daemon built into its firmware. Shizuku is no longer needed there.
 - The overlay works with Shizuku too (no root): from the Overlay tile or the quick panel. The quick
   panel shows only what works without root.
 - Fixed: the quick panel named the wrong app (a background app, or none on Android 11), and picking

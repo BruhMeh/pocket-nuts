@@ -22,6 +22,7 @@
     <string name="section_access">Acesso ao sistema</string>
     <string name="checking">Verificando…</string>
     <string name="xsu_status">Ayaneo xsu (root): %1$s</string>
+    <string name="agentd_status">Ayaneo root daemon (root): %1$s</string>
     <string name="root_status">Root (su): %1$s</string>
     <string name="shizuku_status">Shizuku: %1$s</string>
     <string name="shizuku_not_installed">não instalado</string>

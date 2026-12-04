@@ -79,7 +79,7 @@ be undone from the app.
 | AYANEO Pocket S2 Pro | ✅ | ✅ | Vsync fix |
 | AYANEO Pocket EVO | ✅ | ✅ | |
 | AYANEO Pocket FIT Elite | ✅ | ✅ | |
-| AYANEO Pocket MICRO 2 | ✅ | needs root | Hide navigation bar |
+| AYANEO Pocket MICRO 2 | ✅ | ✅ | Hide navigation bar |
 | AYANEO Pocket Micro Classic | ✅ | needs root | |
 | AYANEO Pocket Air Mini | ✅ | needs root | Screen ghosting |
 | Konkr Pocket Advance | ✅ | needs root | |

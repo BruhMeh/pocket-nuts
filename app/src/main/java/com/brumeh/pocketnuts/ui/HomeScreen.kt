@@ -357,7 +357,8 @@ private fun BackendsCard(
         val available = stringResource(R.string.available)
         val unavailable = stringResource(R.string.unavailable)
         StatusLine(b.xsu, stringResource(R.string.xsu_status, if (b.xsu) available else unavailable))
-        if (!b.xsu) StatusLine(b.root, stringResource(R.string.root_status, if (b.root) available else unavailable))
+        if (b.agentd) StatusLine(true, stringResource(R.string.agentd_status, available))
+        if (!b.xsu && !b.agentd) StatusLine(b.root, stringResource(R.string.root_status, if (b.root) available else unavailable))
         StatusLine(
             when (b.shizuku) {
                 ShizukuState.READY -> true
