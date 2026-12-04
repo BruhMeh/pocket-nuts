@@ -40,4 +40,11 @@ class ChargeLimitTest {
         assertEquals(ChargeBackend.ONLINE, ChargeLimit.backend("online\nqcom\n"))
         assertNull(ChargeLimit.backend(""))
     }
+
+    @Test fun ayaneoReleaseOnlyUndoesOurOwnStop() {
+        // The limit set in AyaSettings (status 0) must survive the service stopping.
+        val release = ChargeLimit.command(ChargeBackend.AYANEO, stop = false, limit = 80)
+        assertTrue(release, release.startsWith("[ \"\$(settings get system ayaneo/share/bypass_power_supply_status)\" = 1 ] && {"))
+        assertTrue(ChargeLimit.command(ChargeBackend.AYANEO, stop = true, limit = 80).contains("_status 1"))
+    }
 }

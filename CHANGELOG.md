@@ -20,6 +20,8 @@
 - Fixed: the quick panel named the wrong app (a background app, or none on Android 11), and picking
   an overlay there did not show it until the app was opened.
 - Fixed: on Android 11 (Pocket Air Mini) the overlay and AutoTDP did not see the game in front.
+- Fixed: on models with AYANEO's own charge limit (MICRO 2, S2 Pro), Pocket Nuts set that limit to
+  100% whenever its service stopped, even with its own charge limit off.
 - The device report includes Pocket Nuts' own recent crashes and warnings, to help find bugs.
 - Fixed: turning clock control off could leave a core slower than before, when a momentary limit
   was in place as control started (Pocket S2 Pro prime core: 3052 instead of 3302 MHz).

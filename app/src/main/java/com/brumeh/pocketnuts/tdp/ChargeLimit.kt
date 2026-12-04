@@ -64,9 +64,12 @@ object ChargeLimit {
         ChargeBackend.ONLINE -> "echo ${if (stop) 0 else 1} > $ONLINE"
         ChargeBackend.AYANEO ->
             // AYANEO's service follows mode and battery, not status: mode 1 runs from the charger now;
-            // mode 0 charges up to `battery` (S2 Pro), so releasing also lifts the limit to 100.
+            // mode 0 charges up to `battery` (S2 Pro), so releasing also lifts the limit to 100. Our stop
+            // also sets status 1: release only then, or the limit set in AyaSettings is wiped each time
+            // the service stops.
             if (stop) "settings put system ${AYA}_battery $limit; settings put system ${AYA}_mode 1; settings put system ${AYA}_status 1"
-            else "settings put system ${AYA}_battery 100; settings put system ${AYA}_mode 0; settings put system ${AYA}_status 0"
+            else "[ \"\$(settings get system ${AYA}_status)\" = 1 ] && { settings put system ${AYA}_battery 100; " +
+                "settings put system ${AYA}_mode 0; settings put system ${AYA}_status 0; }; true"
     }
 }
 
