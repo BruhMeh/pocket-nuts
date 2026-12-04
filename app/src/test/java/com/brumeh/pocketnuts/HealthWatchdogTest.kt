@@ -30,6 +30,22 @@ class HealthWatchdogTest {
         assertEquals(1, h.storageEol)
     }
 
+    @Test fun mediaTekDesignUnitAndChargerName() {
+        // Pocket Micro Classic (MT8781): design in a tenth of the unit, charger not named usb.
+        val h = HealthStats.parse(
+            """
+            /sys/class/power_supply/battery/charge_full:2946000
+            /sys/class/power_supply/battery/charge_full_design:294000
+            /sys/class/power_supply/mtk-master-charger/online:1
+            /sys/class/power_supply/mtk-slave-charger/online:0
+            """.trimIndent(),
+        )
+        assertEquals(2940, h.designMah)
+        assertEquals(100, h.capacityPct)
+        assertTrue(h.chargerOnline)
+        assertNull(h.chargerVolts)
+    }
+
     @Test fun unpluggedAndUnreportedAreNull() {
         val h = HealthStats.parse("/sys/class/power_supply/usb/online:0\n/sys/class/power_supply/usb/voltage_now:5000000\n/x/health_descriptor/life_time_estimation_a:0x00")
         assertNull(h.chargerVolts)

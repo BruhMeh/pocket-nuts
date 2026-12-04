@@ -58,6 +58,7 @@
     <string name="health_battery">Bateria %1$s de %2$s mAh (%3$s) · ciclos de carga %4$s</string>
     <string name="health_charger">Carregador %1$s V · %2$s A (%3$s W)</string>
     <string name="health_no_charger">Carregador desconectado</string>
+    <string name="health_charger_on">Carregador conectado</string>
     <string name="health_storage">Desgaste do armazenamento %1$s · blocos reserva %2$s</string>
     <string name="health_eol_normal">normais</string>
     <string name="health_eol_warning" formatted="false">80% usados</string>

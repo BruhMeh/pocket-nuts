@@ -237,7 +237,8 @@ private fun HealthCard(state: BatteryUiState) {
                 fun or(v: Any?) = v?.toString() ?: "–"
                 line(stringResource(R.string.health_battery, or(h.fullMah), or(h.designMah), h.capacityPct?.let { "$it%" } ?: "–", or(h.cycles)))
                 line(
-                    if (h.chargerVolts == null) stringResource(R.string.health_no_charger)
+                    if (!h.chargerOnline) stringResource(R.string.health_no_charger)
+                    else if (h.chargerVolts == null) stringResource(R.string.health_charger_on)
                     else stringResource(R.string.health_charger, "%.1f".format(h.chargerVolts), h.chargerAmps?.let { "%.2f".format(it) } ?: "–", h.chargerWatts?.let { "%.1f".format(it) } ?: "–"),
                 )
                 val wear = h.storageLevel?.let { if (it > 10) ">100%" else "${(it - 1) * 10}–${it * 10}%" } ?: "–"

@@ -59,6 +59,7 @@
     <string name="health_battery">Battery %1$s of %2$s mAh (%3$s) · charge cycles %4$s</string>
     <string name="health_charger">Charger %1$s V · %2$s A (%3$s W)</string>
     <string name="health_no_charger">Charger not connected</string>
+    <string name="health_charger_on">Charger connected</string>
     <string name="health_storage">Storage wear %1$s · spare blocks %2$s</string>
     <string name="health_eol_normal">normal</string>
     <string name="health_eol_warning" formatted="false">80% used</string>
