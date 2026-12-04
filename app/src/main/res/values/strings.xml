@@ -417,10 +417,10 @@
     <string name="tdp_fan_balanced">Balanced</string>
     <string name="tdp_fan_cool">Cool</string>
     <string name="tdp_fan_auto">Auto</string>
-    <string name="tdp_fan_ayaneo_desc">The fan follows AyaWindow, as without Pocket Nuts.</string>
+    <string name="tdp_fan_ayaneo_desc">The fan follows the AYANEO game panel, as without Pocket Nuts.</string>
     <string name="tdp_fan_quiet_desc">Slow until it gets hot. The quietest; the device runs warmer.</string>
     <string name="tdp_fan_balanced_desc">Speeds up steadily with temperature.</string>
     <string name="tdp_fan_cool_desc">Fast early. The coolest and the loudest.</string>
     <string name="tdp_fan_auto_desc">Pocket Nuts sets the speed to hold about 75 °C with the least noise. If it stops, the fan still speeds up when hot.</string>
-    <string name="tdp_fan_custom">Set the fan to Custom in AyaWindow (the AYANEO game panel): Pocket Nuts changes the Custom curve, so other AyaWindow modes ignore it.</string>
+    <string name="tdp_fan_custom">Set the fan to Custom in the AYANEO game panel (AyaWindow): Pocket Nuts changes the Custom curve, which the other fan modes ignore.</string>
 </resources>

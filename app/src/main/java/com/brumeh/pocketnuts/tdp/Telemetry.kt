@@ -23,13 +23,14 @@ data class TelemetrySample(
     /** Minutes left at the current draw; null while charging. */
     val batteryMinutes: Int? = null,
     val fanRpm: Int? = null,
-    /** A CPU or GPU zone is at its kernel's first throttling trip (see [ThermalZone.hotC]). */
+    /** A CPU or GPU zone is at the model's throttling point (see [ThermalZone.hotC]). */
     val hot: Boolean = false,
 )
 
 /**
- * A thermal zone worth reading, found once from all the zones' `type`. [hotC]: its lowest passive
- * trip, where the kernel starts throttling; null when it has none (then [AutoTdp.HOT_C]).
+ * A thermal zone worth reading, found once from all the zones' `type`. [hotC]: the model's
+ * throttling point from the kernel trips (see [Telemetry.withTrips]); null when unread (then
+ * [AutoTdp.HOT_C]).
  */
 data class ThermalZone(val type: String, val tempPath: String, val hotC: Float? = null)
 
@@ -43,7 +44,7 @@ class Telemetry(private val shell: ShellManager) {
     suspend fun zones(): List<ThermalZone> = zones ?: run {
         val r = runCatching { shell.exec(Privilege.ROOT, "grep -H . $ZONE_TYPES", timeoutMs = 10_000) }.getOrNull()
         val found = parseZones(r?.output.orEmpty())
-        // Trips differ per model and even per core (S2 Pro: one CPU zone at 90 °C, the rest at 95).
+        // Trips differ per model (MediaTek, SM8250); read them instead of assuming Snapdragon's 95 °C.
         val dirs = found.filter { it.type.startsWith("cpu") || it.type.startsWith("gpu") }.map { it.tempPath.removeSuffix("/temp") }
         val trips = runCatching {
             shell.exec(Privilege.ROOT, "grep -H . " + dirs.joinToString(" ") { "$it/trip_point_*_type $it/trip_point_*_temp" } + " 2>/dev/null", timeoutMs = 10_000)
@@ -73,20 +74,30 @@ class Telemetry(private val shell: ShellManager) {
                 listOfNotNull(all.firstOrNull { it.type.startsWith("skin") })
         }
 
-        /** Each zone's lowest passive (or hot) trip in °C, from `grep -H` of its `trip_point_*` files. */
+        /**
+         * The model's throttling point, from `grep -H` of the CPU and GPU zones' `trip_point_*`
+         * files: each zone's lowest passive (or hot) trip, then the value most zones share. A single
+         * zone's trip is not reliable: the vendor's thermal service moves some of them as a
+         * notification threshold (Pocket Vert: 70 °C with 55 °C of hysteresis on one CPU zone, 70 °C
+         * on a GPU zone whose GPU cooling is bound to its 95 °C trip). 95 °C on the ACE, S2 Pro, DS
+         * and Vert.
+         */
         fun withTrips(zones: List<ThermalZone>, output: String): List<ThermalZone> {
             val trips = grepLines(output).groupBy({ (path, _) -> path.substringBefore("/trip_point_") }) { (path, v) ->
                 path.substringAfter("/trip_point_") to v
             }
-            return zones.map { z ->
-                val t = trips[z.tempPath.removeSuffix("/temp")]?.toMap() ?: return@map z
-                val hot = t.filter { (k, v) -> k.endsWith("_type") && (v == "passive" || v == "hot") }.keys
+            val lowest = trips.values.mapNotNull { list ->
+                val t = list.toMap()
+                t.filter { (k, v) -> k.endsWith("_type") && (v == "passive" || v == "hot") }.keys
                     .mapNotNull { k -> t[k.removeSuffix("_type") + "_temp"]?.toFloatOrNull()?.div(1000f) }
-                    // A trip outside this range is a placeholder (125 °C on every Snapdragon zone is the cap, not the start).
+                    // Outside this range a trip is a placeholder (125 °C on every Snapdragon zone is the cap).
                     .filter { it in 50f..120f }
                     .minOrNull()
-                z.copy(hotC = hot)
             }
+            // Most common; on a tie the cooler one.
+            val hot = lowest.groupingBy { it }.eachCount().entries
+                .maxWithOrNull(compareBy<Map.Entry<Float, Int>> { it.value }.thenByDescending { it.key })?.key
+            return zones.map { z -> if (z.type.startsWith("skin")) z else z.copy(hotC = hot) }
         }
 
         /** Shell globs expand without a process; `2>/dev/null` hides nodes a kernel lacks. */

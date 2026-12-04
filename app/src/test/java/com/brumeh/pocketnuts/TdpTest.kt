@@ -249,27 +249,33 @@ class TdpTest {
     }
 
     @Test
-    fun eachZoneIsHotAtItsOwnFirstTrip() {
-        // Pocket S2 Pro: one CPU zone throttles from 90 °C, the others from 95; 125 °C is every zone's cap.
+    fun hotIsTheThrottlingTripMostZonesShare() {
+        // Pocket Vert: most zones throttle from 95 °C; the vendor's thermal service keeps a 70 °C
+        // notification trip on a few, and 125 °C is every zone's cap.
         val z = "/sys/class/thermal/thermal_zone"
         val zones = Telemetry.withTrips(
             Telemetry.parseZones(
-                listOf("${z}26/type:cpu-1-2-1", "${z}22/type:cpu-1-1-0", "${z}41/type:gpuss-0", "${z}80/type:skin-msm-therm")
+                listOf("${z}30/type:cpu-1-1", "${z}29/type:cpu-1-0", "${z}38/type:gpuss-0", "${z}39/type:gpuss-1", "${z}80/type:skin-msm-therm")
                     .joinToString("\n"),
             ),
             listOf(
-                "${z}26/trip_point_0_type:passive", "${z}26/trip_point_0_temp:125000",
-                "${z}26/trip_point_2_type:passive", "${z}26/trip_point_2_temp:90000",
-                "${z}22/trip_point_0_type:passive", "${z}22/trip_point_0_temp:125000",
-                "${z}22/trip_point_1_type:passive", "${z}22/trip_point_1_temp:95000",
-                "${z}22/trip_point_2_type:critical", "${z}22/trip_point_2_temp:60000",
+                "${z}30/trip_point_0_type:passive", "${z}30/trip_point_0_temp:70000",
+                "${z}30/trip_point_1_type:passive", "${z}30/trip_point_1_temp:125000",
+                "${z}29/trip_point_0_type:passive", "${z}29/trip_point_0_temp:115000",
+                "${z}29/trip_point_1_type:passive", "${z}29/trip_point_1_temp:95000",
+                "${z}29/trip_point_2_type:critical", "${z}29/trip_point_2_temp:60000",
+                "${z}38/trip_point_0_type:passive", "${z}38/trip_point_0_temp:95000",
+                "${z}39/trip_point_0_type:passive", "${z}39/trip_point_0_temp:95000",
             ).joinToString("\n"),
         )
-        assertEquals(listOf(90f, 95f, null, null), zones.map { it.hotC })
+        assertEquals(listOf(95f, 95f, 95f, 95f, null), zones.map { it.hotC })
         fun hot(vararg temps: Pair<Int, Int>) = Telemetry.parse(temps.joinToString("\n") { (n, t) -> "$z$n/temp:$t" }, zones).hot
-        assertTrue(hot(26 to 91000))
-        assertFalse(hot(22 to 93000, 26 to 89000))
-        assertTrue(hot(41 to 96000)) // no trips read: the fallback
+        assertFalse(hot(30 to 80000, 29 to 90000))
+        assertTrue(hot(38 to 96000))
         assertFalse(hot(80 to 99000)) // skin never counts
+        // No trips read: the fallback.
+        val unread = Telemetry.withTrips(zones.map { it.copy(hotC = null) }, "")
+        assertTrue(Telemetry.parse("${z}29/temp:96000", unread).hot)
+        assertFalse(Telemetry.parse("${z}29/temp:94000", unread).hot)
     }
 }

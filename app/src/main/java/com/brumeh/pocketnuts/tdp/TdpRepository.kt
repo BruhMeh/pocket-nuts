@@ -123,7 +123,7 @@ class TdpRepository(
         // A ps costs ~70 ms with a game running (ACE): look for a Windows game every few cycles, and
         // right after the app in front changes.
         val probe = probeIn <= 0 || lastFocused != pcGameFor
-        val r = shell.exec(Privilege.ROOT, readScript(nodes, zones, probe, fanInUse), timeoutMs = 10_000)
+        val r = shell.exec(Privilege.ROOT, readScript(nodes, zones, probe, fanDriver.takeIf { fanInUse }), timeoutMs = 10_000)
         if (!r.ok) return
         // One app in front per display, focused one first. On the Pocket DS the game keeps running on
         // the top screen while the bottom one has focus, so a game with a profile wins over focus.
@@ -199,7 +199,7 @@ class TdpRepository(
                 cpuLoad = frames?.let { f -> hw.cpu.associate { p -> p.id to (p.cpus.maxOfOrNull { f.load[it] ?: 0 } ?: 0) } }.orEmpty(),
                 systemLimit = limit,
                 lastLimit = lastLimit,
-                fanCustom = fan?.ayaWindowMode?.let { m -> m == FanPlan.AYAWINDOW_CUSTOM },
+                fanCustom = fan?.ayaWindowMode?.let { m -> m == FanPlan.CUSTOM_MODE },
             )
         }
         // Only cycles where the app in front draws: a launcher or a paused game adds nothing.
@@ -352,7 +352,8 @@ class TdpRepository(
 
     /** Hands every node we hold back to the system's value. */
     suspend fun restore() {
-        FanPlan.release(fanState)?.let { w -> if (shell.exec(Privilege.ROOT, FanPlan.writeScript(w)).ok) fanState = FanState() }
+        val driver = fanDriver
+        if (driver != null) FanPlan.release(fanState)?.let { w -> if (shell.exec(Privilege.ROOT, FanPlan.writeScript(driver, w)).ok) fanState = FanState() }
         autoFan = FanPlan.AUTO_START
         val writes = ClockPlan.release(state)
         val ok = writes.isEmpty() || shell.exec(Privilege.ROOT, writeScript(writes)).ok
@@ -417,15 +418,19 @@ class TdpRepository(
     private var autoFan = FanPlan.AUTO_START
 
     private fun profiles() = _settings.value.let { s -> s.games.values + s.default }
+    /** The AYANEO app that drives the fan here, or null: no fan modes. */
+    val fanDriver: FanDriver? by lazy { FanPlan.driver { pkg -> runCatching { packages.getApplicationInfo(pkg, 0).enabled }.getOrDefault(false) } }
+
     private val fanInUse get() = profiles().any { it.fan != FanMode.AYANEO } || fanState.written != null
     private val anyFanAuto get() = profiles().any { it.fan == FanMode.AUTO }
 
     /** Puts [mode]'s curve in AyaWindow's file, or hands the user's back. */
     private suspend fun applyFan(mode: FanMode, read: FanPlan.Read, live: TelemetrySample?): FanPlan.Read {
         if (mode == FanMode.AUTO) autoFan = FanPlan.autoSpeed(autoFan, live?.let { listOfNotNull(it.cpuTemp, it.gpuTemp).maxOrNull() })
+        val driver = fanDriver ?: return read
         val before = fanState
         val (next, write) = FanPlan.step(before, read.curve, FanPlan.curve(mode, autoFan))
-        if (write != null && !shell.exec(Privilege.ROOT, FanPlan.writeScript(write)).ok) return read
+        if (write != null && !shell.exec(Privilege.ROOT, FanPlan.writeScript(driver, write)).ok) return read
         if (next != before) fanState = next
         return read
     }
@@ -436,11 +441,11 @@ class TdpRepository(
      * Few processes per cycle: each one costs 25–60 ms while a game runs (Pocket ACE), and a `cat`
      * per node made a cycle take ~8 s instead of ~2.
      */
-    private fun readScript(nodes: List<String>, zones: List<ThermalZone>?, probe: Boolean, fan: Boolean) = buildString {
+    private fun readScript(nodes: List<String>, zones: List<ThermalZone>?, probe: Boolean, fan: FanDriver?) = buildString {
         appendLine("dumpsys activity activities | grep topResumedActivity | sed 's/^/fg|/'")
         if (probe) appendLine(PcGames.SCRIPT)
         appendLine("grep -H . ${nodes.joinToString(" ")} ${hw?.let(::governorPath).orEmpty()} 2>/dev/null")
-        if (fan) appendLine(FanPlan.READ_SCRIPT)
+        if (fan != null) appendLine(FanPlan.readScript(fan))
         if (zones != null) {
             if (!timestatsOn) appendLine("dumpsys SurfaceFlinger --timestats -enable >/dev/null")
             timestatsOn = true

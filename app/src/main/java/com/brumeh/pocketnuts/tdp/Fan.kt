@@ -20,19 +20,34 @@ data class FanState(
 )
 
 /**
- * AyaWindow (`com.ayaneo.gamewindow`) drives the fan: about every 2 s it looks the CPU temperature
- * up in a `speed%,°C|…` table and writes the PWM through xsud. In its Custom mode the table is
- * [CURVE_FILE], read again on every run, so writing that file moves the fan within seconds and
- * nothing fights it (Pocket ACE and S2 Pro). Writing the PWM node instead is undone at its next run.
- * AyaWindow converts percentages to each model's PWM (inverted on the ACE, not on the S2 Pro).
+ * An AYANEO app drives the fan: about every 2 s it looks the CPU temperature up in a `speed%,°C|…`
+ * table and writes the PWM. In its Custom mode the table is [curveFile], read again on every run,
+ * so writing that file moves the fan within seconds and nothing fights it. Writing the PWM node
+ * instead is undone at its next run. The app converts percentages to each model's PWM (inverted on
+ * the ACE and DS, not on the S2 Pro and Vert).
  */
-object FanPlan {
-    const val CURVE_FILE = "/sdcard/.aya/aya_fan_mode_config_v4.conf"
-    const val AYAWINDOW = "com.ayaneo.gamewindow"
-    const val AYAWINDOW_PREFS = "/data/data/$AYAWINDOW/shared_prefs/${AYAWINDOW}_preferences.xml"
+enum class FanDriver(val pkg: String, val curveFile: String) {
+    /** AyaWindow, the game panel (Pocket ACE, S2 Pro, Vert). */
+    AYAWINDOW("com.ayaneo.gamewindow", "/sdcard/.aya/aya_fan_mode_config_v4.conf"),
 
-    /** AyaWindow's `fanMode` for Custom, the only mode that reads [CURVE_FILE]. */
-    const val AYAWINDOW_CUSTOM = 4
+    /** Newer firmware (Pocket DS): the launcher has the game panel built in and disables AyaWindow. */
+    HOME("com.ayaneo.home", "/sdcard/.aya/aya_fan_mode_config_v5.conf"),
+    ;
+
+    /** Where the app keeps its fan mode (`fanMode`). */
+    val prefs get() = "/data/data/$pkg/shared_prefs/${pkg}_preferences.xml"
+}
+
+object FanPlan {
+    /** `fanMode` for Custom, the only mode that reads the curve file (same enum in both apps). */
+    const val CUSTOM_MODE = 4
+
+    /**
+     * The app that drives the fan: AyaWindow while enabled, else the launcher.
+     * shortcut: a model with neither app's fan code (no fan) still gets HOME, whose file nothing
+     * reads; detect the fan node if such a model shows the Fan row.
+     */
+    fun driver(enabled: (String) -> Boolean): FanDriver? = FanDriver.entries.firstOrNull { enabled(it.pkg) }
 
     /** Auto holds the hottest CPU/GPU reading about here. */
     const val AUTO_TARGET_C = 75f
@@ -66,7 +81,7 @@ object FanPlan {
         return (next.coerceIn(0, 100) + AUTO_STEP / 2) / AUTO_STEP * AUTO_STEP
     }
 
-    /** A change to [CURVE_FILE]: [curve], or null to remove the file. */
+    /** A change to the curve file: [curve], or null to remove it. */
     data class Write(val curve: String?)
 
     /**
@@ -87,15 +102,15 @@ object FanPlan {
     /** What to write when control stops. */
     fun release(state: FanState): Write? = if (state.written != null) Write(state.baseline) else null
 
-    fun writeScript(w: Write) =
-        if (w.curve == null) "rm -f $CURVE_FILE" else "printf '%s' '${w.curve}' > $CURVE_FILE"
+    fun writeScript(d: FanDriver, w: Write) =
+        if (w.curve == null) "rm -f ${d.curveFile}" else "printf '%s' '${w.curve}' > ${d.curveFile}"
 
-    /** Lines of the cycle's read: the curve file, and AyaWindow's fan mode when readable (root). */
-    const val READ_SCRIPT =
-        "printf 'fan|'; cat $CURVE_FILE 2>/dev/null || printf -; echo; " +
-            "grep -o 'name=\"fanMode\" value=\"[0-9]*' $AYAWINDOW_PREFS 2>/dev/null | sed 's/.*\"/fanmode|/'"
+    /** Lines of the cycle's read: the curve file, and the driver's fan mode when readable (root). */
+    fun readScript(d: FanDriver) =
+        "printf 'fan|'; cat ${d.curveFile} 2>/dev/null || printf -; echo; " +
+            "grep -o 'name=\"fanMode\" value=\"[0-9]*' ${d.prefs} 2>/dev/null | sed 's/.*\"/fanmode|/'"
 
-    /** [READ_SCRIPT]'s result, or null when it was not part of the cycle's read. */
+    /** [readScript]'s result, or null when it was not part of the cycle's read. */
     fun parse(output: String): Read? {
         val line = output.lineSequence().firstOrNull { it.startsWith("fan|") } ?: return null
         val curve = line.removePrefix("fan|").trim().takeIf { it.isNotEmpty() && it != "-" }

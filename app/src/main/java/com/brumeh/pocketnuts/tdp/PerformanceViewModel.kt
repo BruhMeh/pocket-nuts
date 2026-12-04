@@ -52,11 +52,7 @@ class PerformanceViewModel(app: Application) : AndroidViewModel(app) {
     private val deps = app as PocketNutsApp
     private val repo = deps.tdp
 
-    private val _state = MutableStateFlow(
-        PerformanceUiState(
-            fanSupported = runCatching { app.packageManager.getPackageInfo(FanPlan.AYAWINDOW, 0) }.isSuccess,
-        ),
-    )
+    private val _state = MutableStateFlow(PerformanceUiState(fanSupported = repo.fanDriver != null))
     val state: StateFlow<PerformanceUiState> = _state.asStateFlow()
 
     private var live: Job? = null

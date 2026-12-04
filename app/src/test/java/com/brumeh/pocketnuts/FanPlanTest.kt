@@ -1,5 +1,6 @@
 package com.brumeh.pocketnuts
 
+import com.brumeh.pocketnuts.tdp.FanDriver
 import com.brumeh.pocketnuts.tdp.FanMode
 import com.brumeh.pocketnuts.tdp.FanPlan
 import com.brumeh.pocketnuts.tdp.FanState
@@ -42,7 +43,7 @@ class FanPlanTest {
     fun noFileBeforeMeansRemoveItAfter() {
         val (held, _) = FanPlan.step(FanState(), null, quiet)
         assertEquals(FanPlan.Write(null), FanPlan.release(held))
-        assertEquals("rm -f ${FanPlan.CURVE_FILE}", FanPlan.writeScript(FanPlan.Write(null)))
+        assertEquals("rm -f /sdcard/.aya/aya_fan_mode_config_v5.conf", FanPlan.writeScript(FanDriver.HOME, FanPlan.Write(null)))
     }
 
     @Test
@@ -63,6 +64,13 @@ class FanPlanTest {
         assertEquals(25, FanPlan.autoSpeed(30, 60f))
         assertEquals(0, FanPlan.autoSpeed(0, 40f))
         assertEquals(100, FanPlan.autoSpeed(95, 99f))
+    }
+
+    @Test
+    fun theLauncherDrivesTheFanOnlyWithAyaWindowDisabled() {
+        assertEquals(FanDriver.AYAWINDOW, FanPlan.driver { true })
+        assertEquals(FanDriver.HOME, FanPlan.driver { it == "com.ayaneo.home" }) // Pocket DS
+        assertNull(FanPlan.driver { false })
     }
 
     @Test
