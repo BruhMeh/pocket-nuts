@@ -41,6 +41,21 @@ class TdpTest {
         assertEquals("1593600", start.system[p7])
     }
 
+    @Test fun aReadingAtTheTopRegularStepIsTakenAtTheBoostTop() {
+        // Pocket S2 Pro prime: regular steps end at 3052800, boost steps go up to 3302400.
+        val s2 = HardwareProbe.parse(
+            "cpu|id=7|cpus=7|gov=schedutil|hwmin=480000|hwmax=3302400|curmin=480000|curmax=3052800|avail=480000 2246400 3052800",
+        )
+        val low = mapOf(p7 to "3052800")
+        assertEquals("3302400", ClockPlan.initialState(s2, low).system[p7])
+        // A mode below the top regular step, and the Gaming mode at exactly that step, are kept.
+        assertEquals("2246400", ClockPlan.initialState(s2, mapOf(p7 to "2246400")).system[p7])
+        val gaming = com.brumeh.pocketnuts.device.PresetSpec(cpu = mapOf(7 to 3052800))
+        assertEquals("3052800", ClockPlan.initialState(s2, low, gaming).system[p7])
+        // The ACE's prime tops out at hwmax in its own list: nothing changes.
+        assertEquals("3360000", ClockPlan.initialState(hw, mapOf(p7 to "3360000")).system[p7])
+    }
+
     @Test fun capsNeverRaiseAboveTheSystem() {
         val t = ClockPlan.target(ClockCaps(cpu = mapOf(3 to 1708800, 7 to 2131200), gpuLevel = 3), start.system, freqs)
         assertEquals("1708800", t[p3])

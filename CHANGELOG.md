@@ -14,6 +14,8 @@
   storage wear.
 - Quick panel: **L1** and **R1** jump between sections.
 - The device report includes Pocket Nuts' own recent crashes and warnings, to help find bugs.
+- Fixed: turning clock control off could leave a core slower than before, when a momentary limit
+  was in place as control started (Pocket S2 Pro prime core: 3052 instead of 3302 MHz).
 - Interface cleanup:
   - **Performance:** clock sliders are neutral at "No limit" and orange only when a limit is set,
     without a dot per step. The Clock control card shows what is active first, and "No limits on

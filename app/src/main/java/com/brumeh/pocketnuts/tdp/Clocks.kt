@@ -144,10 +144,23 @@ object ClockPlan {
      * own `scaling_max_freq`). GPU: the top step, because `devfreq/max_freq` reads the limit already
      * lowered by AyaSettings' thermal level, and writing that back would keep the GPU capped after
      * the user picks a faster mode.
+     *
+     * A CPU node that reads the top regular step while boost steps sit above it is taken at its
+     * boost top: that reading is a momentary limit (Pocket S2 Pro: the prime read 3052800 instead of
+     * 3302400), and keeping it would leave the core below the system after a release. The model's
+     * Gaming mode is the exception when it sets exactly that step (Pocket DS: 2707200 on policy3).
+     * shortcut: an AyaSettings mode other than Gaming that sets exactly that step is released one
+     * boost bin higher; read the mode's values if a model turns out to have one.
      */
-    fun initialState(hw: HardwareSnapshot, current: Map<String, String>): ControlState {
-        val top = hw.gpu?.frequencies?.firstOrNull()
-        return ControlState(system = if (top == null) current else current + (GPU_MAX_FREQ to top.toString()))
+    fun initialState(hw: HardwareSnapshot, current: Map<String, String>, gaming: PresetSpec? = null): ControlState {
+        val boostTop = hw.cpu.mapNotNull { p ->
+            val path = cpuMaxPath(p.id)
+            val top = p.available.maxOrNull() ?: return@mapNotNull null
+            val now = current[path]?.toIntOrNull()
+            (path to p.hwMax.toString()).takeIf { now == top && top < p.hwMax && gaming?.cpu?.get(p.id) != now }
+        }.toMap()
+        val gpu = hw.gpu?.frequencies?.firstOrNull()?.let { mapOf(GPU_MAX_FREQ to it.toString()) }.orEmpty()
+        return ControlState(system = current + boostTop + gpu)
     }
 
     /**

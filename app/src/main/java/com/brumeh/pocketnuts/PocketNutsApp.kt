@@ -51,7 +51,7 @@ class PocketNutsApp : Application() {
         deviceReport = DeviceReport(this, shell, devices)
         telemetry = Telemetry(shell)
         val watchdog = Watchdog(shell)
-        tdp = TdpRepository(this, shell, hardware, telemetry, watchdog)
+        tdp = TdpRepository(this, shell, hardware, telemetry, watchdog, devices.profile?.presets?.get("gaming"))
         charge = ChargeController(shell, watchdog)
         updater = AppUpdater(this, shell)
         // Process restarted (crash, update) with clock control on: the service puts it back.

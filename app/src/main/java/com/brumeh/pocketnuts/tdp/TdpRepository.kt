@@ -9,6 +9,7 @@ import com.brumeh.pocketnuts.BuildConfig
 import com.brumeh.pocketnuts.device.HardwareProbe
 import com.brumeh.pocketnuts.device.CpuPolicy
 import com.brumeh.pocketnuts.device.HardwareSnapshot
+import com.brumeh.pocketnuts.device.PresetSpec
 import com.brumeh.pocketnuts.shell.Privilege
 import com.brumeh.pocketnuts.shell.ShellManager
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -69,6 +70,8 @@ class TdpRepository(
     private val probe: HardwareProbe,
     private val telemetry: Telemetry,
     private val watchdog: Watchdog,
+    /** The model's measured AYANEO Gaming mode, if known. */
+    private val gaming: PresetSpec? = null,
 ) {
     private val prefs = context.getSharedPreferences("tdp", Context.MODE_PRIVATE)
     private val resolver = context.contentResolver
@@ -162,7 +165,7 @@ class TdpRepository(
         // The package in front (frames are read by package); the key (profile, learning, sessions).
         val fg = profile?.let { PcGames.split(it).first } ?: focused
         val key = if (fg == focused) game ?: fg else fg
-        val before = state.takeIf { it.system.isNotEmpty() } ?: ClockPlan.initialState(hw, current)
+        val before = state.takeIf { it.system.isNotEmpty() } ?: ClockPlan.initialState(hw, current, gaming)
         val caps = settings.effectiveCaps(profile, plugged)
         // Shared by AutoTDP and the overlay.
         val frames = zones?.let { z ->
