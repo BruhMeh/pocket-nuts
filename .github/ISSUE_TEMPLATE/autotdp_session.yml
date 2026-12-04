@@ -1,0 +1,64 @@
+name: AutoTDP session
+description: Share a recorded play session to help tune AutoTDP for your model and your games.
+labels: [autotdp]
+body:
+  - type: markdown
+    attributes:
+      value: >
+        Turn on Performance › Record play sessions, play as usual (unplugged if you can, since
+        battery draw is only recorded off the charger), then Share the session. It holds the model,
+        its Android build and the game's package name, nothing else.
+  - type: input
+    id: model
+    attributes:
+      label: Model
+    validations:
+      required: true
+  - type: input
+    id: game
+    attributes:
+      label: Game and emulator
+      placeholder: The Knight Witch in DroidDeck
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: AyaSettings performance mode
+      options:
+        - Max
+        - Gaming
+        - Streaming
+        - Balanced
+        - Eco
+        - Not sure
+    validations:
+      required: true
+  - type: dropdown
+    id: autotdp
+    attributes:
+      label: AutoTDP during the session
+      options:
+        - "Off"
+        - Smooth
+        - Balanced
+        - Aggressive
+    validations:
+      required: true
+  - type: input
+    id: target
+    attributes:
+      label: FPS target
+      placeholder: "60"
+  - type: textarea
+    id: session
+    attributes:
+      label: Session file
+      description: Drag the shared session file here.
+    validations:
+      required: true
+  - type: textarea
+    id: felt
+    attributes:
+      label: How it felt
+      description: Stutters, a scene that dropped frames, heat, fan noise, battery life.

@@ -1,0 +1,66 @@
+name: Bug report
+description: Something does not work or works wrong.
+labels: [bug]
+body:
+  - type: input
+    id: model
+    attributes:
+      label: Model
+      description: As the Home screen shows it, for example AYANEO Pocket ACE.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Pocket Nuts version
+      description: Home › About.
+      placeholder: "0.7.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: access
+    attributes:
+      label: System access
+      description: The badge on the Home screen.
+      options:
+        - Root (xsu or su)
+        - Shizuku as root
+        - Shizuku
+        - None
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Debloat
+        - System optimization
+        - Device fixes
+        - Performance (clock limits, AutoTDP)
+        - Overlay or Quick Settings tiles
+        - Fan
+        - Battery (charge limit)
+        - In-app update
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Game, emulator and AyaSettings mode
+      description: If it happened in a game, which one, in which emulator, and the AyaSettings performance mode (Eco, Balanced, Gaming, Max).
+  - type: textarea
+    id: files
+    attributes:
+      label: Files
+      description: >
+        Screenshots, a recorded session (Performance › Session recording › Share) or a device
+        report (Device › Share device report). Drag them here.

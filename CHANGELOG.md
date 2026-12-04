@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- GitHub issue forms for bug reports, device reports and recorded AutoTDP sessions.
 - AutoTDP's "hot" point (where it stops giving clocks back) now comes from the model's kernel
   thermal trips instead of a fixed 95 °C: the throttling point most CPU and GPU sensors share. It is
   95 °C on the Pocket ACE, S2 Pro, DS and Vert; models whose trips cannot be read keep 95 °C.

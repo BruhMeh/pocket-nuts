@@ -273,7 +273,8 @@ draw, and what AutoTDP decided. It works with AutoTDP off too.
 
 Each game session becomes one entry (a minute without frames, or another app in front, starts a
 new one) with its length, average FPS, battery draw and top temperature. **Share** sends the file;
-attach it to a GitHub issue or post it on Discord with the game and the emulator you used. A
+attach it to a GitHub issue (the **AutoTDP session** form asks for the rest) or post it on Discord
+with the game and the emulator you used. A
 session holds the model, its Android build and the game's package name; nothing else, and it stays
 on the device until you share it. Battery draw is only recorded off the charger, so play unplugged
 if you can. The 30 most recent sessions are kept.
@@ -286,7 +287,7 @@ serial number, accounts, Wi-Fi networks or installed apps).
 - In the app: **Device › Share device report**.
 - Without the app: see [device-report/README.md](../device-report/README.md).
 
-Open an issue on GitHub with the file attached.
+Open an issue on GitHub with the **Device report** form and attach the file.
 
 ## 9. Troubleshooting
 

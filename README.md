@@ -120,7 +120,7 @@ serial number, accounts, Wi-Fi networks or installed apps. There are three ways 
   AyaSettings › Device › Root Script.
 - **From a PC over adb:** use the scripts in [`device-report/`](device-report).
 
-Open an issue with the file attached. A Canta preset that already works on your device is also
+Open an issue with the **Device report** form and attach the file. A Canta preset that already works on your device is also
 welcome.
 
 ## Build

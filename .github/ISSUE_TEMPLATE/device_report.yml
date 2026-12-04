@@ -1,0 +1,31 @@
+name: Device report
+description: Add a model that shows "Model not registered yet", or correct a registered one.
+labels: [device]
+body:
+  - type: markdown
+    attributes:
+      value: >
+        A device report has no personal data: no serial number, accounts, Wi-Fi networks or
+        installed apps. Make one in the app (Device › Share device report), or with the scripts in
+        [device-report](https://github.com/BruhMeh/pocket-nuts/tree/main/device-report).
+  - type: input
+    id: model
+    attributes:
+      label: Model
+      placeholder: AYANEO Pocket DMG
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Device report
+      description: Drag the report file here.
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: >
+        Anything that already works on this model (a Canta debloat preset, a fix you rely on), or
+        what looks wrong in its current profile.
