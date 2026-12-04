@@ -440,7 +440,9 @@ private fun LimitsCard(
         }
         val rates = displayRates()
         if (rates.size > 1) RefreshRow(rates, caps.refreshHz, onSet = vm::setRefreshHz)
-        AutoRow(rates.maxOrNull() ?: 60, caps.autoFps, caps.autoStyle, onSet = vm::setAutoFps, onStyle = vm::setAutoStyle, watts = caps.watts, onWatts = vm::setWatts)
+        // The power limit (watts/onWatts) is hidden: on the ACE it never acted above the game's draw and
+        // cost FPS below it without saving power (2026-12 sessions). A lower FPS target saves more.
+        AutoRow(rates.maxOrNull() ?: 60, caps.autoFps, caps.autoStyle, onSet = vm::setAutoFps, onStyle = vm::setAutoStyle)
         if (s.fanSupported) FanRow(caps.fan, custom = s.runtime.fanCustom, onSet = vm::setFan)
         if (s.editing != null) OverlayRow(caps.overlay, onSet = vm::setProfileOverlay)
         s.editing?.let { pkg ->

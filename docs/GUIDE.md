@@ -241,9 +241,7 @@ AYANEO Gaming".
    changed was the clocks, with the GPU held on average at 55%, 41% and 31% of its top, and late
    frames went from 6.2 to 7.4 per 2 seconds. Each mode learns its own cuts per game.
 
-   Optionally set a **Power limit** in watts. On battery, while the draw is over it, AutoTDP gives
-   no clocks back (it can still cut), the same as when the chip is hot: the FPS can drop, the draw
-   does not climb. The overlay shows the draw against it (7.3/9 W). On the charger it does nothing.
+   To save battery, lower the FPS target: AutoTDP then cuts the clocks to that rate.
 4. Play. The status line under **Active now** shows what AutoTDP is doing:
 
 | Status | Meaning |

@@ -6,8 +6,6 @@
   screen is back on; the fan profile returns on wake. Clock limits and the charge limit stay.
 - If Pocket Nuts is closed while holding clocks, a fan curve, the refresh rate or a stopped charge
   (forced to stop, crashed, updated), a root or Shizuku process puts them back within seconds.
-- AutoTDP **Power limit** per profile (4–20 W): on battery, over that draw AutoTDP gives no clocks
-  back. The overlay shows the draw against it.
 - Overlay: hidden on the launcher and inside Pocket Nuts; **Full** shows the play time of the game
   in front.
 - **Battery › Health:** battery capacity against design and charge cycles, charger input, and
