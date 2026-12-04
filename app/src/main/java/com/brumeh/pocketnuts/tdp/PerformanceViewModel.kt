@@ -41,6 +41,8 @@ data class PerformanceUiState(
     val shareIntent: Intent? = null,
     /** AyaWindow is installed: it drives the fan, and fan modes go through it. */
     val fanSupported: Boolean = false,
+    /** Automation token, null while automation is off. */
+    val automationToken: String? = null,
 ) {
     val editingCaps: ClockCaps get() = editing?.let { settings.games[it] } ?: settings.default
 }
@@ -52,7 +54,7 @@ class PerformanceViewModel(app: Application) : AndroidViewModel(app) {
     private val deps = app as PocketNutsApp
     private val repo = deps.tdp
 
-    private val _state = MutableStateFlow(PerformanceUiState(fanSupported = repo.fanDriver != null))
+    private val _state = MutableStateFlow(PerformanceUiState(fanSupported = repo.fanDriver != null, automationToken = repo.automationToken))
     val state: StateFlow<PerformanceUiState> = _state.asStateFlow()
 
     private var live: Job? = null
@@ -115,6 +117,11 @@ class PerformanceViewModel(app: Application) : AndroidViewModel(app) {
             refreshOverlayAllowed()
             TdpService.start(ctx)
         }
+    }
+
+    fun setAutomation(on: Boolean) {
+        repo.setAutomation(on)
+        _state.update { it.copy(automationToken = repo.automationToken) }
     }
 
     fun setChargerFree(on: Boolean) = repo.update { it.copy(chargerFree = on) }

@@ -65,6 +65,28 @@
                 android:value="Keeps user-chosen CPU/GPU clock limits applied and switches them when the game in front changes." />
         </service>
 
+        <!-- Automation from other apps; every command must carry the token shown in the app. -->
+        <receiver
+            android:name=".tdp.AutomationReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.brumeh.pocketnuts.action.SET" />
+            </intent-filter>
+        </receiver>
+
+        <activity
+            android:name=".tdp.AutomationActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="com.brumeh.pocketnuts.action.SET" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
         <!-- Quick Settings: overlay and AutoTDP mode for the game in front. -->
         <service
             android:name=".tdp.OverlayTile"

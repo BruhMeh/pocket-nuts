@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Automation** (Performance › Automation, off by default): Tasker, ES-DE, Daijisho and similar
+  apps can turn clock control or the overlay on and off, and set a profile's AutoTDP target, mode
+  and fan, with a broadcast or an activity intent that carries the token shown in the app.
 - **No limits on the charger** (Performance › Clock control): while plugged in, clock limits and
   AutoTDP are off for every profile, and they come back when you unplug. Fan, overlay and refresh
   rate still follow the profile.

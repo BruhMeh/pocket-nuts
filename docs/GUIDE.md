@@ -279,6 +279,28 @@ Two tiles change things without leaving the game. Add them by editing the Quick 
 - **AutoTDP:** switches the mode of the game in front: Smooth, Balanced, Aggressive. It is greyed
   out until that profile (or the default one) has an FPS target and Clock control is on.
 
+### Automation
+
+Turn on **Allow other apps to change settings** at the bottom of the Performance screen to let
+Tasker, a frontend (ES-DE, Daijisho) or a script change settings, for example a lower AutoTDP target
+when a light emulator starts. It is off by default, and every command must carry the **token**
+shown there; turning the switch off and on makes a new one.
+
+Send a broadcast to `com.brumeh.pocketnuts` (or start an activity) with the action
+`com.brumeh.pocketnuts.action.SET` and string extras:
+
+| Extra | Values |
+|---|---|
+| `token` | the token (required) |
+| `control` | `true` / `false`: Clock control on or off |
+| `overlay` | `off` / `compact` / `full` |
+| `profile` | a package name, such as `org.ppsspp.ppsspp`; without it, the Default profile. A profile that does not exist yet starts from Default |
+| `fps` | AutoTDP target for the profile; `0` turns AutoTDP off |
+| `mode` | `smooth` / `balanced` / `aggressive` |
+| `fan` | `ayaneo` / `quiet` / `balanced` / `cool` / `auto` |
+
+From a PC over adb: `adb shell am broadcast -a com.brumeh.pocketnuts.action.SET -p com.brumeh.pocketnuts --es token <token> --es profile org.ppsspp.ppsspp --es fps 60 --es mode aggressive`
+
 ### Session recording
 
 To help tune AutoTDP for your model and your games, turn on **Record play sessions** at the bottom

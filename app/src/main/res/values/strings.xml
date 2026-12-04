@@ -437,4 +437,10 @@
     <string name="tdp_charger_free">No limits on the charger</string>
     <string name="tdp_charger_free_desc">While plugged in, clock limits and AutoTDP are off for every profile; they come back when you unplug. Fan, overlay and refresh rate still follow the profile.</string>
     <string name="tdp_charger_free_now">On the charger: clock limits and AutoTDP are off.</string>
+    <string name="auto_title">Automation</string>
+    <string name="auto_switch">Allow other apps to change settings</string>
+    <string name="auto_desc">Tasker, ES-DE, Daijisho and similar apps can turn clock control or the overlay on and off, and set a profile\'s AutoTDP target, mode and fan, with the token below. Turning this off and on makes a new token.</string>
+    <string name="auto_token">Token: %1$s</string>
+    <string name="auto_copy">Copy token</string>
+    <string name="auto_how">Send the broadcast (or start an activity) with action com.brumeh.pocketnuts.action.SET and string extras: token, and any of control (true/false), overlay (off/compact/full), profile (package name; default profile if left out), fps (0 turns AutoTDP off), mode (smooth/balanced/aggressive), fan (ayaneo/quiet/balanced/cool/auto). For example:</string>
 </resources>

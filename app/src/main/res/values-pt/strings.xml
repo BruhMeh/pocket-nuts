@@ -437,4 +437,10 @@
     <string name="tdp_charger_free">Sem limites no carregador</string>
     <string name="tdp_charger_free_desc">Na tomada, os limites de clock e o AutoTDP ficam desligados em todos os perfis; voltam quando você desconecta. Ventoinha, overlay e taxa da tela continuam seguindo o perfil.</string>
     <string name="tdp_charger_free_now">No carregador: limites de clock e AutoTDP desligados.</string>
+    <string name="auto_title">Automação</string>
+    <string name="auto_switch">Permitir que outros apps mudem as configurações</string>
+    <string name="auto_desc">Tasker, ES-DE, Daijisho e apps parecidos podem ligar e desligar o controle de clock ou o overlay, e definir o alvo, o modo do AutoTDP e a ventoinha de um perfil, com o token abaixo. Desligar e ligar de novo gera um token novo.</string>
+    <string name="auto_token">Token: %1$s</string>
+    <string name="auto_copy">Copiar token</string>
+    <string name="auto_how">Envie o broadcast (ou abra uma activity) com a action com.brumeh.pocketnuts.action.SET e extras de texto: token, e qualquer um de control (true/false), overlay (off/compact/full), profile (nome do pacote; perfil Default se omitido), fps (0 desliga o AutoTDP), mode (smooth/balanced/aggressive), fan (ayaneo/quiet/balanced/cool/auto). Por exemplo:</string>
 </resources>

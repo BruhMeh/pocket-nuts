@@ -129,6 +129,7 @@ fun PerformanceScreen(onBack: () -> Unit, vm: PerformanceViewModel = viewModel()
                                 Column(Modifier.weight(2f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                     LiveCard(s, hw.cpu)
                                     SessionsCard(s, vm)
+                                    AutomationCard(s, vm)
                                 }
                             }
                         } else {
@@ -137,6 +138,7 @@ fun PerformanceScreen(onBack: () -> Unit, vm: PerformanceViewModel = viewModel()
                             OverlayCard(s, vm)
                             LiveCard(s, hw.cpu)
                             SessionsCard(s, vm)
+                            AutomationCard(s, vm)
                         }
                     }
                 }
@@ -257,6 +259,26 @@ private fun OverlayCard(s: PerformanceUiState, vm: PerformanceViewModel) {
                 FilterChip(selected = s.settings.overlayCorner == corner, onClick = { vm.setOverlayCorner(corner) }, label = { Text(stringResource(label)) })
             }
         }
+    }
+}
+
+/** Other apps (Tasker, a frontend) change settings with a broadcast or an intent carrying the token. */
+@Composable
+private fun AutomationCard(s: PerformanceUiState, vm: PerformanceViewModel) {
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    SectionCard(stringResource(R.string.auto_title)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.auto_switch))
+                Muted(stringResource(R.string.auto_desc))
+            }
+            Switch(checked = s.automationToken != null, onCheckedChange = vm::setAutomation)
+        }
+        val token = s.automationToken ?: return@SectionCard
+        Mono(stringResource(R.string.auto_token, token))
+        TextButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(token)) }) { Text(stringResource(R.string.auto_copy)) }
+        Muted(stringResource(R.string.auto_how))
+        Mono("am broadcast -a ${Automation.ACTION} -p ${androidx.compose.ui.platform.LocalContext.current.packageName} --es token $token --es profile org.ppsspp.ppsspp --es fps 60 --es mode aggressive")
     }
 }
 

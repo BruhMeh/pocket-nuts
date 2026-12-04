@@ -423,6 +423,16 @@ class TdpRepository(
     /** AyaSettings switches the governor with its modes; the first policy is enough to see it. */
     private fun governorPath(hw: HardwareSnapshot) = "${ClockPlan.CPUFREQ}/policy${hw.cpu.first().id}/scaling_governor"
 
+    /** Token other apps must send with an automation command; null = automation off. */
+    var automationToken: String?
+        get() = prefs.getString(KEY_AUTOMATION, null)
+        private set(v) = prefs.edit { if (v == null) remove(KEY_AUTOMATION) else putString(KEY_AUTOMATION, v) }
+
+    /** Turns automation on with a fresh token, or off. */
+    fun setAutomation(on: Boolean) {
+        automationToken = if (on) java.security.SecureRandom().let { r -> (1..12).joinToString("") { "%02x".format(r.nextInt(256)) } } else null
+    }
+
     /** Charger connected, from the service's battery broadcasts. */
     @Volatile var plugged = false
 
@@ -483,6 +493,7 @@ class TdpRepository(
         private const val KEY_REFRESH_ORIGINAL = "refresh_original"
         private const val KEY_LEARNED = "auto_learned"
         private const val KEY_FAN = "fan_state"
+        private const val KEY_AUTOMATION = "automation_token"
         private const val KEY_PC_GAMES = "pc_games"
         private const val PROBE_EVERY = 5
         private const val LAST_LIMIT_MS = 30 * 60_000L
