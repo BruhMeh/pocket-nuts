@@ -1,5 +1,11 @@
 package com.brumeh.pocketnuts
 
+import androidx.compose.runtime.remember
+import kotlinx.coroutines.delay
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.platform.LocalFocusManager
 import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -109,7 +115,23 @@ class MainActivity : ComponentActivity() {
                 Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
                     if (screen != Screen.SETUP && cfg.screenWidthDp >= 600 && cfg.screenWidthDp > cfg.screenHeightDp) {
                         Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-                            SideRail(screen, hs) { screen = it }
+                            // With the D-pad, a section picked in the side bar takes the focus, so the
+                            // next press acts on the screen instead of moving down the bar.
+                            val focus = LocalFocusManager.current
+                            val inputMode = LocalInputModeManager.current
+                            var enter by remember { mutableStateOf(false) }
+                            LaunchedEffect(screen, enter) {
+                                if (enter) {
+                                    delay(200)
+                                    focus.moveFocus(FocusDirection.Right)
+                                    enter = false
+                                }
+                            }
+                            SideRail(screen, hs) {
+                                screen = it
+                                // Not Debloat: its first control is the search field, and focusing it pops the keyboard.
+                                enter = inputMode.inputMode == InputMode.Keyboard && it != Screen.DEBLOAT
+                            }
                             Box(Modifier.weight(1f)) { content() }
                         }
                     } else {

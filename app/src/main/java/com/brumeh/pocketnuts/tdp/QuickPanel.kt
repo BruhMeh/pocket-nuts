@@ -108,11 +108,12 @@ class QuickPanelActivity : ComponentActivity() {
                     displayRates().maxOrNull() ?: 60,
                     caps.autoFps,
                     caps.autoStyle,
+                    compact = true,
                     onSet = { fps -> edit { it.copy(autoFps = fps) } },
                     onStyle = { style -> edit { it.copy(autoStyle = style) } },
                 )
-                if (repo.fanDriver != null) FanRow(caps.fan, runtime.fanCustom) { mode -> edit { it.copy(fan = mode) } }
-                if (key != null) OverlayRow(caps.overlay) { mode -> edit { it.copy(overlay = mode) } }
+                if (repo.fanDriver != null) FanRow(caps.fan, runtime.fanCustom, compact = true) { mode -> edit { it.copy(fan = mode) } }
+                if (key != null) OverlayRow(caps.overlay, compact = true) { mode -> edit { it.copy(overlay = mode) } }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = {
                         startActivity(Intent(this@QuickPanelActivity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

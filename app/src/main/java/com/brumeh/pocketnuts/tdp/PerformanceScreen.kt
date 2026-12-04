@@ -1,5 +1,8 @@
 package com.brumeh.pocketnuts.tdp
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.SliderDefaults
 import com.brumeh.pocketnuts.ui.dpadSlider
 import android.Manifest
 import android.content.Intent
@@ -128,8 +131,7 @@ fun PerformanceScreen(onBack: () -> Unit, vm: PerformanceViewModel = viewModel()
                                 }
                                 Column(Modifier.weight(2f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                     LiveCard(s, hw.cpu)
-                                    SessionsCard(s, vm)
-                                    AutomationCard(s, vm)
+                                    AdvancedCards(s, vm)
                                 }
                             }
                         } else {
@@ -137,8 +139,7 @@ fun PerformanceScreen(onBack: () -> Unit, vm: PerformanceViewModel = viewModel()
                             limits()
                             OverlayCard(s, vm)
                             LiveCard(s, hw.cpu)
-                            SessionsCard(s, vm)
-                            AutomationCard(s, vm)
+                            AdvancedCards(s, vm)
                         }
                     }
                 }
@@ -173,13 +174,6 @@ private fun ControlCard(s: PerformanceUiState, vm: PerformanceViewModel) {
                     vm.setEnabled(on)
                 },
             )
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.tdp_charger_free))
-                Muted(stringResource(R.string.tdp_charger_free_desc))
-            }
-            Switch(checked = s.settings.chargerFree, onCheckedChange = vm::setChargerFree)
         }
         if (s.runtime.running) {
             val name = s.runtime.activeProfile?.let { s.labels[it] ?: it } ?: stringResource(R.string.tdp_default)
@@ -220,6 +214,16 @@ private fun ControlCard(s: PerformanceUiState, vm: PerformanceViewModel) {
         if (live?.gpuCapMhz != null && ours != null && live.gpuCapMhz < ours) {
             Warn(stringResource(R.string.tdp_aya_gpu_limit, live.gpuCapMhz))
         }
+        // An option of clock control: only there while it is on, after what it is doing now.
+        if (s.settings.enabled) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.tdp_charger_free))
+                    Muted(stringResource(R.string.tdp_charger_free_desc))
+                }
+                Switch(checked = s.settings.chargerFree, onCheckedChange = vm::setChargerFree)
+            }
+        }
     }
 }
 
@@ -259,6 +263,22 @@ private fun OverlayCard(s: PerformanceUiState, vm: PerformanceViewModel) {
                 FilterChip(selected = s.settings.overlayCorner == corner, onClick = { vm.setOverlayCorner(corner) }, label = { Text(stringResource(label)) })
             }
         }
+    }
+}
+
+/**
+ * Session recording and automation, for tuning and scripting: folded away so the screen ends
+ * with what most players use. Open by itself when one of them is on.
+ */
+@Composable
+private fun AdvancedCards(s: PerformanceUiState, vm: PerformanceViewModel) {
+    var open by rememberSaveable { mutableStateOf(s.settings.record || s.automationToken != null) }
+    TextButton(onClick = { open = !open }, modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(if (open) R.string.tdp_advanced_hide else R.string.tdp_advanced_show))
+    }
+    if (open) {
+        SessionsCard(s, vm)
+        AutomationCard(s, vm)
     }
 }
 
@@ -469,7 +489,7 @@ private fun RefreshRow(rates: List<Int>, refreshHz: Int?, onSet: (Int?) -> Unit)
 /** Fan while the profile is active, through AyaWindow's Custom curve. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun FanRow(fan: FanMode, custom: Boolean?, onSet: (FanMode) -> Unit) {
+internal fun FanRow(fan: FanMode, custom: Boolean?, compact: Boolean = false, onSet: (FanMode) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(stringResource(R.string.tdp_fan_title))
         val modes = listOf(
@@ -484,7 +504,7 @@ internal fun FanRow(fan: FanMode, custom: Boolean?, onSet: (FanMode) -> Unit) {
                 FilterChip(selected = fan == mode, onClick = { onSet(mode) }, label = { Text(stringResource(text.first)) })
             }
         }
-        Muted(stringResource(modes.first { it.first == fan }.second.second))
+        if (!compact) Muted(stringResource(modes.first { it.first == fan }.second.second))
         if (fan != FanMode.AYANEO && custom == false) Warn(stringResource(R.string.tdp_fan_custom))
     }
 }
@@ -492,10 +512,10 @@ internal fun FanRow(fan: FanMode, custom: Boolean?, onSet: (FanMode) -> Unit) {
 /** The overlay in this game only; Default follows the global setting. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun OverlayRow(overlay: OverlayMode?, onSet: (OverlayMode?) -> Unit) {
+internal fun OverlayRow(overlay: OverlayMode?, compact: Boolean = false, onSet: (OverlayMode?) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(stringResource(R.string.ov_title))
-        Muted(stringResource(R.string.tdp_overlay_desc))
+        if (!compact) Muted(stringResource(R.string.tdp_overlay_desc))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(
                 null to R.string.tdp_default,
@@ -512,14 +532,14 @@ internal fun OverlayRow(overlay: OverlayMode?, onSet: (OverlayMode?) -> Unit) {
 /** AutoTDP on/off and its FPS target; the sliders above become its ceiling. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun AutoRow(maxHz: Int, autoFps: Int?, style: AutoStyle, onSet: (Int?) -> Unit, onStyle: (AutoStyle) -> Unit) {
+internal fun AutoRow(maxHz: Int, autoFps: Int?, style: AutoStyle, compact: Boolean = false, onSet: (Int?) -> Unit, onStyle: (AutoStyle) -> Unit) {
     // A target above what a panel can show is never reached: offer only what one can display.
     val targets = listOf(30, 40, 45, 60, 90, 120, 144, 165).filter { it <= maxHz }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.tdp_auto_title))
-                Muted(stringResource(R.string.tdp_auto_desc))
+                if (!compact) Muted(stringResource(R.string.tdp_auto_desc))
             }
             Switch(checked = autoFps != null, onCheckedChange = { onSet(if (it) minOf(60, targets.last()) else null) })
         }
@@ -538,7 +558,7 @@ internal fun AutoRow(maxHz: Int, autoFps: Int?, style: AutoStyle, onSet: (Int?) 
                     FilterChip(selected = style == s, onClick = { onStyle(s) }, label = { Text(stringResource(label)) })
                 }
             }
-            Muted(
+            if (!compact) Muted(
                 stringResource(
                     when (style) {
                         AutoStyle.CONSERVATIVE -> R.string.tdp_style_smooth_desc
@@ -567,12 +587,22 @@ private fun StepSlider(
             Text(text(pos.roundToInt()), fontFamily = FontFamily.Monospace)
         }
         val range = 0f..(count - 1).coerceAtLeast(1).toFloat()
+        // Five full orange bars with a dot per frequency step drowned the screen: the track is
+        // neutral at "No limit" and orange only when a limit is set, and the dots are gone.
+        val unlimited = pos.roundToInt() == count - 1
+        val scheme = MaterialTheme.colorScheme
         Slider(
             value = pos,
             onValueChange = { pos = it },
             onValueChangeFinished = { onSet(pos.roundToInt()) },
             valueRange = range,
             steps = (count - 2).coerceAtLeast(0),
+            colors = SliderDefaults.colors(
+                activeTrackColor = if (unlimited) scheme.outlineVariant else scheme.primary,
+                inactiveTrackColor = scheme.outlineVariant,
+                activeTickColor = Color.Transparent,
+                inactiveTickColor = Color.Transparent,
+            ),
             modifier = Modifier.dpadSlider(pos, range, 1f) { pos = it; onSet(it.roundToInt()) },
         )
     }

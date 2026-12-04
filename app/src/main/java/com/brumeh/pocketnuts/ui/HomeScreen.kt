@@ -1,5 +1,6 @@
 package com.brumeh.pocketnuts.ui
 
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -571,7 +572,8 @@ private fun HardwareCard(state: HomeState) {
                 hw.cpu.forEach { CpuRow(it) }
                 hw.gpu?.let { GpuRow(it) }
                 if (hw.cpu.any { it.isCapped } || hw.gpu?.isCapped == true) {
-                    StatusLine(null, stringResource(R.string.hw_caps_active))
+                    // Same size as the clock lines it explains.
+                    StatusLine(null, stringResource(R.string.hw_caps_active), small = true)
                 }
             }
         }
@@ -611,16 +613,16 @@ private fun GpuRow(g: GpuInfo) {
 private fun mhz(khz: Int) = "${khz / 1000} MHz"
 
 @Composable
-private fun StatusLine(ok: Boolean?, text: String) {
+private fun StatusLine(ok: Boolean?, text: String, small: Boolean = false) {
     val (icon, tint) = when (ok) {
         true -> Icons.Default.CheckCircle to OkColor
         false -> Icons.Default.Cancel to MaterialTheme.colorScheme.error
         null -> Icons.Default.Warning to WarnColor
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, tint = tint, modifier = Modifier.size(18.dp))
+        Icon(icon, null, tint = tint, modifier = Modifier.size(if (small) 16.dp else 18.dp))
         Spacer(Modifier.width(8.dp))
-        Text(text)
+        Text(text, style = if (small) MaterialTheme.typography.bodySmall else LocalTextStyle.current)
     }
 }
 

@@ -157,10 +157,12 @@ private fun ChargeCard(s: BatteryUiState, vm: BatteryViewModel) {
             )
         }
         var level by remember(c.limit) { mutableFloatStateOf(c.limit.toFloat()) }
-        Text(
-            stringResource(R.string.charge_limit_value, level.roundToInt()),
-            color = if (c.enabled) Color.Unspecified else MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        // Label left, value right in monospace, like every other slider.
+        val tint = if (c.enabled) Color.Unspecified else MaterialTheme.colorScheme.onSurfaceVariant
+        Row {
+            Text(stringResource(R.string.charge_limit_label), Modifier.weight(1f), color = tint)
+            Text("${level.roundToInt()}%", fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, color = tint)
+        }
         Slider(
             value = level,
             onValueChange = { level = (it / 5).roundToInt() * 5f },

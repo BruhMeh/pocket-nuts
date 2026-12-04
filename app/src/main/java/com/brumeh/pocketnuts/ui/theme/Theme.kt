@@ -5,10 +5,12 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RippleConfiguration
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
 
 private val Accent = Color(0xFFFF6A2B)
 private val AccentDim = Color(0xFF5A2A14)
@@ -44,11 +46,22 @@ private val DpadRipple = RippleConfiguration(
     rippleAlpha = RippleAlpha(draggedAlpha = 0.24f, focusedAlpha = 0.45f, hoveredAlpha = 0.08f, pressedAlpha = 0.24f),
 )
 
+/**
+ * Card titles (titleMedium) one step above the rows in them (bodyLarge, Text's default): at 16 sp
+ * both, "Record play sessions" read as large as its card "Session recording".
+ */
+private val AppTypography = Typography().let { t ->
+    t.copy(
+        titleMedium = t.titleMedium.copy(fontSize = 17.sp, lineHeight = 24.sp),
+        bodyLarge = t.bodyLarge.copy(fontSize = 15.sp, lineHeight = 22.sp),
+    )
+}
+
 /** Always dark: handheld screens, often played at night. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PocketNutsTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = DarkColors) {
+    MaterialTheme(colorScheme = DarkColors, typography = AppTypography) {
         CompositionLocalProvider(LocalRippleConfiguration provides DpadRipple, content = content)
     }
 }

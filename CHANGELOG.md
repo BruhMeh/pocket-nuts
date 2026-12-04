@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Interface cleanup:
+  - **Performance:** clock sliders are neutral at "No limit" and orange only when a limit is set,
+    without a dot per step. The Clock control card shows what is active first, and "No limits on
+    the charger" only while control is on. Session recording and automation fold away at the
+    bottom.
+  - **Text:** card titles stand out from the rows in them. Shorter help texts, and plain language
+    instead of system property names in the optimizations.
+  - **Battery:** the slider has the same label and value layout as the others.
+  - **Home:** the S2 Pro shows its chip (SM8650) instead of a codename.
+  - **Debloat:** apps without a name show a short name with the package below.
+  - **Controller:** a screen picked in the side bar takes the focus.
+  - **Quick panel:** fits without scrolling.
 - Without root, restarting Shizuku after a reboot is one tap: while Shizuku runs, **After a
   reboot › Prepare** on the Home screen lets Pocket Nuts turn Wireless debugging on by itself
   later, and gives Shizuku what its "Start on boot" option needs.

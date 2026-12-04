@@ -37,12 +37,16 @@ data class DeviceInfo(
     companion object {
         /**
          * Build.SOC_MODEL exists from Android 12; the Pocket Air Mini runs Android 11. The Pocket
-         * S2 Pro leaves ro.soc.model empty, so fall back to the board platform (`pineapple`).
+         * S2 Pro leaves ro.soc.model empty, so fall back to the board platform, shown as its chip
+         * when known (`pineapple` is SM8650) rather than a codename on the Home screen.
          */
         private fun socModel(): String =
             (if (Build.VERSION.SDK_INT >= 31) Build.SOC_MODEL else systemProperty("ro.soc.model"))
                 .takeUnless { it.isBlank() || it == Build.UNKNOWN }
-                ?: systemProperty("ro.board.platform")
+                ?: systemProperty("ro.board.platform").let { PLATFORM_CHIPS[it] ?: it }
+
+        /** Qualcomm board platform → chip, for models that leave ro.soc.model empty. */
+        private val PLATFORM_CHIPS = mapOf("pineapple" to "SM8650", "kalama" to "SM8550", "taro" to "SM8475", "kona" to "SM8250")
 
         @Suppress("PrivateApi")
         private fun systemProperty(name: String): String = runCatching {

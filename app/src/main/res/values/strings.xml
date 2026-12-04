@@ -134,13 +134,13 @@
     <string name="opt_ota_title">Disable automatic system updates</string>
     <string name="opt_ota_desc">Firmware updates are no longer installed on their own.</string>
     <string name="opt_captive_title">Captive portal mode: avoid</string>
-    <string name="opt_captive_desc">Sets captive_portal_mode to 2, as in the original script.</string>
+    <string name="opt_captive_desc">Android stops checking each Wi-Fi network for a sign-in page; networks that need one are not used.</string>
     <string name="opt_freezer_title">Freeze cached apps</string>
     <string name="opt_freezer_desc">Apps in the background use no CPU until you return to them.</string>
     <string name="opt_fifo_title">Prioritize the UI thread</string>
-    <string name="opt_fifo_desc">Sets sys.use_fifo_ui=1 (real-time scheduling for the foreground UI).</string>
+    <string name="opt_fifo_desc">The app on screen draws its interface with real-time priority, for smoother menus.</string>
     <string name="opt_speed_compile_title">Fully compile new apps</string>
-    <string name="opt_speed_compile_desc">Apps installed or updated from now on are compiled with the speed filter instead of speed-profile.</string>
+    <string name="opt_speed_compile_desc">Apps installed or updated from now on are fully compiled ahead of time: they start and run faster and take more space.</string>
     <string name="maint_run">Run</string>
     <string name="rec_title">Session recording</string>
     <string name="rec_switch">Record play sessions</string>
@@ -241,7 +241,7 @@
     <string name="tdp_default_hint">Used for every app without its own profile. Max leaves the clocks to the system (AyaSettings mode).</string>
     <string name="tdp_game_hint">Used while this game is in front.</string>
     <string name="tdp_overrides">Another tool raised the clocks %1$d times and Pocket Nuts put its limits back. Turn off AyaWindow\'s underclock for these games.</string>
-    <string name="tdp_aya_gpu_limit">The GPU is held at %1$d MHz by AyaSettings\' performance mode (or by heat). Pocket Nuts can only lower clocks: set AyaSettings › Performance › Max to use the full range.</string>
+    <string name="tdp_aya_gpu_limit">AyaSettings\' mode (or heat) holds the GPU at %1$d MHz. Pocket Nuts only lowers clocks: use AyaSettings › Performance › Max for the full range.</string>
     <string name="tdp_live">Live</string>
     <string name="tdp_live_cpu">CPU %1$s · %2$d / %3$d MHz</string>
     <string name="tdp_live_gpu">GPU · %1$d / %2$d MHz · %3$d%% busy</string>
@@ -424,7 +424,7 @@
     <string name="tdp_fan_auto_desc">Pocket Nuts sets the speed to hold about 75 °C with the least noise. If it stops, the fan still speeds up when hot.</string>
     <string name="tdp_fan_custom">Set the fan to Custom in the AYANEO game panel (AyaWindow): Pocket Nuts changes the Custom curve, which the other fan modes ignore.</string>
     <string name="backup_title">Settings backup</string>
-    <string name="backup_desc">Saves to a file your performance profiles (clock limits, AutoTDP, fan, overlay, refresh rate), the charge limit and the optimizations you turned on. For a factory reset, a new device or sharing profiles. Debloat is not included.</string>
+    <string name="backup_desc">Profiles, AutoTDP, fan, overlay, charge limit and optimizations in one file, for a reset or a new device. Debloat is not included.</string>
     <string name="backup_export">Export</string>
     <string name="backup_import">Import</string>
     <string name="backup_exported">Settings saved.</string>
@@ -435,14 +435,14 @@
     <string name="backup_too_new">This file is from a newer Pocket Nuts: update the app first.</string>
     <string name="backup_failed">Could not read or write the file.</string>
     <string name="tdp_charger_free">No limits on the charger</string>
-    <string name="tdp_charger_free_desc">While plugged in, clock limits and AutoTDP are off for every profile; they come back when you unplug. Fan, overlay and refresh rate still follow the profile.</string>
+    <string name="tdp_charger_free_desc">While plugged in, clock limits and AutoTDP are off; fan, overlay and refresh rate still follow the profile.</string>
     <string name="tdp_charger_free_now">On the charger: clock limits and AutoTDP are off.</string>
     <string name="auto_title">Automation</string>
     <string name="auto_switch">Allow other apps to change settings</string>
-    <string name="auto_desc">Tasker, ES-DE, Daijisho and similar apps can turn clock control or the overlay on and off, and set a profile\'s AutoTDP target, mode and fan, with the token below. Turning this off and on makes a new token.</string>
+    <string name="auto_desc">Tasker, ES-DE, Daijisho and similar apps can change clock control, the overlay and a profile\'s AutoTDP and fan, if they send this token. Turning it off and on makes a new one.</string>
     <string name="auto_token">Token: %1$s</string>
     <string name="auto_copy">Copy token</string>
-    <string name="auto_how">Send the broadcast (or start an activity) with action com.brumeh.pocketnuts.action.SET and string extras: token, and any of control (true/false), overlay (off/compact/full), profile (package name; default profile if left out), fps (0 turns AutoTDP off), mode (smooth/balanced/aggressive), fan (ayaneo/quiet/balanced/cool/auto). For example:</string>
+    <string name="auto_how">Action com.brumeh.pocketnuts.action.SET with the token as an extra; every extra is listed in the user guide (Automation). For example:</string>
     <string name="panel_title">Quick panel</string>
     <string name="panel_new_profile">No profile for this game yet: the first change creates one from the default profile.</string>
     <string name="panel_control_off">Clock control is off: AutoTDP and the fan act once it is on.</string>
@@ -454,4 +454,7 @@
     <string name="reboot_prepare">Prepare</string>
     <string name="reboot_start">Turn on Wireless debugging and open Shizuku</string>
     <string name="reboot_start_hint">Then tap Start in Shizuku. Wi-Fi must be on.</string>
+    <string name="tdp_advanced_show">Show session recording and automation</string>
+    <string name="tdp_advanced_hide">Hide session recording and automation</string>
+    <string name="charge_limit_label">Limit</string>
 </resources>

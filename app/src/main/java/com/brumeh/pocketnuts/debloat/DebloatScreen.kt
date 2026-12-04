@@ -224,13 +224,16 @@ private fun PackageRow(e: DebloatEntry, checked: Boolean, onToggle: () -> Unit) 
         Checkbox(checked = checked, onCheckedChange = null, enabled = e.actionable)
         Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) {
+            // No real name (none, or a class name such as ...OnDevicePersonalizationApplication):
+            // a short name as the title and the package below, so every row has the same shape.
+            val named = e.label?.takeUnless { ' ' !in it && '.' in it }
             Text(
-                e.label ?: e.packageName,
+                named ?: shortPackageName(e.packageName),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 color = if (e.actionable) Color.Unspecified else MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            if (e.label != null) {
+            run {
                 Text(
                     e.packageName,
                     style = MaterialTheme.typography.bodySmall,
@@ -358,3 +361,8 @@ private fun ResultsDialog(results: List<OpResult>, onDismiss: () -> Unit) {
         confirmButton = { Button(onClick = onDismiss) { Text(stringResource(R.string.ok)) } },
     )
 }
+
+/** `com.google.android.overlay.gmsconfig.asi` → `overlay.gmsconfig.asi`: the vendor prefix says nothing. */
+internal fun shortPackageName(pkg: String): String =
+    listOf("com.google.android.", "com.android.", "com.qualcomm.", "com.qti.", "android.", "com.")
+        .firstOrNull { pkg.startsWith(it) && pkg.length > it.length }?.let { pkg.removePrefix(it) } ?: pkg

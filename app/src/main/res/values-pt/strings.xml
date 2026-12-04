@@ -135,13 +135,13 @@
     <string name="opt_ota_title">Desativar atualizações automáticas do sistema</string>
     <string name="opt_ota_desc">Atualizações de firmware deixam de ser instaladas sozinhas.</string>
     <string name="opt_captive_title">Modo de portal cativo: evitar</string>
-    <string name="opt_captive_desc">Define captive_portal_mode como 2, como no script original.</string>
+    <string name="opt_captive_desc">O Android deixa de verificar se cada rede Wi-Fi pede login; redes que pedem login não são usadas.</string>
     <string name="opt_freezer_title">Congelar apps em cache</string>
     <string name="opt_freezer_desc">Apps em segundo plano não usam CPU até você voltar para eles.</string>
     <string name="opt_fifo_title">Priorizar a thread de interface</string>
-    <string name="opt_fifo_desc">Define sys.use_fifo_ui=1 (escalonamento em tempo real para a interface em primeiro plano).</string>
+    <string name="opt_fifo_desc">O app na tela desenha a interface com prioridade de tempo real, para menus mais fluidos.</string>
     <string name="opt_speed_compile_title">Compilar apps novos por completo</string>
-    <string name="opt_speed_compile_desc">Apps instalados ou atualizados a partir de agora são compilados com o filtro speed em vez de speed-profile.</string>
+    <string name="opt_speed_compile_desc">Apps instalados ou atualizados a partir de agora são compilados por completo antes de abrir: abrem e rodam mais rápido e ocupam mais espaço.</string>
     <string name="maint_run">Executar</string>
     <string name="rec_title">Gravação de sessões</string>
     <string name="rec_switch">Gravar sessões de jogo</string>
@@ -241,7 +241,7 @@
     <string name="tdp_default_hint">Vale para todo app sem perfil próprio. Máximo deixa os clocks com o sistema (modo do AyaSettings).</string>
     <string name="tdp_game_hint">Vale enquanto este jogo estiver em primeiro plano.</string>
     <string name="tdp_overrides">Outra ferramenta subiu os clocks %1$d vezes e o Pocket Nuts recolocou os limites. Desligue o underclock da AyaWindow nesses jogos.</string>
-    <string name="tdp_aya_gpu_limit">A GPU está presa em %1$d MHz pelo modo de performance do AyaSettings (ou pelo calor). O Pocket Nuts só consegue baixar clocks: deixe AyaSettings › Performance › Max para usar a faixa toda.</string>
+    <string name="tdp_aya_gpu_limit">O modo do AyaSettings (ou o calor) segura a GPU em %1$d MHz. O Pocket Nuts só baixa clocks: use AyaSettings › Performance › Max para a faixa toda.</string>
     <string name="tdp_live">Ao vivo</string>
     <string name="tdp_live_cpu">CPU %1$s · %2$d / %3$d MHz</string>
     <string name="tdp_live_gpu">GPU · %1$d / %2$d MHz · %3$d%% de uso</string>
@@ -424,7 +424,7 @@
     <string name="tdp_fan_auto_desc">O Pocket Nuts ajusta a velocidade para segurar uns 75 °C com o mínimo de barulho. Se ele parar, a ventoinha ainda acelera no calor.</string>
     <string name="tdp_fan_custom">Coloque a ventoinha em Custom no painel de jogo da AYANEO (AyaWindow): o Pocket Nuts muda a curva Custom, que os outros modos de ventoinha do painel ignoram.</string>
     <string name="backup_title">Backup das configurações</string>
-    <string name="backup_desc">Salva num arquivo seus perfis de desempenho (limites de clock, AutoTDP, ventoinha, overlay, taxa da tela), o limite de carga e as otimizações que você ligou. Para um reset de fábrica, um aparelho novo ou para compartilhar perfis. O debloat não entra.</string>
+    <string name="backup_desc">Perfis, AutoTDP, ventoinha, overlay, limite de carga e otimizações num arquivo, para um reset ou um aparelho novo. O debloat não entra.</string>
     <string name="backup_export">Exportar</string>
     <string name="backup_import">Importar</string>
     <string name="backup_exported">Configurações salvas.</string>
@@ -435,14 +435,14 @@
     <string name="backup_too_new">Este arquivo é de um Pocket Nuts mais novo: atualize o app primeiro.</string>
     <string name="backup_failed">Não foi possível ler ou gravar o arquivo.</string>
     <string name="tdp_charger_free">Sem limites no carregador</string>
-    <string name="tdp_charger_free_desc">Na tomada, os limites de clock e o AutoTDP ficam desligados em todos os perfis; voltam quando você desconecta. Ventoinha, overlay e taxa da tela continuam seguindo o perfil.</string>
+    <string name="tdp_charger_free_desc">Na tomada, os limites de clock e o AutoTDP ficam desligados; ventoinha, overlay e taxa da tela seguem o perfil.</string>
     <string name="tdp_charger_free_now">No carregador: limites de clock e AutoTDP desligados.</string>
     <string name="auto_title">Automação</string>
     <string name="auto_switch">Permitir que outros apps mudem as configurações</string>
-    <string name="auto_desc">Tasker, ES-DE, Daijisho e apps parecidos podem ligar e desligar o controle de clock ou o overlay, e definir o alvo, o modo do AutoTDP e a ventoinha de um perfil, com o token abaixo. Desligar e ligar de novo gera um token novo.</string>
+    <string name="auto_desc">Tasker, ES-DE, Daijisho e apps parecidos podem mudar o controle de clock, o overlay e o AutoTDP e a ventoinha de um perfil, se enviarem este token. Desligar e ligar gera um novo.</string>
     <string name="auto_token">Token: %1$s</string>
     <string name="auto_copy">Copiar token</string>
-    <string name="auto_how">Envie o broadcast (ou abra uma activity) com a action com.brumeh.pocketnuts.action.SET e extras de texto: token, e qualquer um de control (true/false), overlay (off/compact/full), profile (nome do pacote; perfil Default se omitido), fps (0 desliga o AutoTDP), mode (smooth/balanced/aggressive), fan (ayaneo/quiet/balanced/cool/auto). Por exemplo:</string>
+    <string name="auto_how">Action com.brumeh.pocketnuts.action.SET com o token como extra; todos os extras estão no guia (Automation). Por exemplo:</string>
     <string name="panel_title">Painel rápido</string>
     <string name="panel_new_profile">Este jogo ainda não tem perfil: a primeira mudança cria um a partir do perfil Default.</string>
     <string name="panel_control_off">O controle de clock está desligado: AutoTDP e ventoinha agem quando ele estiver ligado.</string>
@@ -454,4 +454,7 @@
     <string name="reboot_prepare">Preparar</string>
     <string name="reboot_start">Ligar a Depuração sem fio e abrir o Shizuku</string>
     <string name="reboot_start_hint">Depois toque em Iniciar no Shizuku. O Wi-Fi precisa estar ligado.</string>
+    <string name="tdp_advanced_show">Mostrar gravação de sessões e automação</string>
+    <string name="tdp_advanced_hide">Ocultar gravação de sessões e automação</string>
+    <string name="charge_limit_label">Limite</string>
 </resources>
