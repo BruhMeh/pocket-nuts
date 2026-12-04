@@ -199,6 +199,16 @@
       },
       "debloatPreset": "debloat/sg8275.json",
       "fixes": [],
+      "presets": {
+        "gaming": {
+          "cpu": {
+            "0": 2016000,
+            "3": 2803200,
+            "7": 1593600
+          },
+          "gpuMhz": 680
+        }
+      },
       "form": "wide"
     },
     {
