@@ -42,6 +42,10 @@ echo "mali=$(ls -d /proc/gpufreq* /proc/mali /sys/kernel/ged 2>/dev/null | tr '\
 echo "== apps ==" >> /sdcard/Download/pocketnuts_device_report.txt
 echo "shizuku=$(dumpsys package moe.shizuku.privileged.api 2>/dev/null | grep -m1 -o 'versionName=[^ ]*')" >> /sdcard/Download/pocketnuts_device_report.txt
 for p in com.ayaneo.home com.ayaneo.gamewindow com.ayaneo.settings com.aya.gsset com.ayaneo.update; do echo "$p $(dumpsys package $p 2>/dev/null | grep -m1 -o 'versionName=[^ ]*')"; done >> /sdcard/Download/pocketnuts_device_report.txt
+# AyaWindow's exported AIDL service (clocks through AyaWindow), when a separate AyaSettings keeps it
+# bound; models with both merged into com.ayaneo.home have none.
+echo "aya_aidl_service=$(dumpsys activity services 2>/dev/null | grep -o '[a-z.]*/[a-z.]*AyaAidlService' | sort -u | tr '
+' ' ')" >> /sdcard/Download/pocketnuts_device_report.txt
 echo "default_ime=$(settings get secure default_input_method)" >> /sdcard/Download/pocketnuts_device_report.txt
 echo "== system_packages_installed ==" >> /sdcard/Download/pocketnuts_device_report.txt
 pm list packages -s --user 0 2>/dev/null | sed 's/package://' | sort >> /sdcard/Download/pocketnuts_device_report.txt
