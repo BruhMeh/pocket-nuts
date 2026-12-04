@@ -135,6 +135,13 @@ class TdpRepository(
 
     /** One control step: find the game in front, apply its caps, follow or re-assert raises. */
     suspend fun cycle() {
+        // Started at boot or from a tile, nothing has checked the backends yet; check again now and
+        // then while control waits for root (Shizuku can be restarted as root later).
+        val b = shell.status.value
+        if (!b.checked || (!b.hasRoot && _settings.value.enabled && --rootCheckIn <= 0)) {
+            runCatching { shell.refresh() }
+            rootCheckIn = ROOT_CHECK_EVERY
+        }
         val hw = hardware() ?: return
         val nodes = ClockPlan.nodes(hw)
         val zones = if (anyAuto || anyFanAuto || _settings.value.anyOverlay || _settings.value.record) telemetry.zones() else null
@@ -315,6 +322,7 @@ class TdpRepository(
     private var pcGameFor: String? = null
     private var lastFocused: String? = null
     private var probeIn = 0
+    private var rootCheckIn = 0
 
     /** The system's limit over the last cycles, see [AutoTdp.shownLimit]. */
     private val recentLimits = ArrayDeque<AutoTdp.SystemLimit?>()
@@ -597,6 +605,7 @@ class TdpRepository(
         private const val KEY_AUTOMATION = "automation_token"
         private const val KEY_PC_GAMES = "pc_games"
         private const val PROBE_EVERY = 5
+        private const val ROOT_CHECK_EVERY = 30
         private const val LAST_LIMIT_MS = 30 * 60_000L
         /** Longer between two cycles: the device slept. */
         private const val MAX_TICK_MS = 10_000L

@@ -67,6 +67,8 @@ class QuickPanelActivity : ComponentActivity() {
                 var game by rememberSaveable { mutableStateOf(key) }
                 var looked by rememberSaveable { mutableStateOf(key != null) }
                 LaunchedEffect(Unit) {
+                    // Opened from a tile, the app may not have checked root yet: AutoTDP and the fan need it.
+                    (application as PocketNutsApp).shell.let { if (!it.status.value.checked) runCatching { it.refresh() } }
                     if (!looked) {
                         val home = packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)
                             ?.activityInfo?.packageName
