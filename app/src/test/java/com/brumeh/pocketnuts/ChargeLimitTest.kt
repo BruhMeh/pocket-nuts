@@ -38,6 +38,10 @@ class ChargeLimitTest {
         assertEquals(ChargeBackend.AYANEO, ChargeLimit.backend("aya\naya\nqcom\n"))
         // Pocket VERT: the battery switch stops fast charging, so it beats the restrict.
         assertEquals(ChargeBackend.ONLINE, ChargeLimit.backend("online\nqcom\n"))
+        // Pocket ACE: the ts_charger switch stops PD charging, which the restrict cannot.
+        assertEquals(ChargeBackend.TS, ChargeLimit.backend("ts\nqcom\n"))
+        assertEquals(ChargeBackend.ONLINE, ChargeLimit.backend("online\nts\nqcom\n"))
+        assertEquals("echo 1 > /sys/class/power_supply/ts_charger/online", ChargeLimit.command(ChargeBackend.TS, stop = true, limit = 60))
         assertNull(ChargeLimit.backend(""))
     }
 
