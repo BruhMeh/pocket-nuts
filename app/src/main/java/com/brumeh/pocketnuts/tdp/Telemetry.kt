@@ -48,7 +48,8 @@ class Telemetry(private val shell: ShellManager) {
         val trips = runCatching {
             shell.exec(shell.readPrivilege, "grep -H . " + dirs.joinToString(" ") { "$it/trip_point_*_type $it/trip_point_*_temp" } + " 2>/dev/null", timeoutMs = 10_000)
         }.getOrNull()
-        withTrips(found, trips?.output.orEmpty()).also { if (r?.ok == true) zones = it }
+        // Cached even when none are readable (MediaTek as shell): then the thermal service is read.
+        withTrips(found, trips?.output.orEmpty()).also { if (r != null) zones = it }
     }
 
     suspend fun read(): TelemetrySample? {
@@ -63,6 +64,13 @@ class Telemetry(private val shell: ShellManager) {
         private const val BAT = "/sys/class/power_supply/battery"
         private const val FAN = "/sys/class/hwmon/hwmon*/fan1_input"
         private const val ZONE_TYPES = "/sys/class/thermal/thermal_zone*/type"
+
+        /**
+         * Without readable CPU zones (MediaTek as uid shell: Pocket Air Mini, Konkr Pocket Advance),
+         * Android's thermal service still reports the HAL's CPU, GPU and skin readings to shell.
+         */
+        private const val THERMAL_HAL = "dumpsys thermalservice | sed -n '/Current temperatures from HAL/,/Current cooling/p'"
+        private val HAL_TEMP = Regex("""Temperature\{mValue=([0-9.]+), mType=(\d+)""")
 
         /** CPU, GPU and skin zones; everything else (modem, camera, charger…) is skipped. */
         fun parseZones(output: String): List<ThermalZone> {
@@ -106,6 +114,7 @@ class Telemetry(private val shell: ShellManager) {
             append(" $BAT/status $BAT/current_now $BAT/voltage_now $BAT/charge_counter $FAN")
             zones.forEach { append(' ').append(it.tempPath) }
             append(" 2>/dev/null")
+            if (zones.none { it.type.startsWith("cpu") }) append("\n$THERMAL_HAL")
         }
 
         fun parse(output: String, zones: List<ThermalZone>): TelemetrySample {
@@ -148,6 +157,16 @@ class Telemetry(private val shell: ShellManager) {
                         }
                     }
                 }
+            }
+            // Thermal HAL types: 0 CPU, 1 GPU, 3 skin. Only used when no zone was read.
+            if (cpuTemps.isEmpty()) HAL_TEMP.findAll(output).forEach { m ->
+                val c = m.groupValues[1].toFloatOrNull()?.takeIf { it in 1f..150f } ?: return@forEach
+                when (m.groupValues[2]) {
+                    "0" -> cpuTemps += c
+                    "1" -> gpuTemps += c
+                    "3" -> skin = skin ?: c
+                }
+                if (m.groupValues[2] != "3" && c >= AutoTdp.HOT_C) hot = true
             }
             val a = ua
             val v = uv

@@ -16,6 +16,28 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class TdpTest {
+    @Test fun readsTheThermalServiceWithoutZones() {
+        // Pocket Air Mini as uid shell: no thermal zone readable, the thermal service answers.
+        val out = """
+            /sys/devices/system/cpu/cpufreq/policy0/scaling_cur_freq:2000000
+            Current temperatures from HAL:
+            	Temperature{mValue=65.861, mType=0, mName=CPU, mStatus=0}
+            	Temperature{mValue=65.861, mType=1, mName=GPU, mStatus=0}
+            	Temperature{mValue=25.0, mType=2, mName=BATTERY, mStatus=0}
+            	Temperature{mValue=34.0, mType=3, mName=SKIN, mStatus=0}
+            Current cooling devices from HAL:
+        """.trimIndent()
+        assertTrue(Telemetry.script(emptyList()).contains("dumpsys thermalservice"))
+        val t = Telemetry.parse(out, emptyList())
+        assertEquals(65.861f, t.cpuTemp!!, 0.01f)
+        assertEquals(65.861f, t.gpuTemp!!, 0.01f)
+        assertEquals(34f, t.skinTemp!!, 0.01f)
+        assertFalse(t.hot)
+        // With CPU zones the thermal service is not read.
+        val zone = com.brumeh.pocketnuts.tdp.ThermalZone("cpu-0-0", "/sys/class/thermal/thermal_zone1/temp")
+        assertFalse(Telemetry.script(listOf(zone)).contains("thermalservice"))
+    }
+
     // Pocket ACE (SM8550 family): AyaSettings held the prime at 1593 MHz, GPU thermal level 6.
     private val hw = HardwareProbe.parse(
         """
