@@ -251,7 +251,7 @@
     <string name="tdp_default">Default</string>
     <string name="tdp_default_hint">Used for every app without its own profile. Max leaves the clocks to the system (AyaSettings mode).</string>
     <string name="tdp_game_hint">Used while this game is in front.</string>
-    <string name="tdp_overrides">Another tool raised the clocks %1$d times and Pocket Nuts put its limits back. Turn off AyaWindow\'s underclock for these games.</string>
+    <string name="tdp_overrides">Something else raised the clocks %1$d times and Pocket Nuts put its limits back: the system\'s own power manager (common on MediaTek models) or AyaWindow\'s underclock.</string>
     <string name="tdp_aya_gpu_limit">AyaSettings\' mode (or heat) holds the GPU at %1$d MHz. Pocket Nuts only lowers clocks: use AyaSettings › Performance › Max for the full range.</string>
     <string name="tdp_live">Live</string>
     <string name="tdp_live_cpu">CPU %1$s · %2$d / %3$d MHz</string>
@@ -463,7 +463,7 @@
     <string name="panel_open_app">Open Pocket Nuts</string>
     <string name="panel_close">Close</string>
     <string name="reboot_title">After a reboot</string>
-    <string name="reboot_desc">Without root, Shizuku stops when the handheld reboots and has to be started again through Wireless debugging. Pocket Nuts can turn Wireless debugging on for you then, so restarting Shizuku is one tap. Shizuku versions with \"Start on boot\" also get what they need to start by themselves.</string>
+    <string name="reboot_desc">Without root, Shizuku stops when the handheld reboots and has to be started again through Wireless debugging. Pocket Nuts can turn Wireless debugging on for you then, so restarting Shizuku takes a tap there and Start in Shizuku (Android also asks once per Wi-Fi network). Shizuku versions with \"Start on boot\" also get what they need to start by themselves.</string>
     <string name="reboot_prepare">Prepare</string>
     <string name="reboot_start">Turn on Wireless debugging and open Shizuku</string>
     <string name="reboot_start_hint">Then tap Start in Shizuku. Wi-Fi must be on.</string>

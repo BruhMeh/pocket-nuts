@@ -251,7 +251,7 @@
     <string name="tdp_default">Padrão</string>
     <string name="tdp_default_hint">Vale para todo app sem perfil próprio. Máximo deixa os clocks com o sistema (modo do AyaSettings).</string>
     <string name="tdp_game_hint">Vale enquanto este jogo estiver em primeiro plano.</string>
-    <string name="tdp_overrides">Outra ferramenta subiu os clocks %1$d vezes e o Pocket Nuts recolocou os limites. Desligue o underclock da AyaWindow nesses jogos.</string>
+    <string name="tdp_overrides">Algo subiu os clocks %1$d vezes e o Pocket Nuts recolocou os limites: o gerenciador de energia do próprio sistema (comum nos modelos MediaTek) ou o underclock da AyaWindow.</string>
     <string name="tdp_aya_gpu_limit">O modo do AyaSettings (ou o calor) segura a GPU em %1$d MHz. O Pocket Nuts só baixa clocks: use AyaSettings › Performance › Max para a faixa toda.</string>
     <string name="tdp_live">Ao vivo</string>
     <string name="tdp_live_cpu">CPU %1$s · %2$d / %3$d MHz</string>
@@ -463,7 +463,7 @@
     <string name="panel_open_app">Abrir o Pocket Nuts</string>
     <string name="panel_close">Fechar</string>
     <string name="reboot_title">Depois de reiniciar</string>
-    <string name="reboot_desc">Sem root, o Shizuku para quando o aparelho reinicia e precisa ser iniciado de novo pela Depuração sem fio. O Pocket Nuts pode ligar a Depuração sem fio para você nessa hora, e reiniciar o Shizuku vira um toque. Versões do Shizuku com \"Iniciar na inicialização\" também recebem o que precisam para iniciar sozinhas.</string>
+    <string name="reboot_desc">Sem root, o Shizuku para quando o aparelho reinicia e precisa ser iniciado de novo pela Depuração sem fio. O Pocket Nuts pode ligar a Depuração sem fio para você nessa hora, e reiniciar o Shizuku fica em um toque aqui e Start no Shizuku (o Android também pergunta uma vez por rede Wi-Fi). Versões do Shizuku com \"Iniciar na inicialização\" também recebem o que precisam para iniciar sozinhas.</string>
     <string name="reboot_prepare">Preparar</string>
     <string name="reboot_start">Ligar a Depuração sem fio e abrir o Shizuku</string>
     <string name="reboot_start_hint">Depois toque em Iniciar no Shizuku. O Wi-Fi precisa estar ligado.</string>
