@@ -185,6 +185,8 @@
     <string name="opt_cne_desc">Escolhe entre Wi-Fi e dados móveis, o que um aparelho só com Wi-Fi não precisa (~90 MB de RAM). O Wi-Fi continuou funcionando nos testes; reative se notar problemas de conexão.</string>
     <string name="opt_animations_title">Animações mais rápidas</string>
     <string name="opt_animations_desc">Coloca a velocidade de janelas, transições e animações em 0,5x para menus e launchers responderem mais rápido.</string>
+    <string name="opt_charger_wake_title">Não acordar no carregador</string>
+    <string name="opt_charger_wake_desc">Conectar ou tirar o carregador não acende mais a tela; o botão power e a digital continuam acendendo. Alarmes e chamadas também deixam de acender a tela sozinhos, por isso Aplicar todas não inclui este item.</string>
     <string name="opt_phantom_title">Remover o limite de processos filhos</string>
     <string name="opt_phantom_desc">O Android fecha apps que abrem mais de 32 processos filhos. Desligar isso evita que Winlator, Termux e emuladores parecidos fechem sozinhos.</string>
     <!-- Configuração do Shizuku -->
@@ -392,7 +394,9 @@
     <string name="ov_left">restantes</string>
     <string name="disp_title">Tela</string>
     <string name="disp_saturation">Saturação de cor</string>
-    <string name="disp_saturation_desc">Cores mais fortes, útil principalmente em telas IPS. 1,00 é o original. Reaplicada depois de reiniciar (root).</string>
+    <string name="disp_saturation_desc">Cores mais suaves abaixo de 1,00 e mais fortes acima, útil principalmente em telas IPS. 1,00 é o original. Reaplicada depois de reiniciar (root).</string>
+    <string name="disp_black_level">Nível de preto</string>
+    <string name="disp_black_level_desc">Transforma tons quase pretos em preto, para sombras mais profundas em telas IPS. O preto da própria tela não fica mais escuro, e valores altos escondem detalhes em cenas escuras. Modo noturno, inversão e correção de cor substituem o ajuste enquanto estão ligados. Reaplicado depois de reiniciar (root).</string>
     <string name="disp_reset">Voltar ao original</string>
     <string name="charge_title">Carga</string>
     <string name="charge_limit_switch">Limitar a carga</string>

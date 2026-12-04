@@ -11,6 +11,9 @@ import com.brumeh.pocketnuts.shell.ShellManager
 
 enum class ItemStatus { APPLIED, PARTIAL, NOT_APPLIED, UNAVAILABLE }
 
+/** Top of the black level slider: 10% already crushes most shadow detail. */
+const val BLACK_LEVEL_MAX = 0.1f
+
 /** What the device and the active backend can do, for [Requirement] checks. */
 data class DeviceCaps(
     val hasTelephony: Boolean = false,
@@ -66,8 +69,20 @@ class OptimizationRepository(
         return ok
     }
 
+    /** How much near-black is pushed to black, 0 = stock. SurfaceFlinger forgets it on reboot. */
+    var blackLevel: Float
+        get() = prefs.getFloat(KEY_BLACK_LEVEL, 0f)
+        private set(v) = prefs.edit { putFloat(KEY_BLACK_LEVEL, v) }
+
+    /** Same SurfaceFlinger permission as the saturation: root only. */
+    suspend fun setBlackLevel(v: Float): Boolean {
+        val ok = runCatching { shell.exec(Privilege.ROOT, blackLevelCmd(v)).ok }.getOrDefault(false)
+        if (ok) blackLevel = v
+        return ok
+    }
+
     /** Anything to put back after a reboot. */
-    val hasBootWork: Boolean get() = wanted.isNotEmpty() || saturation != 1f
+    val hasBootWork: Boolean get() = wanted.isNotEmpty() || saturation != 1f || blackLevel != 0f
 
     /** Reads every tweak of [subset] in one shell round trip. */
     suspend fun status(subset: List<OptimizationItem> = items): List<ItemState> {
@@ -136,6 +151,7 @@ class OptimizationRepository(
         if (prefs.getInt(KEY_REAPPLIED_BOOT, -1) == boot) return null
         val n = reapplyWanted()
         if (saturation != 1f) runCatching { shell.exec(Privilege.ROOT, saturationCmd(saturation)) }
+        if (blackLevel != 0f) runCatching { shell.exec(Privilege.ROOT, blackLevelCmd(blackLevel)) }
         prefs.edit { putInt(KEY_REAPPLIED_BOOT, boot) }
         android.util.Log.i("PocketNutsOpt", "re-applied $n of ${wanted.size} wanted item(s) for boot $boot")
         n
@@ -148,10 +164,11 @@ class OptimizationRepository(
      * Optimizations from an imported file: each one not on yet is applied the usual way (snapshot
      * for undo, kept only if it took). Returns how many could not be applied here.
      */
-    suspend fun importSettings(ids: Set<String>, saturation: Float, reapplyAtBoot: Boolean): Int {
+    suspend fun importSettings(ids: Set<String>, saturation: Float, blackLevel: Float, reapplyAtBoot: Boolean): Int {
         this.reapplyAtBoot = reapplyAtBoot
         val failed = items.filter { it.id in ids && it.id !in wanted }.count { !runCatching { apply(it) }.getOrDefault(false) }
         if (saturation != this.saturation) setSaturation(saturation)
+        if (blackLevel != this.blackLevel) setBlackLevel(blackLevel)
         return failed
     }
 
@@ -170,6 +187,22 @@ class OptimizationRepository(
 
         /** Transaction 1022 = setSaturation; `toString` keeps the '.' whatever the locale. */
         internal fun saturationCmd(v: Float) = "service call SurfaceFlinger 1022 f $v"
+        private const val KEY_BLACK_LEVEL = "black_level"
+
+        /**
+         * Transaction 1015 = setColorTransform, a column-major 4x4 matrix: out = (in - c) / (1 - c)
+         * per channel, so white stays white and everything under c turns black. The Qualcomm HWC
+         * applies it in the display hardware (layers stay DEVICE, Pocket Vert). It is the matrix
+         * Night Light, color inversion and color correction use too: the last one set wins.
+         * `i32 0` puts the identity back.
+         */
+        internal fun blackLevelCmd(c: Float): String {
+            if (c <= 0f) return "service call SurfaceFlinger 1015 i32 0"
+            val k = 1f / (1f - c)
+            val t = -c / (1f - c)
+            val m = listOf(k, 0f, 0f, 0f, 0f, k, 0f, 0f, 0f, 0f, k, 0f, t, t, t, 1f)
+            return "service call SurfaceFlinger 1015 i32 1 " + m.joinToString(" ") { "f $it" }
+        }
         private const val KEY_INEFFECTIVE = "ineffective"
         private const val FREEZER_KEY = "freezer"
 

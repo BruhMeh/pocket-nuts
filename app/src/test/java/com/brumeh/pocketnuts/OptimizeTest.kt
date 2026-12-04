@@ -256,4 +256,23 @@ class ScreenGhostingFixTest {
             java.util.Locale.setDefault(before)
         }
     }
+
+    @Test fun blackLevelKeepsWhiteAndResetsToIdentity() {
+        assertEquals("service call SurfaceFlinger 1015 i32 0", OptimizationRepository.blackLevelCmd(0f))
+        val f = OptimizationRepository.blackLevelCmd(0.05f).substringAfter("i32 1 ").split(" ")
+            .filter { it != "f" }.map { it.toFloat() }
+        assertEquals(16, f.size)
+        // Column-major: scale on the diagonal, the offset in the last column.
+        assertEquals(1f, f[0] + f[12], 1e-6f)
+        assertEquals(0f, 0.05f * f[0] + f[12], 1e-6f)
+        assertEquals(1, listOf(f[0], f[5], f[10]).distinct().size)
+        assertEquals(1f, f[15])
+    }
+
+    @Test fun chargerWakeIsLeftOutOfApplyAll() {
+        val item = OptimizationCatalog.byId("no_charger_wake")!!
+        assertFalse(item.inApplyAll)
+        assertEquals(listOf("settings put global theater_mode_on '1'"), item.tweaks.map { it.applyCmd() })
+        assertTrue(OptimizationCatalog.items.filter { it.id != "no_charger_wake" }.all { it.inApplyAll })
+    }
 }

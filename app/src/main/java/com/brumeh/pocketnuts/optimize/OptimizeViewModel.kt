@@ -21,6 +21,7 @@ data class OptimizeUiState(
     val bulkRunning: Boolean = false,
     val hasRoot: Boolean = false,
     val saturation: Float = 1f,
+    val blackLevel: Float = 0f,
     val reapplyAtBoot: Boolean = true,
     val maintenanceRunning: MaintenanceAction? = null,
     val maintenanceProgress: MaintenanceProgress? = null,
@@ -42,7 +43,7 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = deps.optimizations
     private val maintenance = deps.maintenance
 
-    private val _state = MutableStateFlow(OptimizeUiState(reapplyAtBoot = repo.reapplyAtBoot, saturation = repo.saturation))
+    private val _state = MutableStateFlow(OptimizeUiState(reapplyAtBoot = repo.reapplyAtBoot, saturation = repo.saturation, blackLevel = repo.blackLevel))
     val state: StateFlow<OptimizeUiState> = _state.asStateFlow()
 
     private var maintenanceJob: Job? = null
@@ -76,6 +77,13 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(saturation = v) }
         viewModelScope.launch {
             if (!repo.setSaturation(v)) _state.update { it.copy(saturation = repo.saturation) }
+        }
+    }
+
+    fun setBlackLevel(v: Float) {
+        _state.update { it.copy(blackLevel = v) }
+        viewModelScope.launch {
+            if (!repo.setBlackLevel(v)) _state.update { it.copy(blackLevel = repo.blackLevel) }
         }
     }
 
@@ -115,7 +123,7 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
     fun applyAll(apply: Boolean) {
         _state.update { it.copy(bulkRunning = true, failedItem = null) }
         viewModelScope.launch {
-            val available = _state.value.items.filter { it.status != ItemStatus.UNAVAILABLE }
+            val available = _state.value.items.filter { it.status != ItemStatus.UNAVAILABLE && (!apply || it.item.inApplyAll) }
             // Already applied: no command, but re-apply it after reboots.
             if (apply) available.filter { it.status == ItemStatus.APPLIED }.forEach { repo.want(it.item) }
             available

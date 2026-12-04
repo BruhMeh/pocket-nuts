@@ -184,6 +184,8 @@
     <string name="opt_cne_desc">Picks between Wi-Fi and mobile data, which a Wi-Fi-only device does not need (~90 MB of RAM). Wi-Fi kept working in tests; re-enable it if you notice connection problems.</string>
     <string name="opt_animations_title">Faster animations</string>
     <string name="opt_animations_desc">Sets window, transition and animator speed to 0.5x so menus and launchers feel snappier.</string>
+    <string name="opt_charger_wake_title">No wake on the charger</string>
+    <string name="opt_charger_wake_desc">Plugging in or unplugging a charger no longer turns the screen on; the power button and the fingerprint still do. Alarms and calls no longer turn the screen on by themselves either, so Apply all leaves it out.</string>
     <string name="opt_phantom_title">Remove the child process limit</string>
     <string name="opt_phantom_desc">Android kills apps that start more than 32 child processes. Turning it off keeps Winlator, Termux and similar emulators from closing on their own.</string>
     <!-- Shizuku setup -->
@@ -392,7 +394,9 @@
     <string name="ov_left">left</string>
     <string name="disp_title">Display</string>
     <string name="disp_saturation">Color saturation</string>
-    <string name="disp_saturation_desc">Stronger colors, mostly useful on IPS screens. 1.00 is stock. Re-applied after a reboot (root).</string>
+    <string name="disp_saturation_desc">Softer colors below 1.00, stronger above, mostly useful on IPS screens. 1.00 is stock. Re-applied after a reboot (root).</string>
+    <string name="disp_black_level">Black level</string>
+    <string name="disp_black_level_desc">Turns near-black tones into black, for deeper shadows on IPS screens. True black on the panel does not get darker, and high values hide detail in dark scenes. Night Light, color inversion and color correction replace it while on. Re-applied after a reboot (root).</string>
     <string name="disp_reset">Back to stock</string>
     <string name="charge_title">Charging</string>
     <string name="charge_limit_switch">Limit charging</string>

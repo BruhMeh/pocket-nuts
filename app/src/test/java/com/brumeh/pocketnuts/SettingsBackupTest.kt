@@ -68,7 +68,7 @@ class SettingsBackupTest {
                 charge = ChargeSettings(limit = 100),
             ),
             pcGames = mapOf(witch to "Two\nlines"),
-            optimizations = OptimizationSettings(wanted = setOf("animations", "gone_item"), saturation = 9f),
+            optimizations = OptimizationSettings(wanted = setOf("animations", "gone_item"), saturation = 9f, blackLevel = 0.5f),
         )
         val s = SettingsBackup.sanitize(bad, "PocketACE", known)
         assertEquals(setOf(witch, "org.ppsspp.ppsspp"), s.performance.games.keys)
@@ -76,6 +76,7 @@ class SettingsBackupTest {
         assertTrue(s.pcGames.isEmpty())
         assertEquals(setOf("animations"), s.optimizations.wanted)
         assertEquals(1.5f, s.optimizations.saturation)
+        assertEquals(0.1f, s.optimizations.blackLevel)
         assertTrue(SettingsBackup.isValidKey(witch))
         assertFalse(SettingsBackup.isValidKey("com.game/a/b.exe"))
     }

@@ -28,7 +28,7 @@ be undone from the app.
 - **Debloat:** a preset per model (Canta format), with search, filters and per-package warnings
   for the ones that have side effects. Packages are removed with `pm uninstall --user 0` and can
   be restored at any time. Packages the system needs are protected.
-- **System optimization:** 16 items, each with its own on/off switch:
+- **System optimization:** 17 items, each with its own on/off switch:
   - background restrictions for Google apps;
   - telemetry and error reports off;
   - phone and SMS services off on Wi-Fi-only devices;
@@ -36,9 +36,10 @@ be undone from the app.
   - cached-app freezer and faster animations;
   - UI thread priority and no child process limit;
   - full AOT compilation for new apps;
-  - DuraSpeed off on MediaTek models.
+  - DuraSpeed off on MediaTek models;
+  - no screen wake when a charger is plugged in or unplugged.
 
-  Plus a color saturation slider (root) for stronger colors on IPS screens.
+  Plus color saturation and black level sliders (root) for IPS screens.
 
   Items that Android resets on reboot are re-applied: after the device is unlocked with xsu or
   root, or the first time you open the app after starting Shizuku.

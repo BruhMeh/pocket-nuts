@@ -41,6 +41,8 @@ data class OptimizationItem(
     val requirement: Requirement = Requirement.NONE,
     /** Extra for gaming handhelds (the "Extra" badge). */
     val extra: Boolean = false,
+    /** Left out of "Apply all": a side effect the user turns on knowingly. */
+    val inApplyAll: Boolean = true,
     /** Shown in "Device fixes", only on models whose profile lists its id. */
     val deviceFix: Boolean = false,
     /**
@@ -262,6 +264,19 @@ object OptimizationCatalog {
                 SettingTweak("global", "animator_duration_scale", "0.5"),
             ),
             extra = true,
+        ),
+        OptimizationItem(
+            id = "no_charger_wake",
+            section = OptSection.SYSTEM,
+            titleRes = R.string.opt_charger_wake_title,
+            descRes = R.string.opt_charger_wake_desc,
+            // Theater mode: PowerManager skips the plug/unplug wake-up (config_unplugTurnsOnScreen
+            // is on in every AYANEO firmware). The power button and the fingerprint still wake
+            // (Pocket ACE, Micro Classic); other wake keys and FLAG_TURN_SCREEN_ON (alarms, calls)
+            // do not, so it stays out of "Apply all".
+            tweaks = listOf(SettingTweak("global", "theater_mode_on", "1")),
+            extra = true,
+            inApplyAll = false,
         ),
         OptimizationItem(
             id = "app_freezer",

@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **No wake on the charger** (System optimization): plugging in or unplugging a charger no longer
+  turns the screen on; the power button and the fingerprint still wake it. Alarms and calls no
+  longer turn the screen on by themselves, so **Apply all** leaves it out. Works with Shizuku.
+- **Black level** (Device › Display, root): turns near-black tones into black, for
+  deeper shadows on IPS screens such as the Pocket Vert. Applied in the display hardware.
+- Color saturation now goes down to 0.50, for softer colors.
+
 ## 0.8.0
 
 - **Quick panel**: a small window over the game with its AutoTDP target and mode, fan and overlay,

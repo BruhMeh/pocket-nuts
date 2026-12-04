@@ -313,9 +313,9 @@ private fun DisplayCard(s: OptimizeUiState, vm: OptimizeViewModel) {
             value = v,
             onValueChange = { v = (it * 20).roundToInt() / 20f },
             onValueChangeFinished = { vm.setSaturation(v) },
-            valueRange = 1f..1.5f,
-            steps = 9,
-            modifier = Modifier.dpadSlider(v, 1f..1.5f, 0.05f) {
+            valueRange = 0.5f..1.5f,
+            steps = 19,
+            modifier = Modifier.dpadSlider(v, 0.5f..1.5f, 0.05f) {
                 v = (it * 20).roundToInt() / 20f
                 vm.setSaturation(v)
             },
@@ -326,6 +326,29 @@ private fun DisplayCard(s: OptimizeUiState, vm: OptimizeViewModel) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (s.saturation != 1f) TextButton(onClick = { vm.setSaturation(1f) }) { Text(stringResource(R.string.disp_reset)) }
+
+        var b by remember(s.blackLevel) { mutableFloatStateOf(s.blackLevel) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.disp_black_level), Modifier.weight(1f))
+            Text("%.1f%%".format(b * 100), fontFamily = FontFamily.Monospace)
+        }
+        Slider(
+            value = b,
+            onValueChange = { b = (it * 200).roundToInt() / 200f },
+            onValueChangeFinished = { vm.setBlackLevel(b) },
+            valueRange = 0f..BLACK_LEVEL_MAX,
+            steps = 19,
+            modifier = Modifier.dpadSlider(b, 0f..BLACK_LEVEL_MAX, 0.005f) {
+                b = (it * 200).roundToInt() / 200f
+                vm.setBlackLevel(b)
+            },
+        )
+        Text(
+            stringResource(R.string.disp_black_level_desc),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (s.blackLevel != 0f) TextButton(onClick = { vm.setBlackLevel(0f) }) { Text(stringResource(R.string.disp_reset)) }
     }
 }
 

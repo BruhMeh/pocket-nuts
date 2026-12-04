@@ -110,7 +110,7 @@ Each item is a switch you can turn on and off. The labels under each item tell y
   device, as long as **Re-apply after reboot** is on (with xsu or root; with Shizuku, open the app
   after each reboot).
 - **Needs reboot:** it only takes effect after a reboot.
-- **Extra:** extras for gaming handhelds that were not in the original scripts.
+- **Extra:** extras for gaming handhelds.
 - **Not available:** this device or this access cannot use it (for example phone services on a
   device with a modem).
 
@@ -118,11 +118,24 @@ Each item is a switch you can turn on and off. The labels under each item tell y
 DuraSpeed stops background apps to speed up the app in front, and can also stop sync apps and
 sleep managers during long sessions or standby. Undo turns it back on.
 
-**Apply all** turns on everything available, **Undo all** turns everything off. Undo returns each
+**No wake on the charger:** plugging in or unplugging a charger no longer turns the screen on, which
+helps with a cover over the screen. The power button and the fingerprint still wake the device.
+It uses Android's theater mode, so alarms and calls no longer turn the screen on by themselves, and
+other wake keys stop working. Works with Shizuku.
+
+**Apply all** turns on everything available except **No wake on the charger**, **Undo all** turns
+everything off. Undo returns each
 setting to the value it had before Pocket Nuts changed it, or to the stock value.
 
-**Display** (with xsu or root): **Color saturation** from 1.00 (stock) to 1.50, for stronger colors,
-mostly useful on IPS screens. It is re-applied after a reboot; **Back to stock** undoes it.
+**Display** (on the Device tab, with xsu or root), both re-applied after a reboot; **Back to
+stock** undoes each:
+
+- **Color saturation** from 0.50 to 1.50 (1.00 is stock): softer colors below 1, stronger above,
+  mostly useful on IPS screens.
+- **Black level** from 0 to 10%: turns near-black tones into black, for deeper shadows on IPS
+  screens. True black on the panel does not get darker, and high values hide detail in dark scenes;
+  2 to 5% is a good start. Night Light, color inversion and color correction replace it while they
+  are on; set it again afterwards.
 
 **Maintenance** (bottom of the screen):
 
