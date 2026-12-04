@@ -1,5 +1,6 @@
 package com.brumeh.pocketnuts.tdp
 
+import com.brumeh.pocketnuts.ui.dpadSlider
 import android.Manifest
 import android.content.Intent
 import android.net.Uri
@@ -535,12 +536,14 @@ private fun StepSlider(
             Text(label, Modifier.weight(1f))
             Text(text(pos.roundToInt()), fontFamily = FontFamily.Monospace)
         }
+        val range = 0f..(count - 1).coerceAtLeast(1).toFloat()
         Slider(
             value = pos,
             onValueChange = { pos = it },
             onValueChangeFinished = { onSet(pos.roundToInt()) },
-            valueRange = 0f..(count - 1).coerceAtLeast(1).toFloat(),
+            valueRange = range,
             steps = (count - 2).coerceAtLeast(0),
+            modifier = Modifier.dpadSlider(pos, range, 1f) { pos = it; onSet(it.roundToInt()) },
         )
     }
 }

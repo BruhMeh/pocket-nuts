@@ -1,5 +1,6 @@
 package com.brumeh.pocketnuts.battery
 
+import com.brumeh.pocketnuts.ui.dpadSlider
 import android.Manifest
 import android.app.Application
 import android.content.pm.PackageManager
@@ -167,6 +168,10 @@ private fun ChargeCard(s: BatteryUiState, vm: BatteryViewModel) {
             valueRange = ChargeLimit.MIN.toFloat()..ChargeLimit.MAX.toFloat(),
             steps = (ChargeLimit.MAX - ChargeLimit.MIN) / 5 - 1,
             enabled = c.enabled,
+            modifier = Modifier.dpadSlider(level, ChargeLimit.MIN.toFloat()..ChargeLimit.MAX.toFloat(), 5f) {
+                level = it
+                vm.setChargeLevel(it.roundToInt())
+            },
         )
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.charge_bypass), Modifier.weight(1f))

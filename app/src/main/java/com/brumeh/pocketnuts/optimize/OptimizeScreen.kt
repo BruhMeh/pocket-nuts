@@ -1,5 +1,6 @@
 package com.brumeh.pocketnuts.optimize
 
+import com.brumeh.pocketnuts.ui.dpadSlider
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -314,6 +315,10 @@ private fun DisplayCard(s: OptimizeUiState, vm: OptimizeViewModel) {
             onValueChangeFinished = { vm.setSaturation(v) },
             valueRange = 1f..1.5f,
             steps = 9,
+            modifier = Modifier.dpadSlider(v, 1f..1.5f, 0.05f) {
+                v = (it * 20).roundToInt() / 20f
+                vm.setSaturation(v)
+            },
         )
         Text(
             stringResource(R.string.disp_saturation_desc),

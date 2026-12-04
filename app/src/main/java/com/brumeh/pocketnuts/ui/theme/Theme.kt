@@ -1,8 +1,13 @@
 package com.brumeh.pocketnuts.ui.theme
 
+import androidx.compose.material.ripple.RippleAlpha
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.LocalRippleConfiguration
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RippleConfiguration
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 
 private val Accent = Color(0xFFFF6A2B)
@@ -28,10 +33,24 @@ private val DarkColors = darkColorScheme(
     error = Color(0xFFFF6B6B),
 )
 
+/**
+ * These handhelds are driven with a D-pad, and Material's focus layer (10% of the content color)
+ * cannot be found on a chip, switch or slider (Pocket ACE). Every Material component draws its
+ * focus through the ripple, so one setting here makes it an accent tint everywhere.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+private val DpadRipple = RippleConfiguration(
+    color = Accent,
+    rippleAlpha = RippleAlpha(draggedAlpha = 0.24f, focusedAlpha = 0.45f, hoveredAlpha = 0.08f, pressedAlpha = 0.24f),
+)
+
 /** Always dark: handheld screens, often played at night. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PocketNutsTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = DarkColors, content = content)
+    MaterialTheme(colorScheme = DarkColors) {
+        CompositionLocalProvider(LocalRippleConfiguration provides DpadRipple, content = content)
+    }
 }
 
 val OkColor = Color(0xFF5FD38D)

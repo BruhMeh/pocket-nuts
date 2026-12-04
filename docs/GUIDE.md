@@ -40,6 +40,9 @@ it with the adb command that card shows.
 
 ## 2. Home screen
 
+Every screen works with the controller: the D-pad moves between controls (the focused one is tinted
+orange), **A** selects, **B** goes back, and left/right move a slider one step at a time.
+
 - **Your device:** the model Pocket Nuts found, on top. **Recognized** means it has a debloat list
   and fixes made for it; the other labels say which system access it uses and the chip. If your
   model is not registered, the app uses a generic profile; please send a report with **Share

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Controller: sliders (clock limits, charge limit, saturation) now move with D-pad left and right
+  instead of losing focus, and the focused chip, switch, slider or button is tinted in the accent
+  color so it can be found without touching the screen.
 - Settings backup on the Home screen: export the performance profiles, charge limit and turned-on
   optimizations to a file, and import them after a reset or on another device. A file from another
   model leaves out its clock limits, which only fit the model that made them.
