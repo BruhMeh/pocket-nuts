@@ -65,6 +65,29 @@
                 android:value="Keeps user-chosen CPU/GPU clock limits applied and switches them when the game in front changes." />
         </service>
 
+        <!-- Quick Settings: overlay and AutoTDP mode for the game in front. -->
+        <service
+            android:name=".tdp.OverlayTile"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_overlay"
+            android:label="@string/ov_title"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <service
+            android:name=".tdp.AutoTdpTile"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_autotdp"
+            android:label="@string/tile_auto"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
         <receiver
             android:name=".shell.ShizukuInstaller$InstallResultReceiver"
             android:exported="false" />

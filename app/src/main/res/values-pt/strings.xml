@@ -407,4 +407,8 @@
     <string name="ob_rootsz_save">Salvar script root</string>
     <string name="ob_rootsz_need_shizuku">Instale o Shizuku primeiro (passo 1 acima).</string>
     <string name="ob_rootsz_steps">Salvo em %1$s. Abra o AyaSettings ou Handheld Settings, vá em Dispositivo e Root Script, e escolha esse arquivo. O Shizuku passa a rodar como root. Volte e permita o Pocket Nuts.</string>
+    <string name="tile_auto">AutoTDP</string>
+    <string name="tile_auto_off">Defina um alvo de FPS</string>
+    <string name="tile_all_games">Todos os jogos</string>
+    <string name="tdp_overlay_desc">Só neste jogo. Padrão segue o cartão Overlay.</string>
 </resources>

@@ -227,7 +227,8 @@ private fun OverlayCard(s: PerformanceUiState, vm: PerformanceViewModel) {
                 FilterChip(selected = s.settings.overlay == mode, onClick = { vm.setOverlay(mode) }, label = { Text(stringResource(label)) })
             }
         }
-        if (s.settings.overlay == OverlayMode.OFF) return@SectionCard
+        // A game of its own may show it with the global one off: the permission and corner still apply.
+        if (!s.settings.anyOverlay) return@SectionCard
         if (!s.overlayAllowed) {
             Warn(stringResource(R.string.ov_permission))
             TextButton(onClick = {
@@ -389,6 +390,7 @@ private fun LimitsCard(
         val rates = displayRates()
         if (rates.size > 1) RefreshRow(rates, caps.refreshHz, onSet = vm::setRefreshHz)
         AutoRow(rates.maxOrNull() ?: 60, caps.autoFps, caps.autoStyle, onSet = vm::setAutoFps, onStyle = vm::setAutoStyle)
+        if (s.editing != null) OverlayRow(caps.overlay, onSet = vm::setProfileOverlay)
         s.editing?.let { pkg ->
             var confirm by remember { mutableStateOf(false) }
             TextButton(onClick = { confirm = true }) { Text(stringResource(R.string.tdp_remove_profile)) }
@@ -427,6 +429,26 @@ private fun RefreshRow(rates: List<Int>, refreshHz: Int?, onSet: (Int?) -> Unit)
             FilterChip(selected = refreshHz == null, onClick = { onSet(null) }, label = { Text(stringResource(R.string.tdp_default)) })
             rates.forEach { hz ->
                 FilterChip(selected = refreshHz == hz, onClick = { onSet(hz) }, label = { Text("$hz Hz") })
+            }
+        }
+    }
+}
+
+/** The overlay in this game only; Default follows the global setting. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun OverlayRow(overlay: OverlayMode?, onSet: (OverlayMode?) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(stringResource(R.string.ov_title))
+        Muted(stringResource(R.string.tdp_overlay_desc))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(
+                null to R.string.tdp_default,
+                OverlayMode.OFF to R.string.ov_mode_off,
+                OverlayMode.COMPACT to R.string.ov_mode_compact,
+                OverlayMode.FULL to R.string.ov_mode_full,
+            ).forEach { (mode, label) ->
+                FilterChip(selected = overlay == mode, onClick = { onSet(mode) }, label = { Text(stringResource(label)) })
             }
         }
     }

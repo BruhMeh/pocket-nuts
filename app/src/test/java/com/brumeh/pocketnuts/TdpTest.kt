@@ -2,12 +2,16 @@ package com.brumeh.pocketnuts
 
 import com.brumeh.pocketnuts.device.DeviceCatalog
 import com.brumeh.pocketnuts.device.HardwareProbe
+import com.brumeh.pocketnuts.tdp.AutoStyle
 import com.brumeh.pocketnuts.tdp.ClockCaps
 import com.brumeh.pocketnuts.tdp.ClockPlan
+import com.brumeh.pocketnuts.tdp.OverlayMode
 import com.brumeh.pocketnuts.tdp.Preset
 import com.brumeh.pocketnuts.tdp.Telemetry
 import com.brumeh.pocketnuts.tdp.TdpSettings
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -204,5 +208,43 @@ class TdpTest {
         assertEquals(150, t.batteryMinutes) // 3000 mAh at 1200 mA
         assertEquals(908, t.fanRpm)
         assertNull(Telemetry.parse("/sys/class/power_supply/battery/status:Charging", zones).watts)
+    }
+
+    @Test
+    fun overlayTileTogglesTheGameInFrontOnly() {
+        val game = "com.droiddeck.launcher/TheKnightWitch.exe"
+        val other = "com.other.game"
+        val s = TdpSettings(overlay = OverlayMode.FULL, games = mapOf(game to ClockCaps(), other to ClockCaps()))
+        assertEquals(OverlayMode.FULL, s.overlayFor(game)) // follows the global one
+
+        val hidden = s.toggleOverlay(game)
+        assertEquals(OverlayMode.OFF, hidden.overlayFor(game))
+        assertEquals(OverlayMode.FULL, hidden.overlayFor(other))
+        assertEquals(OverlayMode.FULL, hidden.overlay)
+
+        // Shown again: back to following the global setting.
+        assertNull(hidden.toggleOverlay(game).games.getValue(game).overlay)
+
+        // Global off: the game alone shows it, and the service still has work.
+        val alone = TdpSettings(games = mapOf(game to ClockCaps())).toggleOverlay(game)
+        assertEquals(OverlayMode.COMPACT, alone.overlayFor(game))
+        assertEquals(OverlayMode.OFF, alone.overlayFor(other))
+        assertTrue(alone.anyOverlay && alone.serviceNeeded)
+        assertFalse(alone.toggleOverlay(game).anyOverlay)
+
+        // No profile in front: the global switch.
+        assertEquals(OverlayMode.COMPACT, TdpSettings().toggleOverlay(null).overlay)
+        assertEquals(OverlayMode.OFF, s.toggleOverlay(null).overlay)
+    }
+
+    @Test
+    fun autoTdpTileCyclesTheModeOfTheProfileInFront() {
+        val game = "com.game"
+        val s = TdpSettings(games = mapOf(game to ClockCaps(autoFps = 60)))
+        val styles = generateSequence(s) { it.nextAutoStyle(game) }.take(4).map { it.capsFor(game).autoStyle }.toList()
+        assertEquals(listOf(AutoStyle.MODERATE, AutoStyle.AGGRESSIVE, AutoStyle.CONSERVATIVE, AutoStyle.MODERATE), styles)
+        assertEquals(AutoStyle.MODERATE, s.nextAutoStyle(game).default.autoStyle) // default untouched
+        // Without a profile, the default caps.
+        assertEquals(AutoStyle.AGGRESSIVE, s.nextAutoStyle(null).default.autoStyle)
     }
 }

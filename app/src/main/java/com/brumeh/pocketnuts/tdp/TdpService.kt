@@ -114,16 +114,17 @@ class TdpService : Service() {
 
     private suspend fun drawOverlay() {
         val s = repo.settings.value
-        if (s.overlay == OverlayMode.OFF) return overlay.hide()
         val r = repo.runtime.value
-        val text = if (s.overlay == OverlayMode.COMPACT) {
+        val mode = s.overlayFor(r.activeProfile)
+        if (mode == OverlayMode.OFF) return overlay.hide()
+        val text = if (mode == OverlayMode.COMPACT) {
             OverlayText.compact(r, ::getString)
         } else {
             val profile = r.activeProfile?.let { PcGames.label(packageManager, it, repo.pcGames.value) }
                 ?: getString(R.string.tdp_default)
             OverlayText.full(r, repo.hardware()?.cpu.orEmpty(), profile, ::getString)
         }
-        overlay.show(text, s.overlay, s.overlayCorner)
+        overlay.show(text, mode, s.overlayCorner)
     }
 
     override fun onDestroy() {

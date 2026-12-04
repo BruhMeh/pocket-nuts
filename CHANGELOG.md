@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Quick Settings tiles: **Overlay** shows or hides the overlay in the game in front, and
+  **AutoTDP** switches that game's mode (Smooth, Balanced, Aggressive) without leaving it.
+- Overlay per game: each game profile can show the overlay (Compact or Full), hide it, or follow
+  the global setting. The tile changes only the game in front.
+- Picking a clock preset on a profile now keeps everything that is not a clock limit (AutoTDP,
+  refresh rate, overlay).
 - Updating from the Home screen no longer stops at Android's "Install unknown apps" screen the first
   time: with Shizuku or root, Pocket Nuts allows its own installs before handing the update to the
   installer, as it already does for the overlay.

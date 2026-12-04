@@ -235,6 +235,21 @@ Choose the corner it sits in. It never takes touches, so the game keeps every in
 **Clock control** off too (then nothing is limited, it only shows). With root or Shizuku the
 "Display over other apps" permission is granted by itself; otherwise **Open settings** and allow it.
 
+Each game profile has its own **Overlay** row: **Default** follows the Overlay card, or pick
+**Off**, **Compact** or **Full** for that game only, for example the overlay on in one game and
+hidden everywhere else.
+
+### Quick Settings tiles
+
+Two tiles change things without leaving the game. Add them by editing the Quick Settings panel
+(the pencil icon):
+
+- **Overlay:** shows or hides the overlay in the game in front, and says which game. In a game with
+  a profile only that game changes; showing it again goes back to the Overlay card's setting. With
+  no profile in front (or on the lock screen) it switches the overlay for all games.
+- **AutoTDP:** switches the mode of the game in front: Smooth, Balanced, Aggressive. It is greyed
+  out until that profile (or the default one) has an FPS target and Clock control is on.
+
 ### Session recording
 
 To help tune AutoTDP for your model and your games, turn on **Record play sessions** at the bottom

@@ -63,6 +63,7 @@ class TdpRepository(
     private val resolver = context.contentResolver
     private val packages = context.packageManager
     private val ownPackage = context.packageName
+    private val appContext = context.applicationContext
 
     /** Recorded play sessions (Performance › Session recording). */
     val sessions = SessionRecorder(context)
@@ -82,6 +83,14 @@ class TdpRepository(
     private var hw: HardwareSnapshot? = null
 
     suspend fun hardware(): HardwareSnapshot? = hw ?: probe.read()?.also { hw = it }
+
+    /** "Display over other apps": one app op with root or Shizuku; otherwise the user allows it in Settings. */
+    suspend fun grantOverlay(): Boolean {
+        if (!Settings.canDrawOverlays(appContext)) {
+            runCatching { shell.exec(Privilege.SHELL, "appops set $ownPackage SYSTEM_ALERT_WINDOW allow") }
+        }
+        return Settings.canDrawOverlays(appContext)
+    }
 
     fun update(transform: (TdpSettings) -> TdpSettings) {
         val s = _settings.updateAndGet(transform)
@@ -108,7 +117,7 @@ class TdpRepository(
     suspend fun cycle() {
         val hw = hardware() ?: return
         val nodes = ClockPlan.nodes(hw)
-        val zones = if (anyAuto || _settings.value.overlay != OverlayMode.OFF || _settings.value.record) telemetry.zones() else null
+        val zones = if (anyAuto || _settings.value.anyOverlay || _settings.value.record) telemetry.zones() else null
         // A ps costs ~70 ms with a game running (ACE): look for a Windows game every few cycles, and
         // right after the app in front changes.
         val probe = probeIn <= 0 || lastFocused != pcGameFor

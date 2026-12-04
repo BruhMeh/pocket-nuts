@@ -4,7 +4,6 @@ import android.app.Application
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.provider.Settings
-import com.brumeh.pocketnuts.shell.Privilege
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.brumeh.pocketnuts.PocketNutsApp
@@ -94,13 +93,24 @@ class PerformanceViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setOverlay(mode: OverlayMode) {
         repo.update { it.copy(overlay = mode) }
+        overlayChanged()
+    }
+
+    /** The edited game's own overlay; null follows the global one. */
+    fun setProfileOverlay(mode: OverlayMode?) {
+        editCaps { it.copy(overlay = mode) }
+        overlayChanged()
+    }
+
+    private fun overlayChanged() {
         val ctx = getApplication<Application>()
-        if (mode == OverlayMode.OFF) {
+        if (!repo.settings.value.anyOverlay) {
             if (!repo.settings.value.serviceNeeded) TdpService.stop(ctx)
             return
         }
         viewModelScope.launch {
-            grantOverlay()
+            repo.grantOverlay()
+            refreshOverlayAllowed()
             TdpService.start(ctx)
         }
     }
@@ -143,15 +153,6 @@ class PerformanceViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(sessions = emptyList()) }
     }
 
-    /** With root or Shizuku the permission is one app op; otherwise the user allows it in Settings. */
-    private suspend fun grantOverlay() {
-        val ctx = getApplication<Application>()
-        if (!Settings.canDrawOverlays(ctx)) {
-            runCatching { deps.shell.exec(Privilege.SHELL, "appops set ${ctx.packageName} SYSTEM_ALERT_WINDOW allow") }
-        }
-        refreshOverlayAllowed()
-    }
-
     fun refreshOverlayAllowed() = _state.update { it.copy(overlayAllowed = Settings.canDrawOverlays(getApplication())) }
 
     fun edit(pkg: String?) = _state.update { it.copy(editing = pkg) }
@@ -182,7 +183,8 @@ class PerformanceViewModel(app: Application) : AndroidViewModel(app) {
 
     fun applyPreset(preset: Preset) {
         val hw = _state.value.hw ?: return
-        editCaps { ClockPlan.preset(hw, preset, gaming).copy(autoFps = it.autoFps, autoStyle = it.autoStyle, refreshHz = it.refreshHz) }
+        // Only the clock limits: AutoTDP, refresh rate and overlay stay.
+        editCaps { ClockPlan.preset(hw, preset, gaming).let { p -> it.copy(cpu = p.cpu, gpuLevel = p.gpuLevel) } }
     }
 
     fun addGame(pkg: String) {

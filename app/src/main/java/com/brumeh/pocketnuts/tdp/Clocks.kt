@@ -17,6 +17,8 @@ data class ClockCaps(
     val autoStyle: AutoStyle = AutoStyle.MODERATE,
     /** Screen refresh rate while this profile is active (Hz). Null = the user's own setting. */
     val refreshHz: Int? = null,
+    /** Overlay in this game. Null = the global setting (Performance › Overlay). */
+    val overlay: OverlayMode? = null,
 )
 
 /** Default caps plus one set per game (package name). */
@@ -33,11 +35,44 @@ data class TdpSettings(
 ) {
     fun capsFor(pkg: String?): ClockCaps = games[pkg] ?: default
 
+    /** Overlay with [profile] in front: the game's own setting, else the global one. */
+    fun overlayFor(profile: String?): OverlayMode = games[profile]?.overlay ?: overlay
+
+    /** The overlay shows in some game, or in all of them. */
+    val anyOverlay: Boolean get() = overlay != OverlayMode.OFF || games.values.any { it.overlay.let { m -> m != null && m != OverlayMode.OFF } }
+
     /** The service runs for clock control, the overlay, or both. */
-    val serviceNeeded: Boolean get() = enabled || overlay != OverlayMode.OFF || charge.enabled || record
+    val serviceNeeded: Boolean get() = enabled || anyOverlay || charge.enabled || record
 
     /** Clock control or the overlay: the 2 s loop has work. */
-    val clocksOrOverlay: Boolean get() = enabled || overlay != OverlayMode.OFF || record
+    val clocksOrOverlay: Boolean get() = enabled || anyOverlay || record
+
+    /** [caps] stored for [profile], or as the default caps when it has none. */
+    fun withCaps(profile: String?, caps: ClockCaps): TdpSettings =
+        if (profile != null && profile in games) copy(games = games + (profile to caps)) else copy(default = caps)
+
+    /**
+     * Quick Settings tile: shows or hides the overlay in [profile] (the game in front). A game with
+     * a profile gets its own setting, so hiding it there leaves the others alone; showing it again
+     * goes back to the global setting when that is on. Without a profile the global one switches.
+     */
+    fun toggleOverlay(profile: String?): TdpSettings {
+        val show = overlayFor(profile) == OverlayMode.OFF
+        val caps = games[profile] ?: return copy(overlay = if (show) OverlayMode.COMPACT else OverlayMode.OFF)
+        val mode = when {
+            !show -> OverlayMode.OFF
+            overlay != OverlayMode.OFF -> null
+            else -> OverlayMode.COMPACT
+        }
+        return withCaps(profile, caps.copy(overlay = mode))
+    }
+
+    /** Quick Settings tile: [profile]'s AutoTDP mode, Smooth → Balanced → Aggressive → Smooth. */
+    fun nextAutoStyle(profile: String?): TdpSettings {
+        val caps = capsFor(profile)
+        val styles = AutoStyle.entries
+        return withCaps(profile, caps.copy(autoStyle = styles[(caps.autoStyle.ordinal + 1) % styles.size]))
+    }
 }
 
 @Serializable
