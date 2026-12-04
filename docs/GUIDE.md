@@ -20,8 +20,9 @@ device card on the home screen says which one it uses:
 
 With xsu, the root daemon or root, every feature works. With Shizuku only, everything works except **Performance**
 (Android does not let apps change CPU or GPU clocks without root). The **overlay** still works with
-Shizuku: turn it on with the Overlay tile or for one game in the quick panel. Temperatures are
-missing on models that hide them from Shizuku (Pocket Air Mini).
+Shizuku: turn it on with the Overlay tile or for one game in the quick panel. On models that hide
+the thermal sensors from Shizuku (Pocket Air Mini, Konkr Pocket Advance), the temperatures come from
+Android's thermal service instead.
 
 **Setting up Shizuku** (devices without AYANEO root, such as the Konkr Pocket Advance and Pocket Air
 Mini): the first start walks you through five steps, and each one is checked by itself,
@@ -41,9 +42,11 @@ Shizuku stops when the device reboots: open Shizuku and tap Start again. Until t
 shows a **System access** card with **Set up access step by step**. With a PC, you can also start
 it with the adb command that card shows.
 
-To make that one tap: while Shizuku runs, tap **Prepare** in the **After a reboot** card on the
+To make that quicker: while Shizuku runs, tap **Prepare** in the **After a reboot** card on the
 Home screen. After the next reboot, **Turn on Wireless debugging and open Shizuku** switches
-Wireless debugging on for you (Wi-Fi must be on); then tap Start in Shizuku. Shizuku versions
+Wireless debugging on for you (Wi-Fi must be on); then tap Start in Shizuku. The first time on each
+Wi-Fi network, Android also asks to allow wireless debugging there; tick **Always allow on this
+network** to skip it next time. Shizuku versions
 that offer **Start on boot** also get the permission that option needs, so turn it on in Shizuku
 to have it start by itself.
 
@@ -136,7 +139,7 @@ Only shows fixes for your model:
 - **Reduce screen ghosting** (Pocket Air Mini): turns on "Disable HW overlays". The Air Mini does not let
   apps change it, so Pocket Nuts opens Developer options and shows you which switch to tap. It
   resets on reboot.
-- **Vsync fix** (Pocket S2 Pro): with vsync off, some emulators (Dolphin, AetherSX2/ARMSX2/NetherSX2,
+- **Vsync fix** (Pocket S2 Pro, Vert, Konkr Pocket FIT): with vsync off, some emulators (Dolphin, AetherSX2/ARMSX2/NetherSX2,
   Vita3K, Azahar, RPCSX) freeze at 0 FPS after a few minutes. While one of them is in front, Pocket
   Nuts watches for that freeze and quickly opens and closes the notification shade, which gets the
   game running again. You may see the shade blink. A paused game is left alone. Needs xsu or root,

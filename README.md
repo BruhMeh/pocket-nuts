@@ -43,21 +43,30 @@ be undone from the app.
   Items that Android resets on reboot are re-applied: after the device is unlocked with xsu or
   root, or the first time you open the app after starting Shizuku.
 - **Maintenance:** compile all apps (speed), trim storage, clear app caches.
-- **Device fixes:** Vsync fix for emulators that freeze at 0 FPS (Pocket S2 Pro), hide the
-  navigation bar (Pocket MICRO 2), reduce screen ghosting (Pocket Air Mini).
-- **Performance (xsu or root):** CPU and GPU limits per game, switched automatically when the game
-  in front changes:
+- **Device fixes:** Vsync fix for emulators that freeze at 0 FPS (Pocket S2 Pro, Vert, Konkr Pocket
+  FIT), hide the navigation bar (Pocket MICRO 2), reduce screen ghosting (Pocket Air Mini).
+- **Performance (xsu, AYANEO's root daemon on the Pocket MICRO 2, or root):** CPU and GPU limits per
+  game, switched automatically when the game in front changes:
   - presets Max, Gaming (AYANEO's own Gaming mode, measured per model), Balanced and Economy, or one
     slider per CPU cluster and for the GPU;
   - **AutoTDP:** holds an FPS target (30 up to the screen's refresh rate) with the lowest clocks it can, under the profile's
     limits, and gives clocks back on heavier scenes;
   - screen refresh rate per profile on high-refresh screens;
   - AutoTDP remembers what it learned per game, so the next session starts close to it;
+  - fan per profile on models with AYANEO's game panel: Quiet, Balanced, Cool or Auto;
   - in-game overlay, compact (one line) or full (every clock, load and temperature, fan speed,
-    1% low, battery time left);
+    1% low, battery time left, play time), per game; with Shizuku it shows FPS and temperatures;
+  - quick panel over the game and Quick Settings tiles, usable with the D-pad;
   - live clocks, load, temperatures and battery draw;
   - follows AyaSettings mode changes instead of fighting them, and puts the clocks back when turned
-    off.
+    off, when the screen turns off (fan) and if the app is closed or crashes.
+- **Charge limit:** stops charging at a set level, with an optional bypass; it also stops USB-C PD
+  fast charging on the G3x Gen2 models, the Pocket Vert, S2 Pro and MICRO 2.
+- **Battery health:** capacity against design, charge cycles, charger input and storage wear.
+- **Automation:** Tasker, ES-DE, Daijisho and similar apps can switch clock control, the overlay and
+  a profile's AutoTDP and fan with a token-protected intent (off by default).
+- **Settings backup:** export the profiles, charge limit and optimizations to a file and import them
+  after a reset or on another device.
 - **Hardware view:** CPU and GPU clocks and the limits currently in place.
 - **Standby:** screen-off battery use since the last charge (hours, deep sleep, % and mAh, days a
   full battery lasts), from Android's battery stats.
@@ -71,14 +80,15 @@ be undone from the app.
 | Device | Debloat preset | Performance | Fixes |
 |---|---|---|---|
 | AYANEO Pocket DMG | ✅ | ✅ | |
-| AYANEO Pocket VERT | ✅ | ✅ | |
+| AYANEO Pocket VERT | ✅ | ✅ | Vsync fix |
 | AYANEO Pocket ACE | ✅ | ✅ | |
 | AYANEO Pocket DS | ✅ | ✅ | |
 | AYANEO Pocket S | ✅ | ✅ | |
 | AYANEO Pocket S mini | ✅ | ✅ | |
 | AYANEO Pocket S2 Pro | ✅ | ✅ | Vsync fix |
 | AYANEO Pocket EVO | ✅ | ✅ | |
-| AYANEO Pocket FIT Elite | ✅ | ✅ | |
+| Konkr Pocket FIT | ✅ | ✅ | Vsync fix |
+| Konkr Pocket FIT Elite | ✅ | ✅ | |
 | AYANEO Pocket MICRO 2 | ✅ | ✅ | Hide navigation bar |
 | AYANEO Pocket Micro Classic | ✅ | needs root | |
 | AYANEO Pocket Air Mini | ✅ | needs root | Screen ghosting |

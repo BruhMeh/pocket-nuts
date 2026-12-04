@@ -2,31 +2,63 @@
 
 ## Unreleased
 
-- With the screen off, the fan goes back to your own curve and Pocket Nuts stops reading until the
-  screen is back on; the fan profile returns on wake. Clock limits and the charge limit stay.
+- **Quick panel**: a small window over the game with its AutoTDP target and mode, fan and overlay,
+  opened from a new Quick Settings tile or from Pocket Nuts' notification. It works with the D-pad,
+  B closes it, and the game keeps its profile while it is open.
+- Quick panel: **L1** and **R1** jump between sections, also right after it opens from a tap.
 - If Pocket Nuts is closed while holding clocks, a fan curve, the refresh rate or a stopped charge
   (forced to stop, crashed, updated), a root or Shizuku process puts them back within seconds.
-- Overlay: hidden on the launcher and inside Pocket Nuts; **Full** shows the play time of the game
-  in front.
-- **Battery › Health:** battery capacity against design and charge cycles, charger input, and
-  storage wear. On MediaTek models (Micro Classic, Air Mini) it reads the design capacity and the
-  charger correctly.
-- Quick panel: **L1** and **R1** jump between sections, also right after it opens from a tap.
-- Gaming preset for the Pocket S (AYANEO's Gaming mode, measured).
+- With the screen off, the fan goes back to your own curve and Pocket Nuts stops reading until the
+  screen is back on; the fan profile returns on wake. Clock limits and the charge limit stay.
 - G3x Gen2 models (Pocket ACE, DMG, DS, EVO, S, S mini): the charge limit now stops USB-C PD fast
   charging too, through AYANEO's charger switch. Before, a PD charger kept charging past the limit.
 - Pocket MICRO 2: every feature without setup (clock limits, AutoTDP, fan, charge limit), through
   AYANEO's root daemon built into its firmware. Shizuku is no longer needed there.
+- **Battery › Health:** battery capacity against design and charge cycles, charger input, and
+  storage wear. On MediaTek models (Micro Classic, Air Mini) it reads the design capacity and the
+  charger correctly.
+- Quick Settings tiles: **Overlay** shows or hides the overlay in the game in front, and
+  **AutoTDP** switches that game's mode (Smooth, Balanced, Aggressive) without leaving it.
+- Overlay per game: each game profile can show the overlay (Compact or Full), hide it, or follow
+  the global setting. The tile changes only the game in front.
+- Overlay: hidden on the launcher and inside Pocket Nuts; **Full** shows the play time of the game
+  in front.
 - The overlay works with Shizuku too (no root): from the Overlay tile or the quick panel. The quick
-  panel shows only what works without root.
-- Fixed: the quick panel named the wrong app (a background app, or none on Android 11), and picking
-  an overlay there did not show it until the app was opened.
-- Fixed: on Android 11 (Pocket Air Mini) the overlay and AutoTDP did not see the game in front.
-- Fixed: on models with AYANEO's own charge limit (MICRO 2, S2 Pro), Pocket Nuts set that limit to
-  100% whenever its service stopped, even with its own charge limit off.
+  panel shows only what works without root. On the Pocket Air Mini and Konkr Pocket Advance
+  the temperatures come from Android's thermal service.
+- Fan per profile, on models with AYANEO's game panel (AyaWindow): **Quiet**, **Balanced**,
+  **Cool** or **Auto** (holds about 75 °C with the least noise), or **AYANEO** to leave it as is.
+  Pocket Nuts sets AyaWindow's Custom fan curve, so AyaWindow must be in Custom; your own curve
+  comes back when control stops or the profile is on AYANEO. Works with root or Shizuku-as-root.
+- **Automation** (Performance › Automation, off by default): Tasker, ES-DE, Daijisho and similar
+  apps can turn clock control or the overlay on and off, and set a profile's AutoTDP target, mode
+  and fan, with a broadcast or an activity intent that carries the token shown in the app.
+- Settings backup on the Home screen: export the performance profiles, charge limit and turned-on
+  optimizations to a file, and import them after a reset or on another device. A file from another
+  model leaves out its clock limits, which only fit the model that made them.
+- **No limits on the charger** (Performance › Clock control): while plugged in, clock limits and
+  AutoTDP are off for every profile, and they come back when you unplug. Fan, overlay and refresh
+  rate still follow the profile.
+- AutoTDP's "hot" point (where it stops giving clocks back) now comes from the model's kernel
+  thermal trips instead of a fixed 95 °C: the throttling point most CPU and GPU sensors share. It is
+  95 °C on the Pocket ACE, S2 Pro, DS and Vert; models whose trips cannot be read keep 95 °C.
+- Without root, restarting Shizuku after a reboot is quicker: while Shizuku runs, **After a
+  reboot › Prepare** on the Home screen lets Pocket Nuts turn Wireless debugging on by itself
+  later (then tap Start in Shizuku), and gives Shizuku what its "Start on boot" option needs.
+- New model: Konkr Pocket FIT (G3 Gen 3), with the Pocket S2 Pro's debloat preset, Gaming preset
+  and Vsync fix (same chip and clock tables).
+- Vsync fix now on the Pocket Vert too: its emulators freeze at 0 FPS with vsync off the same way.
+- Gaming preset for the Pocket S (AYANEO's Gaming mode, measured).
+- Controller: sliders (clock limits, charge limit, saturation) now move with D-pad left and right
+  instead of losing focus, and the focused chip, switch, slider or button is tinted in the accent
+  color so it can be found without touching the screen.
+- Picking a clock preset on a profile now keeps everything that is not a clock limit (AutoTDP,
+  refresh rate, overlay).
+- Updating from the Home screen no longer stops at Android's "Install unknown apps" screen the first
+  time: with Shizuku or root, Pocket Nuts allows its own installs before handing the update to the
+  installer, as it already does for the overlay.
 - The device report includes Pocket Nuts' own recent crashes and warnings, to help find bugs.
-- Fixed: turning clock control off could leave a core slower than before, when a momentary limit
-  was in place as control started (Pocket S2 Pro prime core: 3052 instead of 3302 MHz).
+- GitHub issue forms for bug reports, device reports and recorded AutoTDP sessions.
 - Interface cleanup:
   - **Performance:** clock sliders are neutral at "No limit" and orange only when a limit is set,
     without a dot per step. The Clock control card shows what is active first, and "No limits on
@@ -39,41 +71,15 @@
   - **Debloat:** apps without a name show a short name with the package below.
   - **Controller:** a screen picked in the side bar takes the focus.
   - **Quick panel:** fits without scrolling.
-- Without root, restarting Shizuku after a reboot is one tap: while Shizuku runs, **After a
-  reboot › Prepare** on the Home screen lets Pocket Nuts turn Wireless debugging on by itself
-  later, and gives Shizuku what its "Start on boot" option needs.
-- **Quick panel**: a small window over the game with its AutoTDP target and mode, fan and overlay,
-  opened from a new Quick Settings tile or from Pocket Nuts' notification. It works with the D-pad,
-  B closes it, and the game keeps its profile while it is open.
-- **Automation** (Performance › Automation, off by default): Tasker, ES-DE, Daijisho and similar
-  apps can turn clock control or the overlay on and off, and set a profile's AutoTDP target, mode
-  and fan, with a broadcast or an activity intent that carries the token shown in the app.
-- **No limits on the charger** (Performance › Clock control): while plugged in, clock limits and
-  AutoTDP are off for every profile, and they come back when you unplug. Fan, overlay and refresh
-  rate still follow the profile.
-- Controller: sliders (clock limits, charge limit, saturation) now move with D-pad left and right
-  instead of losing focus, and the focused chip, switch, slider or button is tinted in the accent
-  color so it can be found without touching the screen.
-- Settings backup on the Home screen: export the performance profiles, charge limit and turned-on
-  optimizations to a file, and import them after a reset or on another device. A file from another
-  model leaves out its clock limits, which only fit the model that made them.
-- GitHub issue forms for bug reports, device reports and recorded AutoTDP sessions.
-- AutoTDP's "hot" point (where it stops giving clocks back) now comes from the model's kernel
-  thermal trips instead of a fixed 95 °C: the throttling point most CPU and GPU sensors share. It is
-  95 °C on the Pocket ACE, S2 Pro, DS and Vert; models whose trips cannot be read keep 95 °C.
-- Fan per profile, on models with AYANEO's game panel (AyaWindow): **Quiet**, **Balanced**,
-  **Cool** or **Auto** (holds about 75 °C with the least noise), or **AYANEO** to leave it as is.
-  Pocket Nuts sets AyaWindow's Custom fan curve, so AyaWindow must be in Custom; your own curve
-  comes back when control stops or the profile is on AYANEO. Works with root or Shizuku-as-root.
-- Quick Settings tiles: **Overlay** shows or hides the overlay in the game in front, and
-  **AutoTDP** switches that game's mode (Smooth, Balanced, Aggressive) without leaving it.
-- Overlay per game: each game profile can show the overlay (Compact or Full), hide it, or follow
-  the global setting. The tile changes only the game in front.
-- Picking a clock preset on a profile now keeps everything that is not a clock limit (AutoTDP,
-  refresh rate, overlay).
-- Updating from the Home screen no longer stops at Android's "Install unknown apps" screen the first
-  time: with Shizuku or root, Pocket Nuts allows its own installs before handing the update to the
-  installer, as it already does for the overlay.
+- Fixed: the quick panel named the wrong app (a background app, or none on Android 11), and picking
+  an overlay there did not show it until the app was opened.
+- Fixed: on Android 11 (Pocket Air Mini) the overlay and AutoTDP did not see the game in front.
+- Fixed: on models with AYANEO's own charge limit (MICRO 2, S2 Pro), Pocket Nuts set that limit to
+  100% whenever its service stopped, even with its own charge limit off.
+- Fixed: turning clock control off could leave a core slower than before, when a momentary limit
+  was in place as control started (Pocket S2 Pro prime core: 3052 instead of 3302 MHz).
+- Fixed: the warning about clocks raised by something else blamed only AyaWindow; on MediaTek
+  models it is usually the system's own power manager.
 
 ## 0.7.0
 
@@ -180,14 +186,14 @@
   dot marks the profile in use, removing a profile asks first.
 - Debloat: search, and the header scrolls away with the list.
 - The device card and the welcome screen show a drawing of the model's shape: vertical (DMG, VERT),
-  wide 16:9 (S2 Pro, ACE, EVO, FIT Elite), squarer 4:3/3:2 (Air Mini, KPA, MICRO 2) or dual screen
+  wide 16:9 (S2 Pro, ACE, EVO, Konkr Pocket FIT Elite), squarer 4:3/3:2 (Air Mini, KPA, MICRO 2) or dual screen
   (DS). Unknown models get a guess from their screens.
 - Notification icon: a one-color nut with the ring and bolt (it was a plain white hexagon). The
   same shape is the launcher icon's monochrome layer for Android 13+ themed icons.
 
 ## 0.2.3
 
-- Profiles for the Pocket EVO (DMG debloat preset) and Pocket FIT Elite (S2 Pro debloat preset
+- Profiles for the Pocket EVO (DMG debloat preset) and Konkr Pocket FIT Elite (S2 Pro debloat preset
   plus the Android 15/16 packages of the KPFE preset), from device reports.
 - The "GPU held by AyaSettings" warning no longer shows for Pocket Nuts' own GPU limit
   (Pocket ACE), and still shows when AyaSettings holds the GPU (Pocket Vert).
