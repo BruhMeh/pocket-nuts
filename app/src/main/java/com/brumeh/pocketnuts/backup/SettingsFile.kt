@@ -1,0 +1,103 @@
+package com.brumeh.pocketnuts.backup
+
+import com.brumeh.pocketnuts.debloat.DebloatRules
+import com.brumeh.pocketnuts.tdp.ChargeLimit
+import com.brumeh.pocketnuts.tdp.ClockCaps
+import com.brumeh.pocketnuts.tdp.PcGames
+import com.brumeh.pocketnuts.tdp.TdpSettings
+import kotlinx.serialization.Required
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+/**
+ * Exported settings, a file the user keeps, moves to a new device or shares. Its shape is a
+ * contract: add fields with defaults, never rename or repurpose one; a breaking change raises
+ * [VERSION], and older apps refuse the file instead of misreading it.
+ */
+@Serializable
+data class SettingsFile(
+    /** Required in the file, so any other JSON is refused instead of read as empty settings. */
+    @Required val format: String = FORMAT,
+    @Required val version: Int = VERSION,
+    /** Pocket Nuts version that wrote it. */
+    val app: String = "",
+    /** `Build.DEVICE` that wrote it: clock limits only fit that model. */
+    val device: String = "",
+    val performance: TdpSettings = TdpSettings(),
+    /** Profile key → Windows game title, so PC game profiles keep their names. */
+    val pcGames: Map<String, String> = emptyMap(),
+    val optimizations: OptimizationSettings = OptimizationSettings(),
+) {
+    companion object {
+        const val FORMAT = "pocket-nuts-settings"
+        const val VERSION = 1
+    }
+}
+
+@Serializable
+data class OptimizationSettings(
+    /** Ids of the optimizations turned on. */
+    val wanted: Set<String> = emptySet(),
+    val saturation: Float = 1f,
+    val reapplyAtBoot: Boolean = true,
+)
+
+object SettingsBackup {
+    private val json = Json {
+        prettyPrint = true
+        // Every field written, so the file reads on its own and a later default change cannot alter it.
+        encodeDefaults = true
+        ignoreUnknownKeys = true
+    }
+
+    fun encode(file: SettingsFile): String = json.encodeToString(SettingsFile.serializer(), file)
+
+    sealed interface Read {
+        data class Ok(val file: SettingsFile) : Read
+        data object NotSettings : Read
+        data object TooNew : Read
+    }
+
+    fun decode(text: String): Read {
+        val f = runCatching { json.decodeFromString(SettingsFile.serializer(), text) }.getOrNull()
+        return when {
+            f == null || f.format != SettingsFile.FORMAT -> Read.NotSettings
+            f.version > SettingsFile.VERSION -> Read.TooNew
+            else -> Read.Ok(f)
+        }
+    }
+
+    /**
+     * What the file may put on [device], checked like any input from outside:
+     * - profile keys must be a package name, or `package/game.exe`, so a file cannot slip a path
+     *   or a second line into session files;
+     * - optimizations only from [knownOptimizations];
+     * - the charge limit and display saturation inside the ranges the app offers;
+     * - CPU and GPU limits only on the model that wrote them: policy ids, frequency steps and
+     *   GPU levels differ between chips, so on another model every profile keeps its AutoTDP, fan,
+     *   overlay and refresh settings and leaves the clocks to the system.
+     */
+    fun sanitize(file: SettingsFile, device: String, knownOptimizations: Set<String>): SettingsFile {
+        val sameModel = file.device == device
+        fun caps(c: ClockCaps) = if (sameModel) c else c.copy(cpu = emptyMap(), gpuLevel = null)
+        val p = file.performance
+        return file.copy(
+            performance = p.copy(
+                default = caps(p.default),
+                games = p.games.filterKeys(::isValidKey).mapValues { (_, c) -> caps(c) },
+                charge = p.charge.copy(limit = p.charge.limit.coerceIn(ChargeLimit.MIN, ChargeLimit.MAX)),
+            ),
+            pcGames = file.pcGames.filter { (k, title) -> isValidKey(k) && title.none(Char::isISOControl) },
+            optimizations = file.optimizations.copy(
+                wanted = file.optimizations.wanted intersect knownOptimizations,
+                saturation = file.optimizations.saturation.coerceIn(1f, 1.5f),
+            ),
+        )
+    }
+
+    fun isValidKey(key: String): Boolean {
+        val (pkg, exe) = PcGames.split(key)
+        return DebloatRules.isValidPackageName(pkg) &&
+            (exe == null || (exe.isNotBlank() && exe.none { it == '/' || it.isISOControl() }))
+    }
+}

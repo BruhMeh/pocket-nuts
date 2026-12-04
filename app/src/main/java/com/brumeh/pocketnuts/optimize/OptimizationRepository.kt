@@ -144,6 +144,17 @@ class OptimizationRepository(
     /** The app opening fires two refreshes at once; only one may re-apply. */
     private val reapplyLock = Mutex()
 
+    /**
+     * Optimizations from an imported file: each one not on yet is applied the usual way (snapshot
+     * for undo, kept only if it took). Returns how many could not be applied here.
+     */
+    suspend fun importSettings(ids: Set<String>, saturation: Float, reapplyAtBoot: Boolean): Int {
+        this.reapplyAtBoot = reapplyAtBoot
+        val failed = items.filter { it.id in ids && it.id !in wanted }.count { !runCatching { apply(it) }.getOrDefault(false) }
+        if (saturation != this.saturation) setSaturation(saturation)
+        return failed
+    }
+
     /** Re-applies what the user turned on, skipping what is still applied. */
     suspend fun reapplyWanted(): Int {
         val targets = items.filter { it.id in wanted }

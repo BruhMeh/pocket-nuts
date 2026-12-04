@@ -286,6 +286,17 @@ class TdpRepository(
     /** Windows games seen inside an app: key → title, for profiles and sessions. */
     val pcGames: StateFlow<Map<String, String>> = _pcGames.asStateFlow()
 
+    /**
+     * Settings from an imported file. Control stops first, so no clock or fan curve is left held
+     * under the old profiles; the service starts again if the new settings need it.
+     */
+    suspend fun importSettings(s: TdpSettings, titles: Map<String, String>) {
+        restore()
+        update { s }
+        val all = _pcGames.updateAndGet { it + titles }
+        prefs.edit { putString(KEY_PC_GAMES, json.encodeToString(titlesSerializer, all)) }
+    }
+
     private fun rememberPcGame(key: String, title: String) {
         if (_pcGames.value[key] == title) return
         val all = _pcGames.updateAndGet { it + (key to title) }

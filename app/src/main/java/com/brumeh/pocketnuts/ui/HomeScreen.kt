@@ -149,6 +149,7 @@ fun HomeScreen(onOpen: (Screen) -> Unit, vm: HomeViewModel = viewModel()) {
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             HardwareCard(state)
+                            BackupCard(state, vm)
                             AboutCard()
                         }
                     }
@@ -156,10 +157,46 @@ fun HomeScreen(onOpen: (Screen) -> Unit, vm: HomeViewModel = viewModel()) {
                     access()
                     tools()
                     HardwareCard(state)
+                    BackupCard(state, vm)
                     AboutCard()
                 }
             }
         }
+    }
+}
+
+/** Settings to a file and back: for a factory reset, a new device, or sharing profiles. */
+@Composable
+private fun BackupCard(state: HomeState, vm: HomeViewModel) {
+    val export = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri -> uri?.let(vm::exportSettings) }
+    val import = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+    ) { uri -> uri?.let(vm::importSettings) }
+    SectionCard(stringResource(R.string.backup_title)) {
+        Text(stringResource(R.string.backup_desc), style = MaterialTheme.typography.bodySmall)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { export.launch(vm.backupName) }, enabled = !state.backupBusy) {
+                Text(stringResource(R.string.backup_export))
+            }
+            OutlinedButton(onClick = { import.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }, enabled = !state.backupBusy) {
+                Text(stringResource(R.string.backup_import))
+            }
+        }
+        val r = state.backupResult ?: return@SectionCard
+        val text = when (r) {
+            BackupResult.Exported -> stringResource(R.string.backup_exported)
+            is BackupResult.Imported -> listOfNotNull(
+                stringResource(R.string.backup_imported),
+                stringResource(R.string.backup_imported_other).takeIf { r.otherModel },
+                stringResource(R.string.backup_opt_failed, r.failedOptimizations).takeIf { r.failedOptimizations > 0 },
+            ).joinToString(" ")
+            BackupResult.NotSettings -> stringResource(R.string.backup_not_settings)
+            BackupResult.TooNew -> stringResource(R.string.backup_too_new)
+            BackupResult.Failed -> stringResource(R.string.backup_failed)
+        }
+        Text(text, style = MaterialTheme.typography.bodySmall)
     }
 }
 

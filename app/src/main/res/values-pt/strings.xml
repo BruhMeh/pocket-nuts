@@ -423,4 +423,15 @@
     <string name="tdp_fan_cool_desc">Rápida desde cedo. A mais fria e a mais barulhenta.</string>
     <string name="tdp_fan_auto_desc">O Pocket Nuts ajusta a velocidade para segurar uns 75 °C com o mínimo de barulho. Se ele parar, a ventoinha ainda acelera no calor.</string>
     <string name="tdp_fan_custom">Coloque a ventoinha em Custom no painel de jogo da AYANEO (AyaWindow): o Pocket Nuts muda a curva Custom, que os outros modos de ventoinha do painel ignoram.</string>
+    <string name="backup_title">Backup das configurações</string>
+    <string name="backup_desc">Salva num arquivo seus perfis de desempenho (limites de clock, AutoTDP, ventoinha, overlay, taxa da tela), o limite de carga e as otimizações que você ligou. Para um reset de fábrica, um aparelho novo ou para compartilhar perfis. O debloat não entra.</string>
+    <string name="backup_export">Exportar</string>
+    <string name="backup_import">Importar</string>
+    <string name="backup_exported">Configurações salvas.</string>
+    <string name="backup_imported">Configurações importadas.</string>
+    <string name="backup_imported_other">O arquivo é de outro modelo, então os limites de clock ficaram de fora; AutoTDP, ventoinha e overlay entraram.</string>
+    <string name="backup_opt_failed">%d otimizações não puderam ser aplicadas neste aparelho.</string>
+    <string name="backup_not_settings">Este não é um arquivo de configurações do Pocket Nuts.</string>
+    <string name="backup_too_new">Este arquivo é de um Pocket Nuts mais novo: atualize o app primeiro.</string>
+    <string name="backup_failed">Não foi possível ler ou gravar o arquivo.</string>
 </resources>

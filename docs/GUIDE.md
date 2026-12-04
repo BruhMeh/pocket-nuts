@@ -59,6 +59,14 @@ it with the adb command that card shows.
   battery stats: hours with the screen off, how much of that was deep sleep, % and mAh used, and
   how many days a full battery would last in standby. Needs Shizuku, xsu or root. Use it to compare
   before and after a debloat or an optimization: charge to full, unplug and check after a night.
+- **Settings backup:** **Export** saves your performance profiles (clock limits, AutoTDP, fan,
+  overlay, refresh rate), the charge limit and the optimizations you turned on to a `.json` file
+  where you choose (Downloads by default). **Import** puts them back, for example after a factory
+  reset or on a new device: Pocket Nuts hands the clocks back first, applies the file's
+  optimizations that are not on yet, and starts again with the imported profiles. Clock limits
+  only fit the model that exported them, so a file from another model brings its AutoTDP, fan,
+  overlay and refresh settings but leaves the clocks to the system. Debloat is not in the file:
+  use the debloat list for your model.
 
 ## 3. Debloat
 

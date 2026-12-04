@@ -20,6 +20,15 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import android.net.Uri
+import com.brumeh.pocketnuts.BuildConfig
+import com.brumeh.pocketnuts.backup.OptimizationSettings
+import com.brumeh.pocketnuts.backup.SettingsBackup
+import com.brumeh.pocketnuts.backup.SettingsFile
+import com.brumeh.pocketnuts.optimize.OptimizationCatalog
+import com.brumeh.pocketnuts.tdp.TdpService
 
 data class HomeState(
     val info: DeviceInfo,
@@ -34,7 +43,11 @@ data class HomeState(
     val tools: ToolStatus = ToolStatus(),
     /** Where the "start Shizuku as root" script was saved, shown after the user taps save. */
     val rootStarterPath: String? = null,
-) {
+    /** Settings backup: busy, and the last result to show. */
+    val backupBusy: Boolean = false,
+    val backupResult: BackupResult? = null,
+)
+ {
     val canDebloat: Boolean get() = debloatCount != null && backends.hasShell
     val canOptimize: Boolean get() = backends.hasShell
     val canPerformance: Boolean get() = backends.hasRoot
@@ -42,6 +55,15 @@ data class HomeState(
 
     /** This model's fixes, or the display settings (root). */
     val canDevice: Boolean get() = backends.hasShell && (profile?.fixes.orEmpty().isNotEmpty() || backends.hasRoot)
+}
+
+/** [failedOptimizations]: imported optimizations this device could not apply. */
+sealed interface BackupResult {
+    data object Exported : BackupResult
+    data class Imported(val otherModel: Boolean, val failedOptimizations: Int) : BackupResult
+    data object NotSettings : BackupResult
+    data object TooNew : BackupResult
+    data object Failed : BackupResult
 }
 
 /** What each tool has done on this device, for the home screen; null until read. */
@@ -163,4 +185,66 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun reportShown() = _state.update { it.copy(reportIntent = null) }
+
+    /** File name the export picker suggests. */
+    val backupName: String get() = "pocket-nuts-${android.os.Build.DEVICE}.json"
+
+    fun exportSettings(uri: Uri) = backup {
+        val opt = deps.optimizations
+        val file = SettingsFile(
+            app = BuildConfig.VERSION_NAME,
+            device = android.os.Build.DEVICE,
+            performance = deps.tdp.settings.value,
+            pcGames = deps.tdp.pcGames.value.filterKeys { it in deps.tdp.settings.value.games },
+            optimizations = OptimizationSettings(opt.wanted, opt.saturation, opt.reapplyAtBoot),
+        )
+        withContext(Dispatchers.IO) {
+            getApplication<Application>().contentResolver.openOutputStream(uri, "wt")!!.use { it.write(SettingsBackup.encode(file).toByteArray()) }
+        }
+        BackupResult.Exported
+    }
+
+    fun importSettings(uri: Uri) = backup {
+        val text = withContext(Dispatchers.IO) {
+            // A settings file is a few KB: anything far larger is not one.
+            getApplication<Application>().contentResolver.openInputStream(uri)!!.use { input ->
+                val buf = ByteArray(MAX_BACKUP_BYTES)
+                var n = 0
+                while (n < buf.size) {
+                    val r = input.read(buf, n, buf.size - n)
+                    if (r < 0) break
+                    n += r
+                }
+                String(buf, 0, n)
+            }
+        }
+        when (val read = SettingsBackup.decode(text)) {
+            SettingsBackup.Read.NotSettings -> BackupResult.NotSettings
+            SettingsBackup.Read.TooNew -> BackupResult.TooNew
+            is SettingsBackup.Read.Ok -> {
+                val device = android.os.Build.DEVICE
+                val f = SettingsBackup.sanitize(read.file, device, OptimizationCatalog.items.map { it.id }.toSet())
+                deps.tdp.importSettings(f.performance, f.pcGames)
+                val ctx = getApplication<Application>()
+                if (f.performance.serviceNeeded) runCatching { TdpService.start(ctx) } else TdpService.stop(ctx)
+                val o = f.optimizations
+                val failed = if (_state.value.backends.hasShell) deps.optimizations.importSettings(o.wanted, o.saturation, o.reapplyAtBoot) else o.wanted.size
+                refresh()
+                BackupResult.Imported(otherModel = read.file.device != device, failedOptimizations = failed)
+            }
+        }
+    }
+
+    private fun backup(work: suspend () -> BackupResult) {
+        if (_state.value.backupBusy) return
+        _state.update { it.copy(backupBusy = true, backupResult = null) }
+        viewModelScope.launch {
+            val result = runCatching { work() }.getOrDefault(BackupResult.Failed)
+            _state.update { it.copy(backupBusy = false, backupResult = result) }
+        }
+    }
+
+    private companion object {
+        const val MAX_BACKUP_BYTES = 1_000_000
+    }
 }
