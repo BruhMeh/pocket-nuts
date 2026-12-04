@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.view.KeyEvent
 import android.service.quicksettings.Tile
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -33,11 +34,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -99,6 +95,25 @@ class QuickPanelActivity : ComponentActivity() {
     private val sections = mutableMapOf<Int, FocusRequester>()
     private var focused = -1
 
+    /**
+     * L1/R1 jump between sections, as the bumpers switch tabs in other handheld panels. Taken here,
+     * not in Compose: when the panel opens nothing has focus yet, and Compose sends a key only
+     * through the focused node's parents.
+     */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val step = when (event.keyCode) {
+            KeyEvent.KEYCODE_BUTTON_R1 -> 1
+            KeyEvent.KEYCODE_BUTTON_L1 -> -1
+            else -> return super.dispatchKeyEvent(event)
+        }
+        val shown = sections.keys.sorted()
+        if (event.action == KeyEvent.ACTION_DOWN && shown.isNotEmpty()) {
+            val i = shown.indexOf(focused)
+            sections[shown[(if (i < 0) 0 else i + step).mod(shown.size)]]?.requestFocus()
+        }
+        return true
+    }
+
     @Composable
     private fun Section(index: Int, content: @Composable () -> Unit) {
         val requester = remember { FocusRequester() }
@@ -121,20 +136,7 @@ class QuickPanelActivity : ComponentActivity() {
         }
         Surface(shape = MaterialTheme.shapes.large, tonalElevation = 6.dp) {
             Column(
-                Modifier.widthIn(max = 560.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp)
-                    // L1/R1 jump between sections, as the bumpers switch tabs in other handheld panels.
-                    .onPreviewKeyEvent { e ->
-                        if (e.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                        val step = when (e.key) {
-                            Key.ButtonR1 -> 1
-                            Key.ButtonL1 -> -1
-                            else -> return@onPreviewKeyEvent false
-                        }
-                        val shown = sections.keys.sorted()
-                        val i = shown.indexOf(focused)
-                        shown.getOrNull((if (i < 0) 0 else i + step).mod(shown.size))?.let { sections[it]?.requestFocus() }
-                        true
-                    },
+                Modifier.widthIn(max = 560.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 val name = key?.let { PcGames.label(packageManager, it, repo.pcGames.value) } ?: stringResource(R.string.tdp_default)
