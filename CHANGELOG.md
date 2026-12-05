@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.2
 
 - Session recordings: the header now has the fan mode of Pocket Nuts and of the AYANEO game
   panel, so a recording shows whether Auto was driving the fan.
