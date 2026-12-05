@@ -1,20 +1,25 @@
 # Changelog
 
-## Unreleased
+## 0.9.0
 
-- **No wake on the charger** (System optimization): plugging in or unplugging a charger no longer
-  turns the screen on; the power button and the fingerprint still wake it. Alarms and calls no
-  longer turn the screen on by themselves, so **Apply all** leaves it out. Works with Shizuku.
-- **Black level** (Device › Display, root): turns near-black tones into black, for
-  deeper shadows on IPS screens such as the Pocket Vert. Applied in the display hardware.
+- New model: **Konkr Pocket Block**, with its debloat preset. Performance works there through the
+  root helper built into its firmware, together with Shizuku.
+- Pocket Micro Classic: the same firmware root helper is there too, so plain Shizuku (Wireless
+  debugging) now gives every feature; starting Shizuku as root through Root Script is no longer
+  needed.
+- Pocket Air Mini and Konkr Pocket Advance: **CPU limits per game with Shizuku**, without root,
+  through the AYANEO mode in use. AYANEO's app restarts in the background when the profile changes
+  (about half a second, never while it is in front) and your AyaSettings values stay as they were.
+  AutoTDP, GPU limits, the fan and the refresh rate still need root there.
 - Konkr Pocket Advance: **Volume steps** (Device tab, with Shizuku). The wheel's 15 big steps can be
   split into 30, 45 or 60 even steps, with Pocket Nuts' own volume bar; an accessibility service
   gets the wheel first, and a sound effect on the output fills in between the system's steps.
-- Battery › Health and Standby: on models with two cells in series (Pocket S2 Pro, Konkr Pocket
-  FIT and FIT Elite) the mAh now match the box. The gauge reports them at pack voltage, half the
-  figure; percentages were already right.
-- **Contrast** (Device › Display, root): from 0.90 to 1.10, around mid-grey, together with the
-  black level.
+- **No wake on the charger** (System optimization): plugging in or unplugging a charger no longer
+  turns the screen on; the power button and the fingerprint still wake it. Alarms and calls no
+  longer turn the screen on by themselves, so **Apply all** leaves it out. Works with Shizuku.
+- **Black level** and **Contrast** (Device › Display, root): black level turns near-black tones into
+  black, for deeper shadows on IPS screens such as the Pocket Vert; contrast (0.90 to 1.10) works
+  around mid-grey together with it. Both are applied in the display hardware.
 - Color saturation now goes down to 0.50, for softer colors.
 - Device report: **Open on GitHub** opens the Device report form already filled in, and **Save as a
   file** keeps a copy. On a fresh device the share sheet could only offer Bluetooth, so there was no
@@ -23,12 +28,9 @@
   its root service) and after an in-app update (closing Pocket Nuts in the middle of a command
   stopped that service until a reboot). Pocket Nuts now goes through AYANEO's own device service,
   like AYANEO Home does. If the root service already stopped, the app says to restart the device.
-- Pocket Air Mini and Konkr Pocket Advance: **CPU limits per game with Shizuku**, without root,
-  through the AYANEO mode in use. AYANEO's app restarts in the background when the profile changes
-  (about half a second, never while it is in front) and your AyaSettings values stay as they were.
-  AutoTDP, GPU limits, the fan and the refresh rate still need root there.
-- New model: **Konkr Pocket Block**, with its debloat preset. Performance works there through the
-  root helper built into its firmware, together with Shizuku.
+- Battery › Health and Standby: on models with two cells in series (Pocket S2 Pro, Konkr Pocket
+  FIT and FIT Elite) the mAh now match the box. The gauge reports them at pack voltage, half the
+  figure; percentages were already right.
 
 ## 0.8.0
 

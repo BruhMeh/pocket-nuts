@@ -17,7 +17,7 @@ device card on the home screen says which one it uses:
 | **Ayaneo root daemon (root)** | AYANEO's root service on the Pocket MICRO 2 | Nothing. |
 | **Root (su)** | Magisk or similar | Allow Pocket Nuts when the root prompt shows up. |
 | **Shizuku** | An app that runs commands with adb rights | See below. |
-| **Shizuku with root** | Konkr Pocket Block: its firmware has a root helper that Shizuku can use | Set up Shizuku (below). The device card then shows root. |
+| **Shizuku with root** | Konkr Pocket Block and Pocket Micro Classic: their firmware has a root helper that Shizuku can use | Set up Shizuku (below). The device card then shows root. |
 
 With xsu, the root daemon or root, every feature works. With Shizuku only, everything works except **Performance**
 (Android does not let apps change CPU or GPU clocks without root). The **overlay** still works with

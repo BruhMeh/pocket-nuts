@@ -47,7 +47,7 @@ be undone from the app.
 - **Device fixes:** Vsync fix for emulators that freeze at 0 FPS (Pocket S2 Pro, Vert, Konkr Pocket
   FIT), hide the navigation bar (Pocket MICRO 2), reduce screen ghosting (Pocket Air Mini), finer
   volume steps for the wheel (Konkr Pocket Advance, with Shizuku).
-- **Performance (xsu, AYANEO's root daemon on the Pocket MICRO 2, Shizuku on the Konkr Pocket Block, or root):** CPU and GPU limits per
+- **Performance (xsu, AYANEO's root daemon on the Pocket MICRO 2, Shizuku on the Konkr Pocket Block and Pocket Micro Classic, or root):** CPU and GPU limits per
   game, switched automatically when the game in front changes:
   - presets Max, Gaming (AYANEO's own Gaming mode, measured per model), Balanced and Economy, or one
     slider per CPU cluster and for the GPU;
@@ -92,7 +92,7 @@ be undone from the app.
 | Konkr Pocket FIT | ✅ | ✅ | Vsync fix |
 | Konkr Pocket FIT Elite | ✅ | ✅ | |
 | AYANEO Pocket MICRO 2 | ✅ | ✅ | Hide navigation bar |
-| AYANEO Pocket Micro Classic | ✅ | needs root | |
+| AYANEO Pocket Micro Classic | ✅ | ✅ with Shizuku | |
 | AYANEO Pocket Air Mini | ✅ | CPU limits with Shizuku | Screen ghosting |
 | Konkr Pocket Advance | ✅ | CPU limits with Shizuku | |
 | Konkr Pocket Block | ✅ | ✅ with Shizuku | |
@@ -110,8 +110,9 @@ packages that every preset removes. To add your model, see
   3. **[Shizuku](https://shizuku.rikka.app/).** The app can install and start it for you.
 
 Without any of them, the app can only show device information. **Performance** needs xsu or root:
-with Shizuku only, Android does not let apps change CPU or GPU clocks. The Konkr Pocket Block is the
-exception: its firmware has a root helper that Shizuku can use, so Shizuku is enough there. On the
+with Shizuku only, Android does not let apps change CPU or GPU clocks. The Konkr Pocket Block and
+the Pocket Micro Classic are the exception: their firmware has a root helper that Shizuku can use,
+so Shizuku is enough there. On the
 Pocket Air Mini and Konkr Pocket Advance, Shizuku gives CPU limits per game through the AYANEO mode
 in use (no AutoTDP, GPU, fan or refresh rate).
 
