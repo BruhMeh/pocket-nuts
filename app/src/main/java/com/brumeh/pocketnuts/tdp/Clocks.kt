@@ -137,6 +137,25 @@ object ClockPlan {
 
     fun cpuMaxPath(policy: Int) = "$CPUFREQ/policy$policy/scaling_max_freq"
 
+    /**
+     * MediaTek's hard CPU limit, `<cluster> <kHz>` (-1 lifts it), clusters in policy order. Root-owned,
+     * while a system process makes cpufreq 0664 system:system after boot on the Konkr Pocket Block,
+     * which root without capabilities (ytsu) cannot write.
+     */
+    const val PPM_MAX = "/proc/ppm/policy/hard_userlimit_max_cpu_freq"
+
+    /**
+     * `echo` per node. A CPU node that refuses the write falls back to [PPM_MAX]; the system's own
+     * value lifts the PPM limit instead of pinning it there.
+     */
+    fun writeScript(writes: Map<String, String>, system: Map<String, String>, policies: List<Int>): String =
+        writes.entries.joinToString("\n") { (path, value) ->
+            val echo = "echo $value > $path"
+            val cluster = policyOf(path)?.let { policies.sorted().indexOf(it) }?.takeIf { it >= 0 }
+                ?: return@joinToString echo
+            "$echo || echo $cluster ${if (value == system[path]) "-1" else value} > $PPM_MAX"
+        }
+
     /** Every node Pocket Nuts may write on this device. */
     fun nodes(hw: HardwareSnapshot): List<String> =
         hw.cpu.map { cpuMaxPath(it.id) } + listOfNotNull(GPU_MAX_FREQ.takeIf { hw.gpu != null })

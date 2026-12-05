@@ -205,7 +205,7 @@ class TdpRepository(
         // The overlay alone: no clock is touched.
         val step = if (control && !viaMode) ClockPlan.step(auto?.caps ?: caps, before, current, hw.gpu?.frequencies.orEmpty(), governor) else null
         if (step != null) {
-            if (step.writes.isNotEmpty() && !shell.exec(Privilege.ROOT, writeScript(step.writes)).ok) return
+            if (step.writes.isNotEmpty() && !shell.exec(Privilege.ROOT, writeScript(step.writes, step.state.system)).ok) return
             if (step.overridden.isNotEmpty()) Log.i(TAG, "re-asserted caps raised by someone else: ${step.overridden}")
             if (step.state != before) state = step.state
             applyRefresh(caps.refreshHz)
@@ -267,7 +267,7 @@ class TdpRepository(
 
     /** What [watchdog] runs if the app dies now: the nodes we hold, the fan curve and the refresh rate back. */
     private suspend fun guard() {
-        val clocks = ClockPlan.release(state).takeIf { it.isNotEmpty() }?.let(::writeScript)
+        val clocks = state.let { s -> ClockPlan.release(s).takeIf { it.isNotEmpty() }?.let { writeScript(it, s.system) } }
         val fan = fanDriver?.let { d -> FanPlan.release(fanState)?.let { FanPlan.writeScript(d, it) } }
         val refresh = prefs.getString(KEY_REFRESH_ORIGINAL, null)?.let(::refreshBack)
         val rooted = listOfNotNull(clocks, fan, refresh)
@@ -447,7 +447,7 @@ class TdpRepository(
         ayaMode?.apply(emptyMap(), homeInFront = false)
         releaseFan()
         val writes = ClockPlan.release(state)
-        val ok = writes.isEmpty() || shell.exec(Privilege.ROOT, writeScript(writes)).ok
+        val ok = writes.isEmpty() || shell.exec(Privilege.ROOT, writeScript(writes, state.system)).ok
         if (ok) prefs.edit { remove(KEY_STATE) }
         stopTimestats()
         autoStates.clear()
@@ -520,8 +520,8 @@ class TdpRepository(
     private fun restoreSetting(name: String, value: String) =
         if (value == "null" || value.isBlank()) "settings delete system $name" else "settings put system $name $value"
 
-    private fun writeScript(writes: Map<String, String>) =
-        writes.entries.joinToString("\n") { (path, value) -> "echo $value > $path" }
+    private fun writeScript(writes: Map<String, String>, system: Map<String, String>) =
+        ClockPlan.writeScript(writes, system, hw?.cpu?.map { it.id }.orEmpty())
 
     /** SurfaceFlinger keeps per-layer stats only while asked to; switched off when control stops. */
     private var timestatsOn = false

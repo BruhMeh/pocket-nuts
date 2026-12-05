@@ -9,6 +9,9 @@
 - Performance: a line now separates the Fan row from AutoTDP; the two work independently.
 - Fixed: on the Konkr Pocket Block, commands that need root ran as shell. The display color
   settings (saturation, black level, contrast) now work there through Shizuku.
+- Fixed: CPU limits on the Konkr Pocket Block stopped working some time after boot, when the
+  system locks the CPU frequency files. On MediaTek chips the app now falls back to the chip's
+  own CPU limit when those files refuse the write.
 
 ## 0.9.1
 

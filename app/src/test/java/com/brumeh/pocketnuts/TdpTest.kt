@@ -150,6 +150,22 @@ class TdpTest {
         assertEquals(mapOf(gpu to "1000000000"), ClockPlan.release(held))
     }
 
+    @Test fun cpuWritesFallBackToTheMediatekHardLimit() {
+        // Konkr Pocket Block: policy0 and policy6 are PPM clusters 0 and 1.
+        val p6 = ClockPlan.cpuMaxPath(6)
+        val system = mapOf(ClockPlan.cpuMaxPath(0) to "1800000", p6 to "2000000", gpu to "1000000000")
+        val script = ClockPlan.writeScript(mapOf(p6 to "1295000", gpu to "800000000"), system, listOf(6, 0))
+        assertEquals(
+            "echo 1295000 > $p6 || echo 1 1295000 > ${ClockPlan.PPM_MAX}\necho 800000000 > $gpu",
+            script,
+        )
+        // Giving the system's value back lifts the PPM limit.
+        assertEquals(
+            "echo 2000000 > $p6 || echo 1 -1 > ${ClockPlan.PPM_MAX}",
+            ClockPlan.writeScript(mapOf(p6 to "2000000"), system, listOf(0, 6)),
+        )
+    }
+
     @Test fun gamingPresetMatchesTheMeasuredAyaneoMode() {
         val catalog = DeviceCatalog.parse(java.io.File("src/main/assets/devices/devices.json").readText())
         val spec = catalog.profiles.single { it.id == "pocket_ace" }.presets.getValue("gaming")
