@@ -42,6 +42,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -141,6 +142,10 @@ private fun Header(s: DebloatUiState, vm: DebloatViewModel, query: String, onQue
             singleLine = true,
             shape = RoundedCornerShape(24.dp),
             leadingIcon = { Icon(Icons.Default.Search, null) },
+            // Clearing by keyboard is slow with a controller.
+            trailingIcon = if (query.isEmpty()) null else {
+                { IconButton(onClick = { onQuery("") }) { Icon(Icons.Default.Close, stringResource(R.string.debloat_search_clear)) } }
+            },
             placeholder = { Text(stringResource(R.string.debloat_search)) },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
@@ -207,6 +212,13 @@ private fun PackageList(s: DebloatUiState, query: String, onToggle: (String) -> 
                 PackageRow(e, checked = e.packageName in s.selected, onToggle = { onToggle(e.packageName) })
                 HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerHigh)
             }
+        }
+        if (groups.isEmpty()) item(key = "empty") {
+            Text(
+                stringResource(R.string.debloat_no_match),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 24.dp),
+            )
         }
     }
 }

@@ -65,6 +65,7 @@
     <string name="health_eol_normal">normais</string>
     <string name="health_eol_warning" formatted="false">80% usados</string>
     <string name="health_eol_urgent">quase no fim</string>
+    <string name="health_no_data">Não foi possível ler os dados da bateria e do armazenamento.</string>
     <string name="health_source">Como o kernel informa; – onde este modelo não informa.</string>
     <string name="hw_failed">Não foi possível ler os clocks.</string>
     <string name="hw_caps_active">Há limites de clock ativos: modo de performance do AyaSettings (GPU Limit) ou underclock da AyaWindow.</string>
@@ -379,6 +380,8 @@
     <string name="tdp_remove_title">Remover o perfil de %1$s?</string>
     <string name="tdp_remove_text">Os limites de clock, a taxa de atualização e o alvo do AutoTDP dele são apagados. O jogo volta para o perfil padrão.</string>
     <string name="debloat_search">Buscar por nome ou pacote</string>
+    <string name="debloat_search_clear">Limpar busca</string>
+    <string name="debloat_no_match">Nenhum app encontrado.</string>
     <string name="ob_s1_offline">Sem conexão com a internet, então não dá para baixar o Shizuku. Conecte ao Wi-Fi e toque em Instalar o Shizuku de novo. Já tem o APK do Shizuku? Instale, e este passo é conferido sozinho.</string>
     <string name="ov_cut">cortando</string>
     <string name="ov_raised">subindo</string>
