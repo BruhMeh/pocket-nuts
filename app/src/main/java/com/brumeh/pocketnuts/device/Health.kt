@@ -1,12 +1,14 @@
 package com.brumeh.pocketnuts.device
 
 import com.brumeh.pocketnuts.tdp.Telemetry
+import kotlin.math.roundToInt
 
 /**
  * Battery wear, the charger and storage wear, as the kernel reports them (uid shell can read
  * them, so Shizuku works). Null where a model does not report a value.
  */
 data class HealthStats(
+    /** In single-cell mAh, like the box: a 2-cell pack's gauge reports half (Pocket S2 Pro: 5197 for 10000). */
     val fullMah: Int? = null,
     val designMah: Int? = null,
     val cycles: Int? = null,
@@ -32,8 +34,16 @@ data class HealthStats(
         // ufshc on Qualcomm, ufshci on MediaTek; eMMC models do not let uid shell read theirs.
         private const val UFS = "/sys/devices/platform/soc/*.ufshc*/health_descriptor"
 
-        const val COMMAND = "grep -H . $BAT/charge_full $BAT/charge_full_design $BAT/cycle_count $PSY/*/online " +
+        const val COMMAND = "grep -H . $BAT/charge_full $BAT/charge_full_design $BAT/cycle_count $BAT/voltage_max $PSY/*/online " +
             "$USB/voltage_now $USB/current_now $UFS/life_time_estimation_a $UFS/life_time_estimation_b $UFS/eol_info 2>/dev/null"
+
+        /**
+         * Cells in series from the battery's full voltage, µV (Pocket S2 Pro, Konkr Pocket FIT and FIT
+         * Elite: two, 8.8 V). Their gauge counts mAh at pack voltage, so the figure on the box is that
+         * times the cell count.
+         */
+        fun cells(voltageMaxUv: Long?): Int =
+            voltageMaxUv?.takeIf { it > 5_000_000 }?.let { (it / 4_400_000.0).roundToInt().coerceIn(1, 4) } ?: 1
 
         fun parse(out: String): HealthStats {
             val lines = Telemetry.grepLines(out)
@@ -43,14 +53,15 @@ data class HealthStats(
             // MediaTek gauges report the design a tenth of the unit (Micro Classic: 294000 for a
             // 2946 mAh cell); no cell holds five times its design.
             val design = mah("charge_full_design")?.let { d -> if (full != null && full > d * 5) d * 10 else d }
+            val cells = cells(v["voltage_max"]?.toLongOrNull())
             // "0x01"; 0 means not defined.
             fun hex(k: String) = v[k]?.removePrefix("0x")?.toIntOrNull(16)?.takeIf { it > 0 }
             // usb on Qualcomm; charger or mtk-master-charger on MediaTek.
             val online = lines.any { (path, value) -> path.endsWith("/online") && "/battery/" !in path && value == "1" }
             val usbOnline = lines.any { (path, value) -> path == "$USB/online" && value == "1" }
             return HealthStats(
-                fullMah = full,
-                designMah = design,
+                fullMah = full?.times(cells),
+                designMah = design?.times(cells),
                 cycles = v["cycle_count"]?.toIntOrNull()?.takeIf { it >= 0 },
                 chargerOnline = online,
                 chargerVolts = if (usbOnline) v["voltage_now"]?.toLongOrNull()?.let { it / 1e6f } else null,

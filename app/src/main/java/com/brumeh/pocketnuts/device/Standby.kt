@@ -10,6 +10,7 @@ data class StandbyStats(
     /** Screen-off time the CPU was awake; the rest is deep sleep. */
     val awakeHours: Double,
     val drainPct: Int,
+    /** Single-cell mAh, like Battery › Health (see [HealthStats.cells]). */
     val drainMah: Int,
     val capacityMah: Int,
 ) {
@@ -23,7 +24,8 @@ data class StandbyStats(
     companion object {
         // `-c`, not `--checkin`: that one first prints (and deletes) the copy saved for Google's
         // checkin, an older period (seen on the Air Mini).
-        const val COMMAND = "dumpsys batterystats -c | grep -E '^[0-9]+,0,l,(bt|dc),'"
+        const val COMMAND = "dumpsys batterystats -c | grep -E '^[0-9]+,0,l,(bt|dc),'; " +
+            "echo vmax=\$(cat /sys/class/power_supply/battery/voltage_max 2>/dev/null)"
         private const val MIN_PCT = 2
 
         /**
@@ -40,12 +42,13 @@ data class StandbyStats(
             val offMs = bt.getOrNull(6) ?: return null
             val awakeMs = bt.getOrNull(7) ?: return null
             if (offMs < 3_600_000) return null
+            val cells = HealthStats.cells(out.lineSequence().firstOrNull { it.startsWith("vmax=") }?.removePrefix("vmax=")?.trim()?.toLongOrNull())
             return StandbyStats(
                 offHours = offMs / 3_600_000.0,
                 awakeHours = awakeMs / 3_600_000.0,
                 drainPct = dc.getOrNull(3)?.toInt() ?: return null,
-                drainMah = dc.getOrNull(5)?.toInt() ?: 0,
-                capacityMah = bt.getOrNull(8)?.toInt() ?: 0,
+                drainMah = (dc.getOrNull(5)?.toInt() ?: 0) * cells,
+                capacityMah = (bt.getOrNull(8)?.toInt() ?: 0) * cells,
             )
         }
     }

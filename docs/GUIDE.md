@@ -78,6 +78,8 @@ orange), **A** selects, **B** goes back, and left/right move a slider one step a
 - **Health** (Battery screen): the battery's capacity left against its design and its charge
   cycles, what the charger gives right now (volts, amps, watts), and storage wear with the state of
   its spare blocks, as the kernel reports them. A dash means this model does not report that value.
+  Models with two cells in series (Pocket S2 Pro, Konkr Pocket FIT and FIT Elite) show mAh like
+  the box, twice what their battery gauge reports; the percentage is the same either way.
   Needs Shizuku, xsu or root.
 - **Settings backup:** **Export** saves your performance profiles (clock limits, AutoTDP, fan,
   overlay, refresh rate), the charge limit and the optimizations you turned on to a `.json` file

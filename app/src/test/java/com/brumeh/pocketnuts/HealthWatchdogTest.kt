@@ -46,6 +46,23 @@ class HealthWatchdogTest {
         assertNull(h.chargerVolts)
     }
 
+    @Test fun twoCellPackShowsTheBoxCapacity() {
+        // Pocket S2 Pro: 2 cells in series, 8.86 V full; the gauge counts mAh at pack voltage.
+        val h = HealthStats.parse(
+            """
+            /sys/class/power_supply/battery/charge_full:5041000
+            /sys/class/power_supply/battery/charge_full_design:5197000
+            /sys/class/power_supply/battery/voltage_max:8859000
+            """.trimIndent(),
+        )
+        assertEquals(10082, h.fullMah)
+        assertEquals(10394, h.designMah)
+        assertEquals(96, h.capacityPct)
+        // A single cell (4.48 V) stays as reported.
+        val one = HealthStats.parse("/sys/class/power_supply/battery/charge_full_design:5000000\n/sys/class/power_supply/battery/voltage_max:4480000")
+        assertEquals(5000, one.designMah)
+    }
+
     @Test fun unpluggedAndUnreportedAreNull() {
         val h = HealthStats.parse("/sys/class/power_supply/usb/online:0\n/sys/class/power_supply/usb/voltage_now:5000000\n/x/health_descriptor/life_time_estimation_a:0x00")
         assertNull(h.chargerVolts)
