@@ -79,6 +79,7 @@ import com.brumeh.pocketnuts.Screen
 import com.brumeh.pocketnuts.optimize.OptimizationCatalog
 import com.brumeh.pocketnuts.shell.ShizukuSetupState
 import com.brumeh.pocketnuts.shell.ShizukuState
+import com.brumeh.pocketnuts.ui.theme.HeroTint
 import com.brumeh.pocketnuts.ui.theme.OkColor
 import com.brumeh.pocketnuts.ui.theme.WarnColor
 import kotlinx.coroutines.delay
@@ -550,4 +551,3 @@ private fun open(context: Context, action: String) {
     runCatching { context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
 
-private val HeroTint = Color(0xFF2A1A10)

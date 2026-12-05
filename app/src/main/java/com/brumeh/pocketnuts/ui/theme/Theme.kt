@@ -33,6 +33,24 @@ private val DarkColors = darkColorScheme(
     surfaceContainerHigh = Color(0xFF25262B),
     onSurfaceVariant = Color(0xFFB4B5BC),
     error = Color(0xFFFF6B6B),
+    // The rest of the neutrals, from the same grey ramp: left out, Material fills them with its
+    // purple baseline (chip and button borders, the switch's off track, slider tracks).
+    surfaceContainerLowest = Color(0xFF0C0D0F),
+    surfaceContainerHighest = Color(0xFF2E2F35),
+    surfaceVariant = Color(0xFF2E2F35),
+    surfaceBright = Color(0xFF37383E),
+    surfaceDim = Color(0xFF111214),
+    // 5.1:1 and 3.1:1 on a card: component edges need 3:1 to be told apart.
+    outline = Color(0xFF8B8D95),
+    outlineVariant = Color(0xFF6A6C74),
+    onSecondary = Color(0xFF0B1A33),
+    tertiary = Color(0xFF8FB8FF),
+    onTertiary = Color(0xFF0B1A33),
+    errorContainer = Color(0xFF5C1A1A),
+    onErrorContainer = Color(0xFFFFDAD6),
+    inverseSurface = Color(0xFFE6E6E8),
+    inverseOnSurface = Color(0xFF1C1D21),
+    inversePrimary = Color(0xFFA8401A),
 )
 
 /**
@@ -68,3 +86,6 @@ fun PocketNutsTheme(content: @Composable () -> Unit) {
 
 val OkColor = Color(0xFF5FD38D)
 val WarnColor = Color(0xFFFFC857)
+
+/** Warm card behind the device hero and the onboarding highlights. */
+val HeroTint = Color(0xFF2A1A10)

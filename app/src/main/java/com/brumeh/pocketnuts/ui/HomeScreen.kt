@@ -85,6 +85,7 @@ import com.brumeh.pocketnuts.Screen
 import com.brumeh.pocketnuts.device.CpuPolicy
 import com.brumeh.pocketnuts.device.GpuInfo
 import com.brumeh.pocketnuts.shell.ShizukuState
+import com.brumeh.pocketnuts.ui.theme.HeroTint
 import com.brumeh.pocketnuts.ui.theme.OkColor
 import com.brumeh.pocketnuts.ui.theme.WarnColor
 
@@ -378,7 +379,6 @@ private fun Chip(text: String, color: Color, icon: ImageVector? = null) {
     }
 }
 
-private val HeroTint = Color(0xFF2A1A10)
 
 @Composable
 private fun BackendsCard(
