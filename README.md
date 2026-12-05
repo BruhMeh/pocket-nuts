@@ -93,6 +93,7 @@ be undone from the app.
 | Konkr Pocket FIT Elite | ✅ | ✅ | |
 | AYANEO Pocket MICRO 2 | ✅ | ✅ | Hide navigation bar |
 | AYANEO Pocket Micro Classic | ✅ | ✅ with Shizuku | |
+| AYANEO Pocket AIR | ✅ (not yet tested on a unit) | Not tested yet | |
 | AYANEO Pocket Air Mini | ✅ | CPU limits with Shizuku | Screen ghosting |
 | Konkr Pocket Advance | ✅ | CPU limits with Shizuku | |
 | Konkr Pocket Block | ✅ | ✅ with Shizuku | |
@@ -126,6 +127,23 @@ in use (no AutoTDP, GPU, fan or refresh rate).
    and confirm. You can also add `https://github.com/BruhMeh/pocket-nuts` by hand.
 
    <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/BruhMeh/pocket-nuts"><img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="48"></a>
+
+## FAQ
+
+### What does Debloat do, and is it worth it?
+
+It removes preinstalled apps that a gaming handheld does not use. On the Pocket DMG preset, most of
+the 111 packages are phone services (mobile data, calls, carrier and SIM settings), extra Google
+apps, printing, wallpapers and screen savers.
+
+Each package is removed with `pm uninstall --user 0`: it is uninstalled for your user only, and the
+original stays on the system partition. You can restore any package from the app, and a factory
+reset brings them all back.
+
+With fewer apps, fewer processes start at boot and run in the background, which leaves more free
+RAM and fewer wakeups in standby. The system also has fewer apps to compile and update. Debloat does
+not raise FPS by itself. It is low risk because it can be undone, but if your device already runs
+the way you want, you can skip it.
 
 ## Help add your device
 
