@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.9.1
+
+- New model: **AYANEO Pocket AIR** (Dimensity 1200), with a debloat preset built from the other
+  MediaTek presets. Root through Magisk works there; CPU limits and AutoTDP are not tested yet,
+  and its Mali GPU has no GPU limit in the app.
+- New in the README: a short FAQ on what Debloat does and whether it is worth it.
+- Fixed: root through Magisk could be missed on models without AYANEO's root helper. Magisk 30
+  puts `su` in `/product/bin`, which the app did not check; it now looks in every folder of the
+  system PATH.
+- Root through Magisk: the first check now waits up to 15 s for Magisk's grant prompt instead of
+  5 s, so a slow answer to the prompt no longer leaves the app without root.
+
 ## 0.9.0
 
 - New model: **Konkr Pocket Block**, with its debloat preset. Performance works there through the
