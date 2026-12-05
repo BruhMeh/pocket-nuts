@@ -102,6 +102,7 @@ class DeviceCatalogTest {
         assertEquals("konkr_pocket_fit_elite", catalog.find(info("PocketFITElite", "AYANEO_Pocket_FIT_Elite"))?.id)
         assertEquals("konkr_pocket_fit", catalog.find(info("PocketFIT", "AYANEO_Pocket_FIT"))?.id)
         assertEquals("konkr_pocket_block", catalog.find(info("Pocket_Block", "Pocket_Block"))?.id)
+        assertEquals("pocket_air", catalog.find(info("AYANEO_Pocket_AIR", "AYANEO_Pocket_AIR"))?.id)
     }
 
     @Test fun konkrModelsKeepTheirBrand() {

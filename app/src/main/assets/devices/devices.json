@@ -303,6 +303,21 @@
       "debloatPreset": "debloat/mt8786.json",
       "fixes": [],
       "form": "vertical"
+    },
+    {
+      "id": "pocket_air",
+      "name": "AYANEO Pocket AIR",
+      "match": {
+        "device": [
+          "AYANEO_Pocket_AIR"
+        ],
+        "product": [
+          "AYANEO_Pocket_AIR"
+        ]
+      },
+      "debloatPreset": "debloat/mt6893.json",
+      "fixes": [],
+      "form": "wide"
     }
   ]
 }
