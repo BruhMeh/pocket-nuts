@@ -155,7 +155,7 @@ class TdpRepository(
         // right after the app in front changes.
         val probe = probeIn <= 0 || lastFocused != pcGameFor
         // Reads only: as shell without root, so the overlay works with Shizuku too.
-        val r = shell.exec(shell.readPrivilege, readScript(nodes, zones, probe, fanDriver.takeIf { fanInUse }), timeoutMs = 10_000)
+        val r = shell.exec(shell.readPrivilege, readScript(nodes, zones, probe, fanDriver.takeIf { fanInUse || _settings.value.record }), timeoutMs = 10_000)
         if (!r.ok) return
         // One app in front per display, focused one first. On the Pocket DS the game keeps running on
         // the top screen while the bottom one has focus, so a game with a profile wins over focus.
@@ -259,7 +259,7 @@ class TdpRepository(
             val trace = auto?.trace ?: view(hw, caps, before, frames).let { v ->
                 AutoTdp.traceLine(v.domains, AutoState(), null, caps.autoFps ?: 60, sample, v.util, v.hot, frames.live)
             }
-            runCatching { sessions.append(key!!, trace) { sessionHeader(key, hw, before.system, governor) } }
+            runCatching { sessions.append(key!!, trace) { sessionHeader(key, hw, before.system, governor, caps.fan.takeIf { control && !viaMode }, fan?.ayaWindowMode) } }
                 .onFailure { Log.w(TAG, "session recording failed", it) }
         }
         guard()
@@ -277,13 +277,22 @@ class TdpRepository(
     }
 
     /** First lines of a recorded session: what it ran on, and the clock tables to replay it with. */
-    private fun sessionHeader(key: String, hw: HardwareSnapshot, system: Map<String, String>, governor: String?) = buildString {
+    private fun sessionHeader(
+        key: String,
+        hw: HardwareSnapshot,
+        system: Map<String, String>,
+        governor: String?,
+        fan: FanMode?,
+        ayaneoFanMode: Int?,
+    ) = buildString {
         fun clean(s: String) = s.trim().replace(Regex("""\s+"""), "_")
         appendLine("# Pocket Nuts session v1")
         appendLine("# app=${BuildConfig.VERSION_NAME} model=${clean(Build.MODEL)} device=${clean(Build.DEVICE)} android=${Build.VERSION.SDK_INT} build=${clean(Build.DISPLAY)}")
         appendLine("# game=$key")
         _pcGames.value[key]?.let { appendLine("# title=$it") }
         appendLine("# governor=${governor?.trim() ?: "?"}")
+        // Pocket Nuts' fan mode (none = not controlling it) and the AYANEO app's fanMode (4 = Custom, ? = unread).
+        if (fanDriver != null) appendLine("# fan=${fan?.name?.lowercase() ?: "none"} ayaneo_fan_mode=${ayaneoFanMode ?: "?"}")
         appendLine("# ceiling " + system.entries.joinToString(" ") { (path, v) -> "${AutoTdp.domainKey(path)}=${v.trim()}" })
         appendLine(
             "# steps " + hw.cpu.joinToString(" ") { "cpu${it.id}=${it.available.joinToString(",")}" } +
