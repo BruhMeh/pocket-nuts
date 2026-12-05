@@ -22,6 +22,7 @@ data class OptimizeUiState(
     val hasRoot: Boolean = false,
     val saturation: Float = 1f,
     val blackLevel: Float = 0f,
+    val contrast: Float = 1f,
     val reapplyAtBoot: Boolean = true,
     val maintenanceRunning: MaintenanceAction? = null,
     val maintenanceProgress: MaintenanceProgress? = null,
@@ -43,7 +44,7 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = deps.optimizations
     private val maintenance = deps.maintenance
 
-    private val _state = MutableStateFlow(OptimizeUiState(reapplyAtBoot = repo.reapplyAtBoot, saturation = repo.saturation, blackLevel = repo.blackLevel))
+    private val _state = MutableStateFlow(OptimizeUiState(reapplyAtBoot = repo.reapplyAtBoot, saturation = repo.saturation, blackLevel = repo.blackLevel, contrast = repo.contrast))
     val state: StateFlow<OptimizeUiState> = _state.asStateFlow()
 
     private var maintenanceJob: Job? = null
@@ -77,6 +78,13 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(saturation = v) }
         viewModelScope.launch {
             if (!repo.setSaturation(v)) _state.update { it.copy(saturation = repo.saturation) }
+        }
+    }
+
+    fun setContrast(v: Float) {
+        _state.update { it.copy(contrast = v) }
+        viewModelScope.launch {
+            if (!repo.setContrast(v)) _state.update { it.copy(contrast = repo.contrast) }
         }
     }
 

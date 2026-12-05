@@ -406,6 +406,8 @@
     <string name="disp_saturation_desc">Softer colors below 1.00, stronger above, mostly useful on IPS screens. 1.00 is stock. Re-applied after a reboot (root).</string>
     <string name="disp_black_level">Black level</string>
     <string name="disp_black_level_desc">Turns near-black tones into black, for deeper shadows on IPS screens. True black on the panel does not get darker, and high values hide detail in dark scenes. Night Light, color inversion and color correction replace it while on. Re-applied after a reboot (root).</string>
+    <string name="disp_contrast">Contrast</string>
+    <string name="disp_contrast_desc">Stretches the tones around mid-grey: above 1 darkens shadows and brightens highlights, below 1 softens the image. Small steps go a long way: 1.02 to 1.05 is a good start, and higher values hide detail in dark scenes.</string>
     <string name="disp_reset">Back to stock</string>
     <string name="charge_title">Charging</string>
     <string name="charge_limit_switch">Limit charging</string>

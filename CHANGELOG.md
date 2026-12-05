@@ -7,6 +7,8 @@
   longer turn the screen on by themselves, so **Apply all** leaves it out. Works with Shizuku.
 - **Black level** (Device › Display, root): turns near-black tones into black, for
   deeper shadows on IPS screens such as the Pocket Vert. Applied in the display hardware.
+- **Contrast** (Device › Display, root): from 0.90 to 1.10, around mid-grey, together with the
+  black level.
 - Color saturation now goes down to 0.50, for softer colors.
 - Device report: **Open on GitHub** opens the Device report form already filled in, and **Save as a
   file** keeps a copy. On a fresh device the share sheet could only offer Bluetooth, so there was no

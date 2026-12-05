@@ -283,7 +283,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             device = android.os.Build.DEVICE,
             performance = deps.tdp.settings.value,
             pcGames = deps.tdp.pcGames.value.filterKeys { it in deps.tdp.settings.value.games },
-            optimizations = OptimizationSettings(opt.wanted, opt.saturation, opt.blackLevel, opt.reapplyAtBoot),
+            optimizations = OptimizationSettings(opt.wanted, opt.saturation, opt.blackLevel, opt.contrast, opt.reapplyAtBoot),
         )
         withContext(Dispatchers.IO) {
             getApplication<Application>().contentResolver.openOutputStream(uri, "wt")!!.use { it.write(SettingsBackup.encode(file).toByteArray()) }
@@ -315,7 +315,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                 val ctx = getApplication<Application>()
                 if (f.performance.serviceNeeded) runCatching { TdpService.start(ctx) } else TdpService.stop(ctx)
                 val o = f.optimizations
-                val failed = if (_state.value.backends.hasShell) deps.optimizations.importSettings(o.wanted, o.saturation, o.blackLevel, o.reapplyAtBoot) else o.wanted.size
+                val failed = if (_state.value.backends.hasShell) deps.optimizations.importSettings(o.wanted, o.saturation, o.blackLevel, o.contrast, o.reapplyAtBoot) else o.wanted.size
                 refresh()
                 BackupResult.Imported(otherModel = read.file.device != device, failedOptimizations = failed)
             }

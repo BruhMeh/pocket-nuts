@@ -258,8 +258,8 @@ class ScreenGhostingFixTest {
     }
 
     @Test fun blackLevelKeepsWhiteAndResetsToIdentity() {
-        assertEquals("service call SurfaceFlinger 1015 i32 0", OptimizationRepository.blackLevelCmd(0f))
-        val f = OptimizationRepository.blackLevelCmd(0.05f).substringAfter("i32 1 ").split(" ")
+        assertEquals("service call SurfaceFlinger 1015 i32 0", OptimizationRepository.colorMatrixCmd(0f))
+        val f = OptimizationRepository.colorMatrixCmd(0.05f).substringAfter("i32 1 ").split(" ")
             .filter { it != "f" }.map { it.toFloat() }
         assertEquals(16, f.size)
         // Column-major: scale on the diagonal, the offset in the last column.
@@ -267,6 +267,23 @@ class ScreenGhostingFixTest {
         assertEquals(0f, 0.05f * f[0] + f[12], 1e-6f)
         assertEquals(1, listOf(f[0], f[5], f[10]).distinct().size)
         assertEquals(1f, f[15])
+    }
+
+    @Test fun contrastPivotsOnMidGreyAndStacksWithBlackLevel() {
+        fun matrix(c: Float, g: Float) = OptimizationRepository.colorMatrixCmd(c, g).substringAfter("i32 1 ").split(" ")
+            .filter { it != "f" }.map { it.toFloat() }
+        assertEquals("service call SurfaceFlinger 1015 i32 0", OptimizationRepository.colorMatrixCmd(0f, 1f))
+        // Contrast alone keeps mid-grey (sRGB 0.5, linear 0.214: the matrix works in linear light) in place.
+        val p = OptimizationRepository.MID_GREY
+        val m = matrix(0f, 1.2f)
+        assertEquals(p, p * m[0] + m[12], 1e-6f)
+        assertEquals(1.2f, m[0], 1e-6f)
+        // Both: black level first (c maps to 0), then contrast around mid-grey.
+        val b = matrix(0.05f, 1.2f)
+        val x = 0.3f
+        val expected = ((x - 0.05f) / 0.95f - p) * 1.2f + p
+        assertEquals(expected, x * b[0] + b[12], 1e-5f)
+        assertEquals(1, listOf(b[0], b[5], b[10]).distinct().size)
     }
 
     @Test fun chargerWakeIsLeftOutOfApplyAll() {

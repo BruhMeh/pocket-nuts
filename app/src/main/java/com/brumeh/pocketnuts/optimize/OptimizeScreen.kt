@@ -349,6 +349,29 @@ private fun DisplayCard(s: OptimizeUiState, vm: OptimizeViewModel) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (s.blackLevel != 0f) TextButton(onClick = { vm.setBlackLevel(0f) }) { Text(stringResource(R.string.disp_reset)) }
+
+        var g by remember(s.contrast) { mutableFloatStateOf(s.contrast) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.disp_contrast), Modifier.weight(1f))
+            Text("%.2f×".format(g), fontFamily = FontFamily.Monospace)
+        }
+        Slider(
+            value = g,
+            onValueChange = { g = (it * 100).roundToInt() / 100f },
+            onValueChangeFinished = { vm.setContrast(g) },
+            valueRange = CONTRAST_MIN..CONTRAST_MAX,
+            steps = 19,
+            modifier = Modifier.dpadSlider(g, CONTRAST_MIN..CONTRAST_MAX, 0.01f) {
+                g = (it * 100).roundToInt() / 100f
+                vm.setContrast(g)
+            },
+        )
+        Text(
+            stringResource(R.string.disp_contrast_desc),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (s.contrast != 1f) TextButton(onClick = { vm.setContrast(1f) }) { Text(stringResource(R.string.disp_reset)) }
     }
 }
 

@@ -39,7 +39,7 @@ be undone from the app.
   - DuraSpeed off on MediaTek models;
   - no screen wake when a charger is plugged in or unplugged.
 
-  Plus color saturation and black level sliders (root) for IPS screens.
+  Plus color saturation, black level and contrast sliders (root) for IPS screens.
 
   Items that Android resets on reboot are re-applied: after the device is unlocked with xsu or
   root, or the first time you open the app after starting Shizuku.

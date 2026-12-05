@@ -128,7 +128,7 @@ other wake keys stop working. Works with Shizuku.
 everything off. Undo returns each
 setting to the value it had before Pocket Nuts changed it, or to the stock value.
 
-**Display** (on the Device tab, with xsu or root), both re-applied after a reboot; **Back to
+**Display** (on the Device tab, with xsu or root), all re-applied after a reboot; **Back to
 stock** undoes each:
 
 - **Color saturation** from 0.50 to 1.50 (1.00 is stock): softer colors below 1, stronger above,
@@ -137,6 +137,10 @@ stock** undoes each:
   screens. True black on the panel does not get darker, and high values hide detail in dark scenes;
   2 to 5% is a good start. Night Light, color inversion and color correction replace it while they
   are on; set it again afterwards.
+- **Contrast** from 0.90 to 1.10 (1.00 is stock): stretches the tones around mid-grey. Above 1,
+  shadows get darker and highlights brighter; small steps go a long way, so 1.02 to 1.05 is a good
+  start, and higher values hide detail in dark scenes. Below 1 softens the image. It works together
+  with the black level and is replaced by Night Light the same way.
 
 **Maintenance** (bottom of the screen):
 

@@ -406,6 +406,8 @@
     <string name="disp_saturation_desc">Cores mais suaves abaixo de 1,00 e mais fortes acima, útil principalmente em telas IPS. 1,00 é o original. Reaplicada depois de reiniciar (root).</string>
     <string name="disp_black_level">Nível de preto</string>
     <string name="disp_black_level_desc">Transforma tons quase pretos em preto, para sombras mais profundas em telas IPS. O preto da própria tela não fica mais escuro, e valores altos escondem detalhes em cenas escuras. Modo noturno, inversão e correção de cor substituem o ajuste enquanto estão ligados. Reaplicado depois de reiniciar (root).</string>
+    <string name="disp_contrast">Contraste</string>
+    <string name="disp_contrast_desc">Estica os tons em torno do cinza médio: acima de 1 escurece as sombras e clareia os brilhos, abaixo de 1 suaviza a imagem. Passos pequenos já fazem muita diferença: entre 1,02 e 1,05 é um bom começo, e valores maiores escondem detalhes em cenas escuras.</string>
     <string name="disp_reset">Voltar ao original</string>
     <string name="charge_title">Carga</string>
     <string name="charge_limit_switch">Limitar a carga</string>

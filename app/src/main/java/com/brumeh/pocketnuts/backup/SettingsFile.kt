@@ -2,6 +2,8 @@ package com.brumeh.pocketnuts.backup
 
 import com.brumeh.pocketnuts.debloat.DebloatRules
 import com.brumeh.pocketnuts.optimize.BLACK_LEVEL_MAX
+import com.brumeh.pocketnuts.optimize.CONTRAST_MAX
+import com.brumeh.pocketnuts.optimize.CONTRAST_MIN
 import com.brumeh.pocketnuts.tdp.ChargeLimit
 import com.brumeh.pocketnuts.tdp.ClockCaps
 import com.brumeh.pocketnuts.tdp.PcGames
@@ -41,6 +43,7 @@ data class OptimizationSettings(
     val wanted: Set<String> = emptySet(),
     val saturation: Float = 1f,
     val blackLevel: Float = 0f,
+    val contrast: Float = 1f,
     val reapplyAtBoot: Boolean = true,
 )
 
@@ -95,6 +98,7 @@ object SettingsBackup {
                 wanted = file.optimizations.wanted intersect knownOptimizations,
                 saturation = file.optimizations.saturation.coerceIn(0.5f, 1.5f),
                 blackLevel = file.optimizations.blackLevel.coerceIn(0f, BLACK_LEVEL_MAX),
+                contrast = file.optimizations.contrast.coerceIn(CONTRAST_MIN, CONTRAST_MAX),
             ),
         )
     }
