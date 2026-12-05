@@ -13,11 +13,14 @@ abstract class ProcessShell : PrivilegedShell {
 
     protected open fun binaryPresent(): Boolean = true
 
+    /** How long the first `id -u` may take. */
+    protected open val probeTimeoutMs = 5_000L
+
     override suspend fun isReady(): Boolean {
         ready?.let { return it }
         if (!binaryPresent()) return false.also { ready = false }
         // Do not cache a failure: the user may grant root later.
-        val ok = runCatching { exec("id -u", 5_000) }
+        val ok = runCatching { exec("id -u", probeTimeoutMs) }
             .map { it.ok && it.output.trim() == "0" }
             .getOrDefault(false)
         if (ok) ready = true
@@ -79,9 +82,14 @@ class XsuShell(cacheDir: File) : ProcessShell() {
 /** Magisk / KernelSU style `su`. Rare on these handhelds, but free to support. */
 class RootShell : ProcessShell() {
     override val kind = BackendKind.ROOT
+    // Magisk 30 puts su in the first PATH dir (/product/bin); /debug_ramdisk may not be visible to
+    // apps, so the fixed list alone could miss it.
     override fun binaryPresent() =
-        listOf("/system/bin/su", "/system/xbin/su", "/sbin/su", "/debug_ramdisk/su")
-            .any { File(it).exists() }
+        (System.getenv("PATH").orEmpty().split(':').filter { it.isNotEmpty() } + listOf("/sbin", "/debug_ramdisk"))
+            .any { File(it, "su").exists() }
 
     override fun argv(wrappedCommand: String) = listOf("su", "-c", wrappedCommand)
+
+    // The first call blocks on Magisk's grant prompt, which can take longer than 5 s to answer.
+    override val probeTimeoutMs = 15_000L
 }
