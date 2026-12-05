@@ -13,7 +13,7 @@ enum class ItemStatus { APPLIED, PARTIAL, NOT_APPLIED, UNAVAILABLE }
 
 /** Top of the black level slider: 10% already crushes most shadow detail. */
 const val BLACK_LEVEL_MAX = 0.1f
-/** Narrow on purpose: in linear light 1.10 already hid shadows on the Pocket Vert; 1.04 looked right. */
+/** Narrow on purpose: in linear light 1.10 already hides much of the shadows; 1.02 to 1.05 is the useful range. */
 const val CONTRAST_MIN = 0.9f
 const val CONTRAST_MAX = 1.1f
 

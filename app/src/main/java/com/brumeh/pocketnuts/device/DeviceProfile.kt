@@ -104,9 +104,8 @@ data class DeviceCatalog(
 }
 
 /**
- * The JSON exported by Canta (and used by the presets in Ayaneo Handheld Scripts). Two shapes
- * exist: older exports list `{"packageName": "…"}` objects, newer ones plain strings (the KPA
- * preset); both are accepted.
+ * The JSON exported by Canta, the format of the debloat presets. Two shapes exist: older exports
+ * list `{"packageName": "…"}` objects, newer ones plain strings (the KPA preset); both are accepted.
  */
 data class CantaPreset(
     val name: String,

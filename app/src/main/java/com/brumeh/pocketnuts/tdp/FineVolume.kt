@@ -134,8 +134,8 @@ class FineVolume(
 
         /**
          * Gain under the system step, dB: even dB steps from the step below to this one, on the
-         * device's own curve ([db] of an index), so each click sounds the same (even amplitude steps
-         * were uneven by ear). Under step 1 (silence below) the step 1 to 2 size is used.
+         * device's own curve ([db] of an index), so each click sounds the same (loudness follows dB,
+         * so even amplitude steps sound uneven). Under step 1 (silence below) the step 1 to 2 size is used.
          */
         fun gainDb(pos: Int, steps: Int, db: (Int) -> Float): Float {
             val idx = index(pos, steps)
