@@ -229,7 +229,7 @@ private fun HealthCard(state: BatteryUiState) {
         val h = state.health
         when {
             !state.hasShell && !state.loading -> Text(stringResource(R.string.standby_needs_shell), color = muted)
-            h == null -> Text(stringResource(R.string.loading), color = muted)
+            h == null -> Text(stringResource(if (state.loading) R.string.loading else R.string.health_no_data), color = muted)
             else -> {
                 val mono = MaterialTheme.typography.bodySmall
                 @Composable fun line(text: String) = Text(text, fontFamily = FontFamily.Monospace, style = mono)

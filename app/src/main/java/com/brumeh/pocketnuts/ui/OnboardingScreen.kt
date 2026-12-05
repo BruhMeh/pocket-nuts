@@ -31,6 +31,8 @@ import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.SportsEsports
@@ -129,7 +131,9 @@ fun OnboardingScreen(vm: HomeViewModel, startAtAccess: Boolean, onFinish: (Scree
                 Modifier.widthIn(max = 1100.dp).fillMaxWidth().verticalScroll(scroll).padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
-                Box(Modifier.focusRequester(top).focusable()) { StepDots(step.ordinal) }
+                // Read out when it takes the focus, instead of an empty stop.
+                val dots = stringResource(R.string.ob_step_of, step.ordinal + 1, Step.entries.size)
+                Box(Modifier.focusRequester(top).focusable().semantics { contentDescription = dots }) { StepDots(step.ordinal) }
                 when (step) {
                     Step.WELCOME -> Welcome(s, vm, rememberReportSaver(vm)) { step = Step.ACCESS }
                     Step.ACCESS -> Access(s, vm, onDone = { step = Step.READY })
