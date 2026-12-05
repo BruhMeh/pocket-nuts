@@ -70,6 +70,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.brumeh.pocketnuts.R
 import com.brumeh.pocketnuts.ui.SectionCard
+import com.brumeh.pocketnuts.ui.focusRing
 import com.brumeh.pocketnuts.ui.SwitchRow
 import com.brumeh.pocketnuts.ui.theme.WarnColor
 
@@ -157,7 +158,7 @@ private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Bo
             title = { Text(stringResource(item.titleRes)) },
             text = { steps?.let { Text(stringResource(it)) } },
             confirmButton = {
-                Button(onClick = {
+                Button(modifier = Modifier.focusRing(), onClick = {
                     vm.dismissGuide()
                     item.manualSettingsAction?.let { action ->
                         // No NEW_TASK: it would join an existing Settings task, and Back would walk
@@ -175,7 +176,7 @@ private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Bo
             onDismissRequest = vm::dismissMaintenanceConfirm,
             title = { Text(stringResource(action.titleRes)) },
             text = { Text(stringResource(action.descRes)) },
-            confirmButton = { Button(onClick = vm::runMaintenance) { Text(stringResource(R.string.maint_run)) } },
+            confirmButton = { Button(modifier = Modifier.focusRing(), onClick = vm::runMaintenance) { Text(stringResource(R.string.maint_run)) } },
             dismissButton = { TextButton(onClick = vm::dismissMaintenanceConfirm) { Text(stringResource(R.string.cancel)) } },
         )
     }
@@ -194,7 +195,7 @@ private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Bo
                     }
                 }
             },
-            confirmButton = { Button(onClick = vm::dismissMaintenanceResult) { Text(stringResource(R.string.ok)) } },
+            confirmButton = { Button(modifier = Modifier.focusRing(), onClick = vm::dismissMaintenanceResult) { Text(stringResource(R.string.ok)) } },
         )
     }
 }
@@ -207,8 +208,8 @@ private fun Muted(text: String) = Text(text, color = MaterialTheme.colorScheme.o
 private fun SummaryCard(s: OptimizeUiState, vm: OptimizeViewModel, fixes: Boolean) {
     SectionCard(stringResource(if (fixes) R.string.fix_summary else R.string.opt_summary, s.appliedCount, s.applicableCount)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { vm.applyAll(true) }, enabled = !s.anyRunning) { Text(stringResource(R.string.opt_apply_all)) }
-            OutlinedButton(onClick = { vm.applyAll(false) }, enabled = !s.anyRunning) { Text(stringResource(R.string.opt_undo_all)) }
+            Button(modifier = Modifier.focusRing(), onClick = { vm.applyAll(true) }, enabled = !s.anyRunning) { Text(stringResource(R.string.opt_apply_all)) }
+            OutlinedButton(modifier = Modifier.focusRing(), onClick = { vm.applyAll(false) }, enabled = !s.anyRunning) { Text(stringResource(R.string.opt_undo_all)) }
         }
         SwitchRow(s.reapplyAtBoot, vm::setReapplyAtBoot) {
             Text(stringResource(R.string.opt_reapply_boot))
@@ -404,7 +405,7 @@ private fun MaintenanceCard(s: OptimizeUiState, vm: OptimizeViewModel) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
             }
             Text(stringResource(R.string.maint_keep_open), style = MaterialTheme.typography.bodySmall, color = WarnColor)
-            OutlinedButton(onClick = vm::cancelMaintenance) { Text(stringResource(R.string.cancel)) }
+            OutlinedButton(modifier = Modifier.focusRing(), onClick = vm::cancelMaintenance) { Text(stringResource(R.string.cancel)) }
             return@SectionCard
         }
         MaintenanceAction.entries.forEachIndexed { i, action ->
@@ -419,7 +420,7 @@ private fun MaintenanceCard(s: OptimizeUiState, vm: OptimizeViewModel) {
                     )
                 }
                 Spacer(Modifier.width(12.dp))
-                OutlinedButton(onClick = { vm.askMaintenance(action) }, enabled = !s.anyRunning) {
+                OutlinedButton(modifier = Modifier.focusRing(), onClick = { vm.askMaintenance(action) }, enabled = !s.anyRunning) {
                     Text(stringResource(R.string.maint_run))
                 }
             }

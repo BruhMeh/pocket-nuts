@@ -66,6 +66,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.brumeh.pocketnuts.R
+import com.brumeh.pocketnuts.ui.focusRing
 import com.brumeh.pocketnuts.ui.theme.OkColor
 import com.brumeh.pocketnuts.ui.theme.WarnColor
 
@@ -284,10 +285,12 @@ private fun ActionBar(s: DebloatUiState, vm: DebloatViewModel) {
             horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
         ) {
             OutlinedButton(
+                modifier = Modifier.focusRing(),
                 onClick = { vm.ask(DebloatOp.RESTORE) },
                 enabled = s.toRestore.isNotEmpty() && s.running == null,
             ) { Text(stringResource(R.string.restore_selected, s.toRestore.size)) }
             Button(
+                modifier = Modifier.focusRing(),
                 onClick = { vm.ask(DebloatOp.REMOVE) },
                 enabled = s.toRemove.isNotEmpty() && s.running == null,
             ) { Text(stringResource(R.string.remove_selected, s.toRemove.size)) }
@@ -316,7 +319,7 @@ private fun ConfirmDialog(op: DebloatOp, s: DebloatUiState, vm: DebloatViewModel
                 if (risky > 0) Text(stringResource(R.string.confirm_remove_cautions, risky), color = WarnColor)
             }
         },
-        confirmButton = { Button(onClick = vm::confirm) { Text(stringResource(R.string.confirm)) } },
+        confirmButton = { Button(modifier = Modifier.focusRing(), onClick = vm::confirm) { Text(stringResource(R.string.confirm)) } },
         dismissButton = { TextButton(onClick = vm::dismissConfirm) { Text(stringResource(R.string.cancel)) } },
     )
 }
@@ -358,7 +361,7 @@ private fun ResultsDialog(results: List<OpResult>, onDismiss: () -> Unit) {
                 }
             }
         },
-        confirmButton = { Button(onClick = onDismiss) { Text(stringResource(R.string.ok)) } },
+        confirmButton = { Button(modifier = Modifier.focusRing(), onClick = onDismiss) { Text(stringResource(R.string.ok)) } },
     )
 }
 

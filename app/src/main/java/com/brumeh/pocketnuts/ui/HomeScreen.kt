@@ -145,7 +145,7 @@ fun HomeScreen(onOpen: (Screen) -> Unit, vm: HomeViewModel = viewModel()) {
                     if (state.backends.shizuku == ShizukuState.READY && !state.backends.hasRoot && !state.rebootReady) {
                         SectionCard(stringResource(R.string.reboot_title)) {
                             Muted(stringResource(R.string.reboot_desc))
-                            Button(onClick = vm::prepareForReboots) { Text(stringResource(R.string.reboot_prepare)) }
+                            Button(modifier = Modifier.focusRing(), onClick = vm::prepareForReboots) { Text(stringResource(R.string.reboot_prepare)) }
                         }
                     }
                     // Pocket MICRO 2: AYANEO's root works, but FPS and reports need Shizuku too.
@@ -218,10 +218,10 @@ private fun BackupCard(state: HomeState, vm: HomeViewModel) {
     SectionCard(stringResource(R.string.backup_title)) {
         Text(stringResource(R.string.backup_desc), style = MaterialTheme.typography.bodySmall)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { export.launch(vm.backupName) }, enabled = !state.backupBusy) {
+            OutlinedButton(modifier = Modifier.focusRing(), onClick = { export.launch(vm.backupName) }, enabled = !state.backupBusy) {
                 Text(stringResource(R.string.backup_export))
             }
-            OutlinedButton(onClick = { import.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }, enabled = !state.backupBusy) {
+            OutlinedButton(modifier = Modifier.focusRing(), onClick = { import.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }, enabled = !state.backupBusy) {
                 Text(stringResource(R.string.backup_import))
             }
         }
@@ -274,8 +274,8 @@ private fun UpdateCard(update: UpdateState, onInstall: () -> Unit) {
         }
         val busy = update is UpdateState.Downloading || update is UpdateState.Installing
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(onClick = onInstall, enabled = !busy) { Text(stringResource(R.string.update_install)) }
-            OutlinedButton(onClick = {
+            Button(modifier = Modifier.focusRing(), onClick = onInstall, enabled = !busy) { Text(stringResource(R.string.update_install)) }
+            OutlinedButton(modifier = Modifier.focusRing(), onClick = {
                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(release.page))) }
             }) { Text(stringResource(R.string.update_notes)) }
         }
@@ -439,10 +439,10 @@ private fun BackendsCard(
         // cuts output at 1 KB: FPS, sessions and reports need Shizuku next to it.
         if (b.agentd && b.shizuku != ShizukuState.READY) Muted(stringResource(R.string.shizuku_for_agentd))
         if (b.shizuku == ShizukuState.NO_PERMISSION && (!b.hasRoot || b.agentd)) {
-            Button(onClick = onGrantShizuku) { Text(stringResource(R.string.grant_shizuku)) }
+            Button(modifier = Modifier.focusRing(), onClick = onGrantShizuku) { Text(stringResource(R.string.grant_shizuku)) }
         }
         setup()
-        if (!b.hasShell) Button(onClick = onGuide) { Text(stringResource(R.string.access_guide)) }
+        if (!b.hasShell) Button(modifier = Modifier.focusRing(), onClick = onGuide) { Text(stringResource(R.string.access_guide)) }
         val summary = when {
             b.hasRoot -> R.string.access_full
             b.hasShell -> R.string.access_shell
@@ -488,18 +488,18 @@ private fun ShizukuSetup(state: HomeState, setup: ShizukuSetupState, vm: HomeVie
     when (b.shizuku) {
         ShizukuState.NOT_INSTALLED -> if (!b.hasRoot || b.agentd) {
             Muted(stringResource(R.string.shizuku_install_desc))
-            Button(onClick = vm::installShizuku, enabled = !busy) { Text(stringResource(R.string.shizuku_install)) }
+            Button(modifier = Modifier.focusRing(), onClick = vm::installShizuku, enabled = !busy) { Text(stringResource(R.string.shizuku_install)) }
         }
         ShizukuState.NOT_RUNNING -> {
             // Not with AYANEO's root daemon: plain Shizuku is all it needs there, and a Shizuku started
             // through it runs in the daemon's SELinux domain, which SurfaceFlinger may not write to.
             if (b.hasRoot && !b.agentd) {
-                Button(onClick = vm::startShizukuWithRoot, enabled = !busy) {
+                Button(modifier = Modifier.focusRing(), onClick = vm::startShizukuWithRoot, enabled = !busy) {
                     Text(stringResource(R.string.shizuku_start_root))
                 }
             } else {
                 if (vm.canStartWirelessDebugging) {
-                    Button(onClick = vm::startWirelessDebugging) { Text(stringResource(R.string.reboot_start)) }
+                    Button(modifier = Modifier.focusRing(), onClick = vm::startWirelessDebugging) { Text(stringResource(R.string.reboot_start)) }
                     Muted(stringResource(R.string.reboot_start_hint))
                 }
                 Muted(stringResource(R.string.shizuku_start_hint))
@@ -507,9 +507,9 @@ private fun ShizukuSetup(state: HomeState, setup: ShizukuSetupState, vm: HomeVie
                     Text(cmd, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Button(onClick = vm::openShizuku) { Text(stringResource(R.string.shizuku_open)) }
+                    Button(modifier = Modifier.focusRing(), onClick = vm::openShizuku) { Text(stringResource(R.string.shizuku_open)) }
                     vm.shizukuAdbCommand?.let { cmd ->
-                        OutlinedButton(onClick = { clipboard.setText(AnnotatedString(cmd)) }) {
+                        OutlinedButton(modifier = Modifier.focusRing(), onClick = { clipboard.setText(AnnotatedString(cmd)) }) {
                             Text(stringResource(R.string.shizuku_copy_cmd))
                         }
                     }
@@ -730,7 +730,7 @@ private fun AboutCard() {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        OutlinedButton(onClick = {
+        OutlinedButton(modifier = Modifier.focusRing(), onClick = {
             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(repo))) }
         }) { Text(stringResource(R.string.about_source)) }
     }
