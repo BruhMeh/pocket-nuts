@@ -55,6 +55,7 @@ import com.brumeh.pocketnuts.tdp.ChargeLimit
 import com.brumeh.pocketnuts.tdp.ChargeSettings
 import com.brumeh.pocketnuts.tdp.TdpService
 import com.brumeh.pocketnuts.ui.SectionCard
+import com.brumeh.pocketnuts.ui.topBarHeight
 import com.brumeh.pocketnuts.ui.SwitchRow
 import com.brumeh.pocketnuts.ui.theme.WarnColor
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -121,6 +122,7 @@ fun BatteryScreen(onBack: () -> Unit, vm: BatteryViewModel = viewModel()) {
     Scaffold(
         topBar = {
             TopAppBar(
+                expandedHeight = topBarHeight(),
                 title = { Text(stringResource(R.string.tool_battery)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }

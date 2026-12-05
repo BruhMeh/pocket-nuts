@@ -70,6 +70,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.brumeh.pocketnuts.R
 import com.brumeh.pocketnuts.ui.SectionCard
+import com.brumeh.pocketnuts.ui.topBarHeight
 import com.brumeh.pocketnuts.ui.focusRing
 import com.brumeh.pocketnuts.ui.SwitchRow
 import com.brumeh.pocketnuts.ui.theme.WarnColor
@@ -96,6 +97,7 @@ private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Bo
     Scaffold(
         topBar = {
             TopAppBar(
+                expandedHeight = topBarHeight(),
                 title = { Text(stringResource(if (fixes) R.string.tool_device else R.string.tool_optimize)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {

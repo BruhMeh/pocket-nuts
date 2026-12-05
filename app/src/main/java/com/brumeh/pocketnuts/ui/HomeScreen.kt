@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Switch
 import androidx.compose.ui.semantics.Role
@@ -113,6 +115,7 @@ fun HomeScreen(onOpen: (Screen) -> Unit, vm: HomeViewModel = viewModel()) {
     Scaffold(
         topBar = {
             TopAppBar(
+                expandedHeight = topBarHeight(),
                 title = { Text(stringResource(R.string.app_name)) },
                 actions = {
                     if (state.loading) {
@@ -281,6 +284,15 @@ private fun UpdateCard(update: UpdateState, onInstall: () -> Unit) {
         }
     }
 }
+
+/**
+ * Most handhelds held sideways are under 480 dp tall, where the 64 dp bar took a sixth of the
+ * screen and the side rail already names it: 48 dp there, still room for 48 dp icon buttons.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun topBarHeight() =
+    if (LocalConfiguration.current.screenHeightDp < 480) 48.dp else TopAppBarDefaults.TopAppBarExpandedHeight
 
 /** The card every screen groups its content in. */
 @Composable
