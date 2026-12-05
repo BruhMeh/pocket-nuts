@@ -157,5 +157,19 @@
             android:exported="true"
             android:multiprocess="false"
             android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
-    </application>
+            <!-- Volume steps on the Konkr Pocket Advance: gets the volume keys (its wheel) first. Turned on
+             and off through Shizuku from the Device screen. -->
+        <service
+            android:name=".tdp.VolumeKeyService"
+            android:exported="true"
+            android:label="@string/vol_service_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/volume_keys_service" />
+        </service>
+</application>
 </manifest>

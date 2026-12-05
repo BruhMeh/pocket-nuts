@@ -43,6 +43,8 @@ data class TdpSettings(
     val record: Boolean = false,
     /** On the charger, clock limits and AutoTDP are off for every profile (fan, overlay, refresh stay). */
     val chargerFree: Boolean = false,
+    /** Sub-steps per media volume step (see [FineVolume], Konkr Pocket Advance); below 2 = off. */
+    val fineVolume: Int = 0,
 ) {
     fun capsFor(pkg: String?): ClockCaps = games[pkg] ?: default
 

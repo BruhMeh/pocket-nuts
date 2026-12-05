@@ -66,7 +66,7 @@ data class HomeState(
     val canBattery: Boolean get() = backends.hasShell
 
     /** This model's fixes, or the display settings (root). */
-    val canDevice: Boolean get() = backends.hasShell && (profile?.fixes.orEmpty().isNotEmpty() || backends.hasRoot)
+    val canDevice: Boolean get() = backends.hasShell && (profile?.fixes.orEmpty().isNotEmpty() || backends.hasRoot || profile?.volumeSteps == true)
 }
 
 /** [failedOptimizations]: imported optimizations this device could not apply. */

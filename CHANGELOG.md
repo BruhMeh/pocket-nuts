@@ -7,6 +7,9 @@
   longer turn the screen on by themselves, so **Apply all** leaves it out. Works with Shizuku.
 - **Black level** (Device › Display, root): turns near-black tones into black, for
   deeper shadows on IPS screens such as the Pocket Vert. Applied in the display hardware.
+- Konkr Pocket Advance: **Volume steps** (Device tab, with Shizuku). The wheel's 15 big steps can be
+  split into 30, 45 or 60 even steps, with Pocket Nuts' own volume bar; an accessibility service
+  gets the wheel first, and a sound effect on the output fills in between the system's steps.
 - Battery › Health and Standby: on models with two cells in series (Pocket S2 Pro, Konkr Pocket
   FIT and FIT Elite) the mAh now match the box. The gauge reports them at pack voltage, half the
   figure; percentages were already right.

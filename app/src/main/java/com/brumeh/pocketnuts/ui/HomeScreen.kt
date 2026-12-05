@@ -545,6 +545,7 @@ private fun ToolsCard(state: HomeState, tdp: TdpSettings, onOpen: (Screen) -> Un
             stringResource(R.string.tool_device),
             when {
                 fixes.isEmpty() && state.backends.hasRoot -> stringResource(R.string.tool_device_display)
+                fixes.isEmpty() && state.profile?.volumeSteps == true -> stringResource(R.string.tool_device_volume)
                 fixes.isEmpty() -> stringResource(R.string.tool_fixes_none)
                 t.fixesApplied != null -> stringResource(R.string.tool_fixes_status, t.fixesApplied, fixes.size)
                 else -> stringResource(R.string.tool_fixes_count, fixes.size)

@@ -136,6 +136,7 @@ private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Bo
                                 }
                             }
                         }
+                        if (fixes && s.volumeSteps) VolumeCard(s, vm)
                         if (fixes && s.hasRoot) DisplayCard(s, vm)
                         if (!fixes) MaintenanceCard(s, vm)
                     }
@@ -298,6 +299,22 @@ private fun Badge(text: String, color: Color) {
             .background(color.copy(alpha = 0.12f), RoundedCornerShape(6.dp))
             .padding(horizontal = 6.dp, vertical = 2.dp),
     )
+}
+
+@Composable
+private fun VolumeCard(s: OptimizeUiState, vm: OptimizeViewModel) {
+    SectionCard(stringResource(R.string.vol_title)) {
+        Text(stringResource(R.string.vol_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(0, 2, 3, 4).forEach { n ->
+                androidx.compose.material3.FilterChip(
+                    selected = s.fineVolume == n || (n == 0 && s.fineVolume < 2),
+                    onClick = { vm.setFineVolume(n) },
+                    label = { Text(if (n == 0) stringResource(R.string.vol_off) else stringResource(R.string.vol_steps, 15 * n)) },
+                )
+            }
+        }
+    }
 }
 
 @Composable

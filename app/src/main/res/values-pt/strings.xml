@@ -401,6 +401,14 @@
     <string name="ov_bottom_right">Inferior direito</string>
     <string name="ov_fan">ventoinha</string>
     <string name="ov_left">restantes</string>
+    <string name="vol_title">Passos de volume</string>
+    <string name="vol_desc">Divide cada um dos 15 passos do volume de mídia, para a roda e as teclas de volume andarem em passos menores e iguais. Precisa do Shizuku ligado; enquanto ele não estiver, a roda funciona como sempre. Para isso, o Pocket Nuts liga o serviço de acessibilidade dele, que recebe a roda antes do sistema, e mostra uma barra de volume própria.</string>
+    <string name="vol_off">Padrão</string>
+    <string name="vol_steps">%1$d passos</string>
+    <string name="tool_device_volume">Passos de volume</string>
+    <string name="vol_bar">Volume %1$d / %2$d</string>
+    <string name="vol_service_label">Passos de volume do Pocket Nuts</string>
+    <string name="vol_service_desc">Recebe a roda e as teclas de volume antes do sistema, para mudar o volume em passos menores. Não lê nada da tela e só age nas teclas de volume.</string>
     <string name="disp_title">Tela</string>
     <string name="disp_saturation">Saturação de cor</string>
     <string name="disp_saturation_desc">Cores mais suaves abaixo de 1,00 e mais fortes acima, útil principalmente em telas IPS. 1,00 é o original. Reaplicada depois de reiniciar (root).</string>

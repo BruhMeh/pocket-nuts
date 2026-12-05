@@ -23,6 +23,9 @@ data class OptimizeUiState(
     val saturation: Float = 1f,
     val blackLevel: Float = 0f,
     val contrast: Float = 1f,
+    /** Sub-steps per media volume step, 0 = off; [volumeSteps]: this model offers it. */
+    val fineVolume: Int = 0,
+    val volumeSteps: Boolean = false,
     val reapplyAtBoot: Boolean = true,
     val maintenanceRunning: MaintenanceAction? = null,
     val maintenanceProgress: MaintenanceProgress? = null,
@@ -51,6 +54,24 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         load()
+        _state.update { it.copy(volumeSteps = deps.devices.profile?.volumeSteps == true) }
+        viewModelScope.launch { deps.tdp.settings.collect { s -> _state.update { it.copy(fineVolume = s.fineVolume) } } }
+    }
+
+    /** Runs in Pocket Nuts' accessibility service (it gets the keys first), turned on or off here. */
+    fun setFineVolume(n: Int) {
+        deps.tdp.update { it.copy(fineVolume = n) }
+        viewModelScope.launch {
+            val svc = "${getApplication<Application>().packageName}/${com.brumeh.pocketnuts.tdp.VolumeKeyService::class.java.name}"
+            runCatching {
+                val now = deps.shell.exec(com.brumeh.pocketnuts.shell.Privilege.SHELL, "settings get secure enabled_accessibility_services").output.trim()
+                val list = com.brumeh.pocketnuts.tdp.FineVolume.services(now, svc, on = n > 1)
+                deps.shell.exec(
+                    com.brumeh.pocketnuts.shell.Privilege.SHELL,
+                    "settings put secure enabled_accessibility_services '$list'" + if (n > 1) "; settings put secure accessibility_enabled 1" else "",
+                )
+            }
+        }
     }
 
     fun load() {

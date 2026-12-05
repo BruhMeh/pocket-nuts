@@ -152,6 +152,7 @@
       "debloatPreset": "debloat/mt6785_konkr.json",
       "fixes": [],
       "clocksViaAyaneoMode": true,
+      "volumeSteps": true,
       "form": "square"
     },
     {

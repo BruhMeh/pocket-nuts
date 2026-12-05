@@ -164,6 +164,12 @@ Only shows fixes for your model:
   Nuts watches for that freeze and quickly opens and closes the notification shade, which gets the
   game running again. You may see the shade blink. A paused game is left alone. Needs xsu or root,
   and starts again after a reboot when "Re-apply after reboot" is on.
+- **Volume steps** (Konkr Pocket Advance): its wheel moves the volume in 15 big steps. Pick 30, 45
+  or 60 steps and each click moves a smaller, even step, with Pocket Nuts' own volume bar at the top
+  of the screen. It needs Shizuku running: Pocket Nuts turns on its accessibility service ("Pocket
+  Nuts volume steps", which only receives the volume keys and reads nothing on screen) and holds a
+  sound effect on the output through Shizuku. While Shizuku is not running (after a reboot until
+  you start it), the wheel works as usual. **Standard** turns it all off.
 
 ## 6. Performance: CPU and GPU limits per game
 

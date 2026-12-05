@@ -42,6 +42,8 @@ data class DeviceProfile(
     val form: DeviceForm? = null,
     /** No root: CPU caps go through AYANEO Home's own mode file (see AyaModeClocks). */
     val clocksViaAyaneoMode: Boolean = false,
+    /** Volume steps (wheel or keys) split with Shizuku: see FineVolume. */
+    val volumeSteps: Boolean = false,
 )
 
 @Serializable

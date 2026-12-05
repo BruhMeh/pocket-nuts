@@ -89,6 +89,7 @@ object SettingsBackup {
         val p = file.performance
         return file.copy(
             performance = p.copy(
+                fineVolume = p.fineVolume.coerceIn(0, 4),
                 default = caps(p.default),
                 games = p.games.filterKeys(::isValidKey).mapValues { (_, c) -> caps(c) },
                 charge = p.charge.copy(limit = p.charge.limit.coerceIn(ChargeLimit.MIN, ChargeLimit.MAX)),

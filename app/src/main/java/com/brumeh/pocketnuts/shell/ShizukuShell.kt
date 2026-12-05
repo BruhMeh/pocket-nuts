@@ -108,6 +108,12 @@ class ShizukuShell(private val context: Context) : PrivilegedShell {
         return if (raw.exitCode == -1) raw else CommandWrapper.result(raw.output, marker, raw.timedOut)
     }
 
+    /** A long-lived process as Shizuku's uid (shell, or root), stdin and stdout piped to us; null without Shizuku. */
+    fun spawn(argv: Array<String>): Process? = runCatching {
+        if (_state.value != ShizukuState.READY) return null
+        newProcess.invoke(null, argv, null, null) as Process
+    }.getOrNull()
+
     /** Spawns [argv] in the Shizuku server; exitCode -1 only when Shizuku itself failed. */
     private suspend fun run(argv: Array<String>, timeoutMs: Long): ShellResult = withContext(Dispatchers.IO) {
         runCatching {

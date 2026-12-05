@@ -401,6 +401,14 @@
     <string name="ov_bottom_right">Bottom right</string>
     <string name="ov_fan">fan</string>
     <string name="ov_left">left</string>
+    <string name="vol_title">Volume steps</string>
+    <string name="vol_desc">Splits each of the 15 media volume steps, so the wheel and the volume keys move in smaller, even steps. Needs Shizuku running; while it is not, the wheel works as usual. Pocket Nuts turns on its accessibility service for this, to get the wheel before the system, and shows its own volume bar.</string>
+    <string name="vol_off">Standard</string>
+    <string name="vol_steps">%1$d steps</string>
+    <string name="tool_device_volume">Volume steps</string>
+    <string name="vol_bar">Volume %1$d / %2$d</string>
+    <string name="vol_service_label">Pocket Nuts volume steps</string>
+    <string name="vol_service_desc">Gets the volume wheel and keys before the system, to move the volume in smaller steps. It reads no screen content and only acts on the volume keys.</string>
     <string name="disp_title">Display</string>
     <string name="disp_saturation">Color saturation</string>
     <string name="disp_saturation_desc">Softer colors below 1.00, stronger above, mostly useful on IPS screens. 1.00 is stock. Re-applied after a reboot (root).</string>
