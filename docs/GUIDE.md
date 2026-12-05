@@ -224,8 +224,9 @@ within a few seconds.
    - **Quiet:** slow until it gets hot. The device runs warmer.
    - **Balanced:** speeds up steadily with temperature.
    - **Cool:** fast early. The coolest and the loudest.
-   - **Auto:** Pocket Nuts sets the speed to hold about 75 °C with the least noise. At idle the fan
-     may stop.
+   - **Auto:** Pocket Nuts sets the speed to hold about 75 °C with the least noise. The fan stops
+     while CPU and GPU stay under 70 °C, so a game without clock limits can keep it running; lower
+     limits or AutoTDP let it slow down.
 
    These modes change AyaWindow's **Custom** fan curve, so set the fan to **Custom** in AyaWindow
    once; the profile shows a warning when it is not. If Pocket Nuts stops, the last curve stays and

@@ -457,7 +457,7 @@
     <string name="tdp_fan_quiet_desc">Slow until it gets hot. The quietest; the device runs warmer.</string>
     <string name="tdp_fan_balanced_desc">Speeds up steadily with temperature.</string>
     <string name="tdp_fan_cool_desc">Fast early. The coolest and the loudest.</string>
-    <string name="tdp_fan_auto_desc">Pocket Nuts sets the speed to hold about 75 °C with the least noise. If it stops, the fan still speeds up when hot.</string>
+    <string name="tdp_fan_auto_desc">Pocket Nuts sets the speed to hold about 75 °C with the least noise. The fan stops while CPU and GPU stay under 70 °C, so a game without clock limits can keep it running. If Pocket Nuts stops, the fan still speeds up when hot.</string>
     <string name="tdp_fan_custom">Set the fan to Custom in the AYANEO game panel (AyaWindow): Pocket Nuts changes the Custom curve, which the other fan modes ignore.</string>
     <string name="backup_title">Settings backup</string>
     <string name="backup_desc">Profiles, AutoTDP, fan, overlay, charge limit and optimizations in one file, for a reset or a new device. Debloat is not included.</string>

@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Session recordings: the header now has the fan mode of Pocket Nuts and of the AYANEO game
+  panel, so a recording shows whether Auto was driving the fan.
+- Fan Auto: the description says when the fan stops (CPU and GPU under 70 °C) and why a game
+  without clock limits can keep it running.
+
 ## 0.9.1
 
 - New model: **AYANEO Pocket AIR** (Dimensity 1200), with a debloat preset built from the other

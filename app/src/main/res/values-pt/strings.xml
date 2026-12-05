@@ -457,7 +457,7 @@
     <string name="tdp_fan_quiet_desc">Devagar até esquentar. A mais silenciosa; o aparelho fica mais quente.</string>
     <string name="tdp_fan_balanced_desc">Acelera aos poucos com a temperatura.</string>
     <string name="tdp_fan_cool_desc">Rápida desde cedo. A mais fria e a mais barulhenta.</string>
-    <string name="tdp_fan_auto_desc">O Pocket Nuts ajusta a velocidade para segurar uns 75 °C com o mínimo de barulho. Se ele parar, a ventoinha ainda acelera no calor.</string>
+    <string name="tdp_fan_auto_desc">O Pocket Nuts ajusta a velocidade para segurar uns 75 °C com o mínimo de barulho. A ventoinha para enquanto CPU e GPU ficam abaixo de 70 °C, então um jogo sem limite de clock pode mantê-la ligada. Se o Pocket Nuts parar, a ventoinha ainda acelera no calor.</string>
     <string name="tdp_fan_custom">Coloque a ventoinha em Custom no painel de jogo da AYANEO (AyaWindow): o Pocket Nuts muda a curva Custom, que os outros modos de ventoinha do painel ignoram.</string>
     <string name="backup_title">Backup das configurações</string>
     <string name="backup_desc">Perfis, AutoTDP, ventoinha, overlay, limite de carga e otimizações num arquivo, para um reset ou um aparelho novo. O debloat não entra.</string>
