@@ -25,7 +25,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -56,6 +55,7 @@ import com.brumeh.pocketnuts.tdp.ChargeLimit
 import com.brumeh.pocketnuts.tdp.ChargeSettings
 import com.brumeh.pocketnuts.tdp.TdpService
 import com.brumeh.pocketnuts.ui.SectionCard
+import com.brumeh.pocketnuts.ui.SwitchRow
 import com.brumeh.pocketnuts.ui.theme.WarnColor
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -151,19 +151,16 @@ private fun ChargeCard(s: BatteryUiState, vm: BatteryViewModel) {
     val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val c = s.charge
     SectionCard(stringResource(R.string.charge_title)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.charge_limit_switch), Modifier.weight(1f))
-            Switch(
-                checked = c.enabled,
-                onCheckedChange = { on ->
-                    // The fast-charger warning is a notification.
-                    if (on && Build.VERSION.SDK_INT >= 33 &&
-                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                    ) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    vm.setChargeLimit(on)
-                },
-            )
-        }
+        SwitchRow(
+            checked = c.enabled,
+            onCheckedChange = { on ->
+                // The fast-charger warning is a notification.
+                if (on && Build.VERSION.SDK_INT >= 33 &&
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                ) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                vm.setChargeLimit(on)
+            },
+        ) { Text(stringResource(R.string.charge_limit_switch)) }
         var level by remember(c.limit) { mutableFloatStateOf(c.limit.toFloat()) }
         // Label left, value right in monospace, like every other slider.
         val tint = if (c.enabled) Color.Unspecified else MaterialTheme.colorScheme.onSurfaceVariant
@@ -183,10 +180,7 @@ private fun ChargeCard(s: BatteryUiState, vm: BatteryViewModel) {
                 vm.setChargeLevel(it.roundToInt())
             },
         )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.charge_bypass), Modifier.weight(1f))
-            Switch(checked = c.bypass, onCheckedChange = vm::setBypass, enabled = c.enabled)
-        }
+        SwitchRow(c.bypass, vm::setBypass, enabled = c.enabled) { Text(stringResource(R.string.charge_bypass), color = tint) }
         val limit = level.roundToInt()
         Text(
             if (c.bypass) stringResource(R.string.charge_bypass_desc, limit)

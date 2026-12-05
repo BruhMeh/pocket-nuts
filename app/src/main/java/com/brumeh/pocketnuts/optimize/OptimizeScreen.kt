@@ -70,6 +70,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.brumeh.pocketnuts.R
 import com.brumeh.pocketnuts.ui.SectionCard
+import com.brumeh.pocketnuts.ui.SwitchRow
 import com.brumeh.pocketnuts.ui.theme.WarnColor
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -209,22 +210,13 @@ private fun SummaryCard(s: OptimizeUiState, vm: OptimizeViewModel, fixes: Boolea
             Button(onClick = { vm.applyAll(true) }, enabled = !s.anyRunning) { Text(stringResource(R.string.opt_apply_all)) }
             OutlinedButton(onClick = { vm.applyAll(false) }, enabled = !s.anyRunning) { Text(stringResource(R.string.opt_undo_all)) }
         }
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .toggleable(value = s.reapplyAtBoot, role = Role.Switch, onValueChange = vm::setReapplyAtBoot)
-                .padding(vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.opt_reapply_boot))
-                Text(
-                    stringResource(if (s.hasRoot) R.string.opt_reapply_boot_desc else R.string.opt_reapply_boot_no_root),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (s.hasRoot) MaterialTheme.colorScheme.onSurfaceVariant else WarnColor,
-                )
-            }
-            Switch(checked = s.reapplyAtBoot, onCheckedChange = null)
+        SwitchRow(s.reapplyAtBoot, vm::setReapplyAtBoot) {
+            Text(stringResource(R.string.opt_reapply_boot))
+            Text(
+                stringResource(if (s.hasRoot) R.string.opt_reapply_boot_desc else R.string.opt_reapply_boot_no_root),
+                style = MaterialTheme.typography.bodySmall,
+                color = if (s.hasRoot) MaterialTheme.colorScheme.onSurfaceVariant else WarnColor,
+            )
         }
     }
 }

@@ -49,7 +49,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -73,6 +72,7 @@ import com.brumeh.pocketnuts.R
 import com.brumeh.pocketnuts.device.CpuPolicy
 import com.brumeh.pocketnuts.device.GpuInfo
 import com.brumeh.pocketnuts.ui.SectionCard
+import com.brumeh.pocketnuts.ui.SwitchRow
 import com.brumeh.pocketnuts.ui.theme.WarnColor
 import kotlin.math.roundToInt
 
@@ -162,20 +162,17 @@ private fun ControlCard(s: PerformanceUiState, vm: PerformanceViewModel) {
     val context = LocalContext.current
     val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     SectionCard(stringResource(R.string.tdp_control_title)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.tdp_control_desc), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-            Switch(
-                checked = s.settings.enabled,
-                onCheckedChange = { on ->
-                    // Without it the service still runs, but its notification is hidden.
-                    if (on && Build.VERSION.SDK_INT >= 33 &&
-                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
-                        PackageManager.PERMISSION_GRANTED
-                    ) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    vm.setEnabled(on)
-                },
-            )
-        }
+        SwitchRow(
+            checked = s.settings.enabled,
+            onCheckedChange = { on ->
+                // Without it the service still runs, but its notification is hidden.
+                if (on && Build.VERSION.SDK_INT >= 33 &&
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+                    PackageManager.PERMISSION_GRANTED
+                ) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                vm.setEnabled(on)
+            },
+        ) { Text(stringResource(R.string.tdp_control_desc), style = MaterialTheme.typography.bodySmall) }
         if (s.runtime.running) {
             val name = s.runtime.activeProfile?.let { s.labels[it] ?: it } ?: stringResource(R.string.tdp_default)
             Text(stringResource(R.string.tdp_active, name), color = MaterialTheme.colorScheme.primary)
@@ -217,12 +214,9 @@ private fun ControlCard(s: PerformanceUiState, vm: PerformanceViewModel) {
         }
         // An option of clock control: only there while it is on, after what it is doing now.
         if (s.settings.enabled) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.tdp_charger_free))
-                    Muted(stringResource(R.string.tdp_charger_free_desc))
-                }
-                Switch(checked = s.settings.chargerFree, onCheckedChange = vm::setChargerFree)
+            SwitchRow(s.settings.chargerFree, vm::setChargerFree) {
+                Text(stringResource(R.string.tdp_charger_free))
+                Muted(stringResource(R.string.tdp_charger_free_desc))
             }
         }
     }
@@ -288,12 +282,9 @@ private fun AdvancedCards(s: PerformanceUiState, vm: PerformanceViewModel) {
 private fun AutomationCard(s: PerformanceUiState, vm: PerformanceViewModel) {
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     SectionCard(stringResource(R.string.auto_title)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.auto_switch))
-                Muted(stringResource(R.string.auto_desc))
-            }
-            Switch(checked = s.automationToken != null, onCheckedChange = vm::setAutomation)
+        SwitchRow(s.automationToken != null, vm::setAutomation) {
+            Text(stringResource(R.string.auto_switch))
+            Muted(stringResource(R.string.auto_desc))
         }
         val token = s.automationToken ?: return@SectionCard
         Mono(stringResource(R.string.auto_token, token))
@@ -308,12 +299,9 @@ private fun AutomationCard(s: PerformanceUiState, vm: PerformanceViewModel) {
 private fun SessionsCard(s: PerformanceUiState, vm: PerformanceViewModel) {
     val context = LocalContext.current
     SectionCard(stringResource(R.string.rec_title)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.rec_switch))
-                Muted(stringResource(R.string.rec_desc))
-            }
-            Switch(checked = s.settings.record, onCheckedChange = vm::setRecord)
+        SwitchRow(s.settings.record, vm::setRecord) {
+            Text(stringResource(R.string.rec_switch))
+            Muted(stringResource(R.string.rec_desc))
         }
         if (s.sessions.isEmpty()) {
             if (s.settings.record) Muted(stringResource(R.string.rec_empty))
@@ -556,12 +544,9 @@ internal fun AutoRow(
     // A target above what a panel can show is never reached: offer only what one can display.
     val targets = listOf(30, 40, 45, 60, 90, 120, 144, 165).filter { it <= maxHz }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.tdp_auto_title))
-                if (!compact) Muted(stringResource(R.string.tdp_auto_desc))
-            }
-            Switch(checked = autoFps != null, onCheckedChange = { onSet(if (it) minOf(60, targets.last()) else null) })
+        SwitchRow(autoFps != null, { onSet(if (it) minOf(60, targets.last()) else null) }) {
+            Text(stringResource(R.string.tdp_auto_title))
+            if (!compact) Muted(stringResource(R.string.tdp_auto_desc))
         }
         if (autoFps != null) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
