@@ -6,6 +6,7 @@
   panel, so a recording shows whether Auto was driving the fan.
 - Fan Auto: the description says when the fan stops (CPU and GPU under 70 °C) and why a game
   without clock limits can keep it running.
+- Performance: a line now separates the Fan row from AutoTDP; the two work independently.
 
 ## 0.9.1
 

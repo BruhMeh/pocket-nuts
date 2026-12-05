@@ -42,6 +42,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -446,7 +447,11 @@ private fun LimitsCard(
             // The power limit (watts/onWatts) is hidden: on the ACE it never acted above the game's draw and
             // cost FPS below it without saving power (2026-12 sessions). A lower FPS target saves more.
             AutoRow(rates.maxOrNull() ?: 60, caps.autoFps, caps.autoStyle, onSet = vm::setAutoFps, onStyle = vm::setAutoStyle)
-            if (s.fanSupported) FanRow(caps.fan, custom = s.runtime.fanCustom, onSet = vm::setFan)
+            if (s.fanSupported) {
+                // The fan does not depend on AutoTDP: a line keeps it from reading as one of its options.
+                HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                FanRow(caps.fan, custom = s.runtime.fanCustom, onSet = vm::setFan)
+            }
         }
         if (s.editing != null) OverlayRow(caps.overlay, onSet = vm::setProfileOverlay)
         s.editing?.let { pkg ->
