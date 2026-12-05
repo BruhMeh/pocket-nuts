@@ -51,7 +51,10 @@ class PocketNutsApp : Application() {
         deviceReport = DeviceReport(this, shell, devices)
         telemetry = Telemetry(shell)
         val watchdog = Watchdog(shell)
-        tdp = TdpRepository(this, shell, hardware, telemetry, watchdog, devices.profile?.presets?.get("gaming"))
+        tdp = TdpRepository(
+            this, shell, hardware, telemetry, watchdog, devices.profile?.presets?.get("gaming"),
+            devices.profile?.takeIf { it.clocksViaAyaneoMode }?.let { com.brumeh.pocketnuts.tdp.AyaModeClocks(this, shell) },
+        )
         charge = ChargeController(shell, watchdog)
         updater = AppUpdater(this, shell)
         // Process restarted (crash, update) with clock control on: the service puts it back.

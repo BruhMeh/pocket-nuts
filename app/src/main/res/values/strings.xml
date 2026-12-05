@@ -232,6 +232,11 @@
     <string name="caution_workprofile">Work profiles and managed device setup stop working.</string>
     <string name="caution_passpoint">Passpoint (Hotspot 2.0) Wi-Fi sign-up stops working.</string>
     <string name="share_report">Share device report</string>
+    <string name="save_report">Save as a file</string>
+    <string name="open_issue">Open on GitHub</string>
+    <string name="report_in_clipboard">The report is too long for the link and was copied: paste it in the Device report field.</string>
+    <string name="report_saved">Report saved. Open an issue on GitHub with the Device report form and attach the file.</string>
+    <string name="report_save_failed">Could not save the report.</string>
     <string name="share_report_hint">Send this report to the developer: it has what a profile for this model needs and Pocket Nuts\' own crashes and warnings, to find a bug.</string>
 
     <!-- Home: about -->
@@ -246,6 +251,7 @@
     <string name="tool_performance">Performance</string>
     <string name="tool_performance_sub">CPU and GPU limits per game</string>
     <string name="tool_performance_no_root">Needs AYANEO xsu or root</string>
+    <string name="tdp_via_ayaneo_mode">Without root, the CPU limits go through the AYANEO mode in use. They change when you open or leave a game (not while the AYANEO launcher or its settings are in front), the AYANEO app restarts in the background for half a second, and your AyaSettings values stay as they were. AutoTDP, the fan and the refresh rate need root.</string>
     <string name="tdp_no_root">Clock limits need AYANEO\'s xsu or root: with Shizuku only, Android does not let apps change CPU or GPU clocks.</string>
     <string name="tdp_control_title">Clock control</string>
     <string name="tdp_control_desc">Keeps the limits below applied and switches them when the game in front changes. Turning it off puts the clocks back as they were.</string>
@@ -301,7 +307,9 @@
     <string name="hero_unknown">Not in the list yet: generic profile</string>
     <string name="hero_access_root">Root · all features</string>
     <string name="hero_access_shizuku">Shizuku · all but CPU and GPU limits</string>
+    <string name="hero_access_shizuku_cpu">Shizuku · CPU limits through AYANEO</string>
     <string name="hero_access_none">No system access yet</string>
+    <string name="agentd_stopped">The AYANEO root service stopped. Restart the device to bring it back.</string>
     <string name="access_guide">Set up access step by step</string>
     <string name="tool_debloat_status">%1$d of %2$d removed</string>
     <string name="tool_optimize_status">%1$d of %2$d applied</string>
@@ -321,9 +329,10 @@
     <string name="ob_fix_sub">A fix made for this model</string>
     <string name="ob_limits">CPU and GPU limits per game</string>
     <string name="ob_limits_sub">Save battery and keep games cool</string>
+    <string name="ob_limits_shizuku">CPU limits per game, with Shizuku</string>
     <string name="ob_limits_no_root">Needs root, which this device does not have</string>
     <string name="ob_help_title">Help add your model</string>
-    <string name="ob_help_sub">Share the device report (about 10 seconds, no personal data). A next version can bring a preset and fixes made for it.</string>
+    <string name="ob_help_sub">Send the device report (about 10 seconds, no personal data). A next version can bring a preset and fixes made for it.</string>
     <string name="ob_continue">Continue</string>
     <string name="ob_access_title">Give Pocket Nuts system access</string>
     <string name="ob_access_sub">This device has no root, so Pocket Nuts uses Shizuku, a free app that gives access through wireless debugging. It takes about 3 minutes, only once. Each step is checked for you.</string>

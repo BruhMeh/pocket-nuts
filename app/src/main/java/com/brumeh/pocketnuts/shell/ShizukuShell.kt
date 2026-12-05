@@ -45,7 +45,10 @@ class ShizukuShell(private val context: Context) : PrivilegedShell {
 
     init {
         Shizuku.addBinderReceivedListenerSticky { refreshState() }
-        Shizuku.addBinderDeadListener { refreshState() }
+        Shizuku.addBinderDeadListener {
+            ytsuRoot = null
+            refreshState()
+        }
         Shizuku.addRequestPermissionResultListener { _, _ -> refreshState() }
     }
 
@@ -77,31 +80,48 @@ class ShizukuShell(private val context: Context) : PrivilegedShell {
         return _state.value == ShizukuState.READY
     }
 
-    /** The Shizuku server's uid: 0 when it was started as root (AYANEO's "start Shizuku as root"),
-     * so its spawned commands run as root and cover ROOT-level work, not just SHELL. */
-    fun isRoot(): Boolean = runCatching { Shizuku.pingBinder() && Shizuku.getUid() == 0 }.getOrDefault(false)
+    /**
+     * Shizuku's commands run as root: the server was started as root (AYANEO's "start Shizuku as
+     * root"), or the firmware ships `ytsu` (Konkr Pocket Block), AOSP's su renamed, which only lets
+     * uid shell and root switch to root.
+     */
+    suspend fun isRoot(): Boolean {
+        if (runCatching { Shizuku.pingBinder() && Shizuku.getUid() == 0 }.getOrDefault(false)) return true
+        return hasYtsu()
+    }
+
+    @Volatile private var ytsuRoot: Boolean? = null
+
+    private suspend fun hasYtsu(): Boolean {
+        ytsuRoot?.let { return it }
+        if (!java.io.File(YTSU).exists() || !isReady()) return false
+        val uid = run(arrayOf(YTSU, "0", "id", "-u"), 5_000).output.trim()
+        return (uid == "0").also { ytsuRoot = it }
+    }
 
     override suspend fun exec(command: String, timeoutMs: Long): ShellResult {
         if (!isReady()) throw NoBackendException(Privilege.SHELL)
         val marker = CommandWrapper.newMarker()
-        return withContext(Dispatchers.IO) {
-            runCatching {
-                val process = newProcess.invoke(
-                    null,
-                    arrayOf("sh", "-c", CommandWrapper.wrap(command, marker)),
-                    null,
-                    null,
-                ) as Process
-                val raw = ProcessRunner.run(process, timeoutMs)
-                CommandWrapper.result(raw.stdout, marker, raw.timedOut)
-            }.getOrElse { e ->
-                ShellResult(-1, "Shizuku: ${(e.cause ?: e).message}")
-            }
+        val wrapped = CommandWrapper.wrap(command, marker)
+        val argv = if (hasYtsu()) arrayOf(YTSU, "0", "sh", "-c", wrapped) else arrayOf("sh", "-c", wrapped)
+        val raw = run(argv, timeoutMs)
+        return if (raw.exitCode == -1) raw else CommandWrapper.result(raw.output, marker, raw.timedOut)
+    }
+
+    /** Spawns [argv] in the Shizuku server; exitCode -1 only when Shizuku itself failed. */
+    private suspend fun run(argv: Array<String>, timeoutMs: Long): ShellResult = withContext(Dispatchers.IO) {
+        runCatching {
+            val process = newProcess.invoke(null, argv, null, null) as Process
+            val raw = ProcessRunner.run(process, timeoutMs)
+            ShellResult(0, raw.stdout, raw.timedOut)
+        }.getOrElse { e ->
+            ShellResult(-1, "Shizuku: ${(e.cause ?: e).message}")
         }
     }
 
     companion object {
         const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
+        private const val YTSU = "/system/bin/ytsu"
         private const val PERMISSION_REQUEST_CODE = 4210
     }
 }

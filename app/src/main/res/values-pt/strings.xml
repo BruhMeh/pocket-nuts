@@ -233,6 +233,11 @@
     <string name="caution_workprofile">Perfis de trabalho e a configuração de aparelho gerenciado param de funcionar.</string>
     <string name="caution_passpoint">O cadastro em redes Wi-Fi Passpoint (Hotspot 2.0) para de funcionar.</string>
     <string name="share_report">Compartilhar relatório do aparelho</string>
+    <string name="save_report">Salvar em arquivo</string>
+    <string name="open_issue">Abrir no GitHub</string>
+    <string name="report_in_clipboard">O relatório é longo demais para o link e foi copiado: cole no campo Device report.</string>
+    <string name="report_saved">Relatório salvo. Abra uma issue no GitHub com o formulário Device report e anexe o arquivo.</string>
+    <string name="report_save_failed">Não foi possível salvar o relatório.</string>
     <string name="share_report_hint">Envie este relatório ao desenvolvedor: tem o que um perfil para este modelo precisa e os erros e avisos do próprio Pocket Nuts, para achar um bug.</string>
 
     <!-- Home: about -->
@@ -246,6 +251,7 @@
     <string name="tool_performance">Desempenho</string>
     <string name="tool_performance_sub">Limites de CPU e GPU por jogo</string>
     <string name="tool_performance_no_root">Precisa do xsu da AYANEO ou de root</string>
+    <string name="tdp_via_ayaneo_mode">Sem root, os limites de CPU passam pelo modo da AYANEO em uso. Eles mudam quando você abre ou sai de um jogo (não enquanto o launcher ou as configurações da AYANEO estão na frente), o app da AYANEO reinicia em segundo plano por meio segundo, e os seus valores do AyaSettings continuam como estavam. AutoTDP, ventoinha e taxa de atualização precisam de root.</string>
     <string name="tdp_no_root">Os limites de clock precisam do xsu da AYANEO ou de root: só com o Shizuku, o Android não deixa apps mudarem os clocks de CPU e GPU.</string>
     <string name="tdp_control_title">Controle de clock</string>
     <string name="tdp_control_desc">Mantém os limites abaixo aplicados e troca de limite quando muda o jogo em primeiro plano. Ao desligar, os clocks voltam a ser como eram.</string>
@@ -301,7 +307,9 @@
     <string name="hero_unknown">Ainda não está na lista: perfil genérico</string>
     <string name="hero_access_root">Root · tudo disponível</string>
     <string name="hero_access_shizuku">Shizuku · tudo menos limites de CPU e GPU</string>
+    <string name="hero_access_shizuku_cpu">Shizuku · limites de CPU pela AYANEO</string>
     <string name="hero_access_none">Ainda sem acesso ao sistema</string>
+    <string name="agentd_stopped">O serviço de root da AYANEO parou. Reinicie o aparelho para ele voltar.</string>
     <string name="access_guide">Configurar o acesso passo a passo</string>
     <string name="tool_debloat_status">%1$d de %2$d removidos</string>
     <string name="tool_optimize_status">%1$d de %2$d aplicadas</string>
@@ -321,9 +329,10 @@
     <string name="ob_fix_sub">Uma correção feita para este modelo</string>
     <string name="ob_limits">Limites de CPU e GPU por jogo</string>
     <string name="ob_limits_sub">Economize bateria e mantenha os jogos frescos</string>
+    <string name="ob_limits_shizuku">Limites de CPU por jogo, com Shizuku</string>
     <string name="ob_limits_no_root">Precisa de root, que este aparelho não tem</string>
     <string name="ob_help_title">Ajude a adicionar seu modelo</string>
-    <string name="ob_help_sub">Compartilhe o relatório do aparelho (uns 10 segundos, sem dados pessoais). Uma próxima versão pode trazer um preset e correções feitas para ele.</string>
+    <string name="ob_help_sub">Envie o relatório do aparelho (uns 10 segundos, sem dados pessoais). Uma próxima versão pode trazer um preset e correções feitas para ele.</string>
     <string name="ob_continue">Continuar</string>
     <string name="ob_access_title">Dê acesso ao sistema para o Pocket Nuts</string>
     <string name="ob_access_sub">Este aparelho não tem root, então o Pocket Nuts usa o Shizuku, um app gratuito que dá acesso pela depuração sem fio. Leva uns 3 minutos, só uma vez. Cada passo é conferido para você.</string>

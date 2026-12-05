@@ -43,6 +43,8 @@ data class PerformanceUiState(
     val fanSupported: Boolean = false,
     /** Automation token, null while automation is off. */
     val automationToken: String? = null,
+    /** CPU caps through AYANEO Home (no root): no AutoTDP, fan or refresh rate. */
+    val clocksOnly: Boolean = false,
 ) {
     val editingCaps: ClockCaps get() = editing?.let { settings.games[it] } ?: settings.default
 }
@@ -62,8 +64,8 @@ class PerformanceViewModel(app: Application) : AndroidViewModel(app) {
     init {
         viewModelScope.launch {
             val backends = deps.shell.refresh()
-            val hw = if (backends.hasRoot) repo.hardware() else null
-            _state.update { it.copy(loading = false, noRoot = hw == null, hw = hw) }
+            val hw = if (backends.hasRoot || repo.clocksViaAyaneoMode) repo.hardware() else null
+            _state.update { it.copy(loading = false, noRoot = hw == null, hw = hw, clocksOnly = repo.clocksViaAyaneoMode) }
         }
         viewModelScope.launch { repo.settings.collect { s -> _state.update { it.copy(settings = s, labels = labels(s)) } } }
         viewModelScope.launch { repo.runtime.collect { r -> _state.update { it.copy(runtime = r) } } }

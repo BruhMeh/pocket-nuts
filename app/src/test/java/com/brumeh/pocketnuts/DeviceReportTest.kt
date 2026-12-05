@@ -62,3 +62,18 @@ class CollectorScriptTest {
             .forEach { assertFalse("collects $it", text.contains(it)) }
     }
 }
+
+class IssueUrlTest {
+    @Test fun shortReportGoesInTheLink() {
+        val url = com.brumeh.pocketnuts.device.DeviceReport.issueUrl("KONKR Pocket Block", "model=Pocket Block\n== end ==")
+        assertTrue(url.startsWith("https://github.com/BruhMeh/pocket-nuts/issues/new?template=device_report.yml"))
+        assertTrue(url.contains("&model=KONKR%20Pocket%20Block"))
+        assertTrue(url.contains("&report=%60%60%60%0Amodel%3DPocket%20Block"))
+    }
+
+    @Test fun longReportLeavesOnlyTheModel() {
+        val url = com.brumeh.pocketnuts.device.DeviceReport.issueUrl("X", "a".repeat(10_000))
+        assertFalse(url.contains("&report="))
+        assertTrue(url.length <= com.brumeh.pocketnuts.device.DeviceReport.MAX_ISSUE_URL)
+    }
+}

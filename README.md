@@ -46,7 +46,7 @@ be undone from the app.
 - **Maintenance:** compile all apps (speed), trim storage, clear app caches.
 - **Device fixes:** Vsync fix for emulators that freeze at 0 FPS (Pocket S2 Pro, Vert, Konkr Pocket
   FIT), hide the navigation bar (Pocket MICRO 2), reduce screen ghosting (Pocket Air Mini).
-- **Performance (xsu, AYANEO's root daemon on the Pocket MICRO 2, or root):** CPU and GPU limits per
+- **Performance (xsu, AYANEO's root daemon on the Pocket MICRO 2, Shizuku on the Konkr Pocket Block, or root):** CPU and GPU limits per
   game, switched automatically when the game in front changes:
   - presets Max, Gaming (AYANEO's own Gaming mode, measured per model), Balanced and Economy, or one
     slider per CPU cluster and for the GPU;
@@ -92,8 +92,9 @@ be undone from the app.
 | Konkr Pocket FIT Elite | ✅ | ✅ | |
 | AYANEO Pocket MICRO 2 | ✅ | ✅ | Hide navigation bar |
 | AYANEO Pocket Micro Classic | ✅ | needs root | |
-| AYANEO Pocket Air Mini | ✅ | needs root | Screen ghosting |
-| Konkr Pocket Advance | ✅ | needs root | |
+| AYANEO Pocket Air Mini | ✅ | CPU limits with Shizuku | Screen ghosting |
+| Konkr Pocket Advance | ✅ | CPU limits with Shizuku | |
+| Konkr Pocket Block | ✅ | ✅ with Shizuku | |
 
 Other models get a **generic profile**: all optimizations, plus a conservative debloat with only
 packages that every preset removes. To add your model, see
@@ -108,7 +109,10 @@ packages that every preset removes. To add your model, see
   3. **[Shizuku](https://shizuku.rikka.app/).** The app can install and start it for you.
 
 Without any of them, the app can only show device information. **Performance** needs xsu or root:
-with Shizuku only, Android does not let apps change CPU or GPU clocks.
+with Shizuku only, Android does not let apps change CPU or GPU clocks. The Konkr Pocket Block is the
+exception: its firmware has a root helper that Shizuku can use, so Shizuku is enough there. On the
+Pocket Air Mini and Konkr Pocket Advance, Shizuku gives CPU limits per game through the AYANEO mode
+in use (no AutoTDP, GPU, fan or refresh rate).
 
 ## Install
 
@@ -126,7 +130,8 @@ with Shizuku only, Android does not let apps change CPU or GPU clocks.
 If your model shows "Model not registered yet", send a device report. It has no personal data: no
 serial number, accounts, Wi-Fi networks or installed apps. There are three ways to make one:
 
-- **In the app:** Device › **Share device report**.
+- **In the app:** Device › **Open on GitHub** (the form comes filled in), **Share device report** or
+  **Save as a file**.
 - **On the handheld:** run [`device-report/collect_device_report.sh`](device-report) with
   AyaSettings › Device › Root Script.
 - **From a PC over adb:** use the scripts in [`device-report/`](device-report).

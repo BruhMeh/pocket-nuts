@@ -17,6 +17,7 @@ device card on the home screen says which one it uses:
 | **Ayaneo root daemon (root)** | AYANEO's root service on the Pocket MICRO 2 | Nothing. |
 | **Root (su)** | Magisk or similar | Allow Pocket Nuts when the root prompt shows up. |
 | **Shizuku** | An app that runs commands with adb rights | See below. |
+| **Shizuku with root** | Konkr Pocket Block: its firmware has a root helper that Shizuku can use | Set up Shizuku (below). The device card then shows root. |
 
 With xsu, the root daemon or root, every feature works. With Shizuku only, everything works except **Performance**
 (Android does not let apps change CPU or GPU clocks without root). The **overlay** still works with
@@ -161,6 +162,13 @@ Only shows fixes for your model:
 ## 6. Performance: CPU and GPU limits per game
 
 Needs xsu or root. Open **Performance** from the home screen.
+
+**Pocket Air Mini and Konkr Pocket Advance with Shizuku:** CPU limits per game work without root.
+Pocket Nuts writes them into the AYANEO mode in use and restarts the AYANEO app in the background
+(about half a second; the game stays in front, and button mapping and the fan come back by
+themselves), then puts your AyaSettings values back in place. The limits change when you open or
+leave a game, not while the AYANEO launcher, AYANEO Settings or AYASpace is in front. AutoTDP, GPU
+limits, fan modes and the refresh rate need root there.
 
 ### How the limits work
 
@@ -368,7 +376,8 @@ personal data (no serial number, accounts, Wi-Fi networks or installed apps). Wi
 root it also has Pocket Nuts' own recent crashes and warnings, without the commands and output
 that could name a game.
 
-- In the app: **Device › Share device report**.
+- In the app: **Device › Open on GitHub** opens the form already filled in. **Share device report**
+  and **Save as a file** give you the file instead.
 - Without the app: see [device-report/README.md](../device-report/README.md).
 
 Open an issue on GitHub with the **Device report** form and attach the file.

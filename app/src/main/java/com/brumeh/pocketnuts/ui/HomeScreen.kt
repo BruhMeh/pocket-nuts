@@ -129,7 +129,8 @@ fun HomeScreen(onOpen: (Screen) -> Unit, vm: HomeViewModel = viewModel()) {
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                DeviceHero(state, onShareReport = vm::shareReport)
+                DeviceHero(state, onShareReport = vm::shareReport, onSaveReport = rememberReportSaver(vm), onOpenIssue = vm::openIssue)
+                ReportStatus(state, vm)
                 val update by vm.update.collectAsStateWithLifecycle()
                 UpdateCard(update, onInstall = vm::installUpdate)
                 // The hero already says which access works; the card is only for setting it up
@@ -171,6 +172,31 @@ fun HomeScreen(onOpen: (Screen) -> Unit, vm: HomeViewModel = viewModel()) {
             }
         }
     }
+}
+
+/** Opens the file picker for the device report: a fresh device may have no app to share it with. */
+@Composable
+internal fun rememberReportSaver(vm: HomeViewModel): () -> Unit {
+    val launcher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.CreateDocument("text/plain"),
+    ) { uri -> uri?.let(vm::saveReport) }
+    return { launcher.launch(vm.reportName) }
+}
+
+/** The last report action's result, and opening the GitHub form when one is ready. */
+@Composable
+internal fun ReportStatus(state: HomeState, vm: HomeViewModel) {
+    val context = LocalContext.current
+    LaunchedEffect(state.issueUrl) {
+        state.issueUrl?.let { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) } }
+        vm.issueShown()
+    }
+    val msg = state.reportMessage ?: return
+    Text(
+        stringResource(msg),
+        style = MaterialTheme.typography.bodySmall,
+        color = if (msg == R.string.report_save_failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 /** Settings to a file and back: for a factory reset, a new device, or sharing profiles. */
@@ -266,7 +292,7 @@ fun SectionCard(title: String, content: @Composable () -> Unit) {
 /** The device first, so it is plain whether Pocket Nuts knows this model. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DeviceHero(state: HomeState, onShareReport: () -> Unit) {
+private fun DeviceHero(state: HomeState, onShareReport: () -> Unit, onSaveReport: () -> Unit, onOpenIssue: () -> Unit) {
     val p = state.profile
     val b = state.backends
     Card(
@@ -304,6 +330,7 @@ private fun DeviceHero(state: HomeState, onShareReport: () -> Unit) {
                             stringResource(
                                 when {
                                     b.hasRoot -> R.string.hero_access_root
+                                    b.hasShell && p?.clocksViaAyaneoMode == true -> R.string.hero_access_shizuku_cpu
                                     b.hasShell -> R.string.hero_access_shizuku
                                     else -> R.string.hero_access_none
                                 },
@@ -313,12 +340,19 @@ private fun DeviceHero(state: HomeState, onShareReport: () -> Unit) {
                     }
                     Chip("${state.info.soc} · Android ${state.info.androidRelease}", MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                if (b.checked && b.agentdStopped) Text(stringResource(R.string.agentd_stopped), style = MaterialTheme.typography.bodySmall, color = WarnColor)
                 if (p == null) Muted(stringResource(R.string.share_report_hint))
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.Center) {
                     TextButton(onClick = onShareReport, enabled = !state.reportBusy, contentPadding = PaddingValues(0.dp)) {
                         Text(stringResource(R.string.share_report))
                     }
-                    if (state.reportBusy) CircularProgressIndicator(Modifier.padding(start = 12.dp).size(20.dp), strokeWidth = 2.dp)
+                    TextButton(onClick = onSaveReport, enabled = !state.reportBusy, contentPadding = PaddingValues(0.dp)) {
+                        Text(stringResource(R.string.save_report))
+                    }
+                    TextButton(onClick = onOpenIssue, enabled = !state.reportBusy, contentPadding = PaddingValues(0.dp)) {
+                        Text(stringResource(R.string.open_issue))
+                    }
+                    if (state.reportBusy) CircularProgressIndicator(Modifier.align(Alignment.CenterVertically).size(20.dp), strokeWidth = 2.dp)
                 }
             }
         }
@@ -484,7 +518,7 @@ private fun ToolsCard(state: HomeState, tdp: TdpSettings, onOpen: (Screen) -> Un
             Icons.Default.Tune,
             stringResource(R.string.tool_performance),
             when {
-                !state.backends.hasRoot -> stringResource(R.string.tool_performance_no_root)
+                !state.canPerformance -> stringResource(R.string.tool_performance_no_root)
                 clockControl -> stringResource(R.string.tool_performance_on, gameProfiles)
                 else -> stringResource(R.string.tool_performance_off, gameProfiles)
             },

@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -128,7 +130,7 @@ fun OnboardingScreen(vm: HomeViewModel, startAtAccess: Boolean, onFinish: (Scree
             ) {
                 Box(Modifier.focusRequester(top).focusable()) { StepDots(step.ordinal) }
                 when (step) {
-                    Step.WELCOME -> Welcome(s, vm::shareReport) { step = Step.ACCESS }
+                    Step.WELCOME -> Welcome(s, vm, rememberReportSaver(vm)) { step = Step.ACCESS }
                     Step.ACCESS -> Access(s, vm, onDone = { step = Step.READY })
                     Step.READY -> Ready(s, onFinish)
                 }
@@ -155,7 +157,8 @@ private fun StepDots(current: Int) {
 }
 
 @Composable
-private fun Welcome(s: HomeState, onShare: () -> Unit, onNext: () -> Unit) {
+@OptIn(ExperimentalLayoutApi::class)
+private fun Welcome(s: HomeState, vm: HomeViewModel, onSave: () -> Unit, onNext: () -> Unit) {
     val p = s.profile
     BoxWithConstraints {
         val wide = maxWidth >= 720.dp
@@ -200,10 +203,17 @@ private fun Welcome(s: HomeState, onShare: () -> Unit, onNext: () -> Unit) {
                         Feature(true, stringResource(it.titleRes), stringResource(R.string.ob_fix_sub))
                     }
                     if (s.backends.checked) {
+                        val viaMode = !s.backends.hasRoot && p?.clocksViaAyaneoMode == true
                         Feature(
-                            s.backends.hasRoot,
+                            s.backends.hasRoot || viaMode,
                             stringResource(R.string.ob_limits),
-                            stringResource(if (s.backends.hasRoot) R.string.ob_limits_sub else R.string.ob_limits_no_root),
+                            stringResource(
+                                when {
+                                    s.backends.hasRoot -> R.string.ob_limits_sub
+                                    viaMode -> R.string.ob_limits_shizuku
+                                    else -> R.string.ob_limits_no_root
+                                },
+                            ),
                         )
                     }
                 }
@@ -211,7 +221,12 @@ private fun Welcome(s: HomeState, onShare: () -> Unit, onNext: () -> Unit) {
                     Panel(tint = HeroTint) {
                         Text(stringResource(R.string.ob_help_title), style = MaterialTheme.typography.titleMedium)
                         Muted(stringResource(R.string.ob_help_sub))
-                        OutlinedButton(onClick = onShare, enabled = !s.reportBusy, modifier = Modifier.focusRing()) { Text(stringResource(R.string.share_report)) }
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = vm::openIssue, enabled = !s.reportBusy, modifier = Modifier.focusRing()) { Text(stringResource(R.string.open_issue)) }
+                            OutlinedButton(onClick = vm::shareReport, enabled = !s.reportBusy, modifier = Modifier.focusRing()) { Text(stringResource(R.string.share_report)) }
+                            OutlinedButton(onClick = onSave, enabled = !s.reportBusy, modifier = Modifier.focusRing()) { Text(stringResource(R.string.save_report)) }
+                        }
+                        ReportStatus(s, vm)
                     }
                 }
             }
@@ -259,6 +274,7 @@ private fun Access(s: HomeState, vm: HomeViewModel, onDone: () -> Unit) {
 
     Text(stringResource(R.string.ob_access_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Medium)
     Muted(stringResource(R.string.ob_access_sub))
+    if (s.backends.agentdStopped) Text(stringResource(R.string.agentd_stopped), style = MaterialTheme.typography.bodyMedium, color = WarnColor)
     if (!b.checked) {
         CircularProgressIndicator()
         return

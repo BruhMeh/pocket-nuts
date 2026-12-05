@@ -10,6 +10,7 @@ import com.brumeh.pocketnuts.shell.ShellManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.net.URLEncoder
 
 /**
  * Builds the same report as device-report/collect_device_report.sh (shipped as an asset), so a
@@ -53,11 +54,15 @@ class DeviceReport(
         appendLine("== end ==")
     }
 
+    val fileName: String get() = "pocketnuts_report_" + devices.info.model.replace(Regex("[^A-Za-z0-9]+"), "_") + ".txt"
+
+    /** The GitHub "Device report" form for this model; see [issueUrl]. */
+    fun issueUrl(report: String): String = issueUrl("${devices.info.manufacturer} ${devices.info.model}", report)
+
     /** Writes the report to the cache and returns a share intent for it. */
     fun shareIntent(report: String): Intent {
         val dir = File(context.cacheDir, "reports").apply { mkdirs() }
-        val name = "pocketnuts_report_" + devices.info.model.replace(Regex("[^A-Za-z0-9]+"), "_") + ".txt"
-        val file = File(dir, name).apply { writeText(report) }
+        val file = File(dir, fileName).apply { writeText(report) }
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
         return Intent(Intent.ACTION_SEND)
             .setType("text/plain")
@@ -67,6 +72,21 @@ class DeviceReport(
     }
 
     companion object {
+        private const val ISSUE_FORM = "https://github.com/BruhMeh/pocket-nuts/issues/new?template=device_report.yml"
+
+        /**
+         * Signed out, GitHub sends the link through its sign-in page, which drops (or fails on) links
+         * past about 5000 characters; longer reports go through the clipboard instead.
+         */
+        const val MAX_ISSUE_URL = 4000
+
+        /** The issue form with the title and model filled in, and the report too when the link stays short. */
+        fun issueUrl(model: String, report: String): String {
+            fun q(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
+            val base = "$ISSUE_FORM&title=${q("Device report: $model")}&model=${q(model)}"
+            return "$base&report=${q("```\n${report.trimEnd()}\n```")}".takeIf { it.length <= MAX_ISSUE_URL } ?: base
+        }
+
         /**
          * Pocket Nuts' own crashes and warnings, to find a bug. Shell warnings lose their command and
          * output: those can name the game in front.

@@ -1,0 +1,155 @@
+package com.brumeh.pocketnuts.tdp
+
+import android.content.Context
+import android.provider.Settings
+import android.util.Base64
+import androidx.core.content.edit
+import com.brumeh.pocketnuts.shell.Privilege
+import com.brumeh.pocketnuts.shell.ShellManager
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+
+/**
+ * CPU caps without root on the Pocket Air Mini and Konkr Pocket Advance. Their root service
+ * (`custom_function` in system_server) only answers system apps, but AYANEO Home applies the current
+ * mode of its file in `/sdcard/.aya` through it each time Home starts. So: write the caps into the
+ * current mode, restart Home in the background (about 0.6 s, the game stays in front), and as soon as
+ * the clocks show Home read it, put the user's own values back in the file. Nothing of ours stays in
+ * the file, so a reboot or an uninstall leaves the user's mode as it was.
+ *
+ * Home is never restarted while it is in front (launcher, AYANEO Settings, AYASpace): the change waits.
+ */
+class AyaModeClocks(context: Context, private val shell: ShellManager) {
+    private val prefs = context.getSharedPreferences("aya_mode_clocks", Context.MODE_PRIVATE)
+    private val resolver = context.contentResolver
+
+    /** cpu id → kHz Home was last made to apply; empty = the user's own mode. Reset by a reboot. */
+    var applied: Map<Int, Int>
+        get() = prefs.getString(KEY_APPLIED, null)
+            ?.takeIf { prefs.getInt(KEY_BOOT, -1) == bootCount() }
+            ?.let(AyaMode::decodeCaps)
+            ?: emptyMap()
+        private set(v) = prefs.edit {
+            putString(KEY_APPLIED, AyaMode.encodeCaps(v))
+            putInt(KEY_BOOT, bootCount())
+        }
+
+    private fun bootCount(): Int = Settings.Global.getInt(resolver, Settings.Global.BOOT_COUNT, 0)
+
+    /**
+     * Makes Home apply [caps] (cpu id → kHz; empty = the user's mode). Returns false when nothing was
+     * done this time (Home in front, or the file could not be read) so the next cycle tries again.
+     */
+    suspend fun apply(caps: Map<Int, Int>, homeInFront: Boolean): Boolean {
+        if (caps == applied) return true
+        if (homeInFront) return false
+        if (caps.isEmpty()) {
+            if (!shell.exec(Privilege.SHELL, RESTART_HOME).ok) return false
+            applied = emptyMap()
+            return true
+        }
+        val (path, text) = read() ?: return false
+        val edit = AyaMode.withCaps(text, caps) ?: return false
+        if (!write(path, edit.text)) return false
+        // Home reads the file while it starts: wait until the clocks show it, then put the user's values back.
+        shell.exec(Privilege.SHELL, "$RESTART_HOME\n${AyaMode.waitScript(edit.wrote)}", timeoutMs = 15_000)
+        read()?.let { (p, now) -> AyaMode.restore(now, edit)?.let { write(p, it) } }
+        applied = caps
+        return true
+    }
+
+    /** For the watchdog: Home started again reads the user's own mode. */
+    fun releaseScript(): String? = RESTART_HOME.takeIf { applied.isNotEmpty() }
+
+    private suspend fun read(): Pair<String, String>? {
+        val r = shell.exec(Privilege.SHELL, "f=\$(ls -t $DIR/aya_performance_mode_v*.config 2>/dev/null | head -1); [ -n \"\$f\" ] && echo \"\$f\" && cat \"\$f\"")
+        if (!r.ok) return null
+        val path = r.output.substringBefore('\n').trim()
+        val body = r.output.substringAfter('\n', "")
+        return (path to body).takeIf { path.startsWith(DIR) && body.isNotBlank() }
+    }
+
+    /** Through base64, so the JSON never meets shell quoting; `>` keeps the file's owner. */
+    private suspend fun write(path: String, text: String): Boolean {
+        val b64 = Base64.encodeToString(text.toByteArray(), Base64.NO_WRAP)
+        return shell.exec(Privilege.SHELL, "echo $b64 | base64 -d > '$path'").ok
+    }
+
+    companion object {
+        const val HOME = "com.ayaneo.home"
+        private const val DIR = "/sdcard/.aya"
+        /** Started through an exported service, not the launcher, so nothing comes to the front. */
+        const val RESTART_HOME = "am force-stop $HOME; am startservice -n $HOME/com.ayaneo.gamewindow.service.NotificationService >/dev/null 2>&1"
+        private const val KEY_APPLIED = "applied"
+        private const val KEY_BOOT = "boot"
+    }
+}
+
+/** AYANEO's mode file: `{currentMode, modeConfigurations{N: {cpuFrequencies[{cpuId, selectedFrequency}], …}}}`. */
+object AyaMode {
+    private val json = Json
+
+    /** [wrote]: what the file holds now for each cpu; [original]: the user's values before. */
+    data class Edit(val text: String, val mode: String, val original: Map<Int, Int>, val wrote: Map<Int, Int>)
+
+    /** The current mode with each listed cpu lowered to its cap (never raised). Null if the file is not as expected. */
+    fun withCaps(text: String, caps: Map<Int, Int>): Edit? = runCatching {
+        val root = json.parseToJsonElement(text).jsonObject
+        val mode = root.getValue("currentMode").jsonPrimitive.int.toString()
+        val original = cpus(root, mode)
+        val wrote = original.mapValues { (cpu, f) -> caps[cpu]?.let { minOf(it, f) } ?: f }
+        Edit(json.encodeToString(JsonObject.serializer(), setCpus(root, mode, wrote)), mode, original, wrote)
+    }.getOrNull()
+
+    /** The user's values back where the file still holds ours (Home or the user may have saved since). */
+    fun restore(text: String, edit: Edit): String? = runCatching {
+        val root = json.parseToJsonElement(text).jsonObject
+        val now = cpus(root, edit.mode)
+        val back = now.mapValues { (cpu, f) -> if (f == edit.wrote[cpu]) edit.original[cpu] ?: f else f }
+        if (back == now) null else json.encodeToString(JsonObject.serializer(), setCpus(root, edit.mode, back))
+    }.getOrNull()
+
+    /** Waits (up to ~5 s) until every capped cpu's limit reads what was written. */
+    fun waitScript(wrote: Map<Int, Int>): String {
+        val checks = wrote.entries.joinToString(" && ") { (cpu, f) ->
+            "[ \"\$(cat /sys/devices/system/cpu/cpu$cpu/cpufreq/scaling_max_freq 2>/dev/null)\" = $f ]"
+        }
+        return "for i in \$(seq 1 25); do { $checks; } && break; sleep 0.2; done; true"
+    }
+
+    fun encodeCaps(caps: Map<Int, Int>) = caps.entries.joinToString(",") { "${it.key}:${it.value}" }
+
+    fun decodeCaps(s: String): Map<Int, Int> = s.split(',').mapNotNull { e ->
+        val (k, v) = e.split(':').takeIf { it.size == 2 } ?: return@mapNotNull null
+        (k.toIntOrNull() ?: return@mapNotNull null) to (v.toIntOrNull() ?: return@mapNotNull null)
+    }.toMap()
+
+    private fun cpus(root: JsonObject, mode: String): Map<Int, Int> =
+        modeOf(root, mode).getValue("cpuFrequencies").jsonArray.associate { e ->
+            val o = e.jsonObject
+            o.getValue("cpuId").jsonPrimitive.int to o.getValue("selectedFrequency").jsonPrimitive.int
+        }
+
+    private fun modeOf(root: JsonObject, mode: String) = root.getValue("modeConfigurations").jsonObject.getValue(mode).jsonObject
+
+    private fun setCpus(root: JsonObject, mode: String, values: Map<Int, Int>): JsonObject {
+        val cfg = modeOf(root, mode)
+        val list = JsonArray(
+            cfg.getValue("cpuFrequencies").jsonArray.map { e ->
+                val o = e.jsonObject
+                val cpu = o["cpuId"]?.jsonPrimitive?.intOrNull
+                val f = cpu?.let { values[it] }
+                if (f == null) e else JsonObject(o + ("selectedFrequency" to JsonPrimitive(f)))
+            },
+        )
+        val modes = root.getValue("modeConfigurations").jsonObject
+        return JsonObject(root + ("modeConfigurations" to JsonObject(modes + (mode to JsonObject(cfg + ("cpuFrequencies" to list))))))
+    }
+}

@@ -10,6 +10,8 @@ data class BackendsStatus(
     val xsu: Boolean = false,
     /** AYANEO's root daemon socket (Pocket MICRO 2). */
     val agentd: Boolean = false,
+    /** The firmware has AYANEO's root daemon but it stopped; it only starts again after a reboot. */
+    val agentdStopped: Boolean = false,
     val root: Boolean = false,
     val shizuku: ShizukuState = ShizukuState.NOT_INSTALLED,
     /** Shizuku was started as root, so it grants ROOT-level commands too. */
@@ -31,7 +33,7 @@ data class BackendsStatus(
  */
 class ShellManager(context: Context) {
     val xsu = XsuShell(context.cacheDir)
-    val agentd = AgentdShell(context.cacheDir)
+    val agentd = AgentdShell(context.applicationContext)
     val root = RootShell()
     val shizuku = ShizukuShell(context.applicationContext)
 
@@ -47,6 +49,7 @@ class ShellManager(context: Context) {
         val s = BackendsStatus(
             xsu = x,
             agentd = a,
+            agentdStopped = !x && !a && agentd.present(),
             // Only probe su without AYANEO's root, so Magisk does not pop a prompt for nothing.
             root = if (x || a) false else root.isReady(),
             shizuku = run {

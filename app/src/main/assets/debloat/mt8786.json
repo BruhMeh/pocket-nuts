@@ -1,0 +1,155 @@
+{
+  "name": "MT8786, Konkr firmware",
+  "description": "",
+  "createdDate": 1796417050556,
+  "version": "1.0",
+  "apps": [
+    {
+      "packageName": "com.android.agingtest"
+    },
+    {
+      "packageName": "com.android.bluetoothmidiservice"
+    },
+    {
+      "packageName": "com.android.bookmarkprovider"
+    },
+    {
+      "packageName": "com.android.captiveportallogin"
+    },
+    {
+      "packageName": "com.android.chrome"
+    },
+    {
+      "packageName": "com.android.dreams.basic"
+    },
+    {
+      "packageName": "com.android.dynsystem"
+    },
+    {
+      "packageName": "com.android.egg"
+    },
+    {
+      "packageName": "com.android.emergency"
+    },
+    {
+      "packageName": "com.android.factorytest"
+    },
+    {
+      "packageName": "com.android.hotspot2.osulogin"
+    },
+    {
+      "packageName": "com.android.htmlviewer"
+    },
+    {
+      "packageName": "com.android.internal.systemui.navbar.gestural_extra_wide_back"
+    },
+    {
+      "packageName": "com.android.internal.systemui.navbar.gestural_narrow_back"
+    },
+    {
+      "packageName": "com.android.internal.systemui.navbar.gestural_wide_back"
+    },
+    {
+      "packageName": "com.android.internal.systemui.navbar.threebutton"
+    },
+    {
+      "packageName": "com.android.managedprovisioning"
+    },
+    {
+      "packageName": "com.android.music"
+    },
+    {
+      "packageName": "com.android.onetimeinitializer"
+    },
+    {
+      "packageName": "com.android.pacprocessor"
+    },
+    {
+      "packageName": "com.android.providers.downloads.ui"
+    },
+    {
+      "packageName": "com.android.providers.partnerbookmarks"
+    },
+    {
+      "packageName": "com.android.proxyhandler"
+    },
+    {
+      "packageName": "com.android.sharedstoragebackup"
+    },
+    {
+      "packageName": "com.android.soundpicker"
+    },
+    {
+      "packageName": "com.android.storagemanager"
+    },
+    {
+      "packageName": "com.android.theme.font.notoserifsource"
+    },
+    {
+      "packageName": "com.android.traceur"
+    },
+    {
+      "packageName": "com.android.vpndialogs"
+    },
+    {
+      "packageName": "com.android.wallpaperbackup"
+    },
+    {
+      "packageName": "com.android.wallpapercropper"
+    },
+    {
+      "packageName": "com.android.wallpaperpicker"
+    },
+    {
+      "packageName": "com.debug.loggerui"
+    },
+    {
+      "packageName": "com.google.android.apps.nbu.files"
+    },
+    {
+      "packageName": "com.google.android.apps.photosgo"
+    },
+    {
+      "packageName": "com.google.android.apps.restore"
+    },
+    {
+      "packageName": "com.google.android.feedback"
+    },
+    {
+      "packageName": "com.google.android.gms.location.history"
+    },
+    {
+      "packageName": "com.google.android.gms.policy_sidecar_aps"
+    },
+    {
+      "packageName": "com.google.android.gmsintegration"
+    },
+    {
+      "packageName": "com.google.android.onetimeinitializer"
+    },
+    {
+      "packageName": "com.google.android.overlay.gmsconfig.gallerygo"
+    },
+    {
+      "packageName": "com.google.android.overlay.gmsconfig.geotz"
+    },
+    {
+      "packageName": "com.google.android.overlay.modules.permissioncontroller"
+    },
+    {
+      "packageName": "com.google.android.overlay.modules.permissioncontroller.forframework"
+    },
+    {
+      "packageName": "com.google.android.partnersetup"
+    },
+    {
+      "packageName": "com.mediatek.MtkSettingsResOverlay"
+    },
+    {
+      "packageName": "com.mediatek.SettingsProviderResOverlay"
+    },
+    {
+      "packageName": "com.mediatek.systemuiresoverlay"
+    }
+  ]
+}

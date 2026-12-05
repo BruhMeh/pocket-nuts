@@ -23,6 +23,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import android.net.Uri
+import androidx.annotation.StringRes
+import android.content.ClipData
+import android.content.ClipboardManager
+import com.brumeh.pocketnuts.R
+import com.brumeh.pocketnuts.device.DeviceReport
 import com.brumeh.pocketnuts.BuildConfig
 import com.brumeh.pocketnuts.backup.OptimizationSettings
 import com.brumeh.pocketnuts.backup.SettingsBackup
@@ -40,6 +45,10 @@ data class HomeState(
     val reportBusy: Boolean = false,
     /** Share intent of a freshly generated device report, consumed by the screen. */
     val reportIntent: Intent? = null,
+    /** What the last report action did, shown under the report buttons. */
+    @StringRes val reportMessage: Int? = null,
+    /** GitHub issue form to open, consumed by the screen. */
+    val issueUrl: String? = null,
     val tools: ToolStatus = ToolStatus(),
     /** Where the "start Shizuku as root" script was saved, shown after the user taps save. */
     val rootStarterPath: String? = null,
@@ -52,7 +61,8 @@ data class HomeState(
  {
     val canDebloat: Boolean get() = debloatCount != null && backends.hasShell
     val canOptimize: Boolean get() = backends.hasShell
-    val canPerformance: Boolean get() = backends.hasRoot
+    /** Root, or (Pocket Air Mini, Konkr Pocket Advance) Shizuku with CPU caps through AYANEO Home. */
+    val canPerformance: Boolean get() = backends.hasRoot || (profile?.clocksViaAyaneoMode == true && backends.hasShell)
     val canBattery: Boolean get() = backends.hasShell
 
     /** This model's fixes, or the display settings (root). */
@@ -85,7 +95,11 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             profile = deps.devices.profile,
             debloatCount = deps.devices.effectiveProfile
                 .let { runCatching { deps.devices.debloatPreset(it) }.getOrNull() }
-                ?.apps?.size,
+                // Only what this firmware ships (removed ones included): presets also list apps of sibling models.
+                ?.apps?.count { a ->
+                    @Suppress("DEPRECATION")
+                    runCatching { app.packageManager.getApplicationInfo(a.packageName, android.content.pm.PackageManager.MATCH_UNINSTALLED_PACKAGES) }.isSuccess
+                },
             rebootReady = app.checkSelfPermission(android.Manifest.permission.WRITE_SECURE_SETTINGS) ==
                 android.content.pm.PackageManager.PERMISSION_GRANTED,
         ),
@@ -211,7 +225,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
     fun shareReport() {
         if (_state.value.reportBusy) return
-        _state.update { it.copy(reportBusy = true) }
+        _state.update { it.copy(reportBusy = true, reportMessage = null) }
         viewModelScope.launch {
             val intent = runCatching {
                 deps.deviceReport.shareIntent(deps.deviceReport.generate())
@@ -221,6 +235,43 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun reportShown() = _state.update { it.copy(reportIntent = null) }
+
+    val reportName: String get() = deps.deviceReport.fileName
+
+    /** For devices where the share sheet only offers Bluetooth: the file goes where the user picks. */
+    fun saveReport(uri: Uri) {
+        if (_state.value.reportBusy) return
+        _state.update { it.copy(reportBusy = true, reportMessage = null) }
+        viewModelScope.launch {
+            val ok = runCatching {
+                val report = deps.deviceReport.generate()
+                withContext(Dispatchers.IO) {
+                    getApplication<Application>().contentResolver.openOutputStream(uri, "wt")!!.use { it.write(report.toByteArray()) }
+                }
+            }.isSuccess
+            _state.update { it.copy(reportBusy = false, reportMessage = if (ok) R.string.report_saved else R.string.report_save_failed) }
+        }
+    }
+
+    /** Opens the GitHub form already filled in; a report too long for the link goes to the clipboard. */
+    fun openIssue() {
+        if (_state.value.reportBusy) return
+        _state.update { it.copy(reportBusy = true, reportMessage = null) }
+        viewModelScope.launch {
+            val report = runCatching { deps.deviceReport.generate() }.getOrDefault("")
+            val url = deps.deviceReport.issueUrl(report)
+            val inLink = url.contains("&report=")
+            if (!inLink && report.isNotEmpty()) {
+                getApplication<Application>().getSystemService(ClipboardManager::class.java)
+                    .setPrimaryClip(ClipData.newPlainText("Pocket Nuts device report", report))
+            }
+            _state.update {
+                it.copy(reportBusy = false, issueUrl = url, reportMessage = if (inLink) null else R.string.report_in_clipboard)
+            }
+        }
+    }
+
+    fun issueShown() = _state.update { it.copy(issueUrl = null) }
 
     /** File name the export picker suggests. */
     val backupName: String get() = "pocket-nuts-${android.os.Build.DEVICE}.json"

@@ -8,6 +8,19 @@
 - **Black level** (Device › Display, root): turns near-black tones into black, for
   deeper shadows on IPS screens such as the Pocket Vert. Applied in the display hardware.
 - Color saturation now goes down to 0.50, for softer colors.
+- Device report: **Open on GitHub** opens the Device report form already filled in, and **Save as a
+  file** keeps a copy. On a fresh device the share sheet could only offer Bluetooth, so there was no
+  way to send it.
+- Pocket MICRO 2: system access went missing after a reboot (SELinux let only AYANEO's own apps reach
+  its root service) and after an in-app update (closing Pocket Nuts in the middle of a command
+  stopped that service until a reboot). Pocket Nuts now goes through AYANEO's own device service,
+  like AYANEO Home does. If the root service already stopped, the app says to restart the device.
+- Pocket Air Mini and Konkr Pocket Advance: **CPU limits per game with Shizuku**, without root,
+  through the AYANEO mode in use. AYANEO's app restarts in the background when the profile changes
+  (about half a second, never while it is in front) and your AyaSettings values stay as they were.
+  AutoTDP, GPU limits, the fan and the refresh rate still need root there.
+- New model: **Konkr Pocket Block**, with its debloat preset. Performance works there through the
+  root helper built into its firmware, together with Shizuku.
 
 ## 0.8.0
 

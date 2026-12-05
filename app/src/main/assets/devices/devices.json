@@ -151,6 +151,7 @@
       },
       "debloatPreset": "debloat/mt6785_konkr.json",
       "fixes": [],
+      "clocksViaAyaneoMode": true,
       "form": "square"
     },
     {
@@ -171,6 +172,7 @@
       "fixes": [
         "screen_ghosting"
       ],
+      "clocksViaAyaneoMode": true,
       "form": "square"
     },
     {
@@ -285,6 +287,21 @@
       "debloatPreset": "debloat/sm8750p.json",
       "fixes": [],
       "form": "wide"
+    },
+    {
+      "id": "konkr_pocket_block",
+      "name": "Konkr Pocket Block",
+      "match": {
+        "device": [
+          "Pocket_Block"
+        ],
+        "product": [
+          "Pocket_Block"
+        ]
+      },
+      "debloatPreset": "debloat/mt8786.json",
+      "fixes": [],
+      "form": "vertical"
     }
   ]
 }

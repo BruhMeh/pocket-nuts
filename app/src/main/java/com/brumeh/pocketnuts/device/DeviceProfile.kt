@@ -40,6 +40,8 @@ data class DeviceProfile(
     val presets: Map<String, PresetSpec> = emptyMap(),
     /** Body shape, for the drawing on the home and welcome screens; guessed when missing. */
     val form: DeviceForm? = null,
+    /** No root: CPU caps go through AYANEO Home's own mode file (see AyaModeClocks). */
+    val clocksViaAyaneoMode: Boolean = false,
 )
 
 @Serializable

@@ -72,6 +72,8 @@ class TdpRepository(
     private val watchdog: Watchdog,
     /** The model's measured AYANEO Gaming mode, if known. */
     private val gaming: PresetSpec? = null,
+    /** Pocket Air Mini, Konkr Pocket Advance: CPU caps through AYANEO Home when there is no root. */
+    private val ayaMode: AyaModeClocks? = null,
 ) {
     private val prefs = context.getSharedPreferences("tdp", Context.MODE_PRIVATE)
     private val resolver = context.contentResolver
@@ -96,6 +98,10 @@ class TdpRepository(
     /** Clock tables, read once: they never change at runtime. */
     private var hw: HardwareSnapshot? = null
     private var hwBy: Privilege? = null
+
+    /** No root, but CPU caps can go through AYANEO Home's mode file: no AutoTDP, GPU, fan or refresh rate then. */
+    val clocksViaAyaneoMode: Boolean
+        get() = ayaMode != null && shell.status.value.let { !it.hasRoot && it.hasShell }
 
     /** Without root the tables are read as shell (some nodes missing), and again once root shows up. */
     suspend fun hardware(): HardwareSnapshot? {
@@ -189,17 +195,22 @@ class TdpRepository(
             Frames(r.output.substringAfter(TS_BEGIN, "").substringBefore(TS_END), load, Telemetry.parse(r.output, z))
         }
         // Clocks, fan and refresh rate are written as root; a backup from a rooted model can carry this on.
-        val control = settings.enabled && shell.status.value.hasRoot
-        val auto = if (!control || frames == null) null else caps.autoFps?.takeIf { fg != null }?.let { autoCaps(hw, caps, before, fg!!, key!!, it, frames) }
+        val viaMode = clocksViaAyaneoMode
+        val control = settings.enabled && (shell.status.value.hasRoot || viaMode)
+        if (control && viaMode) {
+            val cpu = hw.cpu.flatMap { p -> caps.cpu[p.id]?.let { f -> p.cpus.map { it to f } }.orEmpty() }.toMap()
+            ayaMode!!.apply(cpu, homeInFront = AyaModeClocks.HOME in inFront)
+        }
+        val auto = if (!control || viaMode || frames == null) null else caps.autoFps?.takeIf { fg != null }?.let { autoCaps(hw, caps, before, fg!!, key!!, it, frames) }
         // The overlay alone: no clock is touched.
-        val step = if (control) ClockPlan.step(auto?.caps ?: caps, before, current, hw.gpu?.frequencies.orEmpty(), governor) else null
+        val step = if (control && !viaMode) ClockPlan.step(auto?.caps ?: caps, before, current, hw.gpu?.frequencies.orEmpty(), governor) else null
         if (step != null) {
             if (step.writes.isNotEmpty() && !shell.exec(Privilege.ROOT, writeScript(step.writes)).ok) return
             if (step.overridden.isNotEmpty()) Log.i(TAG, "re-asserted caps raised by someone else: ${step.overridden}")
             if (step.state != before) state = step.state
             applyRefresh(caps.refreshHz)
         }
-        val fan = if (control) FanPlan.parse(r.output)?.let { applyFan(caps.fan, it, frames?.live) } else null
+        val fan = if (control && !viaMode) FanPlan.parse(r.output)?.let { applyFan(caps.fan, it, frames?.live) } else null
         val sample = auto?.sample ?: frames?.let { f -> fg?.let { AutoTdp.parseTimestats(f.timestats, it, caps.autoFps ?: 60, uidOf(it)) } }
         // A limited game swings around its target (43–60 FPS in The Knight Witch on the ACE), so
         // consecutive misses are rare: count them over the last few cycles.
@@ -259,7 +270,10 @@ class TdpRepository(
         val clocks = ClockPlan.release(state).takeIf { it.isNotEmpty() }?.let(::writeScript)
         val fan = fanDriver?.let { d -> FanPlan.release(fanState)?.let { FanPlan.writeScript(d, it) } }
         val refresh = prefs.getString(KEY_REFRESH_ORIGINAL, null)?.let(::refreshBack)
-        watchdog.set("tdp", Privilege.ROOT, listOfNotNull(clocks, fan, refresh).joinToString("\n"))
+        val rooted = listOfNotNull(clocks, fan, refresh)
+        // AYANEO Home started again applies the user's own mode: a shell command is enough.
+        val mode = ayaMode?.releaseScript()
+        watchdog.set("tdp", if (rooted.isEmpty()) Privilege.SHELL else Privilege.ROOT, (rooted + listOfNotNull(mode)).joinToString("\n"))
     }
 
     /** First lines of a recorded session: what it ran on, and the clock tables to replay it with. */
@@ -421,6 +435,7 @@ class TdpRepository(
 
     /** Hands every node we hold back to the system's value. */
     suspend fun restore() {
+        ayaMode?.apply(emptyMap(), homeInFront = false)
         releaseFan()
         val writes = ClockPlan.release(state)
         val ok = writes.isEmpty() || shell.exec(Privilege.ROOT, writeScript(writes)).ok
