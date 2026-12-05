@@ -7,6 +7,8 @@
 - Fan Auto: the description says when the fan stops (CPU and GPU under 70 °C) and why a game
   without clock limits can keep it running.
 - Performance: a line now separates the Fan row from AutoTDP; the two work independently.
+- Fixed: on the Konkr Pocket Block, commands that need root ran as shell. The display color
+  settings (saturation, black level, contrast) now work there through Shizuku.
 
 ## 0.9.1
 

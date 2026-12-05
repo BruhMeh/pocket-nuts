@@ -95,15 +95,22 @@ class ShizukuShell(private val context: Context) : PrivilegedShell {
     private suspend fun hasYtsu(): Boolean {
         ytsuRoot?.let { return it }
         if (!java.io.File(YTSU).exists() || !isReady()) return false
-        val uid = run(arrayOf(YTSU, "0", "id", "-u"), 5_000).output.trim()
+        val uid = run(ytsuArgv("id -u"), 5_000).output.trim()
         return (uid == "0").also { ytsuRoot = it }
     }
+
+    /**
+     * ytsu sets only the effective uid (real uid stays 2000) and grants no capabilities. Plain
+     * `sh -c` then drops back to shell, so `-p` keeps euid 0: enough for root-owned files and for
+     * binder calls checked by uid (SurfaceFlinger), not for files owned by system (cpufreq).
+     */
+    private fun ytsuArgv(script: String) = arrayOf(YTSU, "0", "sh", "-p", "-c", script)
 
     override suspend fun exec(command: String, timeoutMs: Long): ShellResult {
         if (!isReady()) throw NoBackendException(Privilege.SHELL)
         val marker = CommandWrapper.newMarker()
         val wrapped = CommandWrapper.wrap(command, marker)
-        val argv = if (hasYtsu()) arrayOf(YTSU, "0", "sh", "-c", wrapped) else arrayOf("sh", "-c", wrapped)
+        val argv = if (hasYtsu()) ytsuArgv(wrapped) else arrayOf("sh", "-c", wrapped)
         val raw = run(argv, timeoutMs)
         return if (raw.exitCode == -1) raw else CommandWrapper.result(raw.output, marker, raw.timedOut)
     }
