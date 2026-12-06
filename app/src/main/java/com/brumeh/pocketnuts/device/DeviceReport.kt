@@ -23,8 +23,15 @@ class DeviceReport(
     private val devices: DeviceRepository,
 ) {
     suspend fun generate(): String {
-        val full = runCatching { viaShell() }.getOrNull()
-        return full ?: withContext(Dispatchers.Default) { limited() }
+        // The status may predate a Shizuku start or permission grant.
+        if (!shell.status.value.hasShell) shell.refresh()
+        val full = runCatching { viaShell() }
+        full.getOrNull()?.let { return it }
+        // Says why, so a limited report from a device that has Shizuku can be told apart.
+        val s = shell.status.value
+        val why = if (!s.hasShell) "no Shizuku or root; Shizuku ${s.shizuku.name.lowercase()}"
+        else "shell report failed: ${full.exceptionOrNull()?.message}"
+        return withContext(Dispatchers.Default) { limited(why) }
     }
 
     /** The full report, through Shizuku or root. */
@@ -35,12 +42,13 @@ class DeviceReport(
             .replace(SDCARD_OUT, TMP_OUT)
         val r = shell.exec(Privilege.SHELL, "$script\ncat $TMP_OUT; rm -f $TMP_OUT\n${appLog(context.packageName)}", timeoutMs = 120_000)
         val text = r.output.substringAfter(HEADER, missingDelimiterValue = "")
-        return if (text.isBlank()) null else HEADER + text
+        check(text.isNotBlank()) { "exit ${r.exitCode}, timed out ${r.timedOut}: ${r.output.take(200)}" }
+        return HEADER + text
     }
 
     /** Without Shizuku or root: identity plus the system packages Android shows to apps. */
-    private fun limited(): String = buildString {
-        appendLine("$HEADER (limited: no Shizuku or root)")
+    private fun limited(why: String): String = buildString {
+        appendLine("$HEADER (limited: $why)")
         appendLine("== identity ==")
         appendLine(devices.info.supportReport())
         appendLine("== system_packages ==")
