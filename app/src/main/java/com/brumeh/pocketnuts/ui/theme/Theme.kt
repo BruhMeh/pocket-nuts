@@ -11,6 +11,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.sp
+import android.graphics.Typeface
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Shapes
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 
 private val Accent = Color(0xFFFF6A2B)
 private val AccentDim = Color(0xFF5A2A14)
@@ -65,21 +72,45 @@ private val DpadRipple = RippleConfiguration(
 )
 
 /**
- * Card titles (titleMedium) one step above the rows in them (bodyLarge, Text's default): at 16 sp
- * both, "Record play sessions" read as large as its card "Session recording".
+ * Titles in a condensed bold face, like a console's system menu; the brand's sibling apps share it.
+ * shortcut: Android's built-in condensed face until Chakra Petch is bundled in every sibling app.
+ */
+val DisplayFont = FontFamily(Typeface.create("sans-serif-condensed", Typeface.BOLD))
+
+/**
+ * One scale shared with the sibling apps, read at arm's length on small bright screens: titles
+ * 24/20/18, body 16, details never below 14. Card titles (titleMedium, 18) stay a step above the
+ * rows in them (bodyLarge, 16).
  */
 private val AppTypography = Typography().let { t ->
+    val title = { size: Int, line: Int -> TextStyle(fontFamily = DisplayFont, fontWeight = FontWeight.Bold, fontSize = size.sp, lineHeight = line.sp) }
     t.copy(
-        titleMedium = t.titleMedium.copy(fontSize = 17.sp, lineHeight = 24.sp),
-        bodyLarge = t.bodyLarge.copy(fontSize = 15.sp, lineHeight = 22.sp),
+        headlineLarge = title(32, 40),
+        headlineMedium = title(28, 36),
+        headlineSmall = title(24, 32),
+        titleLarge = title(20, 28),
+        titleMedium = title(18, 24),
+        titleSmall = t.titleSmall.copy(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold),
+        bodyLarge = t.bodyLarge.copy(fontSize = 16.sp, lineHeight = 24.sp),
+        bodyMedium = t.bodyMedium.copy(fontSize = 16.sp, lineHeight = 22.sp),
+        bodySmall = t.bodySmall.copy(fontSize = 14.sp, lineHeight = 20.sp),
+        labelLarge = t.labelLarge.copy(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold),
+        labelMedium = t.labelMedium.copy(fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Bold),
     )
 }
+
+/** Cards 18-20 dp, chips 10 dp, as in the sibling apps. */
+private val AppShapes = Shapes(
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(20.dp),
+)
 
 /** Always dark: handheld screens, often played at night. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PocketNutsTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = DarkColors, typography = AppTypography) {
+    MaterialTheme(colorScheme = DarkColors, typography = AppTypography, shapes = AppShapes) {
         CompositionLocalProvider(LocalRippleConfiguration provides DpadRipple, content = content)
     }
 }
