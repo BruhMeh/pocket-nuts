@@ -164,6 +164,14 @@ Only shows fixes for your model:
   Nuts watches for that freeze and quickly opens and closes the notification shade, which gets the
   game running again. You may see the shade blink. A paused game is left alone. Needs xsu or root,
   and starts again after a reboot when "Re-apply after reboot" is on.
+- **Keep the controller on in short sleeps** (Pocket Micro, Micro Classic): the system turns the
+  built-in controller off when the screen goes off, so after waking it takes a few seconds to come
+  back, and games and frontends see it disconnect and reconnect. With this on, the controller stays
+  connected for the first 10 minutes of sleep; after that it turns off as usual and comes back
+  when you wake the device. While it stays on, sleep drains about 4–5% of battery per hour
+  instead of under 1% (measured on the Micro Classic). The 10 minutes can run a few minutes over,
+  because the device only checks the time when it wakes up briefly. It only acts while GamePad Mode
+  (quick settings) is on, and starts again after a reboot when "Re-apply after reboot" is on.
 - **Volume steps** (Konkr Pocket Advance): its wheel moves the volume in 15 big steps. Pick 30, 45
   or 60 steps and each click moves a smaller, even step, with Pocket Nuts' own volume bar at the top
   of the screen. It needs Shizuku running: Pocket Nuts turns on its accessibility service ("Pocket

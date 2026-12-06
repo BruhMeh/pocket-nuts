@@ -213,6 +213,8 @@
     <string name="fix_ghosting_manual_off">Nas Opções do desenvolvedor, desligue \"Desativar sobreposições de HW\" (seção Desenho) e volte aqui.</string>
     <string name="fix_vsync_title">Vsync fix</string>
     <string name="fix_vsync_desc">Alguns emuladores (Dolphin, AetherSX2/ARMSX2/NetherSX2, Vita3K, Azahar, RPCSX) travam em 0 FPS depois de alguns minutos com o vsync desligado. Enquanto um deles está na frente, isto vigia esse travamento e abre e fecha a aba de notificações rapidamente, o que faz o jogo voltar a rodar. Jogos pausados não são afetados.</string>
+    <string name="fix_controller_sleep_title">Manter o controle ligado em pausas curtas</string>
+    <string name="fix_controller_sleep_desc">O sistema desliga o controle embutido quando a tela apaga, então ele reconecta alguns segundos depois que você acorda o aparelho. Isto mantém o controle conectado nos primeiros 10 minutos de sono, para uma pausa rápida voltar na hora; depois ele desliga como de costume. Enquanto fica ligado, o sono gasta cerca de 4–5% de bateria por hora em vez de menos de 1%. Só com o GamePad Mode (configurações rápidas) ligado.</string>
     <string name="fix_open_dev_options">Abrir Opções do desenvolvedor</string>
     <!-- Efeitos colaterais do debloat -->
     <string name="confirm_remove_cautions">%1$d deles têm efeitos colaterais (marcados com ⚠). Leia na lista antes de confirmar.</string>

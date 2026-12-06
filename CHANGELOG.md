@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- New model: **AYANEO Pocket Micro**, with the Micro Classic's debloat preset (same chip and
+  firmware family). Not tested on a unit yet.
+- New device fix on the Pocket Micro and Micro Classic: **Keep the controller on in short sleeps**.
+  The system turns the built-in controller off at screen off, so it reconnected a few seconds after
+  waking. The fix keeps it connected for the first 10 minutes of sleep, then lets it turn off.
+  Off by default: while the controller stays on, sleep drains about 4–5% of battery per hour.
+- Device report: a limited report now says why the full one was not possible (Shizuku not
+  running, no permission, or the report command failed).
+
 ## 0.9.2
 
 - Session recordings: the header now has the fan mode of Pocket Nuts and of the AYANEO game

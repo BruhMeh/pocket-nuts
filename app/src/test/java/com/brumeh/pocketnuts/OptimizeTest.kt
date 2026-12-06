@@ -247,6 +247,21 @@ class ScreenGhostingFixTest {
         assertTrue(apply.startsWith(com.brumeh.pocketnuts.optimize.VsyncKickTweak.undoCmd(null)))
     }
 
+    @Test fun controllerSleepLoopIsLiteralAndUndoGivesTheControllerBack() {
+        val t = com.brumeh.pocketnuts.optimize.ControllerSleepTweak
+        val apply = t.applyCmd()
+        assertTrue(apply.contains("<<'EOF'\necho \$\$ > /data/local/tmp/pocketnuts_ctrl.pid\n"))
+        assertTrue(apply.contains("-s screen_toggled:I"))
+        assertTrue(apply.contains("-ge 600 ]"))
+        // Its own process group, so undo also stops logcat and the reader.
+        assertTrue(apply.endsWith("\nEOF\nsetsid nohup sh /data/local/tmp/pocketnuts_ctrl.sh >/dev/null 2>&1 </dev/null &"))
+        assertTrue(apply.startsWith(t.undoCmd(null)))
+        assertTrue(t.undoCmd(null).contains("kill -- -\$p"))
+        assertTrue(t.undoCmd(null).endsWith("[ -e /data/local/tmp/pocketnuts_ctrl.dropped ] && settings put system yt_usb_switch_status 1; rm -f /data/local/tmp/pocketnuts_ctrl.dropped"))
+        assertTrue(t.isNotApplicable("na"))
+        assertTrue(t.isApplied("1"))
+    }
+
     @Test fun saturationKeepsTheDotInAnyLocale() {
         val before = java.util.Locale.getDefault()
         java.util.Locale.setDefault(java.util.Locale("pt", "BR"))
@@ -290,6 +305,10 @@ class ScreenGhostingFixTest {
         val item = OptimizationCatalog.byId("no_charger_wake")!!
         assertFalse(item.inApplyAll)
         assertEquals(listOf("settings put global theater_mode_on '1'"), item.tweaks.map { it.applyCmd() })
-        assertTrue(OptimizationCatalog.items.filter { it.id != "no_charger_wake" }.all { it.inApplyAll })
+        // The controller kept in sleep costs battery, so it stays out too.
+        assertEquals(
+            listOf("no_charger_wake", "controller_sleep"),
+            OptimizationCatalog.items.filter { !it.inApplyAll }.map { it.id },
+        )
     }
 }

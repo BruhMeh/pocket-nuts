@@ -215,6 +215,73 @@ object VsyncKickTweak : Tweak {
     override fun undoCmd(snapshot: String?) = "$RUNNING && kill \$p; rm -f $SCRIPT $PID"
 }
 
+/**
+ * Keeps the built-in controller connected for the first minutes of sleep (Pocket Micro / Micro
+ * Classic). The ODM PhoneWindowManager cuts the USB host at screen off when the "Gamepad mode"
+ * setting `yt_usb_switch_status` is 1, and the controller re-enumerates about 1.5 s after wake.
+ * Writing the setting 0 then 1 makes its observer turn the host back on while the screen stays
+ * off. Asleep with the controller kept, the Micro Classic drew about 128 mA instead of about 20,
+ * so after [KEEP_S] the loop writes 0 (host off), and on wake writes 1 again.
+ *
+ * The loop waits on `screen_toggled` in the events log, so it costs nothing while idle. It only
+ * acts when the setting is 1 at screen off (0 is the user's USB-C mode), and a marker file records
+ * its own 0 so that undo and a restart give the controller back.
+ */
+object ControllerSleepTweak : Tweak {
+    private const val SCRIPT = "/data/local/tmp/pocketnuts_ctrl.sh"
+    private const val PID = "/data/local/tmp/pocketnuts_ctrl.pid"
+    private const val DROPPED = "/data/local/tmp/pocketnuts_ctrl.dropped"
+    private const val KEY = "yt_usb_switch_status"
+
+    // shortcut: read -t and sleep stop while suspended, so the drop lands up to a few minutes late
+    // (the device wakes every 2-4 min); an AlarmManager wake-up in the app would make it exact.
+    const val KEEP_S = 600
+
+    private const val RESTORE = "[ -e $DROPPED ] && settings put system $KEY 1; rm -f $DROPPED"
+
+    private val loop = """
+        echo ${'$'}${'$'} > $PID
+        $RESTORE
+        kept=0; since=0
+        logcat -b events -v brief -T 1 -s screen_toggled:I 2>/dev/null | while :; do
+          read -t 60 -r line; rc=${'$'}?
+          if [ ${'$'}rc = 0 ]; then
+            case "${'$'}line" in
+              *': 0')
+                sleep 1
+                if dumpsys power | grep -qE 'mWakefulness=(Asleep|Dozing)' && [ "${'$'}(settings get system $KEY)" = 1 ]; then
+                  settings put system $KEY 0; sleep 1; settings put system $KEY 1
+                  kept=1; since=${'$'}(date +%s)
+                fi ;;
+              *': 1') kept=0; $RESTORE ;;
+            esac
+          elif [ ${'$'}rc -le 128 ]; then
+            $RESTORE; exit
+          fi
+          if [ ${'$'}kept = 1 ] && [ ${'$'}((${'$'}(date +%s) - since)) -ge $KEEP_S ]; then
+            touch $DROPPED; settings put system $KEY 0; kept=0
+          fi
+        done
+    """.trimIndent()
+
+    override val key = "controller_sleep"
+
+    private const val RUNNING = "p=\$(cat $PID 2>/dev/null); [ -n \"\$p\" ] && grep -q pocketnuts_ctrl /proc/\$p/cmdline 2>/dev/null"
+
+    /** `na` when the firmware has no Gamepad mode setting. */
+    override fun readCmd() =
+        "if [ \"\$(settings get system $KEY)\" = null ]; then echo na; elif $RUNNING; then echo 1; else echo 0; fi"
+
+    override fun isApplied(value: String) = value.trim() == "1"
+    override fun isNotApplicable(value: String) = value.trim() == "na"
+
+    /** setsid: the loop leads its own process group, so undo stops logcat and the reader too. */
+    override fun applyCmd() =
+        "${undoCmd(null)}\ncat > $SCRIPT <<'EOF'\n$loop\nEOF\nsetsid nohup sh $SCRIPT >/dev/null 2>&1 </dev/null &"
+
+    override fun undoCmd(snapshot: String?) = "$RUNNING && kill -- -\$p; rm -f $SCRIPT $PID; $RESTORE"
+}
+
 /** `pm disable-user`; undo re-enables. */
 data class DisableAppTweak(override val pkg: String) : Tweak {
     override val key = "disable:$pkg"

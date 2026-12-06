@@ -92,7 +92,8 @@ be undone from the app.
 | Konkr Pocket FIT | ✅ | ✅ | Vsync fix |
 | Konkr Pocket FIT Elite | ✅ | ✅ | |
 | AYANEO Pocket MICRO 2 | ✅ | ✅ | Hide navigation bar |
-| AYANEO Pocket Micro Classic | ✅ | ✅ with Shizuku | |
+| AYANEO Pocket Micro | ✅ (not yet tested on a unit) | Not tested yet | Controller in short sleeps |
+| AYANEO Pocket Micro Classic | ✅ | ✅ with Shizuku | Controller in short sleeps |
 | AYANEO Pocket AIR | ✅ (not yet tested on a unit) | Not tested yet | |
 | AYANEO Pocket Air Mini | ✅ | CPU limits with Shizuku | Screen ghosting |
 | Konkr Pocket Advance | ✅ | CPU limits with Shizuku | |

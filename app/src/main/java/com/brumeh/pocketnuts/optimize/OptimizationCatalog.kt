@@ -371,6 +371,17 @@ object OptimizationCatalog {
             requirement = Requirement.ROOT,
             deviceFix = true,
         ),
+        OptimizationItem(
+            id = "controller_sleep",
+            section = OptSection.DEVICE_FIX,
+            titleRes = R.string.fix_controller_sleep_title,
+            descRes = R.string.fix_controller_sleep_desc,
+            tweaks = listOf(ControllerSleepTweak),
+            volatile = true,
+            // About 4-5% of battery per hour while the controller is kept.
+            inApplyAll = false,
+            deviceFix = true,
+        ),
     )
 
     val items: List<OptimizationItem> = baseItems + deviceFixes

@@ -243,7 +243,26 @@
         ]
       },
       "debloatPreset": "debloat/mt8781.json",
-      "fixes": [],
+      "fixes": [
+        "controller_sleep"
+      ],
+      "form": "square"
+    },
+    {
+      "id": "pocket_micro",
+      "name": "AYANEO Pocket Micro",
+      "match": {
+        "device": [
+          "Pocket_Micro"
+        ],
+        "product": [
+          "Pocket_Micro"
+        ]
+      },
+      "debloatPreset": "debloat/mt8781.json",
+      "fixes": [
+        "controller_sleep"
+      ],
       "form": "square"
     },
     {

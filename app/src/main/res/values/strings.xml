@@ -212,6 +212,8 @@
     <string name="fix_ghosting_manual_off">In Developer options, turn off \"Disable HW overlays\" (Drawing section), then come back here.</string>
     <string name="fix_vsync_title">Vsync fix</string>
     <string name="fix_vsync_desc">Some emulators (Dolphin, AetherSX2/ARMSX2/NetherSX2, Vita3K, Azahar, RPCSX) freeze at 0 FPS after a few minutes with vsync off. While one is in front, this watches for that stall and briefly opens and closes the notification shade, which gets the game running again. Paused games are left alone.</string>
+    <string name="fix_controller_sleep_title">Keep the controller on in short sleeps</string>
+    <string name="fix_controller_sleep_desc">The system turns the built-in controller off when the screen goes off, so it reconnects a few seconds after you wake the device. This keeps it connected for the first 10 minutes of sleep, so a quick break picks up right away; after that it turns off as usual. While it stays on, sleep drains about 4–5% of battery per hour instead of under 1%. Only while GamePad Mode (quick settings) is on.</string>
     <string name="fix_open_dev_options">Open Developer options</string>
     <!-- Debloat side effects -->
     <string name="confirm_remove_cautions">%1$d of them have side effects (marked with ⚠). Read them in the list before confirming.</string>
