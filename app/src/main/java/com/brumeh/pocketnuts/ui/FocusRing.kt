@@ -19,14 +19,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 /**
- * An accent outline while focused. These handhelds are driven with a D-pad, and Material's focus
- * overlay on a filled or outlined button is too faint to find.
+ * A light outline while focused. These handhelds are driven with a D-pad, and Material's focus
+ * overlay on a filled or outlined button is too faint to find. Not the accent: next to a filled
+ * accent button an accent ring only made the button look taller.
  */
 fun Modifier.focusRing(radius: Int = 24): Modifier = composed {
     var focused by remember { mutableStateOf(false) }
     this
         .onFocusChanged { focused = it.hasFocus }
-        .border(3.dp, if (focused) MaterialTheme.colorScheme.primary else Color.Transparent, RoundedCornerShape(radius.dp))
+        .border(3.dp, if (focused) MaterialTheme.colorScheme.onSurface else Color.Transparent, RoundedCornerShape(radius.dp))
 }
 
 /**
