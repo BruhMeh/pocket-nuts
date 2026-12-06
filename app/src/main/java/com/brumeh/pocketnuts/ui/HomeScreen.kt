@@ -416,7 +416,8 @@ private fun Chip(text: String, color: Color, icon: ImageVector? = null) {
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         icon?.let { Icon(it, null, tint = color, modifier = Modifier.size(16.dp)) }
-        Text(text, style = MaterialTheme.typography.labelLarge, color = color)
+        // A step under the buttons (labelLarge): at 16 sp the status chips wrapped beside the drawing.
+        Text(text, style = MaterialTheme.typography.labelMedium, color = color)
     }
 }
 
