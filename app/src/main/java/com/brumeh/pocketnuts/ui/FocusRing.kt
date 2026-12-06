@@ -1,7 +1,13 @@
 package com.brumeh.pocketnuts.ui
 
-import androidx.compose.foundation.border
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -19,15 +25,32 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 /**
- * A light outline while focused. These handhelds are driven with a D-pad, and Material's focus
- * overlay on a filled or outlined button is too faint to find. Not the accent: next to a filled
- * accent button an accent ring only made the button look taller.
+ * An accent ring 3 dp outside the control with a soft halo, and the control grows 4 %, the same
+ * focus as the sibling apps in each one's accent. These handhelds are driven with a D-pad, and
+ * Material's focus overlay on a filled or outlined button is too faint to find; the gap keeps the
+ * ring apart from a filled accent button. Drawn outside the bounds, so scrolling containers need a
+ * few dp of padding.
  */
 fun Modifier.focusRing(radius: Int = 24): Modifier = composed {
     var focused by remember { mutableStateOf(false) }
+    // Follows the system animator scale, so "Remove animations" leaves only the ring.
+    val scale by animateFloatAsState(if (focused) 1.04f else 1f, tween(120), label = "focus")
+    val accent = MaterialTheme.colorScheme.primary
     this
         .onFocusChanged { focused = it.hasFocus }
-        .border(3.dp, if (focused) MaterialTheme.colorScheme.onSurface else Color.Transparent, RoundedCornerShape(radius.dp))
+        .graphicsLayer { scaleX = scale; scaleY = scale }
+        .drawWithContent {
+            drawContent()
+            if (!focused) return@drawWithContent
+            val stroke = 3.dp.toPx()
+            val out = 3.dp.toPx() + stroke / 2
+            val corner = CornerRadius(radius.dp.toPx() + out)
+            fun ring(o: Float, width: Float, color: Color) = drawRoundRect(
+                color, Offset(-o, -o), Size(size.width + 2 * o, size.height + 2 * o), corner, Stroke(width),
+            )
+            ring(out + stroke, stroke * 2, accent.copy(alpha = 0.22f))
+            ring(out, stroke, accent)
+        }
 }
 
 /**
