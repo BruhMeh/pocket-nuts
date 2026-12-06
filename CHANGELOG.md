@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.4
 
 - **Report a bug** on the Home screen: opens the GitHub bug form with the model, app version and
   device report filled in (a report too long for the link is copied to paste instead).
@@ -10,7 +10,7 @@
 - Display: saturation, black level and contrast now check that SurfaceFlinger took the change, and
   say so when it did not, instead of failing silently.
 - Device report: the full report failed on models where root runs without capabilities (Pocket
-  Micro, Pocket Block), which cannot write the temporary file it used. It now needs no file.
+  Micro, Konkr Pocket Block), which cannot write the temporary file it used. It now needs no file.
 - Pocket MICRO 2: AYANEO's root service returns at most 1 KB of output, which cut off the frame
   counts, so sessions were not recorded and the overlay and AutoTDP had no FPS. Reads and shell-level
   work now go through Shizuku when it runs. The app asks for Shizuku permission on this model, and
