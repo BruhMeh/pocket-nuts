@@ -389,6 +389,7 @@ private fun DisplayCard(s: OptimizeUiState, vm: OptimizeViewModel) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (s.contrast != 1f) TextButton(onClick = { vm.setContrast(1f) }) { Text(stringResource(R.string.disp_reset)) }
+        if (s.displayFailed) Text(stringResource(R.string.disp_failed), style = MaterialTheme.typography.bodySmall, color = WarnColor)
     }
 }
 

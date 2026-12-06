@@ -95,6 +95,12 @@ class ChargeController(private val shell: ShellManager, private val watchdog: Wa
         private set
     private var writtenLimit = 0
 
+    /**
+     * The limit did not take on this device: a write failed, or the level went on rising with
+     * charging stopped. Shown on the Battery screen until the app restarts.
+     */
+    @Volatile var notHeld = false
+
     suspend fun backend(): ChargeBackend? {
         if (!detected) {
             val r = runCatching { shell.exec(Privilege.SHELL, ChargeLimit.DETECT) }.getOrNull() ?: return null
@@ -109,6 +115,7 @@ class ChargeController(private val shell: ShellManager, private val watchdog: Wa
         val stop = plugged && ChargeLimit.shouldStop(level, s, stopped == true)
         if (stop == stopped && (!stop || s.limit == writtenLimit)) return@withLock
         val ok = runCatching { shell.exec(b.privilege, ChargeLimit.command(b, stop, s.limit)).ok }.getOrDefault(false)
+        if (!ok) notHeld = true
         if (ok) {
             stopped = stop
             writtenLimit = s.limit

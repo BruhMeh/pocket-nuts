@@ -30,6 +30,7 @@
     <string name="shizuku_not_running">installed but not running</string>
     <string name="shizuku_no_permission">running, permission not granted</string>
     <string name="shizuku_ready">ready</string>
+    <string name="shizuku_for_agentd">AYANEO\'s root service on this model returns only short output. FPS, session recording and full device reports go through Shizuku: start it and grant Pocket Nuts permission.</string>
     <string name="grant_shizuku">Grant Shizuku permission</string>
     <string name="access_full">All features available.</string>
     <string name="access_shell">Debloat, optimizations and most fixes are available. Underclock and persistent fixes need root.</string>
@@ -236,6 +237,7 @@
     <string name="share_report">Share device report</string>
     <string name="save_report">Save as a file</string>
     <string name="open_issue">Open on GitHub</string>
+    <string name="report_bug">Report a bug</string>
     <string name="report_in_clipboard">The report is too long for the link and was copied: paste it in the Device report field.</string>
     <string name="report_saved">Report saved. Open an issue on GitHub with the Device report form and attach the file.</string>
     <string name="report_save_failed">Could not save the report.</string>
@@ -417,6 +419,7 @@
     <string name="disp_black_level">Black level</string>
     <string name="disp_black_level_desc">Turns near-black tones into black, for deeper shadows on IPS screens. True black on the panel does not get darker, and high values hide detail in dark scenes. Night Light, color inversion and color correction replace it while on. Re-applied after a reboot (root).</string>
     <string name="disp_contrast">Contrast</string>
+    <string name="disp_failed">The system did not take this change on this device. Please send a bug report (Home › Report a bug).</string>
     <string name="disp_contrast_desc">Stretches the tones around mid-grey: above 1 darkens shadows and brightens highlights, below 1 softens the image. Small steps go a long way: 1.02 to 1.05 is a good start, and higher values hide detail in dark scenes.</string>
     <string name="disp_reset">Back to stock</string>
     <string name="charge_title">Charging</string>
@@ -428,6 +431,8 @@
     <string name="charge_fast_warning">Some USB-C PD fast chargers may ignore the limit on this model. If it charges past the limit, you get a notification: then use a regular 5 V charger.</string>
     <string name="charge_channel">Charge limit</string>
     <string name="charge_fast_title">Fast charger: limit not held</string>
+    <string name="charge_not_held_title">Charge limit not held</string>
+    <string name="charge_not_held">Charging went on past %d%% after Pocket Nuts stopped it: the system did not take the command on this device. Please send a bug report (Home › Report a bug).</string>
     <string name="charge_fast_text">This charger keeps charging past %d%%. Unplug it, or use a regular 5 V charger to keep the limit.</string>
     <string name="tool_battery">Battery</string>
     <string name="tool_device">Device</string>

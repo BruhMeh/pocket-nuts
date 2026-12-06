@@ -73,14 +73,20 @@ class TdpService : Service() {
         // no help (the ACE says "Charging" at 0 mA) and the sign of the current differs per vendor.
         val held = plugged && app.charge.stopped == true
         stopLevel = if (held) stopLevel ?: level else null
-        if (held && level >= stopLevel!! + 2 && !warned) warnFastCharger(s.limit)
+        if (held && level >= stopLevel!! + 2) {
+            app.charge.notHeld = true
+            if (!warned) warnFastCharger(s.limit, fastCharger = app.charge.backend() == ChargeBackend.QCOM)
+        }
         if (!held) {
             warned = false
             getSystemService(NotificationManager::class.java).cancel(WARN_ID)
         }
     }
 
-    private fun warnFastCharger(limit: Int) {
+    /** Only the QCOM switch is known to be ignored by PD chargers; elsewhere the write did not take. */
+    private fun warnFastCharger(limit: Int, fastCharger: Boolean) {
+        val title = getString(if (fastCharger) R.string.charge_fast_title else R.string.charge_not_held_title)
+        val text = if (fastCharger) getString(R.string.charge_fast_text, limit) else getString(R.string.charge_not_held, limit)
         warned = true
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(WARN_CHANNEL, getString(R.string.charge_channel), NotificationManager.IMPORTANCE_DEFAULT))
@@ -88,9 +94,9 @@ class TdpService : Service() {
             WARN_ID,
             NotificationCompat.Builder(this, WARN_CHANNEL)
                 .setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle(getString(R.string.charge_fast_title))
-                .setContentText(getString(R.string.charge_fast_text, limit))
-                .setStyle(NotificationCompat.BigTextStyle().bigText(getString(R.string.charge_fast_text, limit)))
+                .setContentTitle(title)
+                .setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
                 .build(),
         )
     }

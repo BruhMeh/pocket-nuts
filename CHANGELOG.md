@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+- **Report a bug** on the Home screen: opens the GitHub bug form with the model, app version and
+  device report filled in (a report too long for the link is copied to paste instead).
+- Charge limit: when charging goes on past the limit after it was stopped, or the command fails,
+  the notification and the Battery screen now say the system did not take it, instead of blaming a
+  fast charger. The fast-charger warning stays on the models where PD chargers ignore the limit.
+- Display: saturation, black level and contrast now check that SurfaceFlinger took the change, and
+  say so when it did not, instead of failing silently.
+- Device report: the full report failed on models where root runs without capabilities (Pocket
+  Micro, Pocket Block), which cannot write the temporary file it used. It now needs no file.
+- Pocket MICRO 2: AYANEO's root service returns at most 1 KB of output, which cut off the frame
+  counts, so sessions were not recorded and the overlay and AutoTDP had no FPS. Reads and shell-level
+  work now go through Shizuku when it runs. The app asks for Shizuku permission on this model, and
+  Home › System access says why and can start Shizuku with root.
+- Opening the device fixes screen puts back the black level and contrast after Night Light, color
+  correction or color inversion replaced them.
+
 ## 0.9.3
 
 - New model: **AYANEO Pocket Micro**, with the Micro Classic's debloat preset (same chip and

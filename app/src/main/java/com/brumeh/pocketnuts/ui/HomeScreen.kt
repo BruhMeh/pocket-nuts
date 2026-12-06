@@ -129,7 +129,7 @@ fun HomeScreen(onOpen: (Screen) -> Unit, vm: HomeViewModel = viewModel()) {
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                DeviceHero(state, onShareReport = vm::shareReport, onSaveReport = rememberReportSaver(vm), onOpenIssue = vm::openIssue)
+                DeviceHero(state, onShareReport = vm::shareReport, onSaveReport = rememberReportSaver(vm), onOpenIssue = { vm.openIssue() }, onReportBug = { vm.openIssue(bug = true) })
                 ReportStatus(state, vm)
                 val update by vm.update.collectAsStateWithLifecycle()
                 UpdateCard(update, onInstall = vm::installUpdate)
@@ -143,7 +143,9 @@ fun HomeScreen(onOpen: (Screen) -> Unit, vm: HomeViewModel = viewModel()) {
                             Button(onClick = vm::prepareForReboots) { Text(stringResource(R.string.reboot_prepare)) }
                         }
                     }
-                    if (state.backends.checked && !state.backends.hasShell) {
+                    // Pocket MICRO 2: AYANEO's root works, but FPS and reports need Shizuku too.
+                    val agentdNeedsShizuku = state.backends.agentd && state.backends.shizuku != ShizukuState.READY
+                    if (state.backends.checked && (!state.backends.hasShell || agentdNeedsShizuku)) {
                         BackendsCard(state, onGrantShizuku = vm::requestShizukuPermission, onGuide = { onOpen(Screen.SETUP) }) {
                             ShizukuSetup(state, setup, vm)
                         }
@@ -292,7 +294,7 @@ fun SectionCard(title: String, content: @Composable () -> Unit) {
 /** The device first, so it is plain whether Pocket Nuts knows this model. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DeviceHero(state: HomeState, onShareReport: () -> Unit, onSaveReport: () -> Unit, onOpenIssue: () -> Unit) {
+private fun DeviceHero(state: HomeState, onShareReport: () -> Unit, onSaveReport: () -> Unit, onOpenIssue: () -> Unit, onReportBug: () -> Unit) {
     val p = state.profile
     val b = state.backends
     Card(
@@ -352,6 +354,9 @@ private fun DeviceHero(state: HomeState, onShareReport: () -> Unit, onSaveReport
                     TextButton(onClick = onOpenIssue, enabled = !state.reportBusy, contentPadding = PaddingValues(0.dp)) {
                         Text(stringResource(R.string.open_issue))
                     }
+                    TextButton(onClick = onReportBug, enabled = !state.reportBusy, contentPadding = PaddingValues(0.dp)) {
+                        Text(stringResource(R.string.report_bug))
+                    }
                     if (state.reportBusy) CircularProgressIndicator(Modifier.align(Alignment.CenterVertically).size(20.dp), strokeWidth = 2.dp)
                 }
             }
@@ -401,8 +406,10 @@ private fun BackendsCard(
             },
             stringResource(R.string.shizuku_status, stringResource(b.shizuku.labelRes)),
         )
-        // With root (xsu/su) the app never uses Shizuku, so do not ask for it.
-        if (b.shizuku == ShizukuState.NO_PERMISSION && !b.hasRoot) {
+        // With root (xsu/su) the app never uses Shizuku, so do not ask for it. AYANEO's root daemon
+        // cuts output at 1 KB: FPS, sessions and reports need Shizuku next to it.
+        if (b.agentd && b.shizuku != ShizukuState.READY) Muted(stringResource(R.string.shizuku_for_agentd))
+        if (b.shizuku == ShizukuState.NO_PERMISSION && (!b.hasRoot || b.agentd)) {
             Button(onClick = onGrantShizuku) { Text(stringResource(R.string.grant_shizuku)) }
         }
         setup()
@@ -450,7 +457,7 @@ private fun ShizukuSetup(state: HomeState, setup: ShizukuSetupState, vm: HomeVie
         ShizukuSetupState.Idle -> Unit
     }
     when (b.shizuku) {
-        ShizukuState.NOT_INSTALLED -> if (!b.hasRoot) {
+        ShizukuState.NOT_INSTALLED -> if (!b.hasRoot || b.agentd) {
             Muted(stringResource(R.string.shizuku_install_desc))
             Button(onClick = vm::installShizuku, enabled = !busy) { Text(stringResource(R.string.shizuku_install)) }
         }

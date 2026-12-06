@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class OptimizeUiState(
+    /** The last display change was refused or not run: root does not reach SurfaceFlinger here. */
+    val displayFailed: Boolean = false,
     val loading: Boolean = true,
     val noAccess: Boolean = false,
     val loadFailed: Boolean = false,
@@ -82,6 +84,8 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
                 _state.update { it.copy(loading = false, noAccess = true) }
                 return@launch
             }
+            // The Display card lives here: undo a Night Light toggle that replaced its matrix.
+            if (fixesMode && backends.hasRoot) repo.reapplyColorMatrix()
             val items = runCatching { visible(repo.status()) }.getOrNull()
             _state.update {
                 it.copy(
@@ -98,21 +102,24 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
     fun setSaturation(v: Float) {
         _state.update { it.copy(saturation = v) }
         viewModelScope.launch {
-            if (!repo.setSaturation(v)) _state.update { it.copy(saturation = repo.saturation) }
+            val ok = repo.setSaturation(v)
+            _state.update { it.copy(saturation = repo.saturation, displayFailed = !ok) }
         }
     }
 
     fun setContrast(v: Float) {
         _state.update { it.copy(contrast = v) }
         viewModelScope.launch {
-            if (!repo.setContrast(v)) _state.update { it.copy(contrast = repo.contrast) }
+            val ok = repo.setContrast(v)
+            _state.update { it.copy(contrast = repo.contrast, displayFailed = !ok) }
         }
     }
 
     fun setBlackLevel(v: Float) {
         _state.update { it.copy(blackLevel = v) }
         viewModelScope.launch {
-            if (!repo.setBlackLevel(v)) _state.update { it.copy(blackLevel = repo.blackLevel) }
+            val ok = repo.setBlackLevel(v)
+            _state.update { it.copy(blackLevel = repo.blackLevel, displayFailed = !ok) }
         }
     }
 

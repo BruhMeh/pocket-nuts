@@ -71,6 +71,13 @@ class IssueUrlTest {
         assertTrue(url.contains("&report=%60%60%60%0Amodel%3DPocket%20Block"))
     }
 
+    @Test fun bugFormCarriesModelVersionAndReport() {
+        val url = com.brumeh.pocketnuts.device.DeviceReport.issueUrl("AYANEO Pocket S", "x\n== end ==", bugVersion = "0.9.4")
+        assertTrue(url.startsWith("https://github.com/BruhMeh/pocket-nuts/issues/new?template=bug_report.yml"))
+        assertTrue(url.contains("&model=AYANEO%20Pocket%20S") && url.contains("&version=0.9.4") && url.contains("&report="))
+        assertFalse(url.contains("&title="))
+    }
+
     @Test fun longReportLeavesOnlyTheModel() {
         val url = com.brumeh.pocketnuts.device.DeviceReport.issueUrl("X", "a".repeat(10_000))
         assertFalse(url.contains("&report="))

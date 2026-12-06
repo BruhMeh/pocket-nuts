@@ -14,7 +14,7 @@ device card on the home screen says which one it uses:
 | Access | What it is | What you need to do |
 |---|---|---|
 | **Ayaneo xsu (root)** | A root helper built into most AYANEO firmwares | Nothing. It only comes up after you unlock the device once after a reboot. |
-| **Ayaneo root daemon (root)** | AYANEO's root service on the Pocket MICRO 2 | Nothing. |
+| **Ayaneo root daemon (root)** | AYANEO's root service on the Pocket MICRO 2 | Nothing. FPS, session recording and full device reports also need Shizuku running, with permission for Pocket Nuts: the app asks, and Home › System access can start Shizuku with root. |
 | **Root (su)** | Magisk or similar | Allow Pocket Nuts when the root prompt shows up. |
 | **Shizuku** | An app that runs commands with adb rights | See below. |
 | **Shizuku with root** | Konkr Pocket Block and Pocket Micro Classic: their firmware has a root helper that Shizuku can use | Set up Shizuku (below). The device card then shows root. |
@@ -397,8 +397,9 @@ personal data (no serial number, accounts, Wi-Fi networks or installed apps). Wi
 root it also has Pocket Nuts' own recent crashes and warnings, without the commands and output
 that could name a game.
 
-- In the app: **Device › Open on GitHub** opens the form already filled in. **Share device report**
-  and **Save as a file** give you the file instead.
+- In the app: **Device › Open on GitHub** opens the form already filled in. **Report a bug** opens
+  the bug form with the model, version and report filled in: describe what happened and submit.
+  **Share device report** and **Save as a file** give you the file instead.
 - Without the app: see [device-report/README.md](../device-report/README.md).
 
 Open an issue on GitHub with the **Device report** form and attach the file.

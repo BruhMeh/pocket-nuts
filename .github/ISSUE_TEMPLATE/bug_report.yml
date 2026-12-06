@@ -58,9 +58,13 @@ body:
       label: Game, emulator and AyaSettings mode
       description: If it happened in a game, which one, in which emulator, and the AyaSettings performance mode (Eco, Balanced, Gaming, Max).
   - type: textarea
+    id: report
+    attributes:
+      label: Device report
+      description: Filled in by Home › Report a bug, or pasted from the clipboard when it is too long for the link.
+  - type: textarea
     id: files
     attributes:
       label: Files
       description: >
-        Screenshots, a recorded session (Performance › Session recording › Share) or a device
-        report (Device › Share device report). Drag them here.
+        Screenshots or a recorded session (Performance › Session recording › Share). Drag them here.

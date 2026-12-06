@@ -40,8 +40,14 @@ class ShellManager(context: Context) {
     private val _status = MutableStateFlow(BackendsStatus())
     val status: StateFlow<BackendsStatus> = _status.asStateFlow()
 
-    /** For reads uid shell can do too: root when there is root, else Shizuku. */
-    val readPrivilege: Privilege get() = if (_status.value.hasRoot) Privilege.ROOT else Privilege.SHELL
+    /**
+     * For reads uid shell can do too: root when there is root, else Shizuku. Not AYANEO's root daemon
+     * when Shizuku runs: it returns at most 1023 bytes, and SurfaceFlinger may not write to it.
+     */
+    val readPrivilege: Privilege get() = _status.value.let { s ->
+        // Not keyed on s.agentd: a slow probe can mark it unavailable while shellFor still picks it.
+        if (s.hasRoot && !(s.shizuku == ShizukuState.READY && !s.xsu && !s.root)) Privilege.ROOT else Privilege.SHELL
+    }
 
     suspend fun refresh(): BackendsStatus {
         val x = xsu.isReady()
@@ -65,7 +71,8 @@ class ShellManager(context: Context) {
 
     suspend fun shellFor(privilege: Privilege): PrivilegedShell? {
         if (xsu.isReady()) return xsu
-        if (agentd.isReady()) return agentd
+        // Same 1023-byte limit: SHELL work (frame counts, reports) goes to Shizuku when it runs.
+        if (agentd.isReady()) return if (privilege == Privilege.SHELL && shizuku.isReady()) shizuku else agentd
         if (root.isReady()) return root
         // A root-started Shizuku (AYANEO's option) covers ROOT work too.
         if (shizuku.isReady() && (privilege == Privilege.SHELL || shizuku.isRoot())) return shizuku

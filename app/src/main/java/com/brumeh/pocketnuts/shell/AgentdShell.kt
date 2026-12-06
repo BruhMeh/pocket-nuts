@@ -53,7 +53,8 @@ class AgentdShell(private val context: Context) : PrivilegedShell {
 
     override suspend fun exec(command: String, timeoutMs: Long): ShellResult = withContext(Dispatchers.IO) {
         val binder = rootBinder() ?: return@withContext ShellResult(-1, "AYANEO root service unavailable")
-        // The daemon reads the command once into a 1 KB buffer: longer ones go through a file.
+        // The daemon reads the command once into a 1 KB buffer: longer ones go through a file. It also
+        // returns at most 1023 bytes of output, so longer output loses the exit code (rc -1).
         var script: File? = null
         val toRun = if (command.length > MAX_INLINE) {
             dir.mkdirs()

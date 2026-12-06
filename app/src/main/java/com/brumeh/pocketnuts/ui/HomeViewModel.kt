@@ -14,6 +14,7 @@ import com.brumeh.pocketnuts.debloat.PkgState
 import com.brumeh.pocketnuts.optimize.ItemStatus
 import com.brumeh.pocketnuts.shell.Privilege
 import com.brumeh.pocketnuts.shell.BackendsStatus
+import com.brumeh.pocketnuts.shell.ShizukuState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -114,6 +115,8 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private var askedShizuku = false
+
     /** [force]: the refresh button, which also asks GitHub for a new version right away. */
     fun refresh(force: Boolean = false) {
         viewModelScope.launch { deps.updater.check(force) }
@@ -122,6 +125,11 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             val backends = deps.shell.refresh()
             val hw = if (backends.hasRoot) deps.hardware.read() else null
             _state.update { it.copy(backends = backends, hardware = hw, loading = false) }
+            // Pocket MICRO 2: ask once per launch; Shizuku stops asking after "deny and don't ask again".
+            if (backends.agentd && backends.shizuku == ShizukuState.NO_PERMISSION && !askedShizuku) {
+                askedShizuku = true
+                deps.shell.shizuku.requestPermission()
+            }
             if (backends.hasShell) {
                 // With Shizuku, the boot receiver had no access: this is the first chance after a reboot.
                 runCatching { deps.optimizations.reapplyOncePerBoot() }.onFailure { android.util.Log.w("PocketNutsOpt", "re-apply failed", it) }
@@ -254,12 +262,12 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Opens the GitHub form already filled in; a report too long for the link goes to the clipboard. */
-    fun openIssue() {
+    fun openIssue(bug: Boolean = false) {
         if (_state.value.reportBusy) return
         _state.update { it.copy(reportBusy = true, reportMessage = null) }
         viewModelScope.launch {
             val report = runCatching { deps.deviceReport.generate() }.getOrDefault("")
-            val url = deps.deviceReport.issueUrl(report)
+            val url = deps.deviceReport.issueUrl(report, bug)
             val inLink = url.contains("&report=")
             if (!inLink && report.isNotEmpty()) {
                 getApplication<Application>().getSystemService(ClipboardManager::class.java)

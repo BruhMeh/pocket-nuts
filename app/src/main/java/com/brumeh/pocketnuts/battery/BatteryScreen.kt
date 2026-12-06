@@ -70,6 +70,8 @@ data class BatteryUiState(
     val charge: ChargeSettings = ChargeSettings(),
     /** How this model limits charging, when this access can use it; null hides the card. */
     val chargeBackend: ChargeBackend? = null,
+    /** See [com.brumeh.pocketnuts.tdp.ChargeController.notHeld]. */
+    val chargeNotHeld: Boolean = false,
     val standby: StandbyStats? = null,
     val health: HealthStats? = null,
 )
@@ -93,7 +95,7 @@ class BatteryViewModel(app: Application) : AndroidViewModel(app) {
             val health = if (backends.hasShell) {
                 runCatching { HealthStats.parse(deps.shell.exec(Privilege.SHELL, HealthStats.COMMAND).output) }.getOrNull()
             } else null
-            _state.update { it.copy(loading = false, hasShell = backends.hasShell, chargeBackend = charge, standby = standby, health = health) }
+            _state.update { it.copy(loading = false, hasShell = backends.hasShell, chargeBackend = charge, chargeNotHeld = deps.charge.notHeld, standby = standby, health = health) }
         }
     }
 
@@ -194,6 +196,9 @@ private fun ChargeCard(s: BatteryUiState, vm: BatteryViewModel) {
         )
         if (s.chargeBackend == ChargeBackend.QCOM) {
             Text(stringResource(R.string.charge_fast_warning), style = MaterialTheme.typography.bodySmall, color = WarnColor)
+        }
+        if (s.chargeNotHeld && s.chargeBackend != ChargeBackend.QCOM) {
+            Text(stringResource(R.string.charge_not_held, limit), style = MaterialTheme.typography.bodySmall, color = WarnColor)
         }
     }
 }

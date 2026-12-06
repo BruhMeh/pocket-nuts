@@ -67,7 +67,7 @@ class OptimizationRepository(
 
     /** SurfaceFlinger's saturation call refuses the shell user: root only. */
     suspend fun setSaturation(v: Float): Boolean {
-        val ok = runCatching { shell.exec(Privilege.ROOT, saturationCmd(v)).ok }.getOrDefault(false)
+        val ok = runCatching { surfaceFlingerOk(shell.exec(Privilege.ROOT, saturationCmd(v))) }.getOrDefault(false)
         if (ok) saturation = v
         return ok
     }
@@ -79,7 +79,7 @@ class OptimizationRepository(
 
     /** Same SurfaceFlinger permission as the saturation: root only. */
     suspend fun setBlackLevel(v: Float): Boolean {
-        val ok = runCatching { shell.exec(Privilege.ROOT, colorMatrixCmd(v, contrast)).ok }.getOrDefault(false)
+        val ok = runCatching { surfaceFlingerOk(shell.exec(Privilege.ROOT, colorMatrixCmd(v, contrast))) }.getOrDefault(false)
         if (ok) blackLevel = v
         return ok
     }
@@ -90,9 +90,17 @@ class OptimizationRepository(
         private set(v) = prefs.edit { putFloat(KEY_CONTRAST, v) }
 
     suspend fun setContrast(v: Float): Boolean {
-        val ok = runCatching { shell.exec(Privilege.ROOT, colorMatrixCmd(blackLevel, v)).ok }.getOrDefault(false)
+        val ok = runCatching { surfaceFlingerOk(shell.exec(Privilege.ROOT, colorMatrixCmd(blackLevel, v))) }.getOrDefault(false)
         if (ok) contrast = v
         return ok
+    }
+
+    /**
+     * Night Light, color correction and inversion set the same SurfaceFlinger matrix, so toggling
+     * one of them wipes the black level and contrast. Puts them back; no-op at stock.
+     */
+    suspend fun reapplyColorMatrix() {
+        if (blackLevel != 0f || contrast != 1f) runCatching { shell.exec(Privilege.ROOT, colorMatrixCmd(blackLevel, contrast)) }
     }
 
     /** Anything to put back after a reboot. */
@@ -165,7 +173,7 @@ class OptimizationRepository(
         if (prefs.getInt(KEY_REAPPLIED_BOOT, -1) == boot) return null
         val n = reapplyWanted()
         if (saturation != 1f) runCatching { shell.exec(Privilege.ROOT, saturationCmd(saturation)) }
-        if (blackLevel != 0f || contrast != 1f) runCatching { shell.exec(Privilege.ROOT, colorMatrixCmd(blackLevel, contrast)) }
+        reapplyColorMatrix()
         prefs.edit { putInt(KEY_REAPPLIED_BOOT, boot) }
         android.util.Log.i("PocketNutsOpt", "re-applied $n of ${wanted.size} wanted item(s) for boot $boot")
         n
@@ -201,6 +209,12 @@ class OptimizationRepository(
         private const val KEY_SATURATION = "saturation"
 
         /** Transaction 1022 = setSaturation; `toString` keeps the '.' whatever the locale. */
+        /**
+         * `service call` exits 0 even when refused: taken is "Result: Parcel(NULL)"; refused is
+         * "Parcel(Error ... Operation not permitted)"; a root helper that ran nothing prints nothing.
+         */
+        internal fun surfaceFlingerOk(r: com.brumeh.pocketnuts.shell.ShellResult) = r.ok && "Parcel(" in r.output && "Error" !in r.output
+
         internal fun saturationCmd(v: Float) = "service call SurfaceFlinger 1022 f $v"
         private const val KEY_BLACK_LEVEL = "black_level"
         private const val KEY_CONTRAST = "contrast"

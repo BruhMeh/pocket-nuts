@@ -272,6 +272,14 @@ class ScreenGhostingFixTest {
         }
     }
 
+    @Test fun surfaceFlingerRefusalIsNotSuccess() {
+        fun ok(out: String, code: Int = 0) = OptimizationRepository.surfaceFlingerOk(com.brumeh.pocketnuts.shell.ShellResult(code, out))
+        assertTrue(ok("Result: Parcel(NULL)\n"))
+        assertFalse(ok("Result: Parcel(Error: 0xffffffffffffffff \"Operation not permitted\")"))
+        assertFalse(ok(""))
+        assertFalse(ok("Result: Parcel(NULL)", code = 1))
+    }
+
     @Test fun blackLevelKeepsWhiteAndResetsToIdentity() {
         assertEquals("service call SurfaceFlinger 1015 i32 0", OptimizationRepository.colorMatrixCmd(0f))
         val f = OptimizationRepository.colorMatrixCmd(0.05f).substringAfter("i32 1 ").split(" ")

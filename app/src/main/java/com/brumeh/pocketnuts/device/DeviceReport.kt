@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import androidx.core.content.FileProvider
+import com.brumeh.pocketnuts.BuildConfig
 import com.brumeh.pocketnuts.shell.Privilege
 import com.brumeh.pocketnuts.shell.ShellManager
 import kotlinx.coroutines.Dispatchers
@@ -38,9 +39,11 @@ class DeviceReport(
     private suspend fun viaShell(): String? {
         if (!shell.status.value.hasShell) return null
         val script = context.assets.open(SCRIPT_ASSET).bufferedReader().use { it.readText() }
-            // /data/local/tmp is writable by shell and root and works while the device is locked.
-            .replace(SDCARD_OUT, TMP_OUT)
-        val r = shell.exec(Privilege.SHELL, "$script\ncat $TMP_OUT; rm -f $TMP_OUT\n${appLog(context.packageName)}", timeoutMs = 120_000)
+            // Straight to stdout, no file: ytsu runs as euid 0 without capabilities, which cannot
+            // create files in /data/local/tmp (shell:shell 0771), and /sdcard needs an unlocked device.
+            .replace(" >> $SDCARD_OUT", "").replace(" > $SDCARD_OUT", "")
+            .replace("echo \"Report saved to $SDCARD_OUT\"", "")
+        val r = shell.exec(Privilege.SHELL, "$script\n${appLog(context.packageName)}", timeoutMs = 120_000)
         val text = r.output.substringAfter(HEADER, missingDelimiterValue = "")
         check(text.isNotBlank()) { "exit ${r.exitCode}, timed out ${r.timedOut}: ${r.output.take(200)}" }
         return HEADER + text
@@ -64,8 +67,9 @@ class DeviceReport(
 
     val fileName: String get() = "pocketnuts_report_" + devices.info.model.replace(Regex("[^A-Za-z0-9]+"), "_") + ".txt"
 
-    /** The GitHub "Device report" form for this model; see [issueUrl]. */
-    fun issueUrl(report: String): String = issueUrl("${devices.info.manufacturer} ${devices.info.model}", report)
+    /** The GitHub "Device report" form, or the "Bug report" one, for this model; see [issueUrl]. */
+    fun issueUrl(report: String, bug: Boolean = false): String =
+        issueUrl("${devices.info.manufacturer} ${devices.info.model}", report, if (bug) BuildConfig.VERSION_NAME else null)
 
     /** Writes the report to the cache and returns a share intent for it. */
     fun shareIntent(report: String): Intent {
@@ -80,7 +84,7 @@ class DeviceReport(
     }
 
     companion object {
-        private const val ISSUE_FORM = "https://github.com/BruhMeh/pocket-nuts/issues/new?template=device_report.yml"
+        private const val ISSUE_FORM = "https://github.com/BruhMeh/pocket-nuts/issues/new?template="
 
         /**
          * Signed out, GitHub sends the link through its sign-in page, which drops (or fails on) links
@@ -88,10 +92,14 @@ class DeviceReport(
          */
         const val MAX_ISSUE_URL = 4000
 
-        /** The issue form with the title and model filled in, and the report too when the link stays short. */
-        fun issueUrl(model: String, report: String): String {
+        /**
+         * The issue form with the model filled in, and the report too when the link stays short. With
+         * [bugVersion] it is the bug form (the user writes the title), else the device report form.
+         */
+        fun issueUrl(model: String, report: String, bugVersion: String? = null): String {
             fun q(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
-            val base = "$ISSUE_FORM&title=${q("Device report: $model")}&model=${q(model)}"
+            val base = if (bugVersion != null) "${ISSUE_FORM}bug_report.yml&model=${q(model)}&version=${q(bugVersion)}"
+            else "${ISSUE_FORM}device_report.yml&title=${q("Device report: $model")}&model=${q(model)}"
             return "$base&report=${q("```\n${report.trimEnd()}\n```")}".takeIf { it.length <= MAX_ISSUE_URL } ?: base
         }
 
@@ -107,7 +115,6 @@ class DeviceReport(
 
         private const val SCRIPT_ASSET = "collect_device_report.sh"
         private const val SDCARD_OUT = "/sdcard/Download/pocketnuts_device_report.txt"
-        private const val TMP_OUT = "/data/local/tmp/pocketnuts_device_report.txt"
         private const val HEADER = "# Pocket Nuts device report v1"
     }
 }

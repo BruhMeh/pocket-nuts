@@ -29,6 +29,7 @@
     <string name="shizuku_not_running">instalado, mas não está rodando</string>
     <string name="shizuku_no_permission">rodando, falta conceder permissão</string>
     <string name="shizuku_ready">pronto</string>
+    <string name="shizuku_for_agentd">O serviço root da AYANEO neste modelo só devolve saídas curtas. O FPS, a gravação de sessões e o device report completo passam pelo Shizuku: inicie-o e dê permissão ao Pocket Nuts.</string>
     <string name="grant_shizuku">Conceder permissão ao Shizuku</string>
     <string name="access_full">Todas as funções disponíveis.</string>
     <string name="access_shell">Debloat, otimizações e a maioria dos fixes disponíveis. Underclock e fixes persistentes precisam de root.</string>
@@ -237,6 +238,7 @@
     <string name="share_report">Compartilhar relatório do aparelho</string>
     <string name="save_report">Salvar em arquivo</string>
     <string name="open_issue">Abrir no GitHub</string>
+    <string name="report_bug">Relatar um bug</string>
     <string name="report_in_clipboard">O relatório é longo demais para o link e foi copiado: cole no campo Device report.</string>
     <string name="report_saved">Relatório salvo. Abra uma issue no GitHub com o formulário Device report e anexe o arquivo.</string>
     <string name="report_save_failed">Não foi possível salvar o relatório.</string>
@@ -417,6 +419,7 @@
     <string name="disp_black_level">Nível de preto</string>
     <string name="disp_black_level_desc">Transforma tons quase pretos em preto, para sombras mais profundas em telas IPS. O preto da própria tela não fica mais escuro, e valores altos escondem detalhes em cenas escuras. Modo noturno, inversão e correção de cor substituem o ajuste enquanto estão ligados. Reaplicado depois de reiniciar (root).</string>
     <string name="disp_contrast">Contraste</string>
+    <string name="disp_failed">O sistema não aceitou essa mudança neste aparelho. Envie um bug report (Início › Relatar um bug).</string>
     <string name="disp_contrast_desc">Estica os tons em torno do cinza médio: acima de 1 escurece as sombras e clareia os brilhos, abaixo de 1 suaviza a imagem. Passos pequenos já fazem muita diferença: entre 1,02 e 1,05 é um bom começo, e valores maiores escondem detalhes em cenas escuras.</string>
     <string name="disp_reset">Voltar ao original</string>
     <string name="charge_title">Carga</string>
@@ -428,6 +431,8 @@
     <string name="charge_fast_warning">Alguns carregadores rápidos USB-C PD podem ignorar o limite neste modelo. Se ele passar do limite, você recebe uma notificação: aí use um carregador comum de 5 V.</string>
     <string name="charge_channel">Limite de carga</string>
     <string name="charge_fast_title">Carregador rápido: limite não mantido</string>
+    <string name="charge_not_held_title">Limite de carga não mantido</string>
+    <string name="charge_not_held">A carga continuou acima de %d%% depois que o Pocket Nuts a parou: o sistema não aceitou o comando neste aparelho. Envie um bug report (Início › Relatar um bug).</string>
     <string name="charge_fast_text">Este carregador continua carregando acima de %d%%. Desconecte, ou use um carregador comum de 5 V para manter o limite.</string>
     <string name="tool_battery">Bateria</string>
     <string name="tool_device">Dispositivo</string>
