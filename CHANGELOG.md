@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.3
 
 - New model: **AYANEO Pocket Micro**, with the Micro Classic's debloat preset (same chip and
   firmware family). Not tested on a unit yet.
