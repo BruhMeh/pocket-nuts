@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Pocket MICRO 2: Home no longer offers to start Shizuku with root. Plain Shizuku is all the
+  app needs there, and a Shizuku started through AYANEO's root service may not get frame counts.
+
 ## 0.9.4
 
 - **Report a bug** on the Home screen: opens the GitHub bug form with the model, app version and

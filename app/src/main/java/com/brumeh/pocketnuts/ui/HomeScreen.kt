@@ -462,7 +462,9 @@ private fun ShizukuSetup(state: HomeState, setup: ShizukuSetupState, vm: HomeVie
             Button(onClick = vm::installShizuku, enabled = !busy) { Text(stringResource(R.string.shizuku_install)) }
         }
         ShizukuState.NOT_RUNNING -> {
-            if (b.hasRoot) {
+            // Not with AYANEO's root daemon: plain Shizuku is all it needs there, and a Shizuku started
+            // through it runs in the daemon's SELinux domain, which SurfaceFlinger may not write to.
+            if (b.hasRoot && !b.agentd) {
                 Button(onClick = vm::startShizukuWithRoot, enabled = !busy) {
                     Text(stringResource(R.string.shizuku_start_root))
                 }
