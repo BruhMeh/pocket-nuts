@@ -61,6 +61,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -169,13 +170,10 @@ private fun Welcome(s: HomeState, vm: HomeViewModel, onSave: () -> Unit, onNext:
     val p = s.profile
     BoxWithConstraints {
         val wide = maxWidth >= 720.dp
+        // About 480 dp tall: the drawing beside the name, so "Continue" is not two screens down.
+        val short = !wide && LocalConfiguration.current.screenHeightDp < 520
         val device: @Composable () -> Unit = {
-            Column(
-                Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                DeviceDrawing(p, Modifier.size(width = 240.dp, height = 150.dp))
+            val texts: @Composable () -> Unit = {
                 Text(
                     stringResource(if (p != null) R.string.ob_found else R.string.ob_not_listed).uppercase(),
                     style = MaterialTheme.typography.labelLarge,
@@ -183,15 +181,30 @@ private fun Welcome(s: HomeState, vm: HomeViewModel, onSave: () -> Unit, onNext:
                 )
                 Text(
                     p?.name ?: s.info.model,
-                    style = MaterialTheme.typography.headlineLarge,
+                    style = if (short) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineLarge,
                     fontWeight = FontWeight.Medium,
-                    textAlign = TextAlign.Center,
+                    textAlign = if (short) TextAlign.Start else TextAlign.Center,
                 )
                 Pill(
                     stringResource(if (p != null) R.string.ob_recognized else R.string.ob_generic),
                     if (p != null) OkColor else WarnColor,
                     if (p != null) Icons.Default.CheckCircle else Icons.Default.Warning,
                 )
+            }
+            if (short) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    DeviceDrawing(p, Modifier.size(width = 160.dp, height = 100.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) { texts() }
+                }
+            } else {
+                Column(
+                    Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    DeviceDrawing(p, Modifier.size(width = 240.dp, height = 150.dp))
+                    texts()
+                }
             }
         }
         val features: @Composable () -> Unit = {
@@ -238,7 +251,7 @@ private fun Welcome(s: HomeState, vm: HomeViewModel, onSave: () -> Unit, onNext:
                 }
             }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(if (short) 16.dp else 24.dp)) {
             if (wide) {
                 Row(horizontalArrangement = Arrangement.spacedBy(40.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) { device() }
