@@ -1,5 +1,7 @@
 package com.brumeh.pocketnuts.optimize
 
+import com.brumeh.pocketnuts.ui.ButtonGroup
+import com.brumeh.pocketnuts.ui.ChoiceChips
 import com.brumeh.pocketnuts.ui.rowFocus
 import com.brumeh.pocketnuts.ui.control
 import com.brumeh.pocketnuts.ui.dpadSlider
@@ -162,7 +164,7 @@ private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Bo
             title = { Text(stringResource(item.titleRes)) },
             text = { steps?.let { Text(stringResource(it)) } },
             confirmButton = {
-                Button(modifier = Modifier.focusRing(), onClick = {
+                Button(modifier = Modifier.control(), onClick = {
                     vm.dismissGuide()
                     item.manualSettingsAction?.let { action ->
                         // No NEW_TASK: it would join an existing Settings task, and Back would walk
@@ -180,7 +182,7 @@ private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Bo
             onDismissRequest = vm::dismissMaintenanceConfirm,
             title = { Text(stringResource(action.titleRes)) },
             text = { Text(stringResource(action.descRes)) },
-            confirmButton = { Button(modifier = Modifier.focusRing(), onClick = vm::runMaintenance) { Text(stringResource(R.string.maint_run)) } },
+            confirmButton = { Button(modifier = Modifier.control(), onClick = vm::runMaintenance) { Text(stringResource(R.string.maint_run)) } },
             dismissButton = { TextButton(onClick = vm::dismissMaintenanceConfirm, modifier = Modifier.control()) { Text(stringResource(R.string.cancel)) } },
         )
     }
@@ -199,7 +201,7 @@ private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Bo
                     }
                 }
             },
-            confirmButton = { Button(modifier = Modifier.focusRing(), onClick = vm::dismissMaintenanceResult) { Text(stringResource(R.string.ok)) } },
+            confirmButton = { Button(modifier = Modifier.control(), onClick = vm::dismissMaintenanceResult) { Text(stringResource(R.string.ok)) } },
         )
     }
 }
@@ -211,9 +213,9 @@ private fun Muted(text: String) = Text(text, color = MaterialTheme.colorScheme.o
 @Composable
 private fun SummaryCard(s: OptimizeUiState, vm: OptimizeViewModel, fixes: Boolean) {
     SectionCard(stringResource(if (fixes) R.string.fix_summary else R.string.opt_summary, s.appliedCount, s.applicableCount)) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(modifier = Modifier.focusRing(), onClick = { vm.applyAll(true) }, enabled = !s.anyRunning) { Text(stringResource(R.string.opt_apply_all)) }
-            OutlinedButton(modifier = Modifier.focusRing(), onClick = { vm.applyAll(false) }, enabled = !s.anyRunning) { Text(stringResource(R.string.opt_undo_all)) }
+        ButtonGroup {
+            Button(modifier = Modifier.control().weight(1f), onClick = { vm.applyAll(true) }, enabled = !s.anyRunning) { Text(stringResource(R.string.opt_apply_all)) }
+            OutlinedButton(modifier = Modifier.control().weight(1f), onClick = { vm.applyAll(false) }, enabled = !s.anyRunning) { Text(stringResource(R.string.opt_undo_all)) }
         }
         SwitchRow(s.reapplyAtBoot, vm::setReapplyAtBoot) {
             Text(stringResource(R.string.opt_reapply_boot))
@@ -303,15 +305,11 @@ private fun Badge(text: String, color: Color) {
 private fun VolumeCard(s: OptimizeUiState, vm: OptimizeViewModel) {
     SectionCard(stringResource(R.string.vol_title)) {
         Text(stringResource(R.string.vol_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(0, 2, 3, 4).forEach { n ->
-                androidx.compose.material3.FilterChip(
-                    selected = s.fineVolume == n || (n == 0 && s.fineVolume < 2),
-                    onClick = { vm.setFineVolume(n) },
-                    label = { Text(if (n == 0) stringResource(R.string.vol_off) else stringResource(R.string.vol_steps, 15 * n)) },
-                )
-            }
-        }
+        ChoiceChips(
+            listOf(0, 2, 3, 4).map { n -> n to if (n == 0) stringResource(R.string.vol_off) else stringResource(R.string.vol_steps, 15 * n) },
+            if (s.fineVolume < 2) 0 else s.fineVolume,
+            vm::setFineVolume,
+        )
     }
 }
 
@@ -410,7 +408,7 @@ private fun MaintenanceCard(s: OptimizeUiState, vm: OptimizeViewModel) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
             }
             Text(stringResource(R.string.maint_keep_open), style = MaterialTheme.typography.bodySmall, color = WarnColor)
-            OutlinedButton(modifier = Modifier.focusRing(), onClick = vm::cancelMaintenance) { Text(stringResource(R.string.cancel)) }
+            OutlinedButton(modifier = Modifier.control(), onClick = vm::cancelMaintenance) { Text(stringResource(R.string.cancel)) }
             return@SectionCard
         }
         MaintenanceAction.entries.forEachIndexed { i, action ->
@@ -425,7 +423,7 @@ private fun MaintenanceCard(s: OptimizeUiState, vm: OptimizeViewModel) {
                     )
                 }
                 Spacer(Modifier.width(12.dp))
-                OutlinedButton(modifier = Modifier.focusRing(), onClick = { vm.askMaintenance(action) }, enabled = !s.anyRunning) {
+                OutlinedButton(modifier = Modifier.control(), onClick = { vm.askMaintenance(action) }, enabled = !s.anyRunning) {
                     Text(stringResource(R.string.maint_run))
                 }
             }

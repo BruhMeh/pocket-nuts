@@ -1,5 +1,7 @@
 package com.brumeh.pocketnuts.debloat
 
+import com.brumeh.pocketnuts.ui.Gap
+import com.brumeh.pocketnuts.ui.ChoiceChips
 import com.brumeh.pocketnuts.ui.control
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -39,7 +41,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -157,27 +158,20 @@ private fun Header(s: DebloatUiState, vm: DebloatViewModel, query: String, onQue
             stringResource(R.string.debloat_summary, s.removedCount, s.entries.size, s.absentCount),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        // FlowRow wraps instead of clipping, whatever the screen width or the language.
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            DebloatFilter.entries.forEach { f ->
-                FilterChip(
-                    selected = s.filter == f,
-                    onClick = { vm.setFilter(f) },
-                    label = {
-                        Text(
-                            stringResource(
-                                when (f) {
-                                    DebloatFilter.ALL -> R.string.filter_all
-                                    DebloatFilter.INSTALLED -> R.string.filter_installed
-                                    DebloatFilter.REMOVED -> R.string.filter_removed
-                                },
-                            ),
-                        )
+        ChoiceChips(
+            DebloatFilter.entries.map { f ->
+                f to stringResource(
+                    when (f) {
+                        DebloatFilter.ALL -> R.string.filter_all
+                        DebloatFilter.INSTALLED -> R.string.filter_installed
+                        DebloatFilter.REMOVED -> R.string.filter_removed
                     },
                 )
-            }
-        }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            },
+            s.filter,
+            vm::setFilter,
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Gap)) {
             TextButton(onClick = { vm.selectAll { it.state.canRemove } }, modifier = Modifier.control()) {
                 Text(stringResource(R.string.select_all_installed))
             }
@@ -302,12 +296,12 @@ private fun ActionBar(s: DebloatUiState, vm: DebloatViewModel) {
             horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
         ) {
             OutlinedButton(
-                modifier = Modifier.focusRing(),
+                modifier = Modifier.control(),
                 onClick = { vm.ask(DebloatOp.RESTORE) },
                 enabled = s.toRestore.isNotEmpty() && s.running == null,
             ) { Text(stringResource(R.string.restore_selected, s.toRestore.size)) }
             Button(
-                modifier = Modifier.focusRing(),
+                modifier = Modifier.control(),
                 onClick = { vm.ask(DebloatOp.REMOVE) },
                 enabled = s.toRemove.isNotEmpty() && s.running == null,
             ) { Text(stringResource(R.string.remove_selected, s.toRemove.size)) }
@@ -336,7 +330,7 @@ private fun ConfirmDialog(op: DebloatOp, s: DebloatUiState, vm: DebloatViewModel
                 if (risky > 0) Text(stringResource(R.string.confirm_remove_cautions, risky), color = WarnColor)
             }
         },
-        confirmButton = { Button(modifier = Modifier.focusRing(), onClick = vm::confirm) { Text(stringResource(R.string.confirm)) } },
+        confirmButton = { Button(modifier = Modifier.control(), onClick = vm::confirm) { Text(stringResource(R.string.confirm)) } },
         dismissButton = { TextButton(onClick = vm::dismissConfirm, modifier = Modifier.control()) { Text(stringResource(R.string.cancel)) } },
     )
 }
@@ -378,7 +372,7 @@ private fun ResultsDialog(results: List<OpResult>, onDismiss: () -> Unit) {
                 }
             }
         },
-        confirmButton = { Button(modifier = Modifier.focusRing(), onClick = onDismiss) { Text(stringResource(R.string.ok)) } },
+        confirmButton = { Button(modifier = Modifier.control(), onClick = onDismiss) { Text(stringResource(R.string.ok)) } },
     )
 }
 

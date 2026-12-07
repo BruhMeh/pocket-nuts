@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.brumeh.pocketnuts.ui
 
 import android.content.Context
@@ -226,10 +228,10 @@ private fun Welcome(s: HomeState, vm: HomeViewModel, onSave: () -> Unit, onNext:
                     Panel(tint = HeroTint) {
                         Text(stringResource(R.string.ob_help_title), style = MaterialTheme.typography.titleMedium)
                         Muted(stringResource(R.string.ob_help_sub))
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = vm::openIssue, enabled = !s.reportBusy, modifier = Modifier.focusRing()) { Text(stringResource(R.string.open_issue)) }
-                            OutlinedButton(onClick = vm::shareReport, enabled = !s.reportBusy, modifier = Modifier.focusRing()) { Text(stringResource(R.string.share_report)) }
-                            OutlinedButton(onClick = onSave, enabled = !s.reportBusy, modifier = Modifier.focusRing()) { Text(stringResource(R.string.save_report)) }
+                        ButtonGroup {
+                            OutlinedButton(onClick = vm::openIssue, enabled = !s.reportBusy, modifier = Modifier.control().weight(1f)) { Text(stringResource(R.string.open_issue)) }
+                            OutlinedButton(onClick = vm::shareReport, enabled = !s.reportBusy, modifier = Modifier.control().weight(1f)) { Text(stringResource(R.string.share_report)) }
+                            OutlinedButton(onClick = onSave, enabled = !s.reportBusy, modifier = Modifier.control().weight(1f)) { Text(stringResource(R.string.save_report)) }
                         }
                         ReportStatus(s, vm)
                     }
@@ -247,7 +249,7 @@ private fun Welcome(s: HomeState, vm: HomeViewModel, onSave: () -> Unit, onNext:
                 features()
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                Button(onClick = onNext, modifier = Modifier.testTag("ob_continue").focusRing()) { Text(stringResource(R.string.ob_continue)) }
+                Button(onClick = onNext, modifier = Modifier.control().testTag("ob_continue")) { Text(stringResource(R.string.ob_continue)) }
             }
         }
     }
@@ -322,7 +324,7 @@ private fun Access(s: HomeState, vm: HomeViewModel, onDone: () -> Unit) {
                             }
                         },
                         enabled = !(current == 0 && busy),
-                        modifier = Modifier.testTag("ob_access_action").focusRing(),
+                        modifier = Modifier.control().testTag("ob_access_action"),
                     ) {
                         Text(
                             stringResource(
@@ -359,21 +361,21 @@ private fun Access(s: HomeState, vm: HomeViewModel, onDone: () -> Unit) {
                 Button(
                     onClick = vm::saveRootStarter,
                     enabled = s.backends.shizuku != ShizukuState.NOT_INSTALLED,
-                    modifier = Modifier.testTag("ob_rootsz_save").focusRing(),
+                    modifier = Modifier.control().testTag("ob_rootsz_save"),
                 ) { Text(stringResource(R.string.ob_rootsz_save)) }
                 if (s.backends.shizuku == ShizukuState.NOT_INSTALLED) Muted(stringResource(R.string.ob_rootsz_need_shizuku))
             } else {
                 Text(stringResource(R.string.ob_rootsz_steps, saved), style = MaterialTheme.typography.bodyLarge)
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedButton(onClick = vm::openShizuku, modifier = Modifier.focusRing()) { Text(stringResource(R.string.shizuku_open)) }
-                    Button(onClick = vm::requestShizukuPermission, modifier = Modifier.focusRing()) { Text(stringResource(R.string.ob_s5_do)) }
+                ButtonGroup {
+                    OutlinedButton(onClick = vm::openShizuku, modifier = Modifier.control().weight(1f)) { Text(stringResource(R.string.shizuku_open)) }
+                    Button(onClick = vm::requestShizukuPermission, modifier = Modifier.control().weight(1f)) { Text(stringResource(R.string.ob_s5_do)) }
                 }
             }
         }
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Muted(stringResource(R.string.ob_root_hint))
-        TextButton(onClick = onDone, modifier = Modifier.testTag("ob_skip").focusRing()) { Text(stringResource(R.string.ob_skip)) }
+        TextButton(onClick = onDone, modifier = Modifier.control().testTag("ob_skip")) { Text(stringResource(R.string.ob_skip)) }
     }
 }
 
@@ -484,7 +486,7 @@ private fun Ready(s: HomeState, onFinish: (Screen) -> Unit) {
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Muted(stringResource(R.string.ob_later))
-        Button(onClick = { onFinish(Screen.HOME) }, modifier = Modifier.testTag("ob_home").focusRing()) { Text(stringResource(R.string.ob_home)) }
+        Button(onClick = { onFinish(Screen.HOME) }, modifier = Modifier.control().testTag("ob_home")) { Text(stringResource(R.string.ob_home)) }
     }
 }
 
@@ -492,15 +494,15 @@ private fun Ready(s: HomeState, onFinish: (Screen) -> Unit) {
 private fun FirstStep(modifier: Modifier, icon: ImageVector, title: Int, sub: Int, onOpen: () -> Unit) {
     Card(
         modifier,
-        shape = RoundedCornerShape(20.dp),
+        shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
-        Column(Modifier.fillMaxHeight().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.fillMaxHeight().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
             Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
             Muted(stringResource(sub))
             Spacer(Modifier.weight(1f))
-            OutlinedButton(onClick = onOpen, modifier = Modifier.focusRing()) { Text(stringResource(R.string.ob_open)) }
+            OutlinedButton(onClick = onOpen, modifier = Modifier.control()) { Text(stringResource(R.string.ob_open)) }
         }
     }
 }
@@ -537,10 +539,10 @@ private fun Pill(text: String, color: Color, icon: ImageVector) {
 private fun Panel(tint: Color = MaterialTheme.colorScheme.surfaceContainer, content: @Composable () -> Unit) {
     Card(
         Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
+        shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = tint),
     ) {
-        Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) { content() }
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) { content() }
     }
 }
 
