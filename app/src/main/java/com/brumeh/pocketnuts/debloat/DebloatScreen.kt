@@ -1,5 +1,6 @@
 package com.brumeh.pocketnuts.debloat
 
+import com.brumeh.pocketnuts.ui.control
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -85,12 +86,12 @@ fun DebloatScreen(onBack: () -> Unit, vm: DebloatViewModel = viewModel()) {
                 expandedHeight = topBarHeight(),
                 title = { Text(stringResource(R.string.debloat_title)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = onBack, modifier = Modifier.focusRing()) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
                     }
                 },
                 actions = {
-                    IconButton(onClick = vm::load, enabled = !s.loading && s.running == null) {
+                    IconButton(onClick = vm::load, enabled = !s.loading && s.running == null, modifier = Modifier.focusRing()) {
                         Icon(Icons.Default.Refresh, stringResource(R.string.refresh))
                     }
                 },
@@ -146,7 +147,7 @@ private fun Header(s: DebloatUiState, vm: DebloatViewModel, query: String, onQue
             leadingIcon = { Icon(Icons.Default.Search, null) },
             // Clearing by keyboard is slow with a controller.
             trailingIcon = if (query.isEmpty()) null else {
-                { IconButton(onClick = { onQuery("") }) { Icon(Icons.Default.Close, stringResource(R.string.debloat_search_clear)) } }
+                { IconButton(onClick = { onQuery("") }, modifier = Modifier.focusRing()) { Icon(Icons.Default.Close, stringResource(R.string.debloat_search_clear)) } }
             },
             placeholder = { Text(stringResource(R.string.debloat_search)) },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
@@ -177,13 +178,13 @@ private fun Header(s: DebloatUiState, vm: DebloatViewModel, query: String, onQue
             }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            TextButton(onClick = { vm.selectAll { it.state.canRemove } }) {
+            TextButton(onClick = { vm.selectAll { it.state.canRemove } }, modifier = Modifier.control()) {
                 Text(stringResource(R.string.select_all_installed))
             }
-            TextButton(onClick = { vm.selectAll { it.state.canRestore } }) {
+            TextButton(onClick = { vm.selectAll { it.state.canRestore } }, modifier = Modifier.control()) {
                 Text(stringResource(R.string.select_all_removed))
             }
-            TextButton(onClick = vm::clearSelection, enabled = s.selected.isNotEmpty()) {
+            TextButton(onClick = vm::clearSelection, enabled = s.selected.isNotEmpty(), modifier = Modifier.control()) {
                 Text(stringResource(R.string.clear_selection))
             }
         }
@@ -229,6 +230,8 @@ private fun PackageList(s: DebloatUiState, query: String, onToggle: (String) -> 
 private fun PackageRow(e: DebloatEntry, checked: Boolean, onToggle: () -> Unit) {
     Row(
         Modifier
+            // Full-width rows with no side padding: the ring goes inside.
+            .focusRing(4, inset = true)
             .fillMaxWidth()
             .heightIn(min = 56.dp)
             // toggleable makes the whole row focusable, so it works with the D-pad.
@@ -334,7 +337,7 @@ private fun ConfirmDialog(op: DebloatOp, s: DebloatUiState, vm: DebloatViewModel
             }
         },
         confirmButton = { Button(modifier = Modifier.focusRing(), onClick = vm::confirm) { Text(stringResource(R.string.confirm)) } },
-        dismissButton = { TextButton(onClick = vm::dismissConfirm) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { TextButton(onClick = vm::dismissConfirm, modifier = Modifier.control()) { Text(stringResource(R.string.cancel)) } },
     )
 }
 

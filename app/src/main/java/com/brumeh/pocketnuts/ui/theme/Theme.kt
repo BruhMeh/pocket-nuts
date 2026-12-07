@@ -61,14 +61,14 @@ private val DarkColors = darkColorScheme(
 )
 
 /**
- * These handhelds are driven with a D-pad, and Material's focus layer (10% of the content color)
- * cannot be found on a chip, switch or slider (Pocket ACE). Every Material component draws its
- * focus through the ripple, so one setting here makes it an accent tint everywhere.
+ * Every Material component draws its focus through the ripple. It paints over the label, so a
+ * strong tint drops a focused button's text to about 2:1; the focus ring marks focus instead, and
+ * this light accent tint only warms the focused control.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 private val DpadRipple = RippleConfiguration(
     color = Accent,
-    rippleAlpha = RippleAlpha(draggedAlpha = 0.24f, focusedAlpha = 0.45f, hoveredAlpha = 0.08f, pressedAlpha = 0.24f),
+    rippleAlpha = RippleAlpha(draggedAlpha = 0.24f, focusedAlpha = 0.12f, hoveredAlpha = 0.08f, pressedAlpha = 0.24f),
 )
 
 /**
@@ -99,11 +99,11 @@ private val AppTypography = Typography().let { t ->
     )
 }
 
-/** Cards 18-20 dp, chips 10 dp, as in the sibling apps. */
+/** One radius for every card and panel, 16 dp; 12 for rows and badges, as in the sibling apps. */
 private val AppShapes = Shapes(
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(18.dp),
-    large = RoundedCornerShape(20.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(16.dp),
 )
 
 /** Always dark: handheld screens, often played at night. */

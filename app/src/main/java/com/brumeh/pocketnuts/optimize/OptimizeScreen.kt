@@ -1,5 +1,7 @@
 package com.brumeh.pocketnuts.optimize
 
+import com.brumeh.pocketnuts.ui.rowFocus
+import com.brumeh.pocketnuts.ui.control
 import com.brumeh.pocketnuts.ui.dpadSlider
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -100,13 +102,13 @@ private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Bo
                 expandedHeight = topBarHeight(),
                 title = { Text(stringResource(if (fixes) R.string.tool_device else R.string.tool_optimize)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = onBack, modifier = Modifier.focusRing()) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
                     }
                 },
                 actions = {
                     if (s.loading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                    IconButton(onClick = vm::load, enabled = !s.anyRunning) {
+                    IconButton(onClick = vm::load, enabled = !s.anyRunning, modifier = Modifier.focusRing()) {
                         Icon(Icons.Default.Refresh, stringResource(R.string.refresh))
                     }
                 },
@@ -169,7 +171,7 @@ private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Bo
                     }
                 }) { Text(stringResource(R.string.fix_open_dev_options)) }
             },
-            dismissButton = { TextButton(onClick = vm::dismissGuide) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { TextButton(onClick = vm::dismissGuide, modifier = Modifier.control()) { Text(stringResource(R.string.cancel)) } },
         )
     }
 
@@ -179,7 +181,7 @@ private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Bo
             title = { Text(stringResource(action.titleRes)) },
             text = { Text(stringResource(action.descRes)) },
             confirmButton = { Button(modifier = Modifier.focusRing(), onClick = vm::runMaintenance) { Text(stringResource(R.string.maint_run)) } },
-            dismissButton = { TextButton(onClick = vm::dismissMaintenanceConfirm) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { TextButton(onClick = vm::dismissMaintenanceConfirm, modifier = Modifier.control()) { Text(stringResource(R.string.cancel)) } },
         )
     }
     s.maintenanceResult?.let { (action, result) ->
@@ -233,6 +235,7 @@ private fun ItemRow(state: ItemState, busy: Boolean, failed: Boolean, enabled: B
     var expanded by rememberSaveable(item.id) { mutableStateOf(false) }
     Row(
         Modifier
+            .rowFocus()
             .fillMaxWidth()
             .heightIn(min = 64.dp)
             .toggleable(
@@ -268,7 +271,7 @@ private fun ItemRow(state: ItemState, busy: Boolean, failed: Boolean, enabled: B
                 }
             }
         }
-        IconButton(onClick = { expanded = !expanded }) {
+        IconButton(onClick = { expanded = !expanded }, modifier = Modifier.focusRing()) {
             Icon(
                 if (expanded) Icons.Default.ExpandLess else Icons.Outlined.Info,
                 stringResource(if (expanded) R.string.opt_less else R.string.opt_more),
@@ -327,7 +330,7 @@ private fun DisplayCard(s: OptimizeUiState, vm: OptimizeViewModel) {
             onValueChangeFinished = { vm.setSaturation(v) },
             valueRange = 0.5f..1.5f,
             steps = 19,
-            modifier = Modifier.dpadSlider(v, 0.5f..1.5f, 0.05f) {
+            modifier = Modifier.focusRing(12).dpadSlider(v, 0.5f..1.5f, 0.05f) {
                 v = (it * 20).roundToInt() / 20f
                 vm.setSaturation(v)
             },
@@ -337,7 +340,7 @@ private fun DisplayCard(s: OptimizeUiState, vm: OptimizeViewModel) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        if (s.saturation != 1f) TextButton(onClick = { vm.setSaturation(1f) }) { Text(stringResource(R.string.disp_reset)) }
+        if (s.saturation != 1f) TextButton(onClick = { vm.setSaturation(1f) }, modifier = Modifier.control()) { Text(stringResource(R.string.disp_reset)) }
 
         var b by remember(s.blackLevel) { mutableFloatStateOf(s.blackLevel) }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -350,7 +353,7 @@ private fun DisplayCard(s: OptimizeUiState, vm: OptimizeViewModel) {
             onValueChangeFinished = { vm.setBlackLevel(b) },
             valueRange = 0f..BLACK_LEVEL_MAX,
             steps = 19,
-            modifier = Modifier.dpadSlider(b, 0f..BLACK_LEVEL_MAX, 0.005f) {
+            modifier = Modifier.focusRing(12).dpadSlider(b, 0f..BLACK_LEVEL_MAX, 0.005f) {
                 b = (it * 200).roundToInt() / 200f
                 vm.setBlackLevel(b)
             },
@@ -360,7 +363,7 @@ private fun DisplayCard(s: OptimizeUiState, vm: OptimizeViewModel) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        if (s.blackLevel != 0f) TextButton(onClick = { vm.setBlackLevel(0f) }) { Text(stringResource(R.string.disp_reset)) }
+        if (s.blackLevel != 0f) TextButton(onClick = { vm.setBlackLevel(0f) }, modifier = Modifier.control()) { Text(stringResource(R.string.disp_reset)) }
 
         var g by remember(s.contrast) { mutableFloatStateOf(s.contrast) }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -373,7 +376,7 @@ private fun DisplayCard(s: OptimizeUiState, vm: OptimizeViewModel) {
             onValueChangeFinished = { vm.setContrast(g) },
             valueRange = CONTRAST_MIN..CONTRAST_MAX,
             steps = 19,
-            modifier = Modifier.dpadSlider(g, CONTRAST_MIN..CONTRAST_MAX, 0.01f) {
+            modifier = Modifier.focusRing(12).dpadSlider(g, CONTRAST_MIN..CONTRAST_MAX, 0.01f) {
                 g = (it * 100).roundToInt() / 100f
                 vm.setContrast(g)
             },
@@ -383,7 +386,7 @@ private fun DisplayCard(s: OptimizeUiState, vm: OptimizeViewModel) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        if (s.contrast != 1f) TextButton(onClick = { vm.setContrast(1f) }) { Text(stringResource(R.string.disp_reset)) }
+        if (s.contrast != 1f) TextButton(onClick = { vm.setContrast(1f) }, modifier = Modifier.control()) { Text(stringResource(R.string.disp_reset)) }
         if (s.displayFailed) Text(stringResource(R.string.disp_failed), style = MaterialTheme.typography.bodySmall, color = WarnColor)
     }
 }

@@ -1,5 +1,7 @@
 package com.brumeh.pocketnuts.tdp
 
+import com.brumeh.pocketnuts.ui.control
+import com.brumeh.pocketnuts.ui.focusRing
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.SliderDefaults
@@ -102,7 +104,7 @@ fun PerformanceScreen(onBack: () -> Unit, vm: PerformanceViewModel = viewModel()
                 expandedHeight = topBarHeight(),
                 title = { Text(stringResource(R.string.tool_performance)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
+                    IconButton(onClick = onBack, modifier = Modifier.focusRing()) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
                 },
             )
         },
@@ -248,7 +250,7 @@ private fun OverlayCard(s: PerformanceUiState, vm: PerformanceViewModel) {
                     Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 )
-            }) { Text(stringResource(R.string.ov_permission_open)) }
+            }, modifier = Modifier.control()) { Text(stringResource(R.string.ov_permission_open)) }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(
@@ -270,7 +272,7 @@ private fun OverlayCard(s: PerformanceUiState, vm: PerformanceViewModel) {
 @Composable
 private fun AdvancedCards(s: PerformanceUiState, vm: PerformanceViewModel) {
     var open by rememberSaveable { mutableStateOf(s.settings.record || s.automationToken != null) }
-    TextButton(onClick = { open = !open }, modifier = Modifier.fillMaxWidth()) {
+    TextButton(onClick = { open = !open }, modifier = Modifier.control().fillMaxWidth()) {
         Text(stringResource(if (open) R.string.tdp_advanced_hide else R.string.tdp_advanced_show))
     }
     if (open) {
@@ -290,7 +292,7 @@ private fun AutomationCard(s: PerformanceUiState, vm: PerformanceViewModel) {
         }
         val token = s.automationToken ?: return@SectionCard
         Mono(stringResource(R.string.auto_token, token))
-        TextButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(token)) }) { Text(stringResource(R.string.auto_copy)) }
+        TextButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(token)) }, modifier = Modifier.control()) { Text(stringResource(R.string.auto_copy)) }
         Muted(stringResource(R.string.auto_how))
         Mono("am broadcast -a ${Automation.ACTION} -p ${androidx.compose.ui.platform.LocalContext.current.packageName} --es token $token --es profile org.ppsspp.ppsspp --es fps 60 --es mode aggressive")
     }
@@ -329,11 +331,11 @@ private fun SessionsCard(s: PerformanceUiState, vm: PerformanceViewModel) {
                         ).joinToString(" · "),
                     )
                 }
-                IconButton(onClick = { vm.shareSession(rec) }) { Icon(Icons.Default.Share, stringResource(R.string.rec_share)) }
+                IconButton(onClick = { vm.shareSession(rec) }, modifier = Modifier.focusRing()) { Icon(Icons.Default.Share, stringResource(R.string.rec_share)) }
             }
         }
         Muted(stringResource(R.string.rec_privacy))
-        TextButton(onClick = vm::deleteSessions) { Text(stringResource(R.string.rec_delete_all)) }
+        TextButton(onClick = vm::deleteSessions, modifier = Modifier.control()) { Text(stringResource(R.string.rec_delete_all)) }
     }
 }
 
@@ -446,16 +448,16 @@ private fun LimitsCard(
         if (s.editing != null) OverlayRow(caps.overlay, onSet = vm::setProfileOverlay)
         s.editing?.let { pkg ->
             var confirm by remember { mutableStateOf(false) }
-            TextButton(onClick = { confirm = true }) { Text(stringResource(R.string.tdp_remove_profile)) }
+            TextButton(onClick = { confirm = true }, modifier = Modifier.control()) { Text(stringResource(R.string.tdp_remove_profile)) }
             if (confirm) {
                 AlertDialog(
                     onDismissRequest = { confirm = false },
                     title = { Text(stringResource(R.string.tdp_remove_title, s.labels[pkg] ?: pkg)) },
                     text = { Text(stringResource(R.string.tdp_remove_text)) },
                     confirmButton = {
-                        TextButton(onClick = { confirm = false; vm.removeGame(pkg) }) { Text(stringResource(R.string.tdp_remove_profile)) }
+                        TextButton(onClick = { confirm = false; vm.removeGame(pkg) }, modifier = Modifier.control()) { Text(stringResource(R.string.tdp_remove_profile)) }
                     },
-                    dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.cancel)) } },
+                    dismissButton = { TextButton(onClick = { confirm = false }, modifier = Modifier.control()) { Text(stringResource(R.string.cancel)) } },
                 )
             }
         }
@@ -624,7 +626,7 @@ private fun StepSlider(
                 activeTickColor = Color.Transparent,
                 inactiveTickColor = Color.Transparent,
             ),
-            modifier = Modifier.dpadSlider(pos, range, 1f) { pos = it; onSet(it.roundToInt()) },
+            modifier = Modifier.focusRing(12).dpadSlider(pos, range, 1f) { pos = it; onSet(it.roundToInt()) },
         )
     }
 }
@@ -646,7 +648,7 @@ private fun GamePicker(apps: List<AppEntry>?, onPick: (String) -> Unit, onDismis
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss, modifier = Modifier.control()) { Text(stringResource(R.string.cancel)) } },
     )
 }
 

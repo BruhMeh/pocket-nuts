@@ -1,5 +1,6 @@
 package com.brumeh.pocketnuts.battery
 
+import com.brumeh.pocketnuts.ui.focusRing
 import com.brumeh.pocketnuts.ui.dpadSlider
 import android.Manifest
 import android.app.Application
@@ -125,7 +126,7 @@ fun BatteryScreen(onBack: () -> Unit, vm: BatteryViewModel = viewModel()) {
                 expandedHeight = topBarHeight(),
                 title = { Text(stringResource(R.string.tool_battery)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
+                    IconButton(onClick = onBack, modifier = Modifier.focusRing()) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
                 },
             )
         },
@@ -177,7 +178,7 @@ private fun ChargeCard(s: BatteryUiState, vm: BatteryViewModel) {
             valueRange = ChargeLimit.MIN.toFloat()..ChargeLimit.MAX.toFloat(),
             steps = (ChargeLimit.MAX - ChargeLimit.MIN) / 5 - 1,
             enabled = c.enabled,
-            modifier = Modifier.dpadSlider(level, ChargeLimit.MIN.toFloat()..ChargeLimit.MAX.toFloat(), 5f) {
+            modifier = Modifier.focusRing(12).dpadSlider(level, ChargeLimit.MIN.toFloat()..ChargeLimit.MAX.toFloat(), 5f) {
                 level = it
                 vm.setChargeLevel(it.roundToInt())
             },

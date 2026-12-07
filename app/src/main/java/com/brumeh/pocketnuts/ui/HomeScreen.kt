@@ -1,12 +1,9 @@
 package com.brumeh.pocketnuts.ui
 
 import androidx.compose.material3.LocalTextStyle
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -121,7 +118,7 @@ fun HomeScreen(onOpen: (Screen) -> Unit, vm: HomeViewModel = viewModel()) {
                     if (state.loading) {
                         CircularProgressIndicator(Modifier.size(24.dp).padding(end = 4.dp), strokeWidth = 2.dp)
                     }
-                    IconButton(onClick = { vm.refresh(force = true) }) { Icon(Icons.Default.Refresh, stringResource(R.string.refresh)) }
+                    IconButton(onClick = { vm.refresh(force = true) }, modifier = Modifier.focusRing()) { Icon(Icons.Default.Refresh, stringResource(R.string.refresh)) }
                 },
             )
         },
@@ -321,6 +318,7 @@ fun SwitchRow(
 ) {
     Row(
         Modifier
+            .rowFocus()
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(8.dp))
@@ -341,7 +339,7 @@ private fun DeviceHero(state: HomeState, onShareReport: () -> Unit, onSaveReport
     val b = state.backends
     Card(
         Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
+        shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
     ) {
         Row(
@@ -387,13 +385,13 @@ private fun DeviceHero(state: HomeState, onShareReport: () -> Unit, onSaveReport
                 if (b.checked && b.agentdStopped) Text(stringResource(R.string.agentd_stopped), style = MaterialTheme.typography.bodySmall, color = WarnColor)
                 if (p == null) Muted(stringResource(R.string.share_report_hint))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.Center) {
-                    TextButton(onClick = onShareReport, enabled = !state.reportBusy, contentPadding = PaddingValues(0.dp)) {
+                    TextButton(onClick = onShareReport, enabled = !state.reportBusy, contentPadding = PaddingValues(0.dp), modifier = Modifier.control()) {
                         Text(stringResource(R.string.share_report))
                     }
-                    TextButton(onClick = onSaveReport, enabled = !state.reportBusy, contentPadding = PaddingValues(0.dp)) {
+                    TextButton(onClick = onSaveReport, enabled = !state.reportBusy, contentPadding = PaddingValues(0.dp), modifier = Modifier.control()) {
                         Text(stringResource(R.string.save_report))
                     }
-                    TextButton(onClick = onOpenIssue, enabled = !state.reportBusy, contentPadding = PaddingValues(0.dp)) {
+                    TextButton(onClick = onOpenIssue, enabled = !state.reportBusy, contentPadding = PaddingValues(0.dp), modifier = Modifier.control()) {
                         Text(stringResource(R.string.open_issue))
                     }
                     TextButton(onClick = onReportBug, enabled = !state.reportBusy, contentPadding = PaddingValues(0.dp)) {
@@ -612,16 +610,13 @@ private fun ToolsCard(state: HomeState, tdp: TdpSettings, onOpen: (Screen) -> Un
 @Composable
 private fun ToolRow(icon: ImageVector, title: String, subtitle: String, onClick: (() -> Unit)?) {
     val enabled = onClick != null
-    val focus = remember { MutableInteractionSource() }
-    val focused by focus.collectIsFocusedAsState()
     Row(
         Modifier
+            .rowFocus()
             .fillMaxWidth()
             .heightIn(min = 56.dp)
             .clip(RoundedCornerShape(12.dp))
-            // Played with a D-pad: the focused row needs more than the default faint overlay.
-            .border(2.dp, if (focused) MaterialTheme.colorScheme.primary else Color.Transparent, RoundedCornerShape(12.dp))
-            .clickable(enabled = enabled, interactionSource = focus, indication = LocalIndication.current) { onClick?.invoke() }
+            .clickable(enabled = enabled) { onClick?.invoke() }
             .padding(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

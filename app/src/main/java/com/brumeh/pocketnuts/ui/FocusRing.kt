@@ -23,25 +23,36 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 
 /**
- * An accent ring 3 dp outside the control with a soft halo, and the control grows 4 %, the same
- * focus as the sibling apps in each one's accent. These handhelds are driven with a D-pad, and
- * Material's focus overlay on a filled or outlined button is too faint to find; the gap keeps the
- * ring apart from a filled accent button. Drawn outside the bounds, so scrolling containers need a
- * few dp of padding.
+ * An accent ring 3 dp outside the control with a soft halo, and the control grows a little, the
+ * same focus as the sibling apps in each one's accent. These handhelds are driven with a D-pad, and
+ * Material's focus overlay is too faint to find; the gap keeps the ring apart from a filled accent
+ * button. Drawn outside the bounds, so scrolling containers need a few dp of padding. A focused
+ * control draws above its siblings (put this first in the chain, so the z-index is the item's own).
+ * With [inset], for rows in a list and the side rail, a thinner ring sits 2 dp inside the bounds,
+ * with no halo or growth, so it never reaches a neighbour.
  */
-fun Modifier.focusRing(radius: Int = 24): Modifier = composed {
+fun Modifier.focusRing(radius: Int = 24, inset: Boolean = false): Modifier = composed {
     var focused by remember { mutableStateOf(false) }
     // Follows the system animator scale, so "Remove animations" leaves only the ring.
-    val scale by animateFloatAsState(if (focused) 1.04f else 1f, tween(120), label = "focus")
+    val grow by animateFloatAsState(if (focused && !inset) 1f else 0f, tween(120), label = "focus")
     val accent = MaterialTheme.colorScheme.primary
     this
+        .zIndex(if (focused) 1f else 0f)
         .onFocusChanged { focused = it.hasFocus }
-        .graphicsLayer { scaleX = scale; scaleY = scale }
+        // At most 4 % and at most 4 dp a side: a wide card must not outgrow the list's padding.
+        .graphicsLayer { val s = 1f + minOf(0.04f, 8.dp.toPx() / maxOf(1f, size.width)) * grow; scaleX = s; scaleY = s }
         .drawWithContent {
             drawContent()
             if (!focused) return@drawWithContent
+            if (inset) {
+                val w = 2.5.dp.toPx()
+                val o = 2.dp.toPx() + w / 2
+                drawRoundRect(accent, Offset(o, o), Size(size.width - 2 * o, size.height - 2 * o), CornerRadius(maxOf(0f, radius.dp.toPx() - o)), Stroke(w))
+                return@drawWithContent
+            }
             val stroke = 3.dp.toPx()
             val out = 3.dp.toPx() + stroke / 2
             val corner = CornerRadius(radius.dp.toPx() + out)
