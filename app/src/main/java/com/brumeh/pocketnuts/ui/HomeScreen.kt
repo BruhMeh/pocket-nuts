@@ -120,7 +120,7 @@ fun HomeScreen(onOpen: (Screen) -> Unit, vm: HomeViewModel = viewModel()) {
                     if (state.loading) {
                         CircularProgressIndicator(Modifier.size(24.dp).padding(end = 4.dp), strokeWidth = 2.dp)
                     }
-                    IconButton(onClick = { vm.refresh(force = true) }, modifier = Modifier.focusRing()) { Icon(Icons.Default.Refresh, stringResource(R.string.refresh)) }
+                    IconButton(onClick = { vm.refresh(force = true) }, modifier = Modifier.focusRing(inset = true)) { Icon(Icons.Default.Refresh, stringResource(R.string.refresh)) }
                 },
             )
         },

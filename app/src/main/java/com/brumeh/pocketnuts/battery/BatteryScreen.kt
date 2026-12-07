@@ -126,7 +126,7 @@ fun BatteryScreen(onBack: () -> Unit, vm: BatteryViewModel = viewModel()) {
                 expandedHeight = topBarHeight(),
                 title = { Text(stringResource(R.string.tool_battery)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack, modifier = Modifier.focusRing()) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
+                    IconButton(onClick = onBack, modifier = Modifier.focusRing(inset = true)) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
                 },
             )
         },

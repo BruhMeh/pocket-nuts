@@ -104,13 +104,13 @@ private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Bo
                 expandedHeight = topBarHeight(),
                 title = { Text(stringResource(if (fixes) R.string.tool_device else R.string.tool_optimize)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack, modifier = Modifier.focusRing()) {
+                    IconButton(onClick = onBack, modifier = Modifier.focusRing(inset = true)) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
                     }
                 },
                 actions = {
                     if (s.loading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                    IconButton(onClick = vm::load, enabled = !s.anyRunning, modifier = Modifier.focusRing()) {
+                    IconButton(onClick = vm::load, enabled = !s.anyRunning, modifier = Modifier.focusRing(inset = true)) {
                         Icon(Icons.Default.Refresh, stringResource(R.string.refresh))
                     }
                 },
