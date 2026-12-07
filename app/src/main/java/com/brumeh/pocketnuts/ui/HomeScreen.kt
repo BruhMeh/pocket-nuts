@@ -285,13 +285,13 @@ private fun UpdateCard(update: UpdateState, onInstall: () -> Unit) {
 }
 
 /**
- * Most handhelds held sideways are under 480 dp tall, where the 64 dp bar took a sixth of the
- * screen and the side rail already names it: 48 dp there, still room for 48 dp icon buttons.
+ * Most handhelds held sideways are at most 480 dp tall, where the 64 dp bar took a seventh of
+ * the screen and the side rail already names it: 48 dp there, still room for 48 dp icon buttons.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun topBarHeight() =
-    if (LocalConfiguration.current.screenHeightDp < 480) 48.dp else TopAppBarDefaults.TopAppBarExpandedHeight
+    if (LocalConfiguration.current.screenHeightDp < 520) 48.dp else TopAppBarDefaults.TopAppBarExpandedHeight
 
 /** The card every screen groups its content in. */
 @Composable
