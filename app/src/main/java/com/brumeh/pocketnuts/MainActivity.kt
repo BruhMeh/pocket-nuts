@@ -43,6 +43,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.platform.LocalView
+import android.view.ViewTreeObserver
+import kotlinx.coroutines.delay
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -132,10 +137,31 @@ class MainActivity : ComponentActivity() {
                 Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
                     if (screen != Screen.SETUP && cfg.screenWidthDp > cfg.screenHeightDp) {
                         var railOpen by remember { mutableStateOf(false) }
+                        // The rail only takes focus from a D-pad Left, so the first focus has to be
+                        // sent to the page: at start, after each section change, and on the first
+                        // D-pad press (the app opens in touch mode, where a focus request is dropped).
+                        val page = remember { FocusRequester() }
+                        var pageFocused by remember { mutableStateOf(false) }
+                        LaunchedEffect(screen) {
+                            if (!railOpen) {
+                                delay(120)
+                                runCatching { page.requestFocus() }
+                            }
+                        }
+                        val view = LocalView.current
+                        DisposableEffect(view) {
+                            val listener = ViewTreeObserver.OnTouchModeChangeListener { touch ->
+                                if (!touch && !railOpen && !pageFocused) runCatching { page.requestFocus() }
+                            }
+                            view.viewTreeObserver.addOnTouchModeChangeListener(listener)
+                            onDispose { view.viewTreeObserver.removeOnTouchModeChangeListener(listener) }
+                        }
                         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                             Row(Modifier.fillMaxSize()) {
                                 Spacer(Modifier.width(RAIL_WIDTH))
-                                Box(Modifier.weight(1f)) { content() }
+                                Box(
+                                    Modifier.weight(1f).focusRequester(page).onFocusChanged { pageFocused = it.hasFocus }.focusGroup(),
+                                ) { content() }
                             }
                             // The open rail draws over the page, which never reflows; the scrim says so.
                             if (railOpen) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)))
