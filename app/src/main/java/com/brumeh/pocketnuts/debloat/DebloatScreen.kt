@@ -151,7 +151,8 @@ private fun Header(s: DebloatUiState, vm: DebloatViewModel, query: String, onQue
                 { IconButton(onClick = { onQuery("") }, modifier = Modifier.focusRing()) { Icon(Icons.Default.Close, stringResource(R.string.debloat_search_clear)) } }
             },
             placeholder = { Text(stringResource(R.string.debloat_search)) },
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            // D-pad focus alone must not pop the keyboard over the list; A or a tap opens it.
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search, showKeyboardOnFocus = false),
             keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
         )
         Text(

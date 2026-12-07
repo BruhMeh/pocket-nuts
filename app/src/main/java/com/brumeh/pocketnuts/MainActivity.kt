@@ -133,8 +133,7 @@ class MainActivity : ComponentActivity() {
                             }
                             SideRail(screen, hs) {
                                 screen = it
-                                // Not Debloat: its first control is the search field, and focusing it pops the keyboard.
-                                enter = inputMode.inputMode == InputMode.Keyboard && it != Screen.DEBLOAT
+                                enter = inputMode.inputMode == InputMode.Keyboard
                             }
                             Box(Modifier.weight(1f)) { content() }
                         }
