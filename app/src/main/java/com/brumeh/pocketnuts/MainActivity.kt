@@ -170,6 +170,7 @@ class MainActivity : ComponentActivity() {
                                 hs,
                                 expanded = railOpen,
                                 onSelect = { screen = it },
+                                page = page,
                                 modifier = Modifier.zIndex(1f).onFocusChanged { railOpen = it.hasFocus },
                             )
                         }
@@ -216,7 +217,7 @@ private val SECTIONS = listOf(
  */
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-private fun SideRail(current: Screen, hs: HomeState, expanded: Boolean, onSelect: (Screen) -> Unit, modifier: Modifier) {
+private fun SideRail(current: Screen, hs: HomeState, expanded: Boolean, onSelect: (Screen) -> Unit, page: FocusRequester, modifier: Modifier) {
     val requesters = remember { SECTIONS.associate { it.first to FocusRequester() } }
     val focus = LocalFocusManager.current
     val inputMode = LocalInputModeManager.current
@@ -235,9 +236,10 @@ private fun SideRail(current: Screen, hs: HomeState, expanded: Boolean, onSelect
             .fillMaxHeight()
             .width(width)
             .background(if (expanded) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerLow)
-            // Only a D-pad move enters the rail, onto the open section; the window's first focus goes
-            // to the page, so the rail does not open by itself.
-            .focusProperties { enter = { dir -> if (dir == FocusDirection.Left) requesters.getValue(current) else FocusRequester.Cancel } }
+            // Only a D-pad Left enters the rail, onto the open section. Any other way in (the
+            // window's first focus search when nothing is focused) goes to the page instead, so the
+            // rail does not open by itself; cancelling here would stop that search altogether.
+            .focusProperties { enter = { dir -> if (dir == FocusDirection.Left) requesters.getValue(current) else page } }
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 8.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
