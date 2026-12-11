@@ -282,13 +282,13 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     fun issueShown() = _state.update { it.copy(issueUrl = null) }
 
     /** File name the export picker suggests. */
-    val backupName: String get() = "pocket-nuts-${android.os.Build.DEVICE}.json"
+    val backupName: String get() = "pocket-nuts-${com.brumeh.pocketnuts.device.DeviceInfo.current().device}.json"
 
     fun exportSettings(uri: Uri) = backup {
         val opt = deps.optimizations
         val file = SettingsFile(
             app = BuildConfig.VERSION_NAME,
-            device = android.os.Build.DEVICE,
+            device = com.brumeh.pocketnuts.device.DeviceInfo.current().device,
             performance = deps.tdp.settings.value,
             pcGames = deps.tdp.pcGames.value.filterKeys { it in deps.tdp.settings.value.games },
             optimizations = OptimizationSettings(opt.wanted, opt.saturation, opt.blackLevel, opt.contrast, opt.reapplyAtBoot),
@@ -317,7 +317,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             SettingsBackup.Read.NotSettings -> BackupResult.NotSettings
             SettingsBackup.Read.TooNew -> BackupResult.TooNew
             is SettingsBackup.Read.Ok -> {
-                val device = android.os.Build.DEVICE
+                val device = com.brumeh.pocketnuts.device.DeviceInfo.current().device
                 val f = SettingsBackup.sanitize(read.file, device, OptimizationCatalog.items.map { it.id }.toSet())
                 deps.tdp.importSettings(f.performance, f.pcGames)
                 val ctx = getApplication<Application>()

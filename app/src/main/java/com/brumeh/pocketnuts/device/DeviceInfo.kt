@@ -41,7 +41,7 @@ data class DeviceInfo(
          * when known (`pineapple` is SM8650) rather than a codename on the Home screen.
          */
         private fun socModel(): String =
-            (if (Build.VERSION.SDK_INT >= 31) Build.SOC_MODEL else systemProperty("ro.soc.model"))
+            prop("ro.soc.model", if (Build.VERSION.SDK_INT >= 31) Build.SOC_MODEL else systemProperty("ro.soc.model"))
                 .takeUnless { it.isBlank() || it == Build.UNKNOWN }
                 ?: systemProperty("ro.board.platform").let { PLATFORM_CHIPS[it] ?: it }
 
@@ -55,16 +55,40 @@ data class DeviceInfo(
                 .invoke(null, name) as String
         }.getOrDefault("")
 
-        fun current() = DeviceInfo(
-            manufacturer = Build.MANUFACTURER,
-            brand = Build.BRAND,
-            model = Build.MODEL,
-            device = Build.DEVICE,
-            product = Build.PRODUCT,
-            soc = socModel(),
-            androidRelease = Build.VERSION.RELEASE,
-            sdk = Build.VERSION.SDK_INT,
-            buildDisplay = Build.DISPLAY,
-        )
+        /**
+         * AYANEO's Device Spoofing hooks Java SystemProperties, and so Build.*, in every app: the
+         * model, brand, chip and Android version read as the phone it imitates. The native
+         * `getprop` is not hooked and any app may run it, so its values come first.
+         */
+        private val nativeProps: Map<String, String> by lazy {
+            runCatching {
+                parseGetprop(ProcessBuilder("getprop").redirectErrorStream(true).start().inputStream.bufferedReader().readText())
+            }.getOrDefault(emptyMap())
+        }
+
+        private val GETPROP_LINE = Regex("""^\[([^\]]+)\]: \[(.*)\]$""")
+
+        /** `getprop` output (`[name]: [value]` per line) as a map. */
+        internal fun parseGetprop(text: String): Map<String, String> =
+            text.lineSequence().mapNotNull { GETPROP_LINE.matchEntire(it.trimEnd())?.destructured }
+                .associate { (k, v) -> k to v }
+
+        private fun prop(name: String, fallback: String) = nativeProps[name]?.takeIf { it.isNotBlank() } ?: fallback
+
+        private val current: DeviceInfo by lazy {
+            DeviceInfo(
+                manufacturer = prop("ro.product.manufacturer", Build.MANUFACTURER),
+                brand = prop("ro.product.brand", Build.BRAND),
+                model = prop("ro.product.model", Build.MODEL),
+                device = prop("ro.product.device", Build.DEVICE),
+                product = prop("ro.product.name", Build.PRODUCT),
+                soc = socModel(),
+                androidRelease = prop("ro.build.version.release", Build.VERSION.RELEASE),
+                sdk = Build.VERSION.SDK_INT,
+                buildDisplay = prop("ro.build.display.id", Build.DISPLAY),
+            )
+        }
+
+        fun current(): DeviceInfo = current
     }
 }

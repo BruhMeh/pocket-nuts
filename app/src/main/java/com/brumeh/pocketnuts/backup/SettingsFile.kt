@@ -24,7 +24,7 @@ data class SettingsFile(
     @Required val version: Int = VERSION,
     /** Pocket Nuts version that wrote it. */
     val app: String = "",
-    /** `Build.DEVICE` that wrote it: clock limits only fit that model. */
+    /** `ro.product.device` of the device that wrote it: clock limits only fit that model. */
     val device: String = "",
     val performance: TdpSettings = TdpSettings(),
     /** Profile key → Windows game title, so PC game profiles keep their names. */

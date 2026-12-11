@@ -2,6 +2,7 @@ package com.brumeh.pocketnuts.tdp
 
 import android.content.Context
 import android.os.Build
+import com.brumeh.pocketnuts.device.DeviceInfo
 import android.provider.Settings
 import android.util.Log
 import androidx.core.content.edit
@@ -287,7 +288,7 @@ class TdpRepository(
     ) = buildString {
         fun clean(s: String) = s.trim().replace(Regex("""\s+"""), "_")
         appendLine("# Pocket Nuts session v1")
-        appendLine("# app=${BuildConfig.VERSION_NAME} model=${clean(Build.MODEL)} device=${clean(Build.DEVICE)} android=${Build.VERSION.SDK_INT} build=${clean(Build.DISPLAY)}")
+        appendLine("# app=${BuildConfig.VERSION_NAME} model=${clean(DeviceInfo.current().model)} device=${clean(DeviceInfo.current().device)} android=${Build.VERSION.SDK_INT} build=${clean(DeviceInfo.current().buildDisplay)}")
         appendLine("# game=$key")
         _pcGames.value[key]?.let { appendLine("# title=$it") }
         appendLine("# governor=${governor?.trim() ?: "?"}")

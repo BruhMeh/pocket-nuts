@@ -141,4 +141,12 @@ class DeviceCatalogTest {
             assertTrue("${p.id} preset is empty", preset.apps.isNotEmpty())
         }
     }
+
+    @Test
+    fun getpropOutputParses() {
+        val props = DeviceInfo.parseGetprop(
+            "[ro.product.device]: [PocketACE]\r\n[ro.product.model]: [Pocket ACE]\n[empty]: []\nnoise line\n"
+        )
+        assertEquals(mapOf("ro.product.device" to "PocketACE", "ro.product.model" to "Pocket ACE", "empty" to ""), props)
+    }
 }

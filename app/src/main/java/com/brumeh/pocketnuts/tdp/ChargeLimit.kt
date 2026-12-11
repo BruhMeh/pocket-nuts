@@ -26,7 +26,7 @@ enum class ChargeBackend(val privilege: Privilege) {
     /**
      * AYANEO's `ts_charger` supply on the G3x Gen2 (SG8275) models: writing 1 to its `online` stops all
      * charging, PD through the hl7139 too, and 0 resumes it; it always reads 1. Measured on a PD
-     * charger on the ACE, DMG, Pocket S and S mini; the DS and EVO are assumed to match (same chip).
+     * charger on the ACE, DMG, DS, Pocket S and S mini; the EVO is assumed to match (same chip).
      * Other chips with the node (the Vert) are not assumed.
      */
     TS(Privilege.ROOT),

@@ -157,7 +157,7 @@ class PerformanceViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun shareSession(s: RecordedSession) =
-        _state.update { it.copy(shareIntent = repo.sessions.shareIntent(s.file, android.os.Build.MODEL)) }
+        _state.update { it.copy(shareIntent = repo.sessions.shareIntent(s.file, com.brumeh.pocketnuts.device.DeviceInfo.current().model)) }
 
     fun shareShown() = _state.update { it.copy(shareIntent = null) }
 
