@@ -1,12 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.9.5
 
-- Pocket MICRO 2: Home no longer offers to start Shizuku with root. Plain Shizuku is all the
-  app needs there, and a Shizuku started through AYANEO's root service may not get frame counts.
 - The model is recognized with AYANEO's Device Spoofing on. The spoof changes what apps read as
   the model and chip, so Pocket Nuts now reads them from the system's own `getprop`, which it
   leaves alone.
+- Pocket MICRO 2: Home no longer offers to start Shizuku with root. Plain Shizuku is all the
+  app needs there, and a Shizuku started through AYANEO's root service may not get frame counts.
 
 ## 0.9.4
 
