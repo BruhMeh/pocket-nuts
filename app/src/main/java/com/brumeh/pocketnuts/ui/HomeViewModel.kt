@@ -115,12 +115,12 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
     private var askedShizuku = false
 
-    /** [force]: the refresh button, which also asks GitHub for a new version right away. */
+    /** [force]: the refresh button, which also asks GitHub for a new version right away and asks su again after a deny. */
     fun refresh(force: Boolean = false) {
         viewModelScope.launch { deps.updater.check(force) }
         viewModelScope.launch {
             _state.update { it.copy(loading = true) }
-            val backends = deps.shell.refresh()
+            val backends = deps.shell.refresh(askRoot = force)
             _state.update { it.copy(backends = backends, loading = false) }
             // Pocket MICRO 2: ask once per launch; Shizuku stops asking after "deny and don't ask again".
             if (backends.agentd && backends.shizuku == ShizukuState.NO_PERMISSION && !askedShizuku) {

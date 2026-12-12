@@ -49,7 +49,9 @@ class ShellManager(context: Context) {
         if (s.hasRoot && !(s.shizuku == ShizukuState.READY && !s.xsu && !s.root)) Privilege.ROOT else Privilege.SHELL
     }
 
-    suspend fun refresh(): BackendsStatus {
+    /** [askRoot]: ask su again after it was denied; only for the user's explicit refresh. */
+    suspend fun refresh(askRoot: Boolean = false): BackendsStatus {
+        if (askRoot) root.forget()
         val x = xsu.isReady()
         val a = !x && agentd.isReady()
         val s = BackendsStatus(
