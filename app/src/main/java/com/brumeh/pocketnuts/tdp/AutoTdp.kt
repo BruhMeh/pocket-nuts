@@ -142,7 +142,7 @@ object AutoTdp {
         // Below the target with headroom everywhere: a cutscene, a video or a game capped under the
         // target, not the clocks. Giving clocks back or flooring them would cost power for nothing.
         // Not right after a cut, which may be what broke it.
-        if (sample.fps < targetFps * style.badFps && state.lastCut == null && domains.all { (util[it.path] ?: 0) < PROBE_PCT }) {
+        if (sample.fps < targetFps * style.badFps && state.lastCut == null && allIdle(domains, util)) {
             return state.copy(levels = levels, goodCycles = 0, action = AutoAction.HOLDING)
         }
         if (sample.fps < targetFps * 0.9 && !hot && levels.values.any { it > 0 }) {
@@ -375,9 +375,15 @@ object AutoTdp {
      * Frames under the target with nothing cut: every clock is back at the profile's caps and the
      * game still wants more (too heavy for the device, or capped under the target).
      */
-    fun outOfReach(domains: List<Domain>, levels: Map<String, Int>, sample: FrameSample?, targetFps: Int): Boolean =
+    fun outOfReach(domains: List<Domain>, levels: Map<String, Int>, sample: FrameSample?, targetFps: Int, util: Map<String, Int>): Boolean =
         sample != null && sample.frames >= MIN_FRAMES && sample.fps < targetFps * 0.96 &&
-            domains.isNotEmpty() && domains.all { (levels[it.path] ?: 0) == 0 }
+            domains.isNotEmpty() && domains.all { (levels[it.path] ?: 0) == 0 } &&
+            // Every domain idle is a capped game or a cutscene (see [next]): more clocks would not help.
+            !allIdle(domains, util)
+
+    /** Every domain read and with headroom; a domain without a load reading is not known to be idle. */
+    private fun allIdle(domains: List<Domain>, util: Map<String, Int>) =
+        domains.all { d -> util[d.path]?.let { it < PROBE_PCT } == true }
 
     /** Cycles [shownOutOfReach] looks back over, ~30 s: a heavy scene passes, a target out of reach does not. */
     const val REACH_WINDOW = 15
@@ -482,4 +488,20 @@ object AutoTdp {
             val total = n.second - b.second
             if (total <= 0) null else core to ((n.first - b.first) * 100 / total).toInt().coerceIn(0, 100)
         }.toMap()
+}
+
+/** The last [size] values for one game; another game starts empty, so one game's warning never shows on the next. */
+class KeyedWindow<T>(private val size: Int) {
+    private var key: String? = null
+    private val values = ArrayDeque<T>()
+
+    fun add(key: String?, value: T): List<T> {
+        if (key != this.key) {
+            values.clear()
+            this.key = key
+        }
+        values.addLast(value)
+        if (values.size > size) values.removeFirst()
+        return values.toList()
+    }
 }
