@@ -396,6 +396,13 @@
     <string name="tdp_cluster_prime">Núcleo principal (%1$s)</string>
     <string name="tdp_remove_text">Os limites de clock, a taxa de atualização e o alvo do AutoTDP dele são apagados. O jogo volta para o perfil padrão.</string>
     <string name="debloat_intro">Remove apps de fábrica que este portátil não usa, como serviços de telefone e extras do Google. Menos apps rodam em segundo plano. Não aumenta o FPS sozinho.</string>
+    <string name="debloat_intro_short">Remove apps de fábrica que este portátil não usa.</string>
+    <string name="debloat_intro_rest">Como serviços de telefone e extras do Google: menos apps rodam em segundo plano. Não aumenta o FPS sozinho.</string>
+    <plurals name="debloat_safe_left">
+        <item quantity="one">Falta %1$d app, sem efeitos colaterais</item>
+        <item quantity="other">Faltam %1$d apps, sem efeitos colaterais</item>
+    </plurals>
+    <string name="debloat_safe_left_sub">%1$d de %2$d já removidos. Cada um pode ser restaurado aqui.</string>
     <string name="debloat_safe_title">%1$d apps, sem efeitos colaterais</string>
     <string name="debloat_safe_sub">Escolhidos para o %1$s. Cada um pode ser restaurado aqui.</string>
     <plurals name="debloat_safe_do">
