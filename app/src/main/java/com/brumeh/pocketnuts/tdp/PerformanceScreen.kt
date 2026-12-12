@@ -9,6 +9,9 @@ import com.brumeh.pocketnuts.ui.AppChip
 import com.brumeh.pocketnuts.ui.ChoiceChips
 import com.brumeh.pocketnuts.ui.control
 import com.brumeh.pocketnuts.ui.focusRing
+import com.brumeh.pocketnuts.ui.dpadScrollKeys
+import com.brumeh.pocketnuts.ui.dpadScrollPane
+import com.brumeh.pocketnuts.ui.rememberDpadScroll
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -106,7 +109,9 @@ fun PerformanceScreen(onBack: () -> Unit, vm: PerformanceViewModel = viewModel()
         }
     }
 
+    val scroll = rememberDpadScroll()
     Scaffold(
+        modifier = Modifier.dpadScrollKeys(scroll),
         topBar = {
             TopAppBar(
                 expandedHeight = topBarHeight(),
@@ -121,7 +126,7 @@ fun PerformanceScreen(onBack: () -> Unit, vm: PerformanceViewModel = viewModel()
             // Wide screens: limits on the left, what the device is doing on the right.
             val twoColumns = maxWidth >= 840.dp
             Column(
-                Modifier.widthIn(max = if (twoColumns) 1200.dp else 900.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
+                Modifier.widthIn(max = if (twoColumns) 1200.dp else 900.dp).fillMaxWidth().dpadScrollPane(scroll).verticalScroll(scroll.state).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 val hw = s.hw

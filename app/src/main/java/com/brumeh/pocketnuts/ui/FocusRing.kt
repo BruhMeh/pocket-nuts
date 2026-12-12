@@ -4,6 +4,18 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.onFocusedBoundsChanged
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.draw.drawWithContent
@@ -114,4 +126,55 @@ fun marginScroll(offset: Float, size: Float, containerSize: Float, margin: Float
         after > 0 -> minOf(after, before)
         else -> 0f
     }
+}
+
+/**
+ * D-pad Down/Up with nothing focusable further that way scrolls the page by two thirds of its
+ * height, focus staying where it is, so text and disabled controls below the last focus stop can be
+ * read (the sibling app's rule). [dpadScrollKeys] goes on the page root, so the top bar's buttons
+ * count too; [dpadScrollPane] on the scrolling column, which scrolls [state].
+ */
+class DpadScroll(val state: ScrollState) {
+    internal var pane: LayoutCoordinates? = null
+    internal var focused: LayoutCoordinates? = null
+}
+
+@Composable
+fun rememberDpadScroll(): DpadScroll = rememberScrollState().let { remember(it) { DpadScroll(it) } }
+
+fun Modifier.dpadScrollPane(d: DpadScroll): Modifier = onGloballyPositioned { d.pane = it }
+
+@OptIn(ExperimentalFoundationApi::class)
+fun Modifier.dpadScrollKeys(d: DpadScroll): Modifier = composed {
+    val scope = rememberCoroutineScope()
+    val margin = with(LocalDensity.current) { 16.dp.toPx() }
+    onFocusedBoundsChanged { d.focused = it }.onKeyEvent { e ->
+        val down = e.key == Key.DirectionDown
+        if (e.type != KeyEventType.KeyDown || (!down && e.key != Key.DirectionUp)) return@onKeyEvent false
+        val before = d.focused
+        val pane = d.pane ?: return@onKeyEvent false
+        scope.launch {
+            // The focus move runs after this handler: still on the same control a frame later, nothing was that way.
+            withFrameNanos { }
+            if (d.focused !== before || !pane.isAttached) return@launch
+            val r = before?.takeIf { it.isAttached }?.let { pane.localBoundingBoxOf(it, clipBounds = false) }
+            val by = dpadScrollStep(pane.size.height.toFloat(), r?.top, r?.bottom, down, margin)
+            if (by > 0f) d.state.animateScrollBy((if (down) 1f else -1f) * by)
+        }
+        false
+    }
+}
+
+/**
+ * How far one press scrolls a pane [height] tall: two thirds of it, but at most until the focused
+ * control ([top]..[bottom] in the pane, null when none) reaches the edge, since scrolled out of view
+ * it looks as if focus were gone. A control outside the pane (the top bar) does not limit it.
+ */
+fun dpadScrollStep(height: Float, top: Float?, bottom: Float?, down: Boolean, margin: Float): Float {
+    val room = when {
+        top == null || bottom == null || bottom <= 0f || top >= height -> Float.MAX_VALUE
+        down -> top - margin
+        else -> height - bottom - margin
+    }
+    return minOf(height * 2f / 3f, room).coerceAtLeast(0f)
 }

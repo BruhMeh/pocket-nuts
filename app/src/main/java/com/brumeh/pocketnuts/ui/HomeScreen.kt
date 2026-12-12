@@ -111,7 +111,9 @@ fun HomeScreen(onOpen: (Screen) -> Unit, vm: HomeViewModel = viewModel()) {
     // Back from the system installer, Shizuku or Settings: re-read what is available.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refresh() }
 
+    val scroll = rememberDpadScroll()
     Scaffold(
+        modifier = Modifier.dpadScrollKeys(scroll),
         topBar = {
             TopAppBar(
                 expandedHeight = topBarHeight(),
@@ -132,7 +134,7 @@ fun HomeScreen(onOpen: (Screen) -> Unit, vm: HomeViewModel = viewModel()) {
                 Modifier
                     .widthIn(max = if (twoColumns) 1200.dp else 760.dp)
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
+                    .dpadScrollPane(scroll).verticalScroll(scroll.state)
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
