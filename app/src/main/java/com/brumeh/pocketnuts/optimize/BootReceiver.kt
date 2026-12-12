@@ -41,7 +41,8 @@ class BootReceiver : BroadcastReceiver() {
                         val n = repo.reapplyOncePerBoot()
                         Log.i(TAG, "re-applied $n optimization(s) after boot")
                     } else {
-                        Log.w(TAG, "no backend at boot: re-applied when the app first has access")
+                        Log.w(TAG, "no backend at boot yet: trying again shortly")
+                        BootRetryJob.schedule(context, 0)
                     }
                 } ?: Log.w(TAG, "timed out re-applying optimizations")
             } catch (e: Exception) {
