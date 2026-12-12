@@ -1,5 +1,9 @@
 package com.brumeh.pocketnuts.optimize
 
+import com.brumeh.pocketnuts.ui.ButtonGroup
+import com.brumeh.pocketnuts.ui.ChoiceChips
+import com.brumeh.pocketnuts.ui.rowFocus
+import com.brumeh.pocketnuts.ui.control
 import com.brumeh.pocketnuts.ui.dpadSlider
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -70,6 +74,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.brumeh.pocketnuts.R
 import com.brumeh.pocketnuts.ui.SectionCard
+import com.brumeh.pocketnuts.ui.topBarHeight
+import com.brumeh.pocketnuts.ui.focusRing
+import com.brumeh.pocketnuts.ui.SwitchRow
 import com.brumeh.pocketnuts.ui.theme.WarnColor
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -94,15 +101,16 @@ private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Bo
     Scaffold(
         topBar = {
             TopAppBar(
+                expandedHeight = topBarHeight(),
                 title = { Text(stringResource(if (fixes) R.string.tool_device else R.string.tool_optimize)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = onBack, modifier = Modifier.focusRing(inset = true)) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
                     }
                 },
                 actions = {
                     if (s.loading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                    IconButton(onClick = vm::load, enabled = !s.anyRunning) {
+                    IconButton(onClick = vm::load, enabled = !s.anyRunning, modifier = Modifier.focusRing(inset = true)) {
                         Icon(Icons.Default.Refresh, stringResource(R.string.refresh))
                     }
                 },
@@ -156,7 +164,7 @@ private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Bo
             title = { Text(stringResource(item.titleRes)) },
             text = { steps?.let { Text(stringResource(it)) } },
             confirmButton = {
-                Button(onClick = {
+                Button(modifier = Modifier.control(), onClick = {
                     vm.dismissGuide()
                     item.manualSettingsAction?.let { action ->
                         // No NEW_TASK: it would join an existing Settings task, and Back would walk
@@ -165,7 +173,7 @@ private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Bo
                     }
                 }) { Text(stringResource(R.string.fix_open_dev_options)) }
             },
-            dismissButton = { TextButton(onClick = vm::dismissGuide) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { TextButton(onClick = vm::dismissGuide, modifier = Modifier.control()) { Text(stringResource(R.string.cancel)) } },
         )
     }
 
@@ -174,8 +182,8 @@ private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Bo
             onDismissRequest = vm::dismissMaintenanceConfirm,
             title = { Text(stringResource(action.titleRes)) },
             text = { Text(stringResource(action.descRes)) },
-            confirmButton = { Button(onClick = vm::runMaintenance) { Text(stringResource(R.string.maint_run)) } },
-            dismissButton = { TextButton(onClick = vm::dismissMaintenanceConfirm) { Text(stringResource(R.string.cancel)) } },
+            confirmButton = { Button(modifier = Modifier.control(), onClick = vm::runMaintenance) { Text(stringResource(R.string.maint_run)) } },
+            dismissButton = { TextButton(onClick = vm::dismissMaintenanceConfirm, modifier = Modifier.control()) { Text(stringResource(R.string.cancel)) } },
         )
     }
     s.maintenanceResult?.let { (action, result) ->
@@ -193,7 +201,7 @@ private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Bo
                     }
                 }
             },
-            confirmButton = { Button(onClick = vm::dismissMaintenanceResult) { Text(stringResource(R.string.ok)) } },
+            confirmButton = { Button(modifier = Modifier.control(), onClick = vm::dismissMaintenanceResult) { Text(stringResource(R.string.ok)) } },
         )
     }
 }
@@ -205,26 +213,17 @@ private fun Muted(text: String) = Text(text, color = MaterialTheme.colorScheme.o
 @Composable
 private fun SummaryCard(s: OptimizeUiState, vm: OptimizeViewModel, fixes: Boolean) {
     SectionCard(stringResource(if (fixes) R.string.fix_summary else R.string.opt_summary, s.appliedCount, s.applicableCount)) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { vm.applyAll(true) }, enabled = !s.anyRunning) { Text(stringResource(R.string.opt_apply_all)) }
-            OutlinedButton(onClick = { vm.applyAll(false) }, enabled = !s.anyRunning) { Text(stringResource(R.string.opt_undo_all)) }
+        ButtonGroup {
+            Button(modifier = Modifier.control().weight(1f), onClick = { vm.applyAll(true) }, enabled = !s.anyRunning) { Text(stringResource(R.string.opt_apply_all)) }
+            OutlinedButton(modifier = Modifier.control().weight(1f), onClick = { vm.applyAll(false) }, enabled = !s.anyRunning) { Text(stringResource(R.string.opt_undo_all)) }
         }
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .toggleable(value = s.reapplyAtBoot, role = Role.Switch, onValueChange = vm::setReapplyAtBoot)
-                .padding(vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.opt_reapply_boot))
-                Text(
-                    stringResource(if (s.hasRoot) R.string.opt_reapply_boot_desc else R.string.opt_reapply_boot_no_root),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (s.hasRoot) MaterialTheme.colorScheme.onSurfaceVariant else WarnColor,
-                )
-            }
-            Switch(checked = s.reapplyAtBoot, onCheckedChange = null)
+        SwitchRow(s.reapplyAtBoot, vm::setReapplyAtBoot) {
+            Text(stringResource(R.string.opt_reapply_boot))
+            Text(
+                stringResource(if (s.hasRoot) R.string.opt_reapply_boot_desc else R.string.opt_reapply_boot_no_root),
+                style = MaterialTheme.typography.bodySmall,
+                color = if (s.hasRoot) MaterialTheme.colorScheme.onSurfaceVariant else WarnColor,
+            )
         }
     }
 }
@@ -238,6 +237,7 @@ private fun ItemRow(state: ItemState, busy: Boolean, failed: Boolean, enabled: B
     var expanded by rememberSaveable(item.id) { mutableStateOf(false) }
     Row(
         Modifier
+            .rowFocus()
             .fillMaxWidth()
             .heightIn(min = 64.dp)
             .toggleable(
@@ -273,7 +273,7 @@ private fun ItemRow(state: ItemState, busy: Boolean, failed: Boolean, enabled: B
                 }
             }
         }
-        IconButton(onClick = { expanded = !expanded }) {
+        IconButton(onClick = { expanded = !expanded }, modifier = Modifier.focusRing()) {
             Icon(
                 if (expanded) Icons.Default.ExpandLess else Icons.Outlined.Info,
                 stringResource(if (expanded) R.string.opt_less else R.string.opt_more),
@@ -305,15 +305,11 @@ private fun Badge(text: String, color: Color) {
 private fun VolumeCard(s: OptimizeUiState, vm: OptimizeViewModel) {
     SectionCard(stringResource(R.string.vol_title)) {
         Text(stringResource(R.string.vol_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(0, 2, 3, 4).forEach { n ->
-                androidx.compose.material3.FilterChip(
-                    selected = s.fineVolume == n || (n == 0 && s.fineVolume < 2),
-                    onClick = { vm.setFineVolume(n) },
-                    label = { Text(if (n == 0) stringResource(R.string.vol_off) else stringResource(R.string.vol_steps, 15 * n)) },
-                )
-            }
-        }
+        ChoiceChips(
+            listOf(0, 2, 3, 4).map { n -> n to if (n == 0) stringResource(R.string.vol_off) else stringResource(R.string.vol_steps, 15 * n) },
+            if (s.fineVolume < 2) 0 else s.fineVolume,
+            vm::setFineVolume,
+        )
     }
 }
 
@@ -332,7 +328,7 @@ private fun DisplayCard(s: OptimizeUiState, vm: OptimizeViewModel) {
             onValueChangeFinished = { vm.setSaturation(v) },
             valueRange = 0.5f..1.5f,
             steps = 19,
-            modifier = Modifier.dpadSlider(v, 0.5f..1.5f, 0.05f) {
+            modifier = Modifier.focusRing(12).dpadSlider(v, 0.5f..1.5f, 0.05f) {
                 v = (it * 20).roundToInt() / 20f
                 vm.setSaturation(v)
             },
@@ -342,7 +338,7 @@ private fun DisplayCard(s: OptimizeUiState, vm: OptimizeViewModel) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        if (s.saturation != 1f) TextButton(onClick = { vm.setSaturation(1f) }) { Text(stringResource(R.string.disp_reset)) }
+        if (s.saturation != 1f) TextButton(onClick = { vm.setSaturation(1f) }, modifier = Modifier.control()) { Text(stringResource(R.string.disp_reset)) }
 
         var b by remember(s.blackLevel) { mutableFloatStateOf(s.blackLevel) }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -355,7 +351,7 @@ private fun DisplayCard(s: OptimizeUiState, vm: OptimizeViewModel) {
             onValueChangeFinished = { vm.setBlackLevel(b) },
             valueRange = 0f..BLACK_LEVEL_MAX,
             steps = 19,
-            modifier = Modifier.dpadSlider(b, 0f..BLACK_LEVEL_MAX, 0.005f) {
+            modifier = Modifier.focusRing(12).dpadSlider(b, 0f..BLACK_LEVEL_MAX, 0.005f) {
                 b = (it * 200).roundToInt() / 200f
                 vm.setBlackLevel(b)
             },
@@ -365,7 +361,7 @@ private fun DisplayCard(s: OptimizeUiState, vm: OptimizeViewModel) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        if (s.blackLevel != 0f) TextButton(onClick = { vm.setBlackLevel(0f) }) { Text(stringResource(R.string.disp_reset)) }
+        if (s.blackLevel != 0f) TextButton(onClick = { vm.setBlackLevel(0f) }, modifier = Modifier.control()) { Text(stringResource(R.string.disp_reset)) }
 
         var g by remember(s.contrast) { mutableFloatStateOf(s.contrast) }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -378,7 +374,7 @@ private fun DisplayCard(s: OptimizeUiState, vm: OptimizeViewModel) {
             onValueChangeFinished = { vm.setContrast(g) },
             valueRange = CONTRAST_MIN..CONTRAST_MAX,
             steps = 19,
-            modifier = Modifier.dpadSlider(g, CONTRAST_MIN..CONTRAST_MAX, 0.01f) {
+            modifier = Modifier.focusRing(12).dpadSlider(g, CONTRAST_MIN..CONTRAST_MAX, 0.01f) {
                 g = (it * 100).roundToInt() / 100f
                 vm.setContrast(g)
             },
@@ -388,7 +384,7 @@ private fun DisplayCard(s: OptimizeUiState, vm: OptimizeViewModel) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        if (s.contrast != 1f) TextButton(onClick = { vm.setContrast(1f) }) { Text(stringResource(R.string.disp_reset)) }
+        if (s.contrast != 1f) TextButton(onClick = { vm.setContrast(1f) }, modifier = Modifier.control()) { Text(stringResource(R.string.disp_reset)) }
         if (s.displayFailed) Text(stringResource(R.string.disp_failed), style = MaterialTheme.typography.bodySmall, color = WarnColor)
     }
 }
@@ -412,7 +408,7 @@ private fun MaintenanceCard(s: OptimizeUiState, vm: OptimizeViewModel) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
             }
             Text(stringResource(R.string.maint_keep_open), style = MaterialTheme.typography.bodySmall, color = WarnColor)
-            OutlinedButton(onClick = vm::cancelMaintenance) { Text(stringResource(R.string.cancel)) }
+            OutlinedButton(modifier = Modifier.control(), onClick = vm::cancelMaintenance) { Text(stringResource(R.string.cancel)) }
             return@SectionCard
         }
         MaintenanceAction.entries.forEachIndexed { i, action ->
@@ -427,7 +423,7 @@ private fun MaintenanceCard(s: OptimizeUiState, vm: OptimizeViewModel) {
                     )
                 }
                 Spacer(Modifier.width(12.dp))
-                OutlinedButton(onClick = { vm.askMaintenance(action) }, enabled = !s.anyRunning) {
+                OutlinedButton(modifier = Modifier.control(), onClick = { vm.askMaintenance(action) }, enabled = !s.anyRunning) {
                     Text(stringResource(R.string.maint_run))
                 }
             }

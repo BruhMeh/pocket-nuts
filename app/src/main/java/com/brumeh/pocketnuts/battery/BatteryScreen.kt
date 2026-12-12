@@ -1,5 +1,6 @@
 package com.brumeh.pocketnuts.battery
 
+import com.brumeh.pocketnuts.ui.focusRing
 import com.brumeh.pocketnuts.ui.dpadSlider
 import android.Manifest
 import android.app.Application
@@ -25,7 +26,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -56,6 +56,8 @@ import com.brumeh.pocketnuts.tdp.ChargeLimit
 import com.brumeh.pocketnuts.tdp.ChargeSettings
 import com.brumeh.pocketnuts.tdp.TdpService
 import com.brumeh.pocketnuts.ui.SectionCard
+import com.brumeh.pocketnuts.ui.topBarHeight
+import com.brumeh.pocketnuts.ui.SwitchRow
 import com.brumeh.pocketnuts.ui.theme.WarnColor
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -121,9 +123,10 @@ fun BatteryScreen(onBack: () -> Unit, vm: BatteryViewModel = viewModel()) {
     Scaffold(
         topBar = {
             TopAppBar(
+                expandedHeight = topBarHeight(),
                 title = { Text(stringResource(R.string.tool_battery)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
+                    IconButton(onClick = onBack, modifier = Modifier.focusRing(inset = true)) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
                 },
             )
         },
@@ -151,19 +154,16 @@ private fun ChargeCard(s: BatteryUiState, vm: BatteryViewModel) {
     val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val c = s.charge
     SectionCard(stringResource(R.string.charge_title)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.charge_limit_switch), Modifier.weight(1f))
-            Switch(
-                checked = c.enabled,
-                onCheckedChange = { on ->
-                    // The fast-charger warning is a notification.
-                    if (on && Build.VERSION.SDK_INT >= 33 &&
-                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                    ) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    vm.setChargeLimit(on)
-                },
-            )
-        }
+        SwitchRow(
+            checked = c.enabled,
+            onCheckedChange = { on ->
+                // The fast-charger warning is a notification.
+                if (on && Build.VERSION.SDK_INT >= 33 &&
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                ) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                vm.setChargeLimit(on)
+            },
+        ) { Text(stringResource(R.string.charge_limit_switch)) }
         var level by remember(c.limit) { mutableFloatStateOf(c.limit.toFloat()) }
         // Label left, value right in monospace, like every other slider.
         val tint = if (c.enabled) Color.Unspecified else MaterialTheme.colorScheme.onSurfaceVariant
@@ -178,15 +178,12 @@ private fun ChargeCard(s: BatteryUiState, vm: BatteryViewModel) {
             valueRange = ChargeLimit.MIN.toFloat()..ChargeLimit.MAX.toFloat(),
             steps = (ChargeLimit.MAX - ChargeLimit.MIN) / 5 - 1,
             enabled = c.enabled,
-            modifier = Modifier.dpadSlider(level, ChargeLimit.MIN.toFloat()..ChargeLimit.MAX.toFloat(), 5f) {
+            modifier = Modifier.focusRing(12).dpadSlider(level, ChargeLimit.MIN.toFloat()..ChargeLimit.MAX.toFloat(), 5f) {
                 level = it
                 vm.setChargeLevel(it.roundToInt())
             },
         )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.charge_bypass), Modifier.weight(1f))
-            Switch(checked = c.bypass, onCheckedChange = vm::setBypass, enabled = c.enabled)
-        }
+        SwitchRow(c.bypass, vm::setBypass, enabled = c.enabled) { Text(stringResource(R.string.charge_bypass), color = tint) }
         val limit = level.roundToInt()
         Text(
             if (c.bypass) stringResource(R.string.charge_bypass_desc, limit)
@@ -235,7 +232,7 @@ private fun HealthCard(state: BatteryUiState) {
         val h = state.health
         when {
             !state.hasShell && !state.loading -> Text(stringResource(R.string.standby_needs_shell), color = muted)
-            h == null -> Text(stringResource(R.string.loading), color = muted)
+            h == null -> Text(stringResource(if (state.loading) R.string.loading else R.string.health_no_data), color = muted)
             else -> {
                 val mono = MaterialTheme.typography.bodySmall
                 @Composable fun line(text: String) = Text(text, fontFamily = FontFamily.Monospace, style = mono)

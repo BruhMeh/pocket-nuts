@@ -1,5 +1,8 @@
 package com.brumeh.pocketnuts.debloat
 
+import com.brumeh.pocketnuts.ui.Gap
+import com.brumeh.pocketnuts.ui.ChoiceChips
+import com.brumeh.pocketnuts.ui.control
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -38,10 +41,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -66,6 +69,8 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.brumeh.pocketnuts.R
+import com.brumeh.pocketnuts.ui.focusRing
+import com.brumeh.pocketnuts.ui.topBarHeight
 import com.brumeh.pocketnuts.ui.theme.OkColor
 import com.brumeh.pocketnuts.ui.theme.WarnColor
 
@@ -79,14 +84,15 @@ fun DebloatScreen(onBack: () -> Unit, vm: DebloatViewModel = viewModel()) {
     Scaffold(
         topBar = {
             TopAppBar(
+                expandedHeight = topBarHeight(),
                 title = { Text(stringResource(R.string.debloat_title)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = onBack, modifier = Modifier.focusRing(inset = true)) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
                     }
                 },
                 actions = {
-                    IconButton(onClick = vm::load, enabled = !s.loading && s.running == null) {
+                    IconButton(onClick = vm::load, enabled = !s.loading && s.running == null, modifier = Modifier.focusRing(inset = true)) {
                         Icon(Icons.Default.Refresh, stringResource(R.string.refresh))
                     }
                 },
@@ -140,42 +146,40 @@ private fun Header(s: DebloatUiState, vm: DebloatViewModel, query: String, onQue
             singleLine = true,
             shape = RoundedCornerShape(24.dp),
             leadingIcon = { Icon(Icons.Default.Search, null) },
+            // Clearing by keyboard is slow with a controller.
+            trailingIcon = if (query.isEmpty()) null else {
+                { IconButton(onClick = { onQuery("") }, modifier = Modifier.focusRing()) { Icon(Icons.Default.Close, stringResource(R.string.debloat_search_clear)) } }
+            },
             placeholder = { Text(stringResource(R.string.debloat_search)) },
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            // D-pad focus alone must not pop the keyboard over the list; A or a tap opens it.
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search, showKeyboardOnFocus = false),
             keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
         )
         Text(
             stringResource(R.string.debloat_summary, s.removedCount, s.entries.size, s.absentCount),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        // FlowRow wraps instead of clipping, whatever the screen width or the language.
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            DebloatFilter.entries.forEach { f ->
-                FilterChip(
-                    selected = s.filter == f,
-                    onClick = { vm.setFilter(f) },
-                    label = {
-                        Text(
-                            stringResource(
-                                when (f) {
-                                    DebloatFilter.ALL -> R.string.filter_all
-                                    DebloatFilter.INSTALLED -> R.string.filter_installed
-                                    DebloatFilter.REMOVED -> R.string.filter_removed
-                                },
-                            ),
-                        )
+        ChoiceChips(
+            DebloatFilter.entries.map { f ->
+                f to stringResource(
+                    when (f) {
+                        DebloatFilter.ALL -> R.string.filter_all
+                        DebloatFilter.INSTALLED -> R.string.filter_installed
+                        DebloatFilter.REMOVED -> R.string.filter_removed
                     },
                 )
-            }
-        }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            TextButton(onClick = { vm.selectAll { it.state.canRemove } }) {
+            },
+            s.filter,
+            vm::setFilter,
+        )
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Gap)) {
+            TextButton(onClick = { vm.selectAll { it.state.canRemove } }, modifier = Modifier.control()) {
                 Text(stringResource(R.string.select_all_installed))
             }
-            TextButton(onClick = { vm.selectAll { it.state.canRestore } }) {
+            TextButton(onClick = { vm.selectAll { it.state.canRestore } }, modifier = Modifier.control()) {
                 Text(stringResource(R.string.select_all_removed))
             }
-            TextButton(onClick = vm::clearSelection, enabled = s.selected.isNotEmpty()) {
+            TextButton(onClick = vm::clearSelection, enabled = s.selected.isNotEmpty(), modifier = Modifier.control()) {
                 Text(stringResource(R.string.clear_selection))
             }
         }
@@ -207,6 +211,13 @@ private fun PackageList(s: DebloatUiState, query: String, onToggle: (String) -> 
                 HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerHigh)
             }
         }
+        if (groups.isEmpty()) item(key = "empty") {
+            Text(
+                stringResource(R.string.debloat_no_match),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 24.dp),
+            )
+        }
     }
 }
 
@@ -214,6 +225,8 @@ private fun PackageList(s: DebloatUiState, query: String, onToggle: (String) -> 
 private fun PackageRow(e: DebloatEntry, checked: Boolean, onToggle: () -> Unit) {
     Row(
         Modifier
+            // Full-width rows with no side padding: the ring goes inside.
+            .focusRing(4, inset = true)
             .fillMaxWidth()
             .heightIn(min = 56.dp)
             // toggleable makes the whole row focusable, so it works with the D-pad.
@@ -284,10 +297,12 @@ private fun ActionBar(s: DebloatUiState, vm: DebloatViewModel) {
             horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
         ) {
             OutlinedButton(
+                modifier = Modifier.control(),
                 onClick = { vm.ask(DebloatOp.RESTORE) },
                 enabled = s.toRestore.isNotEmpty() && s.running == null,
             ) { Text(stringResource(R.string.restore_selected, s.toRestore.size)) }
             Button(
+                modifier = Modifier.control(),
                 onClick = { vm.ask(DebloatOp.REMOVE) },
                 enabled = s.toRemove.isNotEmpty() && s.running == null,
             ) { Text(stringResource(R.string.remove_selected, s.toRemove.size)) }
@@ -316,8 +331,8 @@ private fun ConfirmDialog(op: DebloatOp, s: DebloatUiState, vm: DebloatViewModel
                 if (risky > 0) Text(stringResource(R.string.confirm_remove_cautions, risky), color = WarnColor)
             }
         },
-        confirmButton = { Button(onClick = vm::confirm) { Text(stringResource(R.string.confirm)) } },
-        dismissButton = { TextButton(onClick = vm::dismissConfirm) { Text(stringResource(R.string.cancel)) } },
+        confirmButton = { Button(modifier = Modifier.control(), onClick = vm::confirm) { Text(stringResource(R.string.confirm)) } },
+        dismissButton = { TextButton(onClick = vm::dismissConfirm, modifier = Modifier.control()) { Text(stringResource(R.string.cancel)) } },
     )
 }
 
@@ -358,7 +373,7 @@ private fun ResultsDialog(results: List<OpResult>, onDismiss: () -> Unit) {
                 }
             }
         },
-        confirmButton = { Button(onClick = onDismiss) { Text(stringResource(R.string.ok)) } },
+        confirmButton = { Button(modifier = Modifier.control(), onClick = onDismiss) { Text(stringResource(R.string.ok)) } },
     )
 }
 

@@ -1,5 +1,10 @@
 package com.brumeh.pocketnuts.tdp
 
+import com.brumeh.pocketnuts.ui.Gap
+import com.brumeh.pocketnuts.ui.AppChip
+import com.brumeh.pocketnuts.ui.ChoiceChips
+import com.brumeh.pocketnuts.ui.control
+import com.brumeh.pocketnuts.ui.focusRing
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.SliderDefaults
@@ -41,7 +46,6 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -49,7 +53,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -73,6 +76,8 @@ import com.brumeh.pocketnuts.R
 import com.brumeh.pocketnuts.device.CpuPolicy
 import com.brumeh.pocketnuts.device.GpuInfo
 import com.brumeh.pocketnuts.ui.SectionCard
+import com.brumeh.pocketnuts.ui.topBarHeight
+import com.brumeh.pocketnuts.ui.SwitchRow
 import com.brumeh.pocketnuts.ui.theme.WarnColor
 import kotlin.math.roundToInt
 
@@ -98,9 +103,10 @@ fun PerformanceScreen(onBack: () -> Unit, vm: PerformanceViewModel = viewModel()
     Scaffold(
         topBar = {
             TopAppBar(
+                expandedHeight = topBarHeight(),
                 title = { Text(stringResource(R.string.tool_performance)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
+                    IconButton(onClick = onBack, modifier = Modifier.focusRing(inset = true)) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
                 },
             )
         },
@@ -162,20 +168,17 @@ private fun ControlCard(s: PerformanceUiState, vm: PerformanceViewModel) {
     val context = LocalContext.current
     val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     SectionCard(stringResource(R.string.tdp_control_title)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.tdp_control_desc), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-            Switch(
-                checked = s.settings.enabled,
-                onCheckedChange = { on ->
-                    // Without it the service still runs, but its notification is hidden.
-                    if (on && Build.VERSION.SDK_INT >= 33 &&
-                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
-                        PackageManager.PERMISSION_GRANTED
-                    ) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    vm.setEnabled(on)
-                },
-            )
-        }
+        SwitchRow(
+            checked = s.settings.enabled,
+            onCheckedChange = { on ->
+                // Without it the service still runs, but its notification is hidden.
+                if (on && Build.VERSION.SDK_INT >= 33 &&
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+                    PackageManager.PERMISSION_GRANTED
+                ) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                vm.setEnabled(on)
+            },
+        ) { Text(stringResource(R.string.tdp_control_desc), style = MaterialTheme.typography.bodySmall) }
         if (s.runtime.running) {
             val name = s.runtime.activeProfile?.let { s.labels[it] ?: it } ?: stringResource(R.string.tdp_default)
             Text(stringResource(R.string.tdp_active, name), color = MaterialTheme.colorScheme.primary)
@@ -217,12 +220,9 @@ private fun ControlCard(s: PerformanceUiState, vm: PerformanceViewModel) {
         }
         // An option of clock control: only there while it is on, after what it is doing now.
         if (s.settings.enabled) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.tdp_charger_free))
-                    Muted(stringResource(R.string.tdp_charger_free_desc))
-                }
-                Switch(checked = s.settings.chargerFree, onCheckedChange = vm::setChargerFree)
+            SwitchRow(s.settings.chargerFree, vm::setChargerFree) {
+                Text(stringResource(R.string.tdp_charger_free))
+                Muted(stringResource(R.string.tdp_charger_free_desc))
             }
         }
     }
@@ -234,15 +234,15 @@ private fun OverlayCard(s: PerformanceUiState, vm: PerformanceViewModel) {
     val context = LocalContext.current
     SectionCard(stringResource(R.string.ov_title)) {
         Muted(stringResource(R.string.ov_desc))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ChoiceChips(
             listOf(
                 OverlayMode.OFF to R.string.ov_mode_off,
                 OverlayMode.COMPACT to R.string.ov_mode_compact,
                 OverlayMode.FULL to R.string.ov_mode_full,
-            ).forEach { (mode, label) ->
-                FilterChip(selected = s.settings.overlay == mode, onClick = { vm.setOverlay(mode) }, label = { Text(stringResource(label)) })
-            }
-        }
+            ).map { (mode, label) -> mode to stringResource(label) },
+            s.settings.overlay,
+            vm::setOverlay,
+        )
         // A game of its own may show it with the global one off: the permission and corner still apply.
         if (!s.settings.anyOverlay) return@SectionCard
         if (!s.overlayAllowed) {
@@ -252,18 +252,19 @@ private fun OverlayCard(s: PerformanceUiState, vm: PerformanceViewModel) {
                     Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 )
-            }) { Text(stringResource(R.string.ov_permission_open)) }
+            }, modifier = Modifier.control()) { Text(stringResource(R.string.ov_permission_open)) }
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ChoiceChips(
             listOf(
                 OverlayCorner.TOP_START to R.string.ov_top_left,
                 OverlayCorner.TOP_END to R.string.ov_top_right,
                 OverlayCorner.BOTTOM_START to R.string.ov_bottom_left,
                 OverlayCorner.BOTTOM_END to R.string.ov_bottom_right,
-            ).forEach { (corner, label) ->
-                FilterChip(selected = s.settings.overlayCorner == corner, onClick = { vm.setOverlayCorner(corner) }, label = { Text(stringResource(label)) })
-            }
-        }
+            ).map { (corner, label) -> corner to stringResource(label) },
+            s.settings.overlayCorner,
+            vm::setOverlayCorner,
+            minWidth = 136.dp,
+        )
     }
 }
 
@@ -274,7 +275,7 @@ private fun OverlayCard(s: PerformanceUiState, vm: PerformanceViewModel) {
 @Composable
 private fun AdvancedCards(s: PerformanceUiState, vm: PerformanceViewModel) {
     var open by rememberSaveable { mutableStateOf(s.settings.record || s.automationToken != null) }
-    TextButton(onClick = { open = !open }, modifier = Modifier.fillMaxWidth()) {
+    TextButton(onClick = { open = !open }, modifier = Modifier.control().fillMaxWidth()) {
         Text(stringResource(if (open) R.string.tdp_advanced_hide else R.string.tdp_advanced_show))
     }
     if (open) {
@@ -288,16 +289,13 @@ private fun AdvancedCards(s: PerformanceUiState, vm: PerformanceViewModel) {
 private fun AutomationCard(s: PerformanceUiState, vm: PerformanceViewModel) {
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     SectionCard(stringResource(R.string.auto_title)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.auto_switch))
-                Muted(stringResource(R.string.auto_desc))
-            }
-            Switch(checked = s.automationToken != null, onCheckedChange = vm::setAutomation)
+        SwitchRow(s.automationToken != null, vm::setAutomation) {
+            Text(stringResource(R.string.auto_switch))
+            Muted(stringResource(R.string.auto_desc))
         }
         val token = s.automationToken ?: return@SectionCard
         Mono(stringResource(R.string.auto_token, token))
-        TextButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(token)) }) { Text(stringResource(R.string.auto_copy)) }
+        TextButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(token)) }, modifier = Modifier.control()) { Text(stringResource(R.string.auto_copy)) }
         Muted(stringResource(R.string.auto_how))
         Mono("am broadcast -a ${Automation.ACTION} -p ${androidx.compose.ui.platform.LocalContext.current.packageName} --es token $token --es profile org.ppsspp.ppsspp --es fps 60 --es mode aggressive")
     }
@@ -308,12 +306,9 @@ private fun AutomationCard(s: PerformanceUiState, vm: PerformanceViewModel) {
 private fun SessionsCard(s: PerformanceUiState, vm: PerformanceViewModel) {
     val context = LocalContext.current
     SectionCard(stringResource(R.string.rec_title)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.rec_switch))
-                Muted(stringResource(R.string.rec_desc))
-            }
-            Switch(checked = s.settings.record, onCheckedChange = vm::setRecord)
+        SwitchRow(s.settings.record, vm::setRecord) {
+            Text(stringResource(R.string.rec_switch))
+            Muted(stringResource(R.string.rec_desc))
         }
         if (s.sessions.isEmpty()) {
             if (s.settings.record) Muted(stringResource(R.string.rec_empty))
@@ -339,11 +334,11 @@ private fun SessionsCard(s: PerformanceUiState, vm: PerformanceViewModel) {
                         ).joinToString(" · "),
                     )
                 }
-                IconButton(onClick = { vm.shareSession(rec) }) { Icon(Icons.Default.Share, stringResource(R.string.rec_share)) }
+                IconButton(onClick = { vm.shareSession(rec) }, modifier = Modifier.focusRing()) { Icon(Icons.Default.Share, stringResource(R.string.rec_share)) }
             }
         }
         Muted(stringResource(R.string.rec_privacy))
-        TextButton(onClick = vm::deleteSessions) { Text(stringResource(R.string.rec_delete_all)) }
+        TextButton(onClick = vm::deleteSessions, modifier = Modifier.control()) { Text(stringResource(R.string.rec_delete_all)) }
     }
 }
 
@@ -377,42 +372,43 @@ private fun LimitsCard(
             } else null
         }
         val running = s.runtime.running
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Gap), verticalArrangement = Arrangement.spacedBy(Gap)) {
+            AppChip(
                 selected = s.editing == null,
                 onClick = { vm.edit(null) },
-                label = { Text(stringResource(R.string.tdp_default)) },
+                label = stringResource(R.string.tdp_default),
                 leadingIcon = inUse(running && s.runtime.activeProfile == null),
             )
             s.settings.games.keys.sortedBy { s.labels[it]?.lowercase() ?: it }.forEach { pkg ->
-                FilterChip(
+                AppChip(
                     selected = s.editing == pkg,
                     onClick = { vm.edit(pkg) },
-                    label = { Text(s.labels[pkg] ?: pkg) },
+                    label = s.labels[pkg] ?: pkg,
                     leadingIcon = inUse(running && s.runtime.activeProfile == pkg),
                 )
             }
-            FilterChip(
+            AppChip(
                 selected = false,
                 onClick = onAddGame,
-                label = { Text(stringResource(R.string.tdp_add_game)) },
+                label = stringResource(R.string.tdp_add_game),
                 leadingIcon = { Icon(Icons.Default.Add, null) },
             )
         }
         Muted(stringResource(if (s.editing == null) R.string.tdp_default_hint else R.string.tdp_game_hint))
         // Selected = the preset the sliders match; moving one makes it Custom.
         val matching = vm.matchingPreset(s)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Custom (null) shows only while the sliders match no preset; picking it does nothing.
+        ChoiceChips(
             listOfNotNull(
                 Preset.MAX to R.string.tdp_preset_max,
                 (Preset.GAMING to R.string.tdp_preset_gaming).takeIf { vm.gaming != null },
                 Preset.BALANCED to R.string.tdp_preset_balanced,
                 Preset.ECONOMY to R.string.tdp_preset_economy,
-            ).forEach { (preset, label) ->
-                FilterChip(selected = matching == preset, onClick = { vm.applyPreset(preset) }, label = { Text(stringResource(label)) })
-            }
-            if (matching == null) FilterChip(selected = true, onClick = {}, label = { Text(stringResource(R.string.tdp_preset_custom)) })
-        }
+                (null to R.string.tdp_preset_custom).takeIf { matching == null },
+            ).map { (preset, label) -> preset to stringResource(label) },
+            matching,
+            { it?.let(vm::applyPreset) },
+        )
         val caps = s.editingCaps
         val key = s.editing ?: ""
         cpu.forEachIndexed { index, p ->
@@ -456,16 +452,16 @@ private fun LimitsCard(
         if (s.editing != null) OverlayRow(caps.overlay, onSet = vm::setProfileOverlay)
         s.editing?.let { pkg ->
             var confirm by remember { mutableStateOf(false) }
-            TextButton(onClick = { confirm = true }) { Text(stringResource(R.string.tdp_remove_profile)) }
+            TextButton(onClick = { confirm = true }, modifier = Modifier.control()) { Text(stringResource(R.string.tdp_remove_profile)) }
             if (confirm) {
                 AlertDialog(
                     onDismissRequest = { confirm = false },
                     title = { Text(stringResource(R.string.tdp_remove_title, s.labels[pkg] ?: pkg)) },
                     text = { Text(stringResource(R.string.tdp_remove_text)) },
                     confirmButton = {
-                        TextButton(onClick = { confirm = false; vm.removeGame(pkg) }) { Text(stringResource(R.string.tdp_remove_profile)) }
+                        TextButton(onClick = { confirm = false; vm.removeGame(pkg) }, modifier = Modifier.control()) { Text(stringResource(R.string.tdp_remove_profile)) }
                     },
-                    dismissButton = { TextButton(onClick = { confirm = false }) { Text(stringResource(R.string.cancel)) } },
+                    dismissButton = { TextButton(onClick = { confirm = false }, modifier = Modifier.control()) { Text(stringResource(R.string.cancel)) } },
                 )
             }
         }
@@ -488,12 +484,7 @@ private fun RefreshRow(rates: List<Int>, refreshHz: Int?, onSet: (Int?) -> Unit)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(stringResource(R.string.tdp_refresh_title))
         Muted(stringResource(R.string.tdp_refresh_desc))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = refreshHz == null, onClick = { onSet(null) }, label = { Text(stringResource(R.string.tdp_default)) })
-            rates.forEach { hz ->
-                FilterChip(selected = refreshHz == hz, onClick = { onSet(hz) }, label = { Text("$hz Hz") })
-            }
-        }
+        ChoiceChips(listOf(null to stringResource(R.string.tdp_default)) + rates.map { it to "$it Hz" }, refreshHz, onSet)
     }
 }
 
@@ -510,11 +501,7 @@ internal fun FanRow(fan: FanMode, custom: Boolean?, compact: Boolean = false, on
             FanMode.COOL to (R.string.tdp_fan_cool to R.string.tdp_fan_cool_desc),
             FanMode.AUTO to (R.string.tdp_fan_auto to R.string.tdp_fan_auto_desc),
         )
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            modes.forEach { (mode, text) ->
-                FilterChip(selected = fan == mode, onClick = { onSet(mode) }, label = { Text(stringResource(text.first)) })
-            }
-        }
+        ChoiceChips(modes.map { (mode, text) -> mode to stringResource(text.first) }, fan, onSet)
         if (!compact) Muted(stringResource(modes.first { it.first == fan }.second.second))
         if (fan != FanMode.AYANEO && custom == false) Warn(stringResource(R.string.tdp_fan_custom))
     }
@@ -527,16 +514,16 @@ internal fun OverlayRow(overlay: OverlayMode?, compact: Boolean = false, onSet: 
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(stringResource(R.string.ov_title))
         if (!compact) Muted(stringResource(R.string.tdp_overlay_desc))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ChoiceChips(
             listOf(
                 null to R.string.tdp_default,
                 OverlayMode.OFF to R.string.ov_mode_off,
                 OverlayMode.COMPACT to R.string.ov_mode_compact,
                 OverlayMode.FULL to R.string.ov_mode_full,
-            ).forEach { (mode, label) ->
-                FilterChip(selected = overlay == mode, onClick = { onSet(mode) }, label = { Text(stringResource(label)) })
-            }
-        }
+            ).map { (mode, label) -> mode to stringResource(label) },
+            overlay,
+            onSet,
+        )
     }
 }
 
@@ -556,28 +543,21 @@ internal fun AutoRow(
     // A target above what a panel can show is never reached: offer only what one can display.
     val targets = listOf(30, 40, 45, 60, 90, 120, 144, 165).filter { it <= maxHz }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.tdp_auto_title))
-                if (!compact) Muted(stringResource(R.string.tdp_auto_desc))
-            }
-            Switch(checked = autoFps != null, onCheckedChange = { onSet(if (it) minOf(60, targets.last()) else null) })
+        SwitchRow(autoFps != null, { onSet(if (it) minOf(60, targets.last()) else null) }) {
+            Text(stringResource(R.string.tdp_auto_title))
+            if (!compact) Muted(stringResource(R.string.tdp_auto_desc))
         }
         if (autoFps != null) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                targets.forEach { fps ->
-                    FilterChip(selected = autoFps == fps, onClick = { onSet(fps) }, label = { Text("$fps FPS") })
-                }
-            }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ChoiceChips(targets.map { it to "$it FPS" }, autoFps, { onSet(it) }, minWidth = 88.dp)
+            ChoiceChips(
                 listOf(
                     AutoStyle.CONSERVATIVE to R.string.tdp_style_smooth,
                     AutoStyle.MODERATE to R.string.tdp_style_balanced,
                     AutoStyle.AGGRESSIVE to R.string.tdp_style_aggressive,
-                ).forEach { (s, label) ->
-                    FilterChip(selected = style == s, onClick = { onStyle(s) }, label = { Text(stringResource(label)) })
-                }
-            }
+                ).map { (s, label) -> s to stringResource(label) },
+                style,
+                onStyle,
+            )
             if (!compact) Muted(
                 stringResource(
                     when (style) {
@@ -637,7 +617,7 @@ private fun StepSlider(
                 activeTickColor = Color.Transparent,
                 inactiveTickColor = Color.Transparent,
             ),
-            modifier = Modifier.dpadSlider(pos, range, 1f) { pos = it; onSet(it.roundToInt()) },
+            modifier = Modifier.focusRing(12).dpadSlider(pos, range, 1f) { pos = it; onSet(it.roundToInt()) },
         )
     }
 }
@@ -659,7 +639,7 @@ private fun GamePicker(apps: List<AppEntry>?, onPick: (String) -> Unit, onDismis
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = { TextButton(onClick = onDismiss, modifier = Modifier.control()) { Text(stringResource(R.string.cancel)) } },
     )
 }
 

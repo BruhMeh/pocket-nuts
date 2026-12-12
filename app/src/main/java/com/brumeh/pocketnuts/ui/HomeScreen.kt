@@ -1,12 +1,11 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.brumeh.pocketnuts.ui
 
 import androidx.compose.material3.LocalTextStyle
-import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -23,6 +22,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Switch
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -85,6 +90,7 @@ import com.brumeh.pocketnuts.Screen
 import com.brumeh.pocketnuts.device.CpuPolicy
 import com.brumeh.pocketnuts.device.GpuInfo
 import com.brumeh.pocketnuts.shell.ShizukuState
+import com.brumeh.pocketnuts.ui.theme.HeroTint
 import com.brumeh.pocketnuts.ui.theme.OkColor
 import com.brumeh.pocketnuts.ui.theme.WarnColor
 
@@ -108,12 +114,13 @@ fun HomeScreen(onOpen: (Screen) -> Unit, vm: HomeViewModel = viewModel()) {
     Scaffold(
         topBar = {
             TopAppBar(
+                expandedHeight = topBarHeight(),
                 title = { Text(stringResource(R.string.app_name)) },
                 actions = {
                     if (state.loading) {
                         CircularProgressIndicator(Modifier.size(24.dp).padding(end = 4.dp), strokeWidth = 2.dp)
                     }
-                    IconButton(onClick = { vm.refresh(force = true) }) { Icon(Icons.Default.Refresh, stringResource(R.string.refresh)) }
+                    IconButton(onClick = { vm.refresh(force = true) }, modifier = Modifier.focusRing(inset = true)) { Icon(Icons.Default.Refresh, stringResource(R.string.refresh)) }
                 },
             )
         },
@@ -140,7 +147,7 @@ fun HomeScreen(onOpen: (Screen) -> Unit, vm: HomeViewModel = viewModel()) {
                     if (state.backends.shizuku == ShizukuState.READY && !state.backends.hasRoot && !state.rebootReady) {
                         SectionCard(stringResource(R.string.reboot_title)) {
                             Muted(stringResource(R.string.reboot_desc))
-                            Button(onClick = vm::prepareForReboots) { Text(stringResource(R.string.reboot_prepare)) }
+                            Button(modifier = Modifier.control(), onClick = vm::prepareForReboots) { Text(stringResource(R.string.reboot_prepare)) }
                         }
                     }
                     // Pocket MICRO 2: AYANEO's root works, but FPS and reports need Shizuku too.
@@ -212,11 +219,11 @@ private fun BackupCard(state: HomeState, vm: HomeViewModel) {
     ) { uri -> uri?.let(vm::importSettings) }
     SectionCard(stringResource(R.string.backup_title)) {
         Text(stringResource(R.string.backup_desc), style = MaterialTheme.typography.bodySmall)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { export.launch(vm.backupName) }, enabled = !state.backupBusy) {
+        ButtonGroup {
+            OutlinedButton(modifier = Modifier.control().weight(1f), onClick = { export.launch(vm.backupName) }, enabled = !state.backupBusy) {
                 Text(stringResource(R.string.backup_export))
             }
-            OutlinedButton(onClick = { import.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }, enabled = !state.backupBusy) {
+            OutlinedButton(modifier = Modifier.control().weight(1f), onClick = { import.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }, enabled = !state.backupBusy) {
                 Text(stringResource(R.string.backup_import))
             }
         }
@@ -268,14 +275,23 @@ private fun UpdateCard(update: UpdateState, onInstall: () -> Unit) {
             else -> Muted(stringResource(R.string.update_desc, BuildConfig.VERSION_NAME))
         }
         val busy = update is UpdateState.Downloading || update is UpdateState.Installing
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Button(onClick = onInstall, enabled = !busy) { Text(stringResource(R.string.update_install)) }
-            OutlinedButton(onClick = {
+        ButtonGroup {
+            Button(modifier = Modifier.control().weight(1f), onClick = onInstall, enabled = !busy) { Text(stringResource(R.string.update_install)) }
+            OutlinedButton(modifier = Modifier.control().weight(1f), onClick = {
                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(release.page))) }
             }) { Text(stringResource(R.string.update_notes)) }
         }
     }
 }
+
+/**
+ * Most handhelds held sideways are at most 480 dp tall, where the 64 dp bar took a seventh of
+ * the screen and the side rail already names it: 48 dp there, still room for 48 dp icon buttons.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun topBarHeight() =
+    if (LocalConfiguration.current.screenHeightDp < 520) 48.dp else TopAppBarDefaults.TopAppBarExpandedHeight
 
 /** The card every screen groups its content in. */
 @Composable
@@ -291,6 +307,32 @@ fun SectionCard(title: String, content: @Composable () -> Unit) {
     }
 }
 
+/**
+ * A switch and its label as one control: the whole row toggles, takes the D-pad focus and is read
+ * with its label. A bare Switch beside a Text was a small unlabeled target.
+ */
+@Composable
+fun SwitchRow(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    enabled: Boolean = true,
+    label: @Composable ColumnScope.() -> Unit,
+) {
+    Row(
+        Modifier
+            .rowFocus()
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f), content = label)
+        Spacer(Modifier.width(12.dp))
+        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+    }
+}
+
 /** The device first, so it is plain whether Pocket Nuts knows this model. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -299,7 +341,7 @@ private fun DeviceHero(state: HomeState, onShareReport: () -> Unit, onSaveReport
     val b = state.backends
     Card(
         Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
+        shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
     ) {
         Row(
@@ -345,16 +387,16 @@ private fun DeviceHero(state: HomeState, onShareReport: () -> Unit, onSaveReport
                 if (b.checked && b.agentdStopped) Text(stringResource(R.string.agentd_stopped), style = MaterialTheme.typography.bodySmall, color = WarnColor)
                 if (p == null) Muted(stringResource(R.string.share_report_hint))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.Center) {
-                    TextButton(onClick = onShareReport, enabled = !state.reportBusy, contentPadding = PaddingValues(0.dp)) {
+                    TextButton(onClick = onShareReport, enabled = !state.reportBusy, contentPadding = PaddingValues(0.dp), modifier = Modifier.control()) {
                         Text(stringResource(R.string.share_report))
                     }
-                    TextButton(onClick = onSaveReport, enabled = !state.reportBusy, contentPadding = PaddingValues(0.dp)) {
+                    TextButton(onClick = onSaveReport, enabled = !state.reportBusy, contentPadding = PaddingValues(0.dp), modifier = Modifier.control()) {
                         Text(stringResource(R.string.save_report))
                     }
-                    TextButton(onClick = onOpenIssue, enabled = !state.reportBusy, contentPadding = PaddingValues(0.dp)) {
+                    TextButton(onClick = onOpenIssue, enabled = !state.reportBusy, contentPadding = PaddingValues(0.dp), modifier = Modifier.control()) {
                         Text(stringResource(R.string.open_issue))
                     }
-                    TextButton(onClick = onReportBug, enabled = !state.reportBusy, contentPadding = PaddingValues(0.dp)) {
+                    TextButton(onClick = onReportBug, enabled = !state.reportBusy, contentPadding = PaddingValues(0.dp), modifier = Modifier.control()) {
                         Text(stringResource(R.string.report_bug))
                     }
                     if (state.reportBusy) CircularProgressIndicator(Modifier.align(Alignment.CenterVertically).size(20.dp), strokeWidth = 2.dp)
@@ -374,11 +416,11 @@ private fun Chip(text: String, color: Color, icon: ImageVector? = null) {
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         icon?.let { Icon(it, null, tint = color, modifier = Modifier.size(16.dp)) }
-        Text(text, style = MaterialTheme.typography.labelLarge, color = color)
+        // A step under the buttons (labelLarge): at 16 sp the status chips wrapped beside the drawing.
+        Text(text, style = MaterialTheme.typography.labelMedium, color = color)
     }
 }
 
-private val HeroTint = Color(0xFF2A1A10)
 
 @Composable
 private fun BackendsCard(
@@ -410,10 +452,10 @@ private fun BackendsCard(
         // cuts output at 1 KB: FPS, sessions and reports need Shizuku next to it.
         if (b.agentd && b.shizuku != ShizukuState.READY) Muted(stringResource(R.string.shizuku_for_agentd))
         if (b.shizuku == ShizukuState.NO_PERMISSION && (!b.hasRoot || b.agentd)) {
-            Button(onClick = onGrantShizuku) { Text(stringResource(R.string.grant_shizuku)) }
+            Button(modifier = Modifier.control(), onClick = onGrantShizuku) { Text(stringResource(R.string.grant_shizuku)) }
         }
         setup()
-        if (!b.hasShell) Button(onClick = onGuide) { Text(stringResource(R.string.access_guide)) }
+        if (!b.hasShell) Button(modifier = Modifier.control(), onClick = onGuide) { Text(stringResource(R.string.access_guide)) }
         val summary = when {
             b.hasRoot -> R.string.access_full
             b.hasShell -> R.string.access_shell
@@ -459,28 +501,28 @@ private fun ShizukuSetup(state: HomeState, setup: ShizukuSetupState, vm: HomeVie
     when (b.shizuku) {
         ShizukuState.NOT_INSTALLED -> if (!b.hasRoot || b.agentd) {
             Muted(stringResource(R.string.shizuku_install_desc))
-            Button(onClick = vm::installShizuku, enabled = !busy) { Text(stringResource(R.string.shizuku_install)) }
+            Button(modifier = Modifier.control(), onClick = vm::installShizuku, enabled = !busy) { Text(stringResource(R.string.shizuku_install)) }
         }
         ShizukuState.NOT_RUNNING -> {
             // Not with AYANEO's root daemon: plain Shizuku is all it needs there, and a Shizuku started
             // through it runs in the daemon's SELinux domain, which SurfaceFlinger may not write to.
             if (b.hasRoot && !b.agentd) {
-                Button(onClick = vm::startShizukuWithRoot, enabled = !busy) {
+                Button(modifier = Modifier.control(), onClick = vm::startShizukuWithRoot, enabled = !busy) {
                     Text(stringResource(R.string.shizuku_start_root))
                 }
             } else {
                 if (vm.canStartWirelessDebugging) {
-                    Button(onClick = vm::startWirelessDebugging) { Text(stringResource(R.string.reboot_start)) }
+                    Button(modifier = Modifier.control(), onClick = vm::startWirelessDebugging) { Text(stringResource(R.string.reboot_start)) }
                     Muted(stringResource(R.string.reboot_start_hint))
                 }
                 Muted(stringResource(R.string.shizuku_start_hint))
                 vm.shizukuAdbCommand?.let { cmd ->
                     Text(cmd, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Button(onClick = vm::openShizuku) { Text(stringResource(R.string.shizuku_open)) }
+                ButtonGroup {
+                    Button(modifier = Modifier.control().weight(1f), onClick = vm::openShizuku) { Text(stringResource(R.string.shizuku_open)) }
                     vm.shizukuAdbCommand?.let { cmd ->
-                        OutlinedButton(onClick = { clipboard.setText(AnnotatedString(cmd)) }) {
+                        OutlinedButton(modifier = Modifier.control().weight(1f), onClick = { clipboard.setText(AnnotatedString(cmd)) }) {
                             Text(stringResource(R.string.shizuku_copy_cmd))
                         }
                     }
@@ -570,16 +612,13 @@ private fun ToolsCard(state: HomeState, tdp: TdpSettings, onOpen: (Screen) -> Un
 @Composable
 private fun ToolRow(icon: ImageVector, title: String, subtitle: String, onClick: (() -> Unit)?) {
     val enabled = onClick != null
-    val focus = remember { MutableInteractionSource() }
-    val focused by focus.collectIsFocusedAsState()
     Row(
         Modifier
+            .rowFocus()
             .fillMaxWidth()
             .heightIn(min = 56.dp)
             .clip(RoundedCornerShape(12.dp))
-            // Played with a D-pad: the focused row needs more than the default faint overlay.
-            .border(2.dp, if (focused) MaterialTheme.colorScheme.primary else Color.Transparent, RoundedCornerShape(12.dp))
-            .clickable(enabled = enabled, interactionSource = focus, indication = LocalIndication.current) { onClick?.invoke() }
+            .clickable(enabled = enabled) { onClick?.invoke() }
             .padding(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -701,7 +740,7 @@ private fun AboutCard() {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        OutlinedButton(onClick = {
+        OutlinedButton(modifier = Modifier.control(), onClick = {
             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(repo))) }
         }) { Text(stringResource(R.string.about_source)) }
     }

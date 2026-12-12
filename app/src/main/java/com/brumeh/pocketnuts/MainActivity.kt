@@ -1,7 +1,6 @@
 package com.brumeh.pocketnuts
 
 import androidx.compose.runtime.remember
-import kotlinx.coroutines.delay
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalInputModeManager
@@ -12,7 +11,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.Image
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -25,29 +26,50 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BatteryChargingFull
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.DeleteSweep
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.platform.LocalView
+import android.view.ViewTreeObserver
+import kotlinx.coroutines.delay
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.zIndex
+import com.brumeh.pocketnuts.ui.focusRing
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Text
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
@@ -113,26 +135,44 @@ class MainActivity : ComponentActivity() {
                 val cfg = LocalConfiguration.current
                 // Semantics only (invisible): exposes Modifier.testTag as a resource-id for uiautomator.
                 Box(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) {
-                    if (screen != Screen.SETUP && cfg.screenWidthDp >= 600 && cfg.screenWidthDp > cfg.screenHeightDp) {
-                        Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-                            // With the D-pad, a section picked in the side bar takes the focus, so the
-                            // next press acts on the screen instead of moving down the bar.
-                            val focus = LocalFocusManager.current
-                            val inputMode = LocalInputModeManager.current
-                            var enter by remember { mutableStateOf(false) }
-                            LaunchedEffect(screen, enter) {
-                                if (enter) {
-                                    delay(200)
-                                    focus.moveFocus(FocusDirection.Right)
-                                    enter = false
-                                }
+                    if (screen != Screen.SETUP && cfg.screenWidthDp > cfg.screenHeightDp) {
+                        var railOpen by remember { mutableStateOf(false) }
+                        // The rail only takes focus from a D-pad Left, so the first focus has to be
+                        // sent to the page: at start, after each section change, and on the first
+                        // D-pad press (the app opens in touch mode, where a focus request is dropped).
+                        val page = remember { FocusRequester() }
+                        var pageFocused by remember { mutableStateOf(false) }
+                        LaunchedEffect(screen) {
+                            if (!railOpen) {
+                                delay(120)
+                                runCatching { page.requestFocus() }
                             }
-                            SideRail(screen, hs) {
-                                screen = it
-                                // Not Debloat: its first control is the search field, and focusing it pops the keyboard.
-                                enter = inputMode.inputMode == InputMode.Keyboard && it != Screen.DEBLOAT
+                        }
+                        val view = LocalView.current
+                        DisposableEffect(view) {
+                            val listener = ViewTreeObserver.OnTouchModeChangeListener { touch ->
+                                if (!touch && !railOpen && !pageFocused) runCatching { page.requestFocus() }
                             }
-                            Box(Modifier.weight(1f)) { content() }
+                            view.viewTreeObserver.addOnTouchModeChangeListener(listener)
+                            onDispose { view.viewTreeObserver.removeOnTouchModeChangeListener(listener) }
+                        }
+                        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                            Row(Modifier.fillMaxSize()) {
+                                Spacer(Modifier.width(RAIL_WIDTH))
+                                Box(
+                                    Modifier.weight(1f).focusRequester(page).onFocusChanged { pageFocused = it.hasFocus }.focusGroup(),
+                                ) { content() }
+                            }
+                            // The open rail draws over the page, which never reflows; the scrim says so.
+                            if (railOpen) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)))
+                            SideRail(
+                                screen,
+                                hs,
+                                expanded = railOpen,
+                                onSelect = { screen = it },
+                                page = page,
+                                modifier = Modifier.zIndex(1f).onFocusChanged { railOpen = it.hasFocus },
+                            )
                         }
                     } else {
                         content()
@@ -142,45 +182,105 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // Immersive, like the games around it: the 480 dp height is the scarce side on these screens,
+    // and the status bar would flash each time focus moves between a game and this app.
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) WindowCompat.getInsetsController(window, window.decorView).run {
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
     companion object {
         private const val KEY_ONBOARDED = "onboarded"
     }
 }
 
+private val RAIL_WIDTH = 64.dp
+
+/** The rail's sections, their names and icons. */
+private val SECTIONS = listOf(
+    Triple(Screen.HOME, R.string.nav_home, Icons.Rounded.Home),
+    Triple(Screen.DEBLOAT, R.string.tool_debloat, Icons.Rounded.DeleteSweep),
+    Triple(Screen.OPTIMIZE, R.string.nav_optimize, Icons.Rounded.Speed),
+    Triple(Screen.PERFORMANCE, R.string.tool_performance, Icons.Rounded.Tune),
+    Triple(Screen.BATTERY, R.string.nav_battery, Icons.Rounded.BatteryChargingFull),
+    Triple(Screen.DEVICE, R.string.nav_device, Icons.Rounded.Build),
+)
+
+/**
+ * Landscape screens: a 64 dp icon rail, the same as the sibling apps'. While it has focus it widens
+ * over the page with the section names. Focus entering it lands on the open section; A opens a
+ * section and sends focus into its page, which closes the rail. Sections without access are dimmed
+ * and skipped.
+ */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-private fun SideRail(current: Screen, hs: HomeState, onSelect: (Screen) -> Unit) {
-    NavigationRail(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
-        // Short screens (Pocket MICRO 2): no logo, and the items scroll instead of being cut off.
-        Column(Modifier.verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
-        if (LocalConfiguration.current.screenHeightDp >= 480) {
-            Spacer(Modifier.height(8.dp))
-            Image(painterResource(R.drawable.ic_launcher_foreground), contentDescription = null, modifier = Modifier.size(56.dp))
-            Spacer(Modifier.height(8.dp))
-        }
-        RailItem(Screen.HOME, current, Icons.Default.Home, R.string.nav_home, true, onSelect)
-        RailItem(Screen.DEBLOAT, current, Icons.Default.DeleteSweep, R.string.tool_debloat, hs.canDebloat, onSelect)
-        RailItem(Screen.OPTIMIZE, current, Icons.Default.Speed, R.string.nav_optimize, hs.canOptimize, onSelect)
-        RailItem(Screen.PERFORMANCE, current, Icons.Default.Tune, R.string.tool_performance, hs.canPerformance, onSelect)
-        RailItem(Screen.BATTERY, current, Icons.Default.BatteryChargingFull, R.string.nav_battery, hs.canBattery, onSelect)
-        RailItem(Screen.DEVICE, current, Icons.Default.Build, R.string.nav_device, hs.canDevice, onSelect)
+private fun SideRail(current: Screen, hs: HomeState, expanded: Boolean, onSelect: (Screen) -> Unit, page: FocusRequester, modifier: Modifier) {
+    val requesters = remember { SECTIONS.associate { it.first to FocusRequester() } }
+    val focus = LocalFocusManager.current
+    val inputMode = LocalInputModeManager.current
+    var chosen by remember { mutableStateOf(false) }
+    val width by animateDpAsState(if (expanded) 204.dp else RAIL_WIDTH, tween(if (expanded) 160 else 120), label = "rail")
+    LaunchedEffect(current) {
+        // Once the picked section is laid out, focus moves into it (D-pad only).
+        if (chosen) {
+            chosen = false
+            withFrameNanos { }
+            if (inputMode.inputMode == InputMode.Keyboard) focus.moveFocus(FocusDirection.Right)
         }
     }
-}
-
-@Composable
-private fun RailItem(
-    target: Screen,
-    current: Screen,
-    icon: ImageVector,
-    label: Int,
-    enabled: Boolean,
-    onSelect: (Screen) -> Unit,
-) {
-    NavigationRailItem(
-        selected = current == target,
-        onClick = { onSelect(target) },
-        icon = { Icon(icon, null) },
-        label = { Text(stringResource(label)) },
-        enabled = enabled,
-    )
+    Column(
+        modifier
+            .fillMaxHeight()
+            .width(width)
+            .background(if (expanded) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surfaceContainerLow)
+            // Only a D-pad Left enters the rail, onto the open section. Any other way in (the
+            // window's first focus search when nothing is focused) goes to the page instead, so the
+            // rail does not open by itself; cancelling here would stop that search altogether.
+            .focusProperties { enter = { dir -> if (dir == FocusDirection.Left) requesters.getValue(current) else page } }
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 8.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        SECTIONS.forEach { (target, label, icon) ->
+            val on = target == current
+            val enabled = when (target) {
+                Screen.DEBLOAT -> hs.canDebloat
+                Screen.OPTIMIZE -> hs.canOptimize
+                Screen.PERFORMANCE -> hs.canPerformance
+                Screen.BATTERY -> hs.canBattery
+                Screen.DEVICE -> hs.canDevice
+                else -> true
+            }
+            val tint = when {
+                on -> MaterialTheme.colorScheme.background
+                enabled -> MaterialTheme.colorScheme.onSurfaceVariant
+                else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+            }
+            Row(
+                Modifier
+                    .focusRing(12, inset = true)
+                    .focusRequester(requesters.getValue(target))
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (on) MaterialTheme.colorScheme.onSurface else Color.Transparent)
+                    // The ring alone marks focus: an accent fill under the accent ring hides it.
+                    .clickable(remember { MutableInteractionSource() }, null, enabled = enabled, role = Role.Tab) {
+                        chosen = true
+                        if (on) focus.moveFocus(FocusDirection.Right) else onSelect(target)
+                    }
+                    .padding(horizontal = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(icon, contentDescription = stringResource(label), tint = tint, modifier = Modifier.size(24.dp))
+                if (width > 120.dp) {
+                    Spacer(Modifier.width(14.dp))
+                    Text(stringResource(label), style = MaterialTheme.typography.labelLarge, color = tint, maxLines = 1)
+                }
+            }
+        }
+    }
 }

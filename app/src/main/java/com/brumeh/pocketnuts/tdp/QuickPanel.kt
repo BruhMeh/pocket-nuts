@@ -1,5 +1,6 @@
 package com.brumeh.pocketnuts.tdp
 
+import com.brumeh.pocketnuts.ui.control
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -182,8 +183,8 @@ class QuickPanelActivity : ComponentActivity() {
                     TextButton(onClick = {
                         startActivity(Intent(this@QuickPanelActivity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                         finish()
-                    }) { Text(stringResource(R.string.panel_open_app)) }
-                    TextButton(onClick = ::finish) { Text(stringResource(R.string.panel_close)) }
+                    }, modifier = Modifier.control()) { Text(stringResource(R.string.panel_open_app)) }
+                    TextButton(onClick = ::finish, modifier = Modifier.control()) { Text(stringResource(R.string.panel_close)) }
                 }
                 }
             }

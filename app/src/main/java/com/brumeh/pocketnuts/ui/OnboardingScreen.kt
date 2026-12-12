@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.brumeh.pocketnuts.ui
 
 import android.content.Context
@@ -31,6 +33,8 @@ import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.SportsEsports
@@ -57,6 +61,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -79,6 +84,7 @@ import com.brumeh.pocketnuts.Screen
 import com.brumeh.pocketnuts.optimize.OptimizationCatalog
 import com.brumeh.pocketnuts.shell.ShizukuSetupState
 import com.brumeh.pocketnuts.shell.ShizukuState
+import com.brumeh.pocketnuts.ui.theme.HeroTint
 import com.brumeh.pocketnuts.ui.theme.OkColor
 import com.brumeh.pocketnuts.ui.theme.WarnColor
 import kotlinx.coroutines.delay
@@ -128,7 +134,9 @@ fun OnboardingScreen(vm: HomeViewModel, startAtAccess: Boolean, onFinish: (Scree
                 Modifier.widthIn(max = 1100.dp).fillMaxWidth().verticalScroll(scroll).padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
-                Box(Modifier.focusRequester(top).focusable()) { StepDots(step.ordinal) }
+                // Read out when it takes the focus, instead of an empty stop.
+                val dots = stringResource(R.string.ob_step_of, step.ordinal + 1, Step.entries.size)
+                Box(Modifier.focusRequester(top).focusable().semantics { contentDescription = dots }) { StepDots(step.ordinal) }
                 when (step) {
                     Step.WELCOME -> Welcome(s, vm, rememberReportSaver(vm)) { step = Step.ACCESS }
                     Step.ACCESS -> Access(s, vm, onDone = { step = Step.READY })
@@ -162,13 +170,10 @@ private fun Welcome(s: HomeState, vm: HomeViewModel, onSave: () -> Unit, onNext:
     val p = s.profile
     BoxWithConstraints {
         val wide = maxWidth >= 720.dp
+        // About 480 dp tall: the drawing beside the name, so "Continue" is not two screens down.
+        val short = !wide && LocalConfiguration.current.screenHeightDp < 520
         val device: @Composable () -> Unit = {
-            Column(
-                Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                DeviceDrawing(p, Modifier.size(width = 240.dp, height = 150.dp))
+            val texts: @Composable () -> Unit = {
                 Text(
                     stringResource(if (p != null) R.string.ob_found else R.string.ob_not_listed).uppercase(),
                     style = MaterialTheme.typography.labelLarge,
@@ -176,15 +181,30 @@ private fun Welcome(s: HomeState, vm: HomeViewModel, onSave: () -> Unit, onNext:
                 )
                 Text(
                     p?.name ?: s.info.model,
-                    style = MaterialTheme.typography.headlineLarge,
+                    style = if (short) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.headlineLarge,
                     fontWeight = FontWeight.Medium,
-                    textAlign = TextAlign.Center,
+                    textAlign = if (short) TextAlign.Start else TextAlign.Center,
                 )
                 Pill(
                     stringResource(if (p != null) R.string.ob_recognized else R.string.ob_generic),
                     if (p != null) OkColor else WarnColor,
                     if (p != null) Icons.Default.CheckCircle else Icons.Default.Warning,
                 )
+            }
+            if (short) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    DeviceDrawing(p, Modifier.size(width = 160.dp, height = 100.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) { texts() }
+                }
+            } else {
+                Column(
+                    Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    DeviceDrawing(p, Modifier.size(width = 240.dp, height = 150.dp))
+                    texts()
+                }
             }
         }
         val features: @Composable () -> Unit = {
@@ -221,17 +241,17 @@ private fun Welcome(s: HomeState, vm: HomeViewModel, onSave: () -> Unit, onNext:
                     Panel(tint = HeroTint) {
                         Text(stringResource(R.string.ob_help_title), style = MaterialTheme.typography.titleMedium)
                         Muted(stringResource(R.string.ob_help_sub))
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(onClick = vm::openIssue, enabled = !s.reportBusy, modifier = Modifier.focusRing()) { Text(stringResource(R.string.open_issue)) }
-                            OutlinedButton(onClick = vm::shareReport, enabled = !s.reportBusy, modifier = Modifier.focusRing()) { Text(stringResource(R.string.share_report)) }
-                            OutlinedButton(onClick = onSave, enabled = !s.reportBusy, modifier = Modifier.focusRing()) { Text(stringResource(R.string.save_report)) }
+                        ButtonGroup {
+                            OutlinedButton(onClick = vm::openIssue, enabled = !s.reportBusy, modifier = Modifier.control().weight(1f)) { Text(stringResource(R.string.open_issue)) }
+                            OutlinedButton(onClick = vm::shareReport, enabled = !s.reportBusy, modifier = Modifier.control().weight(1f)) { Text(stringResource(R.string.share_report)) }
+                            OutlinedButton(onClick = onSave, enabled = !s.reportBusy, modifier = Modifier.control().weight(1f)) { Text(stringResource(R.string.save_report)) }
                         }
                         ReportStatus(s, vm)
                     }
                 }
             }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(if (short) 16.dp else 24.dp)) {
             if (wide) {
                 Row(horizontalArrangement = Arrangement.spacedBy(40.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) { device() }
@@ -242,7 +262,7 @@ private fun Welcome(s: HomeState, vm: HomeViewModel, onSave: () -> Unit, onNext:
                 features()
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                Button(onClick = onNext, modifier = Modifier.testTag("ob_continue").focusRing()) { Text(stringResource(R.string.ob_continue)) }
+                Button(onClick = onNext, modifier = Modifier.control().testTag("ob_continue")) { Text(stringResource(R.string.ob_continue)) }
             }
         }
     }
@@ -317,7 +337,7 @@ private fun Access(s: HomeState, vm: HomeViewModel, onDone: () -> Unit) {
                             }
                         },
                         enabled = !(current == 0 && busy),
-                        modifier = Modifier.testTag("ob_access_action").focusRing(),
+                        modifier = Modifier.control().testTag("ob_access_action"),
                     ) {
                         Text(
                             stringResource(
@@ -354,21 +374,21 @@ private fun Access(s: HomeState, vm: HomeViewModel, onDone: () -> Unit) {
                 Button(
                     onClick = vm::saveRootStarter,
                     enabled = s.backends.shizuku != ShizukuState.NOT_INSTALLED,
-                    modifier = Modifier.testTag("ob_rootsz_save").focusRing(),
+                    modifier = Modifier.control().testTag("ob_rootsz_save"),
                 ) { Text(stringResource(R.string.ob_rootsz_save)) }
                 if (s.backends.shizuku == ShizukuState.NOT_INSTALLED) Muted(stringResource(R.string.ob_rootsz_need_shizuku))
             } else {
                 Text(stringResource(R.string.ob_rootsz_steps, saved), style = MaterialTheme.typography.bodyLarge)
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    OutlinedButton(onClick = vm::openShizuku, modifier = Modifier.focusRing()) { Text(stringResource(R.string.shizuku_open)) }
-                    Button(onClick = vm::requestShizukuPermission, modifier = Modifier.focusRing()) { Text(stringResource(R.string.ob_s5_do)) }
+                ButtonGroup {
+                    OutlinedButton(onClick = vm::openShizuku, modifier = Modifier.control().weight(1f)) { Text(stringResource(R.string.shizuku_open)) }
+                    Button(onClick = vm::requestShizukuPermission, modifier = Modifier.control().weight(1f)) { Text(stringResource(R.string.ob_s5_do)) }
                 }
             }
         }
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Muted(stringResource(R.string.ob_root_hint))
-        TextButton(onClick = onDone, modifier = Modifier.testTag("ob_skip").focusRing()) { Text(stringResource(R.string.ob_skip)) }
+        TextButton(onClick = onDone, modifier = Modifier.control().testTag("ob_skip")) { Text(stringResource(R.string.ob_skip)) }
     }
 }
 
@@ -479,7 +499,7 @@ private fun Ready(s: HomeState, onFinish: (Screen) -> Unit) {
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Muted(stringResource(R.string.ob_later))
-        Button(onClick = { onFinish(Screen.HOME) }, modifier = Modifier.testTag("ob_home").focusRing()) { Text(stringResource(R.string.ob_home)) }
+        Button(onClick = { onFinish(Screen.HOME) }, modifier = Modifier.control().testTag("ob_home")) { Text(stringResource(R.string.ob_home)) }
     }
 }
 
@@ -487,15 +507,15 @@ private fun Ready(s: HomeState, onFinish: (Screen) -> Unit) {
 private fun FirstStep(modifier: Modifier, icon: ImageVector, title: Int, sub: Int, onOpen: () -> Unit) {
     Card(
         modifier,
-        shape = RoundedCornerShape(20.dp),
+        shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
-        Column(Modifier.fillMaxHeight().padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.fillMaxHeight().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
             Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
             Muted(stringResource(sub))
             Spacer(Modifier.weight(1f))
-            OutlinedButton(onClick = onOpen, modifier = Modifier.focusRing()) { Text(stringResource(R.string.ob_open)) }
+            OutlinedButton(onClick = onOpen, modifier = Modifier.control()) { Text(stringResource(R.string.ob_open)) }
         }
     }
 }
@@ -532,10 +552,10 @@ private fun Pill(text: String, color: Color, icon: ImageVector) {
 private fun Panel(tint: Color = MaterialTheme.colorScheme.surfaceContainer, content: @Composable () -> Unit) {
     Card(
         Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
+        shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = tint),
     ) {
-        Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) { content() }
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) { content() }
     }
 }
 
@@ -550,4 +570,3 @@ private fun open(context: Context, action: String) {
     runCatching { context.startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
 
-private val HeroTint = Color(0xFF2A1A10)
