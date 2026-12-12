@@ -30,6 +30,8 @@
   (root) and adds a Quick Settings tile. The Display card now shows with Shizuku too.
 - Black level and contrast come back after Night Light or Extra dim change, and after the app is
   restarted or updated.
+- After a reboot on models whose firmware allows root only a few seconds after unlock (Pocket DMG),
+  display and system settings are re-applied again, and Refresh finds root without restarting the app.
 - Pocket MICRO 2 without Shizuku: Debloat, Tweaks and the clock loop work through AYANEO's root
   service, and clock changes apply within about a second.
 - Settings backup format v2 (overlay level and position); v1 files still import.
