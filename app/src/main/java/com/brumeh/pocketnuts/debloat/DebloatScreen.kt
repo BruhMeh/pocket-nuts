@@ -1,83 +1,84 @@
 package com.brumeh.pocketnuts.debloat
 
-import com.brumeh.pocketnuts.ui.Gap
-import com.brumeh.pocketnuts.ui.ChoiceChips
-import com.brumeh.pocketnuts.ui.control
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.foundation.focusable
-import androidx.compose.runtime.remember
-import androidx.compose.ui.focus.FocusDirection
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.input.InputMode
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.LocalInputModeManager
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.Circle
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -85,11 +86,26 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.brumeh.pocketnuts.R
+import com.brumeh.pocketnuts.ui.ButtonGroup
+import com.brumeh.pocketnuts.ui.ChoiceChips
+import com.brumeh.pocketnuts.ui.ConfirmBlock
+import com.brumeh.pocketnuts.ui.ConfirmTrigger
+import com.brumeh.pocketnuts.ui.LocalPageStart
+import com.brumeh.pocketnuts.ui.StatusLine
+import com.brumeh.pocketnuts.ui.WarnLine
+import com.brumeh.pocketnuts.ui.control
 import com.brumeh.pocketnuts.ui.focusRing
-import com.brumeh.pocketnuts.ui.topBarHeight
+import com.brumeh.pocketnuts.ui.rememberConfirm
+import com.brumeh.pocketnuts.ui.theme.HeroTint
 import com.brumeh.pocketnuts.ui.theme.OkColor
-import com.brumeh.pocketnuts.ui.theme.WarnColor
+import com.brumeh.pocketnuts.ui.topBarHeight
 
+/**
+ * Debloat: a short intro, then one recommended action (the preset's apps without side effects,
+ * removed with one press, nothing to confirm since each can be restored here), then the apps with
+ * side effects as their own choice and the full list. Wide screens show the list beside the card;
+ * narrow ones open it as a page (B goes back).
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DebloatScreen(onBack: () -> Unit, vm: DebloatViewModel = viewModel()) {
@@ -114,28 +130,43 @@ fun DebloatScreen(onBack: () -> Unit, vm: DebloatViewModel = viewModel()) {
                 },
             )
         },
-        bottomBar = { if (s.entries.isNotEmpty()) ActionBar(s, vm) },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
-            Column(Modifier.widthIn(max = 900.dp).fillMaxWidth()) {
-                when {
-                    s.loading && s.entries.isEmpty() -> CenterText(stringResource(R.string.loading), progress = true)
-                    s.noAccess -> CenterText(stringResource(R.string.debloat_no_access))
-                    s.loadFailed -> CenterText(stringResource(R.string.debloat_load_failed))
-                    s.entries.isEmpty() -> CenterText(stringResource(R.string.tool_debloat_none))
-                    else -> {
-                        var query by rememberSaveable { mutableStateOf("") }
-                        // The header scrolls away with the list: on a short screen the list is what matters.
-                        PackageList(s, query, vm::toggle) { Header(s, vm, query) { query = it } }
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            when {
+                s.loading && s.entries.isEmpty() -> CenterText(stringResource(R.string.loading), progress = true)
+                s.noAccess -> CenterText(stringResource(R.string.debloat_no_access))
+                s.loadFailed -> CenterText(stringResource(R.string.debloat_load_failed))
+                s.entries.isEmpty() -> CenterText(stringResource(R.string.tool_debloat_none))
+                else -> BoxWithConstraints(Modifier.fillMaxSize()) {
+                    // Side by side only with room for a 260 dp column and a list (Pocket S, not the DMG).
+                    val wide = maxWidth >= 660.dp && maxWidth >= maxHeight * 0.85f
+                    var listOpen by rememberSaveable { mutableStateOf(false) }
+                    when {
+                        wide -> Row(Modifier.fillMaxSize()) {
+                            Column(
+                                Modifier.width(260.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) { Overview(s, vm, rows = false) {} }
+                            ListPane(s, vm, Modifier.weight(1f))
+                        }
+                        listOpen -> {
+                            BackHandler { listOpen = false }
+                            ListPane(s, vm, Modifier.fillMaxSize())
+                        }
+                        else -> Column(
+                            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Overview(s, vm, rows = true) { f ->
+                                vm.setFilter(f)
+                                listOpen = true
+                            }
+                        }
                     }
                 }
             }
         }
     }
-
-    s.pendingConfirm?.let { op -> ConfirmDialog(op, s, vm) }
-    s.running?.let { op -> RunningDialog(op) }
-    s.results?.let { ResultsDialog(it, vm::dismissResults) }
 }
 
 @Composable
@@ -150,98 +181,192 @@ private fun CenterText(text: String, progress: Boolean = false) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/** The intro, the recommended card and (narrow screens) the rows that open the list. */
 @Composable
-private fun Header(s: DebloatUiState, vm: DebloatViewModel, query: String, onQuery: (String) -> Unit) {
-    val focus = LocalFocusManager.current
-    Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        // showKeyboardOnFocus = false did not stop Gboard on D-pad focus (Pocket S), so the D-pad never
-        // focuses the field itself: it stops on this box, and A hands focus to the field, which opens
-        // the keyboard. A tap focuses the field directly.
-        var editing by remember { mutableStateOf(false) }
-        val field = remember { FocusRequester() }
-        val inputMode = LocalInputModeManager.current
-        Box(
-            Modifier
-                .focusRing(24)
-                .onKeyEvent { e ->
-                    val press = e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.ButtonA
-                    if (e.type == KeyEventType.KeyUp && press) {
-                        editing = true
-                        runCatching { field.requestFocus() }
-                    }
-                    press
-                }
-                .focusable(),
-        ) {
-        OutlinedTextField(
-            value = query,
-            onValueChange = onQuery,
-            modifier = Modifier
-                .fillMaxWidth()
-                .focusRequester(field)
-                .focusProperties { canFocus = editing || inputMode.inputMode == InputMode.Touch }
-                .onFocusChanged { if (!it.isFocused) editing = false }
-                // A single-line field keeps Up and Down for its cursor: leave it, as from any control.
-                .onPreviewKeyEvent { e ->
-                    e.type == KeyEventType.KeyDown && when (e.key) {
-                        Key.DirectionDown -> focus.moveFocus(FocusDirection.Down)
-                        Key.DirectionUp -> focus.moveFocus(FocusDirection.Up)
-                        else -> false
-                    }
-                },
-            singleLine = true,
-            shape = RoundedCornerShape(24.dp),
-            leadingIcon = { Icon(Icons.Default.Search, null) },
-            // Clearing by keyboard is slow with a controller.
-            trailingIcon = if (query.isEmpty()) null else {
-                { IconButton(onClick = { onQuery("") }, modifier = Modifier.focusRing()) { Icon(Icons.Default.Close, stringResource(R.string.debloat_search_clear)) } }
-            },
-            placeholder = { Text(stringResource(R.string.debloat_search)) },
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
-        )
+private fun Overview(s: DebloatUiState, vm: DebloatViewModel, rows: Boolean, onOpen: (DebloatFilter) -> Unit) {
+    var more by remember { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.Top) {
+        Text(stringResource(R.string.debloat_intro), Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        IconButton(onClick = { more = !more }, modifier = Modifier.focusRing()) {
+            Icon(
+                if (more) Icons.Default.ExpandLess else Icons.Outlined.Info,
+                stringResource(if (more) R.string.opt_less else R.string.opt_more),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
-        Text(
-            stringResource(R.string.debloat_summary, s.removedCount, s.entries.size, s.absentCount),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        ChoiceChips(
-            DebloatFilter.entries.map { f ->
-                f to stringResource(
-                    when (f) {
-                        DebloatFilter.ALL -> R.string.filter_all
-                        DebloatFilter.INSTALLED -> R.string.filter_installed
-                        DebloatFilter.REMOVED -> R.string.filter_removed
-                    },
-                )
-            },
-            s.filter,
-            vm::setFilter,
-        )
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Gap)) {
-            TextButton(onClick = { vm.selectAll { it.state.canRemove } }, modifier = Modifier.control()) {
-                Text(stringResource(R.string.select_all_installed))
+    }
+    if (more) Text(stringResource(R.string.confirm_remove_text), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    SafeCard(s, vm)
+    if (rows) {
+        if (s.cautionCount > 0) {
+            NavRow(stringResource(R.string.debloat_caution_title, s.cautionCount), stringResource(R.string.debloat_caution_sub)) { onOpen(DebloatFilter.CAUTION) }
+        }
+        NavRow(stringResource(R.string.debloat_all_title, s.entries.size), stringResource(R.string.debloat_all_sub)) { onOpen(DebloatFilter.ALL) }
+    }
+}
+
+/** The one recommended action: remove the preset's apps without side effects, or restore them all once removed. */
+@Composable
+private fun SafeCard(s: DebloatUiState, vm: DebloatViewModel) {
+    val total = s.safe.size
+    if (total == 0) return
+    val left = s.safeToRemove.size
+    val allRemoved = left == 0
+    // The page's first D-pad stop is this card's button.
+    val start = remember { FocusRequester() }
+    val pageStart = LocalPageStart.current
+    DisposableEffect(start) {
+        pageStart.value = start
+        onDispose { if (pageStart.value === start) pageStart.value = null }
+    }
+    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = HeroTint)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (allRemoved) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.CheckCircle, null, tint = OkColor, modifier = Modifier.size(20.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.debloat_safe_all, total), style = MaterialTheme.typography.titleMedium)
+                }
+            } else {
+                Text(stringResource(R.string.debloat_safe_title, total), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.debloat_safe_sub, s.device), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            TextButton(onClick = { vm.selectAll { it.state.canRestore } }, modifier = Modifier.control()) {
-                Text(stringResource(R.string.select_all_removed))
-            }
-            TextButton(onClick = vm::clearSelection, enabled = s.selected.isNotEmpty(), modifier = Modifier.control()) {
-                Text(stringResource(R.string.clear_selection))
+            if (s.from == DebloatFrom.CARD) Outcome(s, done = R.string.debloat_safe_done)
+            if (allRemoved) {
+                OutlinedButton(onClick = vm::restoreSafe, enabled = s.running == null, modifier = Modifier.control().fillMaxWidth().focusRequester(start)) {
+                    Text(stringResource(R.string.debloat_restore_all))
+                }
+            } else {
+                Button(onClick = vm::removeSafe, enabled = s.running == null, modifier = Modifier.control().fillMaxWidth().focusRequester(start)) {
+                    Text(stringResource(R.string.debloat_safe_do, left))
+                }
             }
         }
     }
 }
 
+/** Progress, then the result as a state line, where the operation started. */
+@Composable
+private fun Outcome(s: DebloatUiState, done: Int? = null) {
+    s.progress?.let { (n, total) ->
+        LinearProgressIndicator(progress = { if (total == 0) 0f else n.toFloat() / total }, modifier = Modifier.fillMaxWidth())
+        Text(
+            stringResource(if (s.running == DebloatOp.RESTORE) R.string.debloat_restore_progress else R.string.debloat_safe_progress, n, total),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    val results = s.results ?: return
+    val failed = results.filterNot { it.success }
+    val ok = results.size - failed.size
+    if (failed.isEmpty()) {
+        StatusLine(true, if (done != null && s.safeToRemove.isEmpty()) stringResource(done, ok) else stringResource(R.string.result_ok, ok), small = true)
+    } else {
+        StatusLine(false, stringResource(R.string.result_failures, ok, failed.size), small = true)
+        failed.take(2).forEach {
+            Text("${it.packageName}: ${it.message}", style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun NavRow(title: String, sub: String, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .focusRing(12)
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** The full list: filter chips with a search icon, the packages, and the picked apps' actions. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ListPane(s: DebloatUiState, vm: DebloatViewModel, modifier: Modifier) {
+    var query by rememberSaveable { mutableStateOf("") }
+    var searching by rememberSaveable { mutableStateOf(false) }
+    val searchIcon = remember { FocusRequester() }
+    Column(modifier) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) {
+                ChoiceChips(
+                    listOf(
+                        DebloatFilter.ALL to R.string.filter_all_count,
+                        DebloatFilter.CAUTION to R.string.filter_caution,
+                        DebloatFilter.SAFE to R.string.filter_safe,
+                        DebloatFilter.REMOVED to R.string.filter_removed_count,
+                    ).filter { (f, _) -> f != DebloatFilter.CAUTION || s.cautionCount > 0 }
+                        .map { (f, label) -> f to stringResource(label, s.count(f)) },
+                    s.filter,
+                    vm::setFilter,
+                    minWidth = 120.dp,
+                )
+            }
+            IconButton(onClick = { searching = true }, modifier = Modifier.focusRing().focusRequester(searchIcon)) {
+                Icon(Icons.Default.Search, stringResource(R.string.debloat_search))
+            }
+        }
+        if (searching) {
+            SearchField(query, { query = it }) {
+                searching = false
+                query = ""
+                runCatching { searchIcon.requestFocus() }
+            }
+        }
+        PackageList(s, query, vm::toggle, Modifier.weight(1f))
+        PickedBar(s, vm)
+    }
+}
+
+/** Opened by the search icon: focused at once, so the keyboard comes up; B closes both and goes back to the icon. */
+@Composable
+private fun SearchField(query: String, onQuery: (String) -> Unit, onClose: () -> Unit) {
+    val focus = LocalFocusManager.current
+    val field = remember { FocusRequester() }
+    BackHandler(onBack = onClose)
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQuery,
+        modifier = Modifier
+            .padding(horizontal = 16.dp)
+            .fillMaxWidth()
+            .focusRequester(field)
+            // A single-line field keeps Up and Down for its cursor: leave it, as from any control.
+            .onPreviewKeyEvent { e ->
+                e.type == KeyEventType.KeyDown && when (e.key) {
+                    Key.DirectionDown -> focus.moveFocus(FocusDirection.Down)
+                    Key.DirectionUp -> focus.moveFocus(FocusDirection.Up)
+                    else -> false
+                }
+            },
+        singleLine = true,
+        shape = RoundedCornerShape(24.dp),
+        leadingIcon = { Icon(Icons.Default.Search, null) },
+        trailingIcon = { IconButton(onClick = onClose, modifier = Modifier.focusRing()) { Icon(Icons.Default.Close, stringResource(R.string.debloat_search_clear)) } },
+        placeholder = { Text(stringResource(R.string.debloat_search)) },
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { focus.moveFocus(FocusDirection.Down) }),
+    )
+    LaunchedEffect(Unit) { runCatching { field.requestFocus() } }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun PackageList(s: DebloatUiState, query: String, onToggle: (String) -> Unit, header: @Composable () -> Unit) {
+private fun PackageList(s: DebloatUiState, query: String, onToggle: (String) -> Unit, modifier: Modifier) {
     val q = query.trim()
     val groups = s.visible
         .filter { q.isEmpty() || it.packageName.contains(q, ignoreCase = true) || it.label?.contains(q, ignoreCase = true) == true }
         .groupBy { it.group }
-    LazyColumn(Modifier.fillMaxSize()) {
-        item(key = "header") { header() }
+    LazyColumn(modifier.fillMaxWidth()) {
         groups.forEach { (group, entries) ->
             stickyHeader(key = "h-${group.name}") {
                 Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxWidth()) {
@@ -293,139 +418,76 @@ private fun PackageRow(e: DebloatEntry, checked: Boolean, onToggle: () -> Unit) 
                 overflow = TextOverflow.Ellipsis,
                 color = if (e.actionable) Color.Unspecified else MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            run {
-                Text(
-                    e.packageName,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontFamily = FontFamily.Monospace,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            e.cautionRes?.let { res ->
-                Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(top = 2.dp)) {
-                    Icon(Icons.Default.Warning, null, tint = WarnColor, modifier = Modifier.size(14.dp).padding(top = 2.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(stringResource(res), style = MaterialTheme.typography.bodySmall, color = WarnColor)
-                }
-            }
+            Text(
+                e.packageName,
+                style = MaterialTheme.typography.bodySmall,
+                fontFamily = FontFamily.Monospace,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            e.cautionRes?.let { WarnLine(stringResource(it)) }
         }
         Spacer(Modifier.width(8.dp))
-        StateBadge(e)
+        StateIcon(e)
     }
 }
 
+/** State as an icon, read out by its name: installed, removed, protected, disabled, not on this firmware. */
 @Composable
-private fun StateBadge(e: DebloatEntry) {
-    // Still installed is the usual state, not a warning: an empty circle, read out by its name.
-    if (!e.protected && e.state == PkgState.INSTALLED) {
-        Icon(Icons.Outlined.Circle, stringResource(e.state.labelRes), tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
-        return
+private fun StateIcon(e: DebloatEntry) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val (icon, tint, label) = when {
+        e.protected -> Triple(Icons.Default.Lock, muted, stringResource(R.string.state_protected))
+        e.state == PkgState.REMOVED -> Triple(Icons.Default.CheckCircle, OkColor, stringResource(e.state.labelRes))
+        e.state == PkgState.DISABLED -> Triple(Icons.Outlined.Block, muted, stringResource(e.state.labelRes))
+        e.state == PkgState.ABSENT -> Triple(Icons.Outlined.RemoveCircleOutline, muted, stringResource(e.state.labelRes))
+        else -> Triple(Icons.Outlined.Circle, muted, stringResource(e.state.labelRes))
     }
-    val (text, color) = when {
-        e.protected -> stringResource(R.string.state_protected) to MaterialTheme.colorScheme.secondary
-        e.state == PkgState.DISABLED -> stringResource(e.state.labelRes) to WarnColor
-        e.state == PkgState.REMOVED -> stringResource(e.state.labelRes) to OkColor
-        else -> stringResource(e.state.labelRes) to MaterialTheme.colorScheme.onSurfaceVariant
-    }
-    Text(
-        text,
-        style = MaterialTheme.typography.labelMedium,
-        color = color,
-        fontWeight = FontWeight.Medium,
-        modifier = Modifier
-            .background(color.copy(alpha = 0.12f), RoundedCornerShape(6.dp))
-            .padding(horizontal = 8.dp, vertical = 3.dp),
-    )
+    Icon(icon, label, tint = tint, modifier = Modifier.size(20.dp))
 }
 
+/** Only while something is picked: how many, Restore and Remove; apps with side effects ask in place first. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ActionBar(s: DebloatUiState, vm: DebloatViewModel) {
+private fun PickedBar(s: DebloatUiState, vm: DebloatViewModel) {
+    val ask = rememberConfirm()
+    val running = s.running != null && s.from == DebloatFrom.LIST
+    if (s.selected.isEmpty() && !running && !(s.from == DebloatFrom.LIST && s.results != null)) return
     Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
-        ) {
-            OutlinedButton(
-                modifier = Modifier.control(),
-                onClick = { vm.ask(DebloatOp.RESTORE) },
-                enabled = s.toRestore.isNotEmpty() && s.running == null,
-            ) { Text(stringResource(R.string.restore_selected, s.toRestore.size)) }
-            Button(
-                modifier = Modifier.control(),
-                onClick = { vm.ask(DebloatOp.REMOVE) },
-                enabled = s.toRemove.isNotEmpty() && s.running == null,
-            ) { Text(stringResource(R.string.remove_selected, s.toRemove.size)) }
-        }
-    }
-}
-
-@Composable
-private fun ConfirmDialog(op: DebloatOp, s: DebloatUiState, vm: DebloatViewModel) {
-    val count = if (op == DebloatOp.REMOVE) s.toRemove.size else s.toRestore.size
-    AlertDialog(
-        onDismissRequest = vm::dismissConfirm,
-        title = {
-            Text(
-                pluralStringResource(
-                    if (op == DebloatOp.REMOVE) R.plurals.confirm_remove_title else R.plurals.confirm_restore_title,
-                    count,
-                    count,
-                ),
-            )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(if (op == DebloatOp.REMOVE) R.string.confirm_remove_text else R.string.confirm_restore_text))
-                val risky = if (op == DebloatOp.REMOVE) s.toRemoveWithCaution else 0
-                if (risky > 0) Text(stringResource(R.string.confirm_remove_cautions, risky), color = WarnColor)
-            }
-        },
-        confirmButton = { Button(modifier = Modifier.control(), onClick = vm::confirm) { Text(stringResource(R.string.confirm)) } },
-        dismissButton = { TextButton(onClick = vm::dismissConfirm, modifier = Modifier.control()) { Text(stringResource(R.string.cancel)) } },
-    )
-}
-
-@Composable
-private fun RunningDialog(op: DebloatOp) {
-    AlertDialog(
-        onDismissRequest = {},
-        confirmButton = {},
-        text = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                CircularProgressIndicator(Modifier.size(28.dp))
-                Spacer(Modifier.width(16.dp))
-                Text(stringResource(if (op == DebloatOp.REMOVE) R.string.working_remove else R.string.working_restore))
-            }
-        },
-    )
-}
-
-@Composable
-private fun ResultsDialog(results: List<OpResult>, onDismiss: () -> Unit) {
-    val failed = results.filterNot { it.success }
-    val ok = results.size - failed.size
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.result_title)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    if (failed.isEmpty()) stringResource(R.string.result_ok, ok)
-                    else stringResource(R.string.result_failures, ok, failed.size),
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (s.from == DebloatFrom.LIST) Outcome(s)
+            if (s.selected.isEmpty()) return@Column
+            if (ask.open) {
+                ConfirmBlock(
+                    ask,
+                    stringResource(R.string.confirm_caution_ask, s.toRemove.size),
+                    stringResource(R.string.confirm_caution_detail),
+                    stringResource(R.string.remove_selected, s.toRemove.size),
+                    vm::removePicked,
                 )
-                failed.take(15).forEach {
-                    Text(
-                        "${it.packageName}: ${it.message}",
-                        style = MaterialTheme.typography.bodySmall,
-                        fontFamily = FontFamily.Monospace,
-                    )
+                return@Column
+            }
+            Text(stringResource(R.string.debloat_picked, s.selected.size), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            ButtonGroup {
+                OutlinedButton(
+                    modifier = Modifier.control().weight(1f),
+                    onClick = vm::restorePicked,
+                    enabled = s.toRestore.isNotEmpty() && s.running == null,
+                ) { Text(stringResource(R.string.restore_selected, s.toRestore.size)) }
+                // Restoring brings them back: only removing an app with a side effect asks.
+                if (s.toRemoveWithCaution > 0) {
+                    ConfirmTrigger(ask, stringResource(R.string.remove_selected, s.toRemove.size), enabled = s.toRemove.isNotEmpty() && s.running == null, modifier = Modifier.weight(1f))
+                } else {
+                    Button(
+                        modifier = Modifier.control().weight(1f),
+                        onClick = vm::removePicked,
+                        enabled = s.toRemove.isNotEmpty() && s.running == null,
+                    ) { Text(stringResource(R.string.remove_selected, s.toRemove.size)) }
                 }
             }
-        },
-        confirmButton = { Button(modifier = Modifier.control(), onClick = onDismiss) { Text(stringResource(R.string.ok)) } },
-    )
+        }
+    }
 }
 
 /** `com.google.android.overlay.gmsconfig.asi` → `overlay.gmsconfig.asi`: the vendor prefix says nothing. */

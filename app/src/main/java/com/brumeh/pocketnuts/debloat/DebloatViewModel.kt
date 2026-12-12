@@ -10,29 +10,47 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-enum class DebloatFilter { ALL, INSTALLED, REMOVED }
+/** The list's chips: everything, the apps with a side effect, those without, the removed ones. */
+enum class DebloatFilter { ALL, CAUTION, SAFE, REMOVED }
 
 enum class DebloatOp { REMOVE, RESTORE }
+
+/** Where an operation was started: its progress and result show there. */
+enum class DebloatFrom { CARD, LIST }
 
 data class DebloatUiState(
     val loading: Boolean = true,
     val noAccess: Boolean = false,
     val loadFailed: Boolean = false,
+    /** The model the preset was picked for, for the recommended card. */
+    val device: String = "",
     val entries: List<DebloatEntry> = emptyList(),
     val selected: Set<String> = emptySet(),
     val filter: DebloatFilter = DebloatFilter.ALL,
-    val pendingConfirm: DebloatOp? = null,
     val running: DebloatOp? = null,
+    val from: DebloatFrom? = null,
+    /** Done and total packages of the running operation. */
+    val progress: Pair<Int, Int>? = null,
+    /** The last operation's outcome, shown where it started ([from]). */
     val results: List<OpResult>? = null,
 ) {
-    val visible: List<DebloatEntry>
-        get() = entries.filter {
-            when (filter) {
-                DebloatFilter.ALL -> true
-                DebloatFilter.INSTALLED -> it.state.canRemove
-                DebloatFilter.REMOVED -> it.state.canRestore
-            }
-        }
+    fun matches(e: DebloatEntry, f: DebloatFilter = filter): Boolean = when (f) {
+        DebloatFilter.ALL -> true
+        DebloatFilter.CAUTION -> e.cautionRes != null && !e.protected
+        DebloatFilter.SAFE -> e.cautionRes == null && !e.protected
+        DebloatFilter.REMOVED -> e.state.canRestore
+    }
+
+    val visible: List<DebloatEntry> get() = entries.filter { matches(it) }
+
+    fun count(f: DebloatFilter): Int = entries.count { matches(it, f) }
+
+    /** The recommended card's apps: everything the preset removes that has no side effect. */
+    val safe: List<DebloatEntry> get() = entries.filter { it.actionable && it.cautionRes == null }
+    val safeToRemove: List<String> get() = safe.filter { it.state.canRemove }.map { it.packageName }
+    val safeToRestore: List<String> get() = safe.filter { it.state.canRestore }.map { it.packageName }
+
+    val cautionCount: Int get() = entries.count { it.actionable && it.cautionRes != null }
 
     val toRemove: List<String>
         get() = entries.filter { it.packageName in selected && it.actionable && it.state.canRemove }.map { it.packageName }
@@ -40,11 +58,8 @@ data class DebloatUiState(
     val toRestore: List<String>
         get() = entries.filter { it.packageName in selected && it.actionable && it.state.canRestore }.map { it.packageName }
 
-    val removedCount: Int get() = entries.count { it.state == PkgState.REMOVED }
-
     val toRemoveWithCaution: Int
         get() = entries.count { it.packageName in selected && it.actionable && it.state.canRemove && it.cautionRes != null }
-    val absentCount: Int get() = entries.count { it.state == PkgState.ABSENT }
 }
 
 class DebloatViewModel(app: Application) : AndroidViewModel(app) {
@@ -66,6 +81,7 @@ class DebloatViewModel(app: Application) : AndroidViewModel(app) {
                 _state.update { it.copy(loading = false, noAccess = true) }
                 return@launch
             }
+            _state.update { it.copy(device = deps.devices.effectiveProfile.name) }
             val preset = deps.devices.debloatPreset(deps.devices.effectiveProfile)
             if (preset == null) {
                 _state.update { it.copy(loading = false, entries = emptyList()) }
@@ -92,30 +108,36 @@ class DebloatViewModel(app: Application) : AndroidViewModel(app) {
         it.copy(selected = if (pkg in it.selected) it.selected - pkg else it.selected + pkg)
     }
 
-    fun selectAll(predicate: (DebloatEntry) -> Boolean) = _state.update { s ->
-        s.copy(selected = s.selected + s.entries.filter { it.actionable && predicate(it) }.map { it.packageName })
-    }
+    fun dismissResults() = _state.update { it.copy(results = null, from = null) }
 
-    fun clearSelection() = _state.update { it.copy(selected = emptySet()) }
+    /** The recommended card: no confirm, everything it removes can be restored on this page. */
+    fun removeSafe() = run(DebloatOp.REMOVE, _state.value.safeToRemove, DebloatFrom.CARD)
 
-    fun ask(op: DebloatOp) = _state.update { it.copy(pendingConfirm = op) }
+    fun restoreSafe() = run(DebloatOp.RESTORE, _state.value.safeToRestore, DebloatFrom.CARD)
 
-    fun dismissConfirm() = _state.update { it.copy(pendingConfirm = null) }
+    fun removePicked() = run(DebloatOp.REMOVE, _state.value.toRemove, DebloatFrom.LIST)
 
-    fun dismissResults() = _state.update { it.copy(results = null) }
+    fun restorePicked() = run(DebloatOp.RESTORE, _state.value.toRestore, DebloatFrom.LIST)
 
-    fun confirm() {
-        val s = _state.value
-        val op = s.pendingConfirm ?: return
-        val pkgs = if (op == DebloatOp.REMOVE) s.toRemove else s.toRestore
-        _state.update { it.copy(pendingConfirm = null, running = op) }
+    /** A few packages per shell call, so the progress line moves. */
+    private fun run(op: DebloatOp, pkgs: List<String>, from: DebloatFrom) {
+        if (pkgs.isEmpty() || _state.value.running != null) return
+        _state.update { it.copy(running = op, from = from, progress = 0 to pkgs.size, results = null) }
         viewModelScope.launch {
-            val results = runCatching {
-                if (op == DebloatOp.REMOVE) repo.remove(pkgs) else repo.restore(pkgs)
-            }.getOrElse { e -> pkgs.map { OpResult(it, false, e.message ?: e.toString()) } }
+            val results = mutableListOf<OpResult>()
+            for (chunk in pkgs.chunked(CHUNK)) {
+                results += runCatching {
+                    if (op == DebloatOp.REMOVE) repo.remove(chunk) else repo.restore(chunk)
+                }.getOrElse { e -> chunk.map { OpResult(it, false, e.message ?: e.toString()) } }
+                _state.update { it.copy(progress = minOf(results.size, pkgs.size) to pkgs.size) }
+            }
             val ok = results.filter { it.success }.map { it.packageName }.toSet()
-            _state.update { it.copy(running = null, results = results, selected = it.selected - ok) }
+            _state.update { it.copy(running = null, progress = null, results = results, selected = it.selected - ok) }
             load()
         }
+    }
+
+    private companion object {
+        const val CHUNK = 8
     }
 }

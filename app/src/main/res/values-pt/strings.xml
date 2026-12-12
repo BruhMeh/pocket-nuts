@@ -5,9 +5,7 @@
     <!-- Comum -->
     <string name="refresh">Atualizar</string>
     <string name="back">Voltar</string>
-    <string name="confirm">Confirmar</string>
     <string name="cancel">Cancelar</string>
-    <string name="ok">OK</string>
     <string name="loading">Carregando…</string>
     <string name="available">disponível</string>
     <string name="unavailable">indisponível</string>
@@ -74,12 +72,8 @@
 
     <!-- Debloat -->
     <string name="debloat_title">Debloat</string>
-    <string name="debloat_summary">%1$d de %2$d removidos · %3$d não existem neste aparelho</string>
     <string name="debloat_no_access">O debloat precisa do Shizuku ou de root.</string>
     <string name="debloat_load_failed">Não foi possível ler os pacotes instalados.</string>
-    <string name="filter_all">Todos</string>
-    <string name="filter_installed">Instalados</string>
-    <string name="filter_removed">Removidos</string>
     <string name="group_google">Google</string>
     <string name="group_qualcomm">Qualcomm</string>
     <string name="group_ayaneo">AYANEO</string>
@@ -90,28 +84,11 @@
     <string name="state_removed">Removido</string>
     <string name="state_absent">Não existe no aparelho</string>
     <string name="state_protected">Protegido</string>
-    <string name="select_all_installed">Selecionar todos os instalados</string>
-    <string name="select_all_removed">Selecionar todos os removidos</string>
-    <string name="clear_selection">Limpar seleção</string>
     <string name="remove_selected">Remover (%1$d)</string>
     <string name="restore_selected">Restaurar (%1$d)</string>
     <string name="confirm_remove_text">Eles são desinstalados só para o usuário atual (pm uninstall --user 0) e mantêm os dados. Dá para restaurar aqui a qualquer momento. Recomendo reiniciar depois.</string>
-    <string name="confirm_restore_text">Eles serão reinstalados a partir da partição do sistema.</string>
-    <string name="working_remove">Removendo apps…</string>
-    <string name="working_restore">Restaurando apps…</string>
-    <string name="result_title">Concluído</string>
     <string name="result_ok">%1$d com sucesso.</string>
     <string name="result_failures">%1$d com sucesso, %2$d falharam:</string>
-    <plurals name="confirm_remove_title">
-        <item quantity="one">Remover %1$d app?</item>
-        <item quantity="many">Remover %1$d apps?</item>
-        <item quantity="other">Remover %1$d apps?</item>
-    </plurals>
-    <plurals name="confirm_restore_title">
-        <item quantity="one">Restaurar %1$d app?</item>
-        <item quantity="many">Restaurar %1$d apps?</item>
-        <item quantity="other">Restaurar %1$d apps?</item>
-    </plurals>
     <!-- Otimização -->
     <string name="opt_load_failed">Não foi possível ler as configurações atuais do sistema.</string>
     <string name="opt_summary">%1$d de %2$d otimizações aplicadas</string>
@@ -224,7 +201,6 @@
     <string name="fix_controller_sleep_desc">O sistema desliga o controle embutido quando a tela apaga, então ele reconecta alguns segundos depois que você acorda o aparelho. Isto mantém o controle conectado nos primeiros 10 minutos de sono, para uma pausa rápida voltar na hora; depois ele desliga como de costume. Enquanto fica ligado, o sono gasta cerca de 4–5% de bateria por hora em vez de menos de 1%. Só com o GamePad Mode (configurações rápidas) ligado.</string>
     <string name="fix_open_dev_options">Abrir Opções do desenvolvedor</string>
     <!-- Efeitos colaterais do debloat -->
-    <string name="confirm_remove_cautions">%1$d deles têm efeitos colaterais (marcados com ⚠). Leia na lista antes de confirmar.</string>
     <string name="caution_captive">Sem ele não dá para fazer login em redes Wi-Fi com página de acesso (hotéis, aeroportos).</string>
     <string name="caution_contacts">Apps que leem ou salvam contatos (sincronização de contatos do Google, mensageiros) podem falhar ou fechar.</string>
     <string name="caution_calendar">Apps de agenda e a sincronização da agenda param de funcionar.</string>
@@ -384,6 +360,26 @@
     <string name="tdp_cluster_prime">Núcleo principal (%1$s)</string>
     <string name="tdp_remove_title">Remover o perfil de %1$s?</string>
     <string name="tdp_remove_text">Os limites de clock, a taxa de atualização e o alvo do AutoTDP dele são apagados. O jogo volta para o perfil padrão.</string>
+    <string name="debloat_intro">Remove apps de fábrica que este portátil não usa, como serviços de telefone e extras do Google. Menos apps rodam em segundo plano. Não aumenta o FPS sozinho.</string>
+    <string name="debloat_safe_title">%1$d apps, sem efeitos colaterais</string>
+    <string name="debloat_safe_sub">Escolhidos para o %1$s. Cada um pode ser restaurado aqui.</string>
+    <string name="debloat_safe_do">Remover %1$d apps</string>
+    <string name="debloat_safe_progress">Removendo %1$d de %2$d…</string>
+    <string name="debloat_restore_progress">Restaurando %1$d de %2$d…</string>
+    <string name="debloat_safe_done">Todos os %1$d removidos. Restaure qualquer um na lista.</string>
+    <string name="debloat_safe_all">Todos os %1$d removidos</string>
+    <string name="debloat_restore_all">Restaurar todos</string>
+    <string name="debloat_caution_title">%1$d com efeitos colaterais</string>
+    <string name="debloat_caution_sub">Você decide: cada um diz o que para de funcionar</string>
+    <string name="debloat_all_title">Todos os %1$d apps</string>
+    <string name="debloat_all_sub">Escolher um a um, restaurar, buscar</string>
+    <string name="filter_all_count">Todos %1$d</string>
+    <string name="filter_caution">Efeitos colaterais %1$d</string>
+    <string name="filter_safe">Sem efeitos %1$d</string>
+    <string name="filter_removed_count">Removidos %1$d</string>
+    <string name="debloat_picked">%1$d escolhidos</string>
+    <string name="confirm_caution_ask">Remover %1$d apps com efeitos colaterais?</string>
+    <string name="confirm_caution_detail">Cada um diz o que para de funcionar. Você pode restaurá-los aqui.</string>
     <string name="debloat_search">Buscar por nome ou pacote</string>
     <string name="debloat_search_clear">Limpar busca</string>
     <string name="debloat_no_match">Nenhum app encontrado.</string>

@@ -1,6 +1,9 @@
 package com.brumeh.pocketnuts
 
+import com.brumeh.pocketnuts.debloat.DebloatEntry
+import com.brumeh.pocketnuts.debloat.DebloatFilter
 import com.brumeh.pocketnuts.debloat.DebloatRepository
+import com.brumeh.pocketnuts.debloat.DebloatUiState
 import com.brumeh.pocketnuts.debloat.DebloatRules
 import com.brumeh.pocketnuts.debloat.PkgGroup
 import com.brumeh.pocketnuts.debloat.PkgState
@@ -72,6 +75,33 @@ class DebloatTest {
         listOf("com.android.captiveportallogin", "com.android.providers.contacts", "com.android.vpndialogs")
             .forEach { assertTrue("$it should warn", DebloatRules.caution(it) != null) }
         assertEquals(null, DebloatRules.caution("com.android.dynsystem"))
+    }
+
+    @Test fun theCardRemovesOnlyAppsWithoutSideEffects() {
+        fun e(pkg: String, state: PkgState, caution: Int? = null, protected: Boolean = false) =
+            DebloatEntry(pkg, null, PkgGroup.of(pkg), state, protected, caution)
+        val s = DebloatUiState(
+            entries = listOf(
+                e("com.google.android.feedback", PkgState.INSTALLED),
+                e("com.google.android.apps.photos", PkgState.REMOVED),
+                e("com.android.captiveportallogin", PkgState.INSTALLED, R.string.caution_captive),
+                e("com.android.providers.contacts", PkgState.INSTALLED, R.string.caution_contacts),
+                e("com.android.systemui", PkgState.INSTALLED, protected = true),
+                e("com.qualcomm.absent", PkgState.ABSENT),
+            ),
+        )
+        assertEquals(listOf("com.google.android.feedback", "com.google.android.apps.photos"), s.safe.map { it.packageName })
+        assertEquals(listOf("com.google.android.feedback"), s.safeToRemove)
+        assertEquals(listOf("com.google.android.apps.photos"), s.safeToRestore)
+        assertEquals(2, s.cautionCount)
+        assertEquals(6, s.count(DebloatFilter.ALL))
+        assertEquals(2, s.count(DebloatFilter.CAUTION))
+        assertEquals(3, s.count(DebloatFilter.SAFE)) // the absent one too, not the protected one
+        assertEquals(1, s.count(DebloatFilter.REMOVED))
+        // Picking an app with a side effect is what makes Remove ask in place.
+        val picked = s.copy(selected = setOf("com.google.android.feedback", "com.android.captiveportallogin"))
+        assertEquals(1, picked.toRemoveWithCaution)
+        assertEquals(2, picked.toRemove.size)
     }
 
     @Test fun groupsByVendor() {
