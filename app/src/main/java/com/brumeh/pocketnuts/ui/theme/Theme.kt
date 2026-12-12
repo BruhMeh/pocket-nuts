@@ -15,11 +15,14 @@ import androidx.compose.ui.platform.LocalDensity
 import com.brumeh.pocketnuts.ui.FocusMarginSpec
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.sp
-import android.graphics.Typeface
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Shapes
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontVariation
+import com.brumeh.pocketnuts.R
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
@@ -75,18 +78,29 @@ private val DpadRipple = RippleConfiguration(
     rippleAlpha = RippleAlpha(draggedAlpha = 0.24f, focusedAlpha = 0.12f, hoveredAlpha = 0.08f, pressedAlpha = 0.24f),
 )
 
-/**
- * Titles in a condensed bold face, like a console's system menu; the brand's sibling apps share it.
- * shortcut: Android's built-in condensed face until Chakra Petch is bundled in every sibling app.
- */
-val DisplayFont = FontFamily(Typeface.create("sans-serif-condensed", Typeface.BOLD))
+/** Titles: Chakra Petch reads like a console's system menu; the brand's sibling apps share it. */
+val DisplayFont = FontFamily(Font(R.font.chakra_petch_bold, FontWeight.Bold))
+
+/** Everything else: Inter, one variable file for every weight. */
+@OptIn(ExperimentalTextApi::class)
+private val BodyFont = FontFamily(
+    listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold).map {
+        Font(R.font.inter, it, variationSettings = FontVariation.Settings(FontVariation.weight(it.weight)))
+    },
+)
 
 /**
  * One scale shared with the sibling apps, read at arm's length on small bright screens: titles
  * 24/20/18, body 16, details never below 14. Card titles (titleMedium, 18) stay a step above the
  * rows in them (bodyLarge, 16).
  */
-private val AppTypography = Typography().let { t ->
+private val AppTypography = Typography().let { base ->
+    val body = { s: TextStyle -> s.copy(fontFamily = BodyFont) }
+    val t = base.copy(
+        bodyLarge = body(base.bodyLarge), bodyMedium = body(base.bodyMedium), bodySmall = body(base.bodySmall),
+        labelLarge = body(base.labelLarge), labelMedium = body(base.labelMedium), labelSmall = body(base.labelSmall),
+        titleSmall = body(base.titleSmall),
+    )
     val title = { size: Int, line: Int -> TextStyle(fontFamily = DisplayFont, fontWeight = FontWeight.Bold, fontSize = size.sp, lineHeight = line.sp) }
     t.copy(
         headlineLarge = title(32, 40),

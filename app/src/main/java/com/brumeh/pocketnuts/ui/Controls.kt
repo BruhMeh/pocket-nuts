@@ -10,6 +10,33 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FilterChip
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.stringResource
+import com.brumeh.pocketnuts.R
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.text.TextStyle
+import com.brumeh.pocketnuts.ui.theme.WarnColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -68,6 +95,8 @@ fun <T> ChoiceChips(options: List<Pair<T, String>>, selected: T?, onSelect: (T) 
                 FilterChip(
                     selected = selected == value,
                     onClick = { onSelect(value) },
+                    // The fill alone is a colour cue: the check says "chosen" too.
+                    leadingIcon = if (selected == value) ({ Icon(Icons.Default.Check, null, Modifier.size(18.dp)) }) else null,
                     label = {
                         Text(label, Modifier.fillMaxWidth(), textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     },
@@ -76,6 +105,20 @@ fun <T> ChoiceChips(options: List<Pair<T, String>>, selected: T?, onSelect: (T) 
                 )
             }
         }
+    }
+}
+
+/** The buttons that work on this screen, at its foot, as in the sibling apps. */
+@Composable
+fun HintBar(text: String) =
+    Text(text, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+
+/** A warning: always with its icon, so it never reads as the accent's "set" or "selected". */
+@Composable
+fun WarnLine(text: String, style: TextStyle = MaterialTheme.typography.bodySmall) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Icon(Icons.Default.Warning, null, tint = WarnColor, modifier = Modifier.padding(top = 2.dp).size(16.dp))
+        Text(text, style = style, color = WarnColor)
     }
 }
 
@@ -89,3 +132,66 @@ fun ButtonGroup(content: @Composable FlowRowScope.() -> Unit) = FlowRow(
     maxItemsInEachRow = 2,
     content = content,
 )
+
+/**
+ * One row of cards or tiles: [columns] cells of equal width, every one as tall as the tallest
+ * ([cell] gets a modifier with weight and fillMaxHeight); a short last row keeps the column widths.
+ * Rows measure intrinsic heights, so cells must not use subcomposition (BoxWithConstraints, lazy lists).
+ */
+@Composable
+fun <T> CardRow(cells: List<T>, columns: Int, cell: @Composable (T, Modifier) -> Unit) {
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(Gap)) {
+        cells.forEach { cell(it, Modifier.weight(1f).fillMaxHeight()) }
+        repeat(columns - cells.size) { Spacer(Modifier.weight(1f)) }
+    }
+}
+
+/**
+ * An in-place confirm for an action that loses something with no way back, instead of a dialog (a
+ * second window, where the immersive bars flash and focus has to cross over). The button only
+ * opens it ([ConfirmTrigger]); the action runs from [ConfirmBlock]. Kept in `remember`, so leaving
+ * the section closes it.
+ */
+class Confirm {
+    var open by mutableStateOf(false)
+        private set
+    /** Focus goes back to the button that asked once the block closes without acting. */
+    internal var refocus = false
+    val origin = FocusRequester()
+    fun ask() { open = true }
+    fun cancel() { open = false; refocus = true }
+    fun confirm(action: () -> Unit) { open = false; action() }
+}
+
+@Composable
+fun rememberConfirm() = remember { Confirm() }
+
+/** The button that opens [c]'s confirm; it never runs the action itself. */
+@Composable
+fun ConfirmTrigger(c: Confirm, text: String, enabled: Boolean, modifier: Modifier = Modifier) {
+    OutlinedButton(c::ask, modifier.control().focusRequester(c.origin), enabled) { Text(text) }
+    LaunchedEffect(Unit) { if (c.refocus) { c.refocus = false; runCatching { c.origin.requestFocus() } } }
+}
+
+/** The question (amber), what is lost (at most 3 lines), then Cancel, focused, and the action in the error colour. B cancels. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ConfirmBlock(c: Confirm, ask: String, detail: String, action: String, onConfirm: () -> Unit) {
+    BackHandler { c.cancel() }
+    val cancel = remember { FocusRequester() }
+    val error = MaterialTheme.colorScheme.error
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(ask, style = MaterialTheme.typography.titleSmall, color = WarnColor)
+        Text(detail, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        ButtonGroup {
+            OutlinedButton(c::cancel, Modifier.control().weight(1f).focusRequester(cancel)) { Text(stringResource(R.string.cancel)) }
+            OutlinedButton(
+                { c.confirm(onConfirm) },
+                Modifier.control().weight(1f),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = error),
+                border = BorderStroke(1.dp, error),
+            ) { Text(action) }
+        }
+    }
+    LaunchedEffect(Unit) { runCatching { cancel.requestFocus() } }
+}

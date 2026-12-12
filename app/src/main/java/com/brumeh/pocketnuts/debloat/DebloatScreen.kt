@@ -25,6 +25,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.platform.LocalFocusManager
@@ -247,7 +248,7 @@ private fun PackageList(s: DebloatUiState, query: String, onToggle: (String) -> 
                     Text(
                         "${stringResource(group.labelRes)} · ${entries.size}",
                         style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     )
                 }
@@ -317,9 +318,13 @@ private fun PackageRow(e: DebloatEntry, checked: Boolean, onToggle: () -> Unit) 
 
 @Composable
 private fun StateBadge(e: DebloatEntry) {
+    // Still installed is the usual state, not a warning: an empty circle, read out by its name.
+    if (!e.protected && e.state == PkgState.INSTALLED) {
+        Icon(Icons.Outlined.Circle, stringResource(e.state.labelRes), tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+        return
+    }
     val (text, color) = when {
         e.protected -> stringResource(R.string.state_protected) to MaterialTheme.colorScheme.secondary
-        e.state == PkgState.INSTALLED -> stringResource(e.state.labelRes) to WarnColor
         e.state == PkgState.DISABLED -> stringResource(e.state.labelRes) to WarnColor
         e.state == PkgState.REMOVED -> stringResource(e.state.labelRes) to OkColor
         else -> stringResource(e.state.labelRes) to MaterialTheme.colorScheme.onSurfaceVariant
