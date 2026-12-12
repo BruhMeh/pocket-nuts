@@ -6,6 +6,15 @@ import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalInputModeManager
 import android.content.Context
 import android.os.Bundle
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.Key
+import androidx.compose.foundation.onFocusedBoundsChanged
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.platform.LocalFocusManager
 import com.brumeh.pocketnuts.ui.HintBar
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
@@ -95,7 +104,7 @@ class MainActivity : ComponentActivity() {
     /** Moves to the previous (-1) or next (1) open section; set while the sections are shown. */
     private var sectionStep: ((Int) -> Unit)? = null
 
-    @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+    @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -156,6 +165,10 @@ class MainActivity : ComponentActivity() {
                         // sent to the page: at start, after each section change, and on the first
                         // D-pad press (the app opens in touch mode, where a focus request is dropped).
                         val page = remember { FocusRequester() }
+                        val railItems = remember { SECTIONS.associate { it.first to FocusRequester() } }
+                        val focusManager = LocalFocusManager.current
+                        // The focused control in the page, from its own focus events (null outside the page).
+                        val focusedInPage = remember { arrayOfNulls<LayoutCoordinates>(1) }
                         val pageStart = remember { mutableStateOf<FocusRequester?>(null) }
                         val focusPage = { runCatching { (pageStart.value ?: page).requestFocus() } }
                         var pageFocused by remember { mutableStateOf(false) }
@@ -179,7 +192,23 @@ class MainActivity : ComponentActivity() {
                                 Spacer(Modifier.width(RAIL_WIDTH))
                                 Column(Modifier.weight(1f)) {
                                     Box(
-                                        Modifier.weight(1f).focusRequester(page).onFocusChanged { pageFocused = it.hasFocus }.focusGroup(),
+                                        Modifier.weight(1f).focusRequester(page).onFocusChanged { pageFocused = it.hasFocus }
+                                            .onFocusedBoundsChanged { focusedInPage[0] = it }
+                                            // Only when no control used the key (a text field's cursor, a slider).
+                                            .onKeyEvent { e ->
+                                                if (e.key != Key.DirectionLeft || e.type != KeyEventType.KeyDown) return@onKeyEvent false
+                                                val from = focusedInPage[0]?.takeIf { it.isAttached }?.boundsInRoot() ?: return@onKeyEvent false
+                                                focusManager.moveFocus(FocusDirection.Left)
+                                                // Compose weighs distance: from a link mid-page it picked a button far
+                                                // down at the page's left edge over the rail beside it (Micro Classic,
+                                                // Home). Left that leaves the row goes into the rail instead.
+                                                val to = focusedInPage[0]?.takeIf { it.isAttached }?.boundsInRoot()
+                                                if (to != null && to != from && (to.bottom <= from.top || to.top >= from.bottom)) {
+                                                    runCatching { railItems.getValue(screen).requestFocus() }
+                                                }
+                                                true
+                                            }
+                                            .focusGroup(),
                                     ) { CompositionLocalProvider(LocalPageStart provides pageStart, content = content) }
                                     HintBar(stringResource(R.string.hint_bar))
                                 }
@@ -192,6 +221,7 @@ class MainActivity : ComponentActivity() {
                                 expanded = railOpen,
                                 onSelect = { screen = it },
                                 page = page,
+                                requesters = railItems,
                                 enterPage = { focusPage() },
                                 modifier = Modifier.zIndex(1f).onFocusChanged { railOpen = it.hasFocus },
                             )
@@ -263,8 +293,16 @@ private val SECTIONS = listOf(
  */
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-private fun SideRail(current: Screen, hs: HomeState, expanded: Boolean, onSelect: (Screen) -> Unit, page: FocusRequester, enterPage: () -> Unit, modifier: Modifier) {
-    val requesters = remember { SECTIONS.associate { it.first to FocusRequester() } }
+private fun SideRail(
+    current: Screen,
+    hs: HomeState,
+    expanded: Boolean,
+    onSelect: (Screen) -> Unit,
+    page: FocusRequester,
+    requesters: Map<Screen, FocusRequester>,
+    enterPage: () -> Unit,
+    modifier: Modifier,
+) {
     val inputMode = LocalInputModeManager.current
     var chosen by remember { mutableStateOf(false) }
     val width by animateDpAsState(if (expanded) 204.dp else RAIL_WIDTH, tween(if (expanded) 160 else 120), label = "rail")
