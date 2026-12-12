@@ -2,6 +2,8 @@ package com.brumeh.pocketnuts.tdp
 
 import com.brumeh.pocketnuts.device.HardwareSnapshot
 import com.brumeh.pocketnuts.device.PresetSpec
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlin.math.roundToInt
 
@@ -320,12 +322,14 @@ object ClockPlan {
 
     /**
      * The lowest the system's own CPU limits can be, from a source other than what the nodes read: the
-     * current mode in AYANEO's mode file ([modeCpus], cpu → kHz), else the hardware top while the
-     * governor is AyaSettings' Gaming/Max one (`performance`). Empty when neither is known (a slower
-     * mode without a mode file: its values are only known from the nodes).
+     * current mode in AYANEO's mode file ([modeCpus], cpu → kHz). On a model without a mode file, the
+     * hardware top while the governor is AyaSettings' Gaming/Max one (`performance`). Empty otherwise:
+     * a model with the file that could not be read (its Gaming mode can sit under the top, Pocket DS
+     * 2707200 on policy3), or a slower mode known only from the nodes.
      */
-    fun floor(hw: HardwareSnapshot, modeCpus: Map<Int, Int>?, governor: String?): Map<String, String> = hw.cpu.mapNotNull { p ->
-        val f = modeCpus?.let { m -> p.cpus.firstNotNullOfOrNull { m[it] } } ?: p.hwMax.takeIf { governor?.trim() == "performance" }
+    fun floor(hw: HardwareSnapshot, modeCpus: Map<Int, Int>?, governor: String?, hasModeFile: Boolean): Map<String, String> = hw.cpu.mapNotNull { p ->
+        val f = if (modeCpus != null) p.cpus.firstNotNullOfOrNull { modeCpus[it] }
+        else p.hwMax.takeIf { !hasModeFile && governor?.trim() == "performance" }
         f?.let { cpuMaxPath(p.id) to it.toString() }
     }.toMap()
 
@@ -395,6 +399,59 @@ object ClockPlan {
     /** `topResumedActivity=ActivityRecord{6959961 u0 com.ayaneo.home/.ui.main.MainActivity} t227}`. */
     fun parseForeground(line: String): String? =
         Regex("""\{\S+ u\d+ ([\w.]+)/""").find(line)?.groupValues?.get(1)
+}
+
+/**
+ * The current AYANEO mode's CPU limits for [ClockPlan.floor], read from its mode file again whenever
+ * the mode's index or the governor changes. Old values are dropped first, so a failed read leaves no
+ * floor rather than the previous mode's (Max values over a slower mode).
+ */
+class ModeTracker {
+    var cpus: Map<Int, Int>? = null
+        private set
+    private var key: String? = null
+
+    /** Whether the file must be read for [index] (see [AyaMode.INDEX_SCRIPT]) and [governor]. */
+    fun stale(index: String?, governor: String?): Boolean {
+        val known = !index.isNullOrEmpty() && index != AyaMode.NO_MODE_FILE && index != "unknown"
+        if (known && key == key(index, governor)) return false
+        cpus = null
+        key = null
+        return known
+    }
+
+    /** The values read for [index] and [governor]; null (a failed read) keeps no floor. */
+    fun read(index: String?, governor: String?, values: Map<Int, Int>?) {
+        if (values == null) return
+        cpus = values
+        key = key(index, governor)
+    }
+
+    fun floor(hw: HardwareSnapshot, index: String?, governor: String?): Map<String, String> =
+        ClockPlan.floor(hw, cpus, governor, hasModeFile = index != AyaMode.NO_MODE_FILE)
+
+    private fun key(index: String?, governor: String?) = "$index|${governor?.trim()}"
+}
+
+/**
+ * Orders clock writes against a stop: [stop] waits for a write in progress, and a cycle that started
+ * before it ([epoch] taken at its start) writes nothing after it. Without this a loop cycle could
+ * write its cap after clock control was turned off, leaving the device capped.
+ */
+class ControlGate {
+    @PublishedApi internal val lock = Mutex()
+    @PublishedApi @Volatile internal var current = 0
+
+    val epoch: Int get() = current
+
+    /** Runs [block] unless a stop came after [epoch]; null when it did. */
+    suspend inline fun <T> write(epoch: Int, block: () -> T): T? =
+        lock.withLock { if (epoch != current) null else block() }
+
+    suspend inline fun <T> stop(block: () -> T): T = lock.withLock {
+        current++
+        block()
+    }
 }
 
 /**

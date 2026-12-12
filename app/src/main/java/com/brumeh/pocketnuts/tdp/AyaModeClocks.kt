@@ -154,6 +154,20 @@ object AyaMode {
         PresetSpec(cpus(cfg), gpu)
     }.getOrNull()
 
+    /**
+     * One line with the current mode's index in the newest mode file: `ayamode|<n>`, `ayamode|unknown`
+     * (the AYANEO folder is there but no file could be read) or `ayamode|none` (no AYANEO folder).
+     */
+    const val INDEX_SCRIPT = "f=\$(ls -t /sdcard/.aya/aya_performance_mode* 2>/dev/null | head -1); " +
+        "if [ -n \"\$f\" ]; then echo \"ayamode|\$(grep -o '\"currentMode\":[0-9]*' \"\$f\" | head -1 | cut -d: -f2)\"; " +
+        "elif [ -d /sdcard/.aya ]; then echo 'ayamode|unknown'; else echo 'ayamode|none'; fi"
+
+    /** What [INDEX_SCRIPT] printed; null when its line is missing. */
+    fun index(output: String): String? =
+        output.lineSequence().firstOrNull { it.startsWith("ayamode|") }?.removePrefix("ayamode|")?.trim()
+
+    const val NO_MODE_FILE = "none"
+
     /** The current mode's CPU limits, cpu → kHz; null if the file is not as expected. */
     fun currentCpus(text: String): Map<Int, Int>? = runCatching {
         val root = json.parseToJsonElement(text).jsonObject

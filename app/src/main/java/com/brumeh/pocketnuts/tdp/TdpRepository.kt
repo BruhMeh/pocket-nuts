@@ -151,6 +151,7 @@ class TdpRepository(
 
     /** One control step: find the game in front, apply its caps, follow or re-assert raises. */
     suspend fun cycle() {
+        val epoch = gate.epoch
         // Started at boot or from a tile, nothing has checked the backends yet; check again now and
         // then while control waits for root (Shizuku can be restarted as root later).
         val b = shell.status.value
@@ -165,7 +166,7 @@ class TdpRepository(
         // right after the app in front changes.
         val probe = probeIn <= 0 || lastFocused != pcGameFor
         // Reads only: as shell without root, so the overlay works with Shizuku too.
-        val r = shell.exec(shell.readPrivilege, readScript(nodes, zones, probe, fanDriver.takeIf { fanInUse || _settings.value.record }), timeoutMs = 10_000)
+        val r = shell.exec(shell.readPrivilege, readScript(nodes, zones, probe, fanDriver.takeIf { fanInUse || _settings.value.record }, _settings.value.enabled), timeoutMs = 10_000)
         if (!r.ok) return
         // One app in front per display, focused one first. On the Pocket DS the game keeps running on
         // the top screen while the bottom one has focus, so a game with a profile wins over focus.
@@ -198,7 +199,7 @@ class TdpRepository(
         // The package in front (frames are read by package); the key (profile, learning, sessions).
         val fg = profile?.let { PcGames.split(it).first } ?: focused
         val key = if (fg == focused) game ?: fg else fg
-        val floor = if (settings.enabled) modeFloor(hw, governor) else emptyMap()
+        val floor = if (settings.enabled) modeFloor(hw, governor, AyaMode.index(r.output)) else emptyMap()
         val before = ClockPlan.sanitized(state.takeIf { it.system.isNotEmpty() } ?: ClockPlan.initialState(hw, current, resolveGaming()), floor)
         val caps = settings.effectiveCaps(profile, plugged)
         // Shared by AutoTDP and the overlay.
@@ -213,22 +214,30 @@ class TdpRepository(
         val control = settings.enabled && (shell.status.value.hasRoot || viaMode)
         if (control && viaMode) {
             val cpu = hw.cpu.flatMap { p -> caps.cpu[p.id]?.let { f -> p.cpus.map { it to f } }.orEmpty() }.toMap()
-            ayaMode!!.apply(cpu, homeInFront = AyaModeClocks.HOME in inFront)
+            gate.write(epoch) { ayaMode!!.apply(cpu, homeInFront = AyaModeClocks.HOME in inFront) } ?: return
         }
         val auto = if (!control || viaMode || frames == null) null else caps.autoFps?.takeIf { fg != null }?.let { autoCaps(hw, caps, before, fg!!, key!!, it, frames) }
         // The overlay alone: no clock is touched.
         val step = if (control && !viaMode) ClockPlan.step(auto?.caps ?: caps, before, current, hw.gpu?.frequencies.orEmpty(), governor) else null
         if (step != null) {
-            if (step.writes.isNotEmpty() && !shell.exec(Privilege.ROOT, writeScript(step.writes, step.state.system)).ok) {
-                state = ClockPlan.afterFailedWrite(before, step.state)
+            // Clock control turned off since this cycle began: its writes would land after the restore.
+            val wrote = gate.write(epoch) {
+                if (step.writes.isNotEmpty() && !shell.exec(Privilege.ROOT, writeScript(step.writes, step.state.system)).ok) {
+                    state = ClockPlan.afterFailedWrite(before, step.state)
+                    false
+                } else {
+                    if (step.state != before) state = step.state
+                    applyRefresh(caps.refreshHz)
+                    true
+                }
+            } ?: return
+            if (!wrote) {
                 guard()
                 return
             }
             if (step.overridden.isNotEmpty()) Log.i(TAG, "re-asserted caps raised by someone else: ${step.overridden}")
-            if (step.state != before) state = step.state
-            applyRefresh(caps.refreshHz)
         }
-        val fan = if (control && !viaMode) FanPlan.parse(r.output)?.let { applyFan(caps.fan, it, frames?.live) } else null
+        val fan = if (control && !viaMode) gate.write(epoch) { FanPlan.parse(r.output)?.let { applyFan(caps.fan, it, frames?.live) } } else null
         val sample = auto?.sample ?: frames?.let { f -> fg?.let { AutoTdp.parseTimestats(f.timestats, it, caps.autoFps ?: 60, uidOf(it)) } }
         // A limited game swings around its target (43–60 FPS in The Knight Witch on the ACE), so
         // consecutive misses are rare: count them over the last few cycles.
@@ -295,7 +304,7 @@ class TdpRepository(
 
     /** What [watchdog] runs if the app dies now: the nodes we hold, the fan curve and the refresh rate back. */
     private suspend fun guard() {
-        val clocks = state.let { s -> ClockPlan.release(s, lastFloor).takeIf { it.isNotEmpty() }?.let { writeScript(it, s.system) } }
+        val clocks = state.let { s -> ClockPlan.release(s, lastFloor).takeIf { it.isNotEmpty() }?.let { writeScript(it, s.system + it) } }
         val fan = fanDriver?.let { d -> FanPlan.release(fanState)?.let { FanPlan.writeScript(d, it) } }
         val refresh = prefs.getString(KEY_REFRESH_ORIGINAL, null)?.let(::refreshBack)
         val rooted = listOfNotNull(clocks, fan, refresh)
@@ -476,20 +485,35 @@ class TdpRepository(
         return AutoResult(picked, sample, trace, limit, atTop, next.action, outOfReach)
     }
 
-    /** Hands every node we hold back to the system's value. */
-    suspend fun restore() {
+    /**
+     * Hands every node we hold back to the system's value. Waits for a cycle's write in progress, and
+     * no cycle that began before writes after it (see [ControlGate]).
+     */
+    suspend fun restore() = gate.stop {
         ayaMode?.apply(emptyMap(), homeInFront = false)
         releaseFan()
         val s = state
-        val floor = hardware()?.let { hw -> runCatching { modeFloor(hw, s.governor) }.getOrNull() } ?: lastFloor
+        val floor = hardware()?.let { hw -> currentFloor(hw) }.orEmpty()
         val writes = ClockPlan.release(s, floor)
-        val ok = writes.isEmpty() || shell.exec(Privilege.ROOT, writeScript(writes, s.system)).ok
+        // Each value is the system's own: lifts MediaTek's hard limit (-1) instead of pinning it.
+        val ok = writes.isEmpty() || shell.exec(Privilege.ROOT, writeScript(writes, s.system + writes)).ok
         if (ok) prefs.edit { remove(KEY_STATE) }
         stopTimestats()
         autoStates.clear()
         applyRefresh(null)
         _runtime.value = TdpRuntime()
         guard()
+    }
+
+    private val gate = ControlGate()
+
+    /** The floor for the governor and AYANEO mode read now; empty when they cannot be read. */
+    private suspend fun currentFloor(hw: HardwareSnapshot): Map<String, String>? {
+        val r = runCatching {
+            shell.exec(shell.readPrivilege, "sed 's/^/gov|/' ${governorPath(hw)} 2>/dev/null\n${AyaMode.INDEX_SCRIPT}")
+        }.getOrNull()?.takeIf { it.ok } ?: return null
+        val governor = r.output.lineSequence().firstOrNull { it.startsWith("gov|") }?.removePrefix("gov|")
+        return modeFloor(hw, governor, AyaMode.index(r.output))
     }
 
     /**
@@ -612,23 +636,18 @@ class TdpRepository(
         }
     }
 
-    /** The current AYANEO mode's CPU limits, read again when the governor changes (see [ClockPlan.floor]). */
-    private var modeCpus: Map<Int, Int>? = null
-    private var modeGovernor: String? = null
-    private var modeRead = false
+    /** The current AYANEO mode's CPU limits (see [ClockPlan.floor]). */
+    private val modeTracker = ModeTracker()
     /** The last floor, for the watchdog's restore script. */
     private var lastFloor: Map<String, String> = emptyMap()
 
-    private suspend fun modeFloor(hw: HardwareSnapshot, governor: String?): Map<String, String> {
-        if (!modeRead || governor != modeGovernor) {
+    /** [index]: the mode index this cycle's read printed ([AyaMode.INDEX_SCRIPT]). */
+    private suspend fun modeFloor(hw: HardwareSnapshot, governor: String?, index: String?): Map<String, String> {
+        if (modeTracker.stale(index, governor)) {
             val r = runCatching { shell.exec(shell.readPrivilege, AyaMode.READ_NEWEST) }.getOrNull()
-            if (r?.ok == true) {
-                modeCpus = AyaMode.currentCpus(r.output)
-                modeRead = true
-                modeGovernor = governor
-            }
+            modeTracker.read(index, governor, r?.takeIf { it.ok }?.let { AyaMode.currentCpus(it.output) })
         }
-        return ClockPlan.floor(hw, modeCpus, governor).also { lastFloor = it }
+        return modeTracker.floor(hw, index, governor).also { lastFloor = it }
     }
 
     /** Set while the quick panel is in front (see [cycle]). */
@@ -671,12 +690,14 @@ class TdpRepository(
      * Few processes per cycle: each one costs 25–60 ms while a game runs (Pocket ACE), and a `cat`
      * per node made a cycle take ~8 s instead of ~2.
      */
-    private fun readScript(nodes: List<String>, zones: List<ThermalZone>?, probe: Boolean, fan: FanDriver?) = buildString {
+    private fun readScript(nodes: List<String>, zones: List<ThermalZone>?, probe: Boolean, fan: FanDriver?, mode: Boolean) = buildString {
         // Android 11 has no topResumedActivity line: its ResumedActivity is the one in front.
         appendLine("{ a=\"\$(dumpsys activity activities)\"; echo \"\$a\" | grep topResumedActivity || echo \"\$a\" | grep -E '^ *ResumedActivity:'; } | sed 's/^/fg|/'")
         if (probe) appendLine(PcGames.SCRIPT)
         appendLine("grep -H . ${nodes.joinToString(" ")} ${hw?.let(::governorPath).orEmpty()} 2>/dev/null")
         if (fan != null) appendLine(FanPlan.readScript(fan))
+        // Clock control: which AYANEO mode is on, for the release floor.
+        if (mode) appendLine(AyaMode.INDEX_SCRIPT)
         if (zones != null) {
             if (!timestatsOn) appendLine("dumpsys SurfaceFlinger --timestats -enable >/dev/null")
             timestatsOn = true
