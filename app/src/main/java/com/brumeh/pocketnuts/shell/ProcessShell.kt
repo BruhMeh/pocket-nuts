@@ -100,6 +100,12 @@ class RootShell : ProcessShell() {
 
     override fun argv(wrappedCommand: String) = listOf("su", "-c", wrappedCommand)
 
+    // Magisk shows a toast for every su call, granted or denied: one su for all commands.
+    private val session = ShellSession { ProcessBuilder("su").redirectErrorStream(true).start() }
+
+    override suspend fun exec(command: String, timeoutMs: Long): ShellResult =
+        withContext(Dispatchers.IO) { session.exec(command, timeoutMs) }
+
     // The first call blocks on Magisk's grant prompt, which can take longer than 5 s to answer.
     override val probeTimeoutMs = 15_000L
 
