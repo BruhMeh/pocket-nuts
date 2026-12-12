@@ -70,6 +70,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
@@ -110,7 +112,7 @@ import com.brumeh.pocketnuts.ui.topBarHeight
  * side effects as their own choice and the full list. Wide screens show the list beside the card;
  * narrow ones open it as a page (B goes back).
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun DebloatScreen(onBack: () -> Unit, vm: DebloatViewModel = viewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
@@ -145,13 +147,18 @@ fun DebloatScreen(onBack: () -> Unit, vm: DebloatViewModel = viewModel()) {
                     // Side by side only with room for a 260 dp column and a list (Pocket S, not the DMG).
                     val wide = maxWidth >= 660.dp && maxWidth >= maxHeight * 0.85f
                     var listOpen by rememberSaveable { mutableStateOf(false) }
+                    val list = remember { FocusRequester() }
                     when {
                         wide -> Row(Modifier.fillMaxSize()) {
+                            // Down from the card (nothing below it in this column) goes into the list beside it.
                             Column(
-                                Modifier.width(260.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(16.dp),
+                                Modifier.width(260.dp).fillMaxHeight()
+                                    .focusProperties { exit = { dir -> if (dir == FocusDirection.Down) list else FocusRequester.Default } }
+                                    .focusGroup()
+                                    .verticalScroll(rememberScrollState()).padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) { Overview(s, vm, rows = false) {} }
-                            ListPane(s, vm, Modifier.weight(1f))
+                            ListPane(s, vm, Modifier.weight(1f), list)
                         }
                         listOpen -> {
                             BackHandler { listOpen = false }
@@ -235,7 +242,6 @@ private fun SafeCard(s: DebloatUiState, vm: DebloatViewModel) {
                 Text(stringResource(R.string.debloat_safe_title, total), style = MaterialTheme.typography.titleMedium)
                 Text(stringResource(R.string.debloat_safe_sub, s.device), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (s.from == DebloatFrom.CARD) Outcome(s, done = R.string.debloat_safe_done)
             // Both mass actions ask in place: the button is the page's first focus, and one stray A on it
             // restored 90 apps on the Pocket S.
             val ask = rememberConfirm()
@@ -259,6 +265,8 @@ private fun SafeCard(s: DebloatUiState, vm: DebloatViewModel) {
                 ) {
                     Text(if (allRemoved) stringResource(R.string.debloat_restore_all) else stringResource(R.string.debloat_safe_do, left))
                 }
+                // Under the button, so the progress lines do not push it down out of view.
+                if (s.from == DebloatFrom.CARD) Outcome(s, done = R.string.debloat_safe_done)
                 // Back from the confirm (Cancel or the action): focus on the button again, not lost.
                 LaunchedEffect(Unit) {
                     if (asked) {
@@ -317,13 +325,13 @@ private fun NavRow(title: String, sub: String, onClick: () -> Unit) {
 /** The full list: filter chips with a search icon, the packages, and the picked apps' actions. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ListPane(s: DebloatUiState, vm: DebloatViewModel, modifier: Modifier) {
+private fun ListPane(s: DebloatUiState, vm: DebloatViewModel, modifier: Modifier, entry: FocusRequester = remember { FocusRequester() }) {
     var query by rememberSaveable { mutableStateOf("") }
     var searching by rememberSaveable { mutableStateOf(false) }
     val searchIcon = remember { FocusRequester() }
     Column(modifier) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) {
+            Box(Modifier.weight(1f).focusRequester(entry).focusGroup()) {
                 ChoiceChips(
                     listOf(
                         DebloatFilter.ALL to R.string.filter_all_count,

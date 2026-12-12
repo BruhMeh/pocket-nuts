@@ -174,15 +174,9 @@ fun Modifier.dpadScrollKeys(d: DpadScroll): Modifier = composed {
 @Suppress("UNUSED_PARAMETER")
 fun dpadScrollStep(height: Float, top: Float?, bottom: Float?, down: Boolean, margin: Float): Float = height * 2f / 3f
 
-/** The sections' side rail is on screen (landscape): B and the rail already go back. */
-val LocalRail = compositionLocalOf { false }
-
 /**
- * A top bar's back arrow: tappable, but no D-pad stop while the rail is shown, so focus that loses
- * its control never lands on it (the next A would leave the page) and Left from the page reaches the
- * rail instead.
+ * A top bar's back arrow: tappable, but never a D-pad stop. B goes back on every screen (the hint bar
+ * says so), and focus that loses its control fell on the arrow, where the next A left the page; in
+ * landscape Left then reaches the rail instead.
  */
-fun Modifier.backArrow(): Modifier = composed {
-    val rail = LocalRail.current
-    focusRing(inset = true).focusProperties { canFocus = !rail }
-}
+fun Modifier.backArrow(): Modifier = focusRing(inset = true).focusProperties { canFocus = false }
