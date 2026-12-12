@@ -18,8 +18,9 @@ abstract class ProcessShell : PrivilegedShell {
 
     override suspend fun isReady(): Boolean {
         ready?.let { return it }
-        if (!binaryPresent()) return false.also { ready = false }
-        // Do not cache a failure: the user may grant root later.
+        // Do not cache a failure: the user may grant root later, and right after boot some firmware
+        // still blocks xsu until it relaxes SELinux a few seconds after unlock.
+        if (!binaryPresent()) return false
         val ok = runCatching { exec("id -u", probeTimeoutMs) }
             .map { it.ok && it.output.trim() == "0" }
             .getOrDefault(false)
