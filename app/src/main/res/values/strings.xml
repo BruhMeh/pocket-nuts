@@ -411,7 +411,7 @@
     <string name="filter_caution">Side effects %1$d</string>
     <string name="filter_safe">No side effects %1$d</string>
     <string name="filter_removed_count">Removed %1$d</string>
-    <string name="debloat_picked">%1$d picked</string>
+    <string name="debloat_picked">%1$d picked · Right on the list comes here</string>
     <plurals name="confirm_caution_ask">
         <item quantity="one">Remove %1$d app with side effects?</item>
         <item quantity="other">Remove %1$d apps with side effects?</item>
