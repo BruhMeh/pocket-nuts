@@ -8,6 +8,9 @@ import com.brumeh.pocketnuts.tdp.ClockCaps
 import com.brumeh.pocketnuts.tdp.ClockPlan
 import com.brumeh.pocketnuts.tdp.FrontGrace
 import com.brumeh.pocketnuts.tdp.OverlayMode
+import com.brumeh.pocketnuts.tdp.PerfItem
+import com.brumeh.pocketnuts.tdp.code
+import com.brumeh.pocketnuts.tdp.perfItem
 import com.brumeh.pocketnuts.tdp.OverlayAnchor
 import com.brumeh.pocketnuts.tdp.OverlayPlace
 import com.brumeh.pocketnuts.tdp.OverlayPosition
@@ -318,6 +321,15 @@ class TdpTest {
         assertEquals(150, t.batteryMinutes) // 3000 mAh at 1200 mA
         assertEquals(908, t.fanRpm)
         assertNull(Telemetry.parse("/sys/class/power_supply/battery/status:Charging", zones).watts)
+    }
+
+    @Test
+    fun thePickedPerformanceItemSurvivesASaveAndRestore() {
+        val items = listOf(
+            PerfItem.Profile(null), PerfItem.Profile("org.ppsspp.ppsspp"), PerfItem.Profile("com.droiddeck.launcher/TheKnightWitch.exe"),
+            PerfItem.AddGame, PerfItem.Overlay, PerfItem.Live, PerfItem.Rec,
+        )
+        items.forEach { assertEquals(it, perfItem(it.code())) }
     }
 
     @Test

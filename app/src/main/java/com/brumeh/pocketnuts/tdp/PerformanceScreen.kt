@@ -1,5 +1,34 @@
 package com.brumeh.pocketnuts.tdp
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material3.Switch
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalInputModeManager
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import com.brumeh.pocketnuts.device.HardwareSnapshot
+import com.brumeh.pocketnuts.ui.LocalPageStart
+import kotlinx.coroutines.launch
 import com.brumeh.pocketnuts.ui.WarnLine
 import com.brumeh.pocketnuts.ui.ConfirmBlock
 import com.brumeh.pocketnuts.ui.ConfirmTrigger
@@ -90,6 +119,38 @@ import com.brumeh.pocketnuts.ui.SwitchRow
 import com.brumeh.pocketnuts.ui.theme.WarnColor
 import kotlin.math.roundToInt
 
+/** What the right pane shows: a profile (null = Default), the game picker, or one of the parts every game shares. */
+internal sealed interface PerfItem {
+    data class Profile(val key: String?) : PerfItem
+    data object AddGame : PerfItem
+    data object Overlay : PerfItem
+    data object Live : PerfItem
+    data object Rec : PerfItem
+}
+
+/** As a string, so the picked item survives rotation (rememberSaveable). */
+internal fun PerfItem.code(): String = when (this) {
+    is PerfItem.Profile -> "p:" + (key ?: "")
+    PerfItem.AddGame -> "add"
+    PerfItem.Overlay -> "overlay"
+    PerfItem.Live -> "live"
+    PerfItem.Rec -> "rec"
+}
+
+internal fun perfItem(code: String): PerfItem = when {
+    code.startsWith("p:") -> PerfItem.Profile(code.removePrefix("p:").ifEmpty { null })
+    code == "add" -> PerfItem.AddGame
+    code == "overlay" -> PerfItem.Overlay
+    code == "live" -> PerfItem.Live
+    else -> PerfItem.Rec
+}
+
+/**
+ * Master-detail, the rule both apps use: the profiles and the parts every game shares listed on
+ * the left, the picked one on the right. Focus starts on the profile in use; A on a list item moves
+ * focus into its pane, and Left from the pane returns to that item. Portrait: the list is the page,
+ * A opens an item as its own page, B goes back.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PerformanceScreen(onBack: () -> Unit, vm: PerformanceViewModel = viewModel()) {
@@ -100,7 +161,6 @@ fun PerformanceScreen(onBack: () -> Unit, vm: PerformanceViewModel = viewModel()
         vm.loadSessions()
         onPauseOrDispose { vm.stopLive() }
     }
-    var picking by remember { mutableStateOf(false) }
     val context = LocalContext.current
     LaunchedEffect(s.shareIntent) {
         s.shareIntent?.let { intent ->
@@ -108,136 +168,418 @@ fun PerformanceScreen(onBack: () -> Unit, vm: PerformanceViewModel = viewModel()
             vm.shareShown()
         }
     }
+    val inUse = s.runtime.activeProfile?.takeIf { s.runtime.running && it in s.settings.games }
+    var picked by rememberSaveable { mutableStateOf(PerfItem.Profile(inUse).code()) }
+    val item = perfItem(picked)
+    // The profile edited by the view model follows the picked item.
+    LaunchedEffect(picked) { (item as? PerfItem.Profile)?.let { vm.edit(it.key) } }
 
-    val scroll = rememberDpadScroll()
     Scaffold(
-        modifier = Modifier.dpadScrollKeys(scroll),
         topBar = {
             TopAppBar(
                 expandedHeight = topBarHeight(),
-                title = { Text(stringResource(R.string.tool_performance)) },
+                title = {
+                    Column {
+                        Text(stringResource(R.string.tool_performance))
+                        if (!s.settings.enabled && !s.noRoot && !s.loading) {
+                            Text(stringResource(R.string.tdp_control_off_line), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                        }
+                    }
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack, modifier = Modifier.focusRing(inset = true)) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
                 },
+                actions = { if (!s.noRoot && !s.loading) ClockSwitch(s, vm) },
             )
         },
     ) { padding ->
-        BoxWithConstraints(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
-            // Wide screens: limits on the left, what the device is doing on the right.
-            val twoColumns = maxWidth >= 840.dp
-            Column(
-                Modifier.widthIn(max = if (twoColumns) 1200.dp else 900.dp).fillMaxWidth().dpadScrollPane(scroll).verticalScroll(scroll.state).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                val hw = s.hw
-                when {
-                    s.loading -> Muted(stringResource(R.string.loading))
-                    s.noRoot || hw == null -> Muted(stringResource(R.string.tdp_no_root))
-                    else -> {
-                        val limits: @Composable () -> Unit = {
-                            LimitsCard(s, vm, hw.cpu, hw.gpu) {
-                                vm.loadApps()
-                                picking = true
+        BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
+            val hw = s.hw
+            when {
+                s.loading -> Box(Modifier.padding(16.dp)) { Muted(stringResource(R.string.loading)) }
+                s.noRoot || hw == null -> Box(Modifier.padding(16.dp)) { Muted(stringResource(R.string.tdp_no_root)) }
+                else -> {
+                    val tiles = remember { mutableMapOf<String, FocusRequester>() }
+                    fun tile(code: String) = tiles.getOrPut(code) { FocusRequester() }
+                    val pane: @Composable (Modifier) -> Unit = { m ->
+                        DetailPane(s, vm, hw, item, back = tile(picked), modifier = m) { picked = it.code() }
+                    }
+                    if (maxWidth < maxHeight) {
+                        var open by rememberSaveable { mutableStateOf(false) }
+                        if (open) {
+                            BackHandler { open = false }
+                            pane(Modifier.fillMaxSize())
+                        } else {
+                            MasterList(s, vm, picked, ::tile, start = PerfItem.Profile(inUse).code(), Modifier.fillMaxSize()) {
+                                picked = it
+                                open = true
                             }
                         }
-                        if (twoColumns) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                Column(Modifier.weight(3f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    ControlCard(s, vm)
-                                    limits()
-                                    OverlayCard(s, vm)
-                                }
-                                Column(Modifier.weight(2f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    LiveCard(s, hw.cpu)
-                                    AdvancedCards(s, vm)
-                                }
-                            }
-                        } else {
-                            ControlCard(s, vm)
-                            limits()
-                            OverlayCard(s, vm)
-                            LiveCard(s, hw.cpu)
-                            AdvancedCards(s, vm)
+                    } else {
+                        val listWidth = if (maxWidth >= 760.dp) 236.dp else 176.dp
+                        Row(Modifier.fillMaxSize()) {
+                            MasterList(s, vm, picked, ::tile, start = PerfItem.Profile(inUse).code(), Modifier.width(listWidth).fillMaxHeight()) { picked = it }
+                            pane(Modifier.weight(1f).fillMaxHeight())
                         }
                     }
                 }
             }
         }
     }
-
-    if (picking) {
-        GamePicker(
-            apps = s.apps?.filter { it.pkg !in s.settings.games },
-            onPick = { picking = false; vm.addGame(it) },
-            onDismiss = { picking = false },
-        )
-    }
 }
 
+/** Clock control on the title line: the switch for every profile at once. */
 @Composable
-private fun ControlCard(s: PerformanceUiState, vm: PerformanceViewModel) {
+private fun ClockSwitch(s: PerformanceUiState, vm: PerformanceViewModel) {
     val context = LocalContext.current
     val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
-    SectionCard(stringResource(R.string.tdp_control_title)) {
-        SwitchRow(
-            checked = s.settings.enabled,
-            onCheckedChange = { on ->
+    Row(
+        Modifier
+            .focusRing(24, inset = true)
+            .heightIn(min = 48.dp)
+            .toggleable(s.settings.enabled, role = Role.Switch) { on ->
                 // Without it the service still runs, but its notification is hidden.
                 if (on && Build.VERSION.SDK_INT >= 33 &&
                     ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
                     PackageManager.PERMISSION_GRANTED
                 ) notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
                 vm.setEnabled(on)
-            },
-        ) { Text(stringResource(R.string.tdp_control_desc), style = MaterialTheme.typography.bodySmall) }
-        if (s.runtime.running) {
-            val name = s.runtime.activeProfile?.let { s.labels[it] ?: it } ?: stringResource(R.string.tdp_default)
-            Text(stringResource(R.string.tdp_active, name), style = MaterialTheme.typography.titleSmall)
-            if (s.runtime.chargerFree) Muted(stringResource(R.string.tdp_charger_free_now))
-            s.runtime.autoFps?.let { target ->
-                val action = stringResource(
-                    when (s.runtime.autoAction) {
-                        AutoAction.CUT -> R.string.tdp_auto_cut
-                        AutoAction.RAISED -> R.string.tdp_auto_raised
-                        AutoAction.REVERTED -> R.string.tdp_auto_reverted
-                        AutoAction.HOLDING -> R.string.tdp_auto_holding
-                        else -> R.string.tdp_auto_waiting
-                    },
-                )
-                val fps = s.runtime.fps?.let { "%.0f".format(it) } ?: "–"
-                Mono(stringResource(R.string.tdp_auto_status, fps, target, action))
+            }
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(stringResource(R.string.tdp_control_title), style = MaterialTheme.typography.labelLarge)
+        Spacer(Modifier.width(12.dp))
+        Switch(checked = s.settings.enabled, onCheckedChange = null)
+    }
+}
+
+/** The left list: Default and each game profile, Add game, then what every game shares. */
+@Composable
+private fun MasterList(
+    s: PerformanceUiState,
+    vm: PerformanceViewModel,
+    picked: String,
+    tile: (String) -> FocusRequester,
+    start: String,
+    modifier: Modifier,
+    onPick: (String) -> Unit,
+) {
+    // The page's first D-pad stop is the profile in use.
+    val pageStart = LocalPageStart.current
+    val first = tile(start)
+    DisposableEffect(first) {
+        pageStart.value = first
+        onDispose { if (pageStart.value === first) pageStart.value = null }
+    }
+    val running = s.runtime.running
+    Column(
+        modifier.verticalScroll(rememberScrollState()).padding(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        val profiles = listOf<String?>(null) + s.settings.games.keys.sortedBy { s.labels[it]?.lowercase() ?: it }
+        profiles.forEach { key ->
+            val code = PerfItem.Profile(key).code()
+            val caps = s.settings.games[key] ?: s.settings.default
+            val preset = vm.presetOf(s, caps)?.let { stringResource(presetLabel(it)) } ?: stringResource(R.string.tdp_preset_custom)
+            ListTile(
+                title = key?.let { s.labels[it] ?: it } ?: stringResource(R.string.tdp_default),
+                summary = preset + (caps.autoFps?.let { " · AutoTDP $it" } ?: ""),
+                selected = picked == code,
+                inUse = running && s.runtime.activeProfile == key,
+                requester = tile(code),
+            ) { onPick(code) }
+        }
+        ListTile(stringResource(R.string.tdp_add_game), null, picked == PerfItem.AddGame.code(), false, tile(PerfItem.AddGame.code())) { onPick(PerfItem.AddGame.code()) }
+        Text(
+            stringResource(R.string.tdp_on_every_game).uppercase(),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 12.dp, top = 12.dp, bottom = 4.dp),
+        )
+        val landscape = LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }
+        val spot = s.settings.overlayPosition(landscape)
+        val where = if (spot.dx != 0f || spot.dy != 0f) stringResource(R.string.ov_custom_spot) else stringResource(anchorName(spot.anchor))
+        ListTile(
+            stringResource(R.string.ov_title),
+            stringResource(overlayLabel(s.settings.overlay)) + if (s.settings.overlay != OverlayMode.OFF) " · $where" else "",
+            picked == PerfItem.Overlay.code(), false, tile(PerfItem.Overlay.code()),
+        ) { onPick(PerfItem.Overlay.code()) }
+        ListTile(
+            stringResource(R.string.tdp_live),
+            s.live?.let { t -> listOfNotNull(t.cpuTemp?.let { "CPU ${temp(it)}" }, t.watts?.let { "%.1f W".format(it) }).joinToString(" · ") },
+            picked == PerfItem.Live.code(), false, tile(PerfItem.Live.code()),
+        ) { onPick(PerfItem.Live.code()) }
+        ListTile(stringResource(R.string.tdp_rec_auto), null, picked == PerfItem.Rec.code(), false, tile(PerfItem.Rec.code())) { onPick(PerfItem.Rec.code()) }
+    }
+}
+
+/** A two-line list item, 56 dp: picked = the accent's dim fill; a green dot while the profile is in use. */
+@Composable
+private fun ListTile(title: String, summary: String?, selected: Boolean, inUse: Boolean, requester: FocusRequester, onClick: () -> Unit) {
+    val focus = LocalFocusManager.current
+    val inputMode = LocalInputModeManager.current
+    val scope = rememberCoroutineScope()
+    Row(
+        Modifier
+            .focusRing(12, inset = true)
+            .focusRequester(requester)
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clip(MaterialTheme.shapes.small)
+            .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+            .clickable {
+                onClick()
+                // A with the D-pad goes on into the pane; a tap only picks (the Bolts rule).
+                if (inputMode.inputMode == InputMode.Keyboard) scope.launch {
+                    withFrameNanos { }
+                    focus.moveFocus(FocusDirection.Right)
+                }
+            }
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            summary?.takeIf { it.isNotEmpty() }?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        if (s.runtime.overrides > 0) Warn(stringResource(R.string.tdp_overrides, s.runtime.overrides))
-        // Now (the game on the other screen of a Pocket DS), else the last time: here the game is not in front.
-        val last = s.runtime.lastLimit
-        (s.runtime.systemLimit ?: last?.limit)?.let { lim ->
-            val cpu = s.hw?.cpu.orEmpty()
-            val i = cpu.indexOfFirst { ClockPlan.cpuMaxPath(it.id) == lim.path }
-            val name = if (i < 0) "GPU" else stringResource(clusterName(i, cpu.size), cores(cpu[i]))
-            if (s.runtime.systemLimit != null || last == null) {
-                Warn(stringResource(R.string.tdp_system_limit, name, lim.mhz, lim.maxMhz))
-            } else {
-                val ago = android.text.format.DateUtils.getRelativeTimeSpanString(last.at).toString()
-                Warn(stringResource(R.string.tdp_system_limit_last, last.label, ago, name, lim.mhz, lim.maxMhz))
-            }
+        if (inUse) {
+            val label = stringResource(R.string.tdp_in_use)
+            Box(Modifier.padding(start = 8.dp).size(8.dp).background(OkColor, CircleShape).semantics { contentDescription = label })
         }
-        if (s.runtime.outOfReach) s.runtime.autoFps?.let { Warn(stringResource(R.string.tdp_out_of_reach, it)) }
-        val live = s.live
-        // No kernel node tells whose cap it is (ours moves thermal_pwrlevel on the ACE, AyaSettings'
-        // moves devfreq max_freq on the Vert): blame AyaSettings only below the cap we hold.
-        val ours = s.runtime.gpuHeldMhz ?: s.hw?.gpu?.frequencies?.maxOrNull()?.let { (it / 1_000_000).toInt() }
-        if (live?.gpuCapMhz != null && ours != null && live.gpuCapMhz < ours) {
-            Warn(stringResource(R.string.tdp_aya_gpu_limit, live.gpuCapMhz))
+    }
+}
+
+/** The right pane; Left from its left edge goes back to the list item it belongs to ([back]). */
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+private fun DetailPane(
+    s: PerformanceUiState,
+    vm: PerformanceViewModel,
+    hw: HardwareSnapshot,
+    item: PerfItem,
+    back: FocusRequester,
+    modifier: Modifier,
+    onPick: (PerfItem) -> Unit,
+) {
+    val scroll = rememberDpadScroll()
+    Box(
+        modifier
+            .focusProperties { exit = { dir -> if (dir == FocusDirection.Left) back else FocusRequester.Default } }
+            .focusGroup()
+            .dpadScrollKeys(scroll),
+    ) {
+        if (item == PerfItem.AddGame) {
+            AddGamePane(s, vm) { pkg -> onPick(PerfItem.Profile(pkg)) }
+            return@Box
         }
-        // An option of clock control: only there while it is on, after what it is doing now.
-        if (s.settings.enabled) {
-            SwitchRow(s.settings.chargerFree, vm::setChargerFree) {
-                Text(stringResource(R.string.tdp_charger_free))
-                Muted(stringResource(R.string.tdp_charger_free_desc))
+        Column(
+            Modifier.fillMaxSize().dpadScrollPane(scroll).verticalScroll(scroll.state).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            when (item) {
+                is PerfItem.Profile -> ProfilePane(s, vm, hw.cpu, hw.gpu) { onPick(PerfItem.Profile(null)) }
+                PerfItem.Overlay -> OverlayCard(s, vm)
+                PerfItem.Live -> s.live?.let { LiveCard(s, hw.cpu) } ?: Muted(stringResource(R.string.loading))
+                PerfItem.Rec -> {
+                    SessionsCard(s, vm)
+                    AutomationCard(s, vm)
+                }
+                PerfItem.AddGame -> Unit
             }
         }
     }
+}
+
+/** The game picker, a list instead of a dialog: picking a game makes its profile and opens it. */
+@Composable
+private fun AddGamePane(s: PerformanceUiState, vm: PerformanceViewModel, onAdded: (String) -> Unit) {
+    LaunchedEffect(Unit) { vm.loadApps() }
+    val apps = s.apps?.filter { it.pkg !in s.settings.games }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp)) {
+        item { Text(stringResource(R.string.tdp_pick_game), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 8.dp)) }
+        if (apps == null) item { Muted(stringResource(R.string.loading)) }
+        else items(apps, key = { it.pkg }) { a ->
+            Column(
+                Modifier.focusRing(12, inset = true).fillMaxWidth().heightIn(min = 56.dp).clickable {
+                    vm.addGame(a.pkg)
+                    onAdded(a.pkg)
+                }.padding(horizontal = 12.dp, vertical = 8.dp),
+            ) {
+                Text(a.label)
+                Muted(a.pkg)
+            }
+        }
+    }
+}
+
+/**
+ * One profile: who it is for, its clock limits (preset chips, then each core folded under them),
+ * what clock control is doing with it right now, AutoTDP, refresh rate, fan, and for a game its
+ * overlay and removal.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ProfilePane(s: PerformanceUiState, vm: PerformanceViewModel, cpu: List<CpuPolicy>, gpu: GpuInfo?, onRemoved: () -> Unit) {
+    val key = s.editing
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(key?.let { s.labels[it] ?: it } ?: stringResource(R.string.tdp_default), style = MaterialTheme.typography.titleMedium)
+        Muted(stringResource(if (key == null) R.string.tdp_every_app else R.string.tdp_this_game))
+    }
+    Text(stringResource(R.string.tdp_profiles), style = MaterialTheme.typography.titleSmall)
+    // Selected = the preset the sliders match; moving one makes it Custom.
+    val matching = vm.matchingPreset(s)
+    // Custom (null) shows only while the sliders match no preset; picking it does nothing.
+    ChoiceChips(
+        listOfNotNull(
+            Preset.MAX to presetLabel(Preset.MAX),
+            Preset.GAMING to presetLabel(Preset.GAMING),
+            Preset.BALANCED to presetLabel(Preset.BALANCED),
+            Preset.ECONOMY to presetLabel(Preset.ECONOMY),
+            (null to R.string.tdp_preset_custom).takeIf { matching == null },
+        ).map { (preset, label) -> preset to stringResource(label) },
+        matching,
+        { it?.let(vm::applyPreset) },
+    )
+    val caps = s.editingCaps
+    var each by rememberSaveable(key) { mutableStateOf(false) }
+    val noLimit = stringResource(R.string.tdp_no_limit)
+    val summary = cpu.joinToString(" / ") { p -> caps.cpu[p.id]?.let { "%.1f".format(it / 1_000_000.0) } ?: "–" } + " GHz" +
+        (gpu?.frequencies?.let { f -> caps.gpuLevel?.let { " · GPU ${f[it] / 1_000_000}" } } ?: "")
+    Row(
+        Modifier.focusRing(12).fillMaxWidth().heightIn(min = 48.dp).clip(MaterialTheme.shapes.small).clickable { each = !each }.padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.tdp_adjust_each))
+            Mono(if (caps.cpu.isEmpty() && caps.gpuLevel == null) noLimit else summary)
+        }
+        Icon(if (each) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    if (each) CoreSliders(s, vm, cpu, gpu)
+    // What clock control does with this profile now, where it acts: only for the one in use.
+    if (s.runtime.running && s.runtime.activeProfile == key) StatusLines(s)
+    val rates = displayRates()
+    if (s.clocksOnly) {
+        Muted(stringResource(R.string.tdp_via_ayaneo_mode))
+    } else {
+        if (rates.size > 1) RefreshRow(rates, caps.refreshHz, onSet = vm::setRefreshHz)
+        // The power limit (watts/onWatts) is hidden: on the ACE it never acted above the game's draw and
+        // cost FPS below it without saving power (2026-12 sessions). A lower FPS target saves more.
+        AutoRow(rates.maxOrNull() ?: 60, caps.autoFps, caps.autoStyle, onSet = vm::setAutoFps, onStyle = vm::setAutoStyle)
+        if (s.fanSupported) {
+            // The fan does not depend on AutoTDP: a line keeps it from reading as one of its options.
+            HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            FanRow(caps.fan, custom = s.runtime.fanCustom, onSet = vm::setFan)
+        }
+    }
+    if (key == null && s.settings.enabled) {
+        // Every profile at once: it sits with the default one.
+        SwitchRow(s.settings.chargerFree, vm::setChargerFree) {
+            Text(stringResource(R.string.tdp_charger_free))
+            Muted(stringResource(R.string.tdp_charger_free_desc))
+        }
+    }
+    if (key != null) {
+        OverlayRow(caps.overlay, onSet = vm::setProfileOverlay)
+        val remove = rememberConfirm()
+        if (remove.open) {
+            ConfirmBlock(remove, stringResource(R.string.confirm_remove_profile_ask), stringResource(R.string.tdp_remove_text), stringResource(R.string.tdp_remove_profile)) {
+                vm.removeGame(key)
+                onRemoved()
+            }
+        } else {
+            ConfirmTrigger(remove, stringResource(R.string.tdp_remove_profile), enabled = true)
+        }
+    }
+}
+
+/** The per-core and GPU sliders, unfolded under the presets. */
+@Composable
+private fun CoreSliders(s: PerformanceUiState, vm: PerformanceViewModel, cpu: List<CpuPolicy>, gpu: GpuInfo?) {
+    val caps = s.editingCaps
+    val key = s.editing ?: ""
+    cpu.forEachIndexed { index, p ->
+        // Slider over the real OPPs, slowest left; the rightmost step means "no limit".
+        val steps = p.available.ifEmpty { listOf(p.hwMax) }
+        StepSlider(
+            key = "$key/cpu${p.id}/${caps.cpu[p.id]}",
+            label = stringResource(clusterName(index, cpu.size), cores(p)),
+            count = steps.size,
+            position = caps.cpu[p.id]?.let { steps.indexOf(it) }?.takeIf { it >= 0 } ?: steps.lastIndex,
+            text = { i -> if (i == steps.lastIndex) stringResource(R.string.tdp_no_limit) else mhz(steps[i] / 1000) },
+            onSet = { i -> vm.setCpuCap(p.id, steps[i].takeIf { i != steps.lastIndex }) },
+        )
+    }
+    gpu?.frequencies?.takeIf { it.isNotEmpty() }?.let { freqs ->
+        // KGSL level 0 is the fastest: flip it so faster is to the right like the CPU sliders.
+        val last = freqs.lastIndex
+        StepSlider(
+            key = "$key/gpu/${caps.gpuLevel}",
+            label = stringResource(R.string.tdp_gpu_label),
+            count = freqs.size,
+            position = last - (caps.gpuLevel ?: 0),
+            text = { i -> if (i == last) stringResource(R.string.tdp_no_limit) else mhz((freqs[last - i] / 1_000_000).toInt()) },
+            onSet = { i -> vm.setGpuLevel((last - i).takeIf { it != 0 }) },
+        )
+    }
+}
+
+/** AutoTDP's state and the limits holding the profile in use, under its clock limits where they act. */
+@Composable
+private fun StatusLines(s: PerformanceUiState) {
+    if (s.runtime.chargerFree) Muted(stringResource(R.string.tdp_charger_free_now))
+    s.runtime.autoFps?.let { target ->
+        val action = stringResource(
+            when (s.runtime.autoAction) {
+                AutoAction.CUT -> R.string.tdp_auto_cut
+                AutoAction.RAISED -> R.string.tdp_auto_raised
+                AutoAction.REVERTED -> R.string.tdp_auto_reverted
+                AutoAction.HOLDING -> R.string.tdp_auto_holding
+                else -> R.string.tdp_auto_waiting
+            },
+        )
+        val fps = s.runtime.fps?.let { "%.0f".format(it) } ?: "–"
+        Mono(stringResource(R.string.tdp_auto_status, fps, target, action))
+    }
+    if (s.runtime.overrides > 0) Warn(stringResource(R.string.tdp_overrides, s.runtime.overrides))
+    // Now (the game on the other screen of a Pocket DS), else the last time: here the game is not in front.
+    val last = s.runtime.lastLimit
+    (s.runtime.systemLimit ?: last?.limit)?.let { lim ->
+        val cpu = s.hw?.cpu.orEmpty()
+        val i = cpu.indexOfFirst { ClockPlan.cpuMaxPath(it.id) == lim.path }
+        val name = if (i < 0) "GPU" else stringResource(clusterName(i, cpu.size), cores(cpu[i]))
+        if (s.runtime.systemLimit != null || last == null) {
+            Warn(stringResource(R.string.tdp_system_limit, name, lim.mhz, lim.maxMhz))
+        } else {
+            val ago = android.text.format.DateUtils.getRelativeTimeSpanString(last.at).toString()
+            Warn(stringResource(R.string.tdp_system_limit_last, last.label, ago, name, lim.mhz, lim.maxMhz))
+        }
+    }
+    if (s.runtime.outOfReach) s.runtime.autoFps?.let { Warn(stringResource(R.string.tdp_out_of_reach, it)) }
+    val live = s.live
+    // No kernel node tells whose cap it is (ours moves thermal_pwrlevel on the ACE, AyaSettings'
+    // moves devfreq max_freq on the Vert): blame AyaSettings only below the cap we hold.
+    val ours = s.runtime.gpuHeldMhz ?: s.hw?.gpu?.frequencies?.maxOrNull()?.let { (it / 1_000_000).toInt() }
+    if (live?.gpuCapMhz != null && ours != null && live.gpuCapMhz < ours) {
+        Warn(stringResource(R.string.tdp_aya_gpu_limit, live.gpuCapMhz))
+    }
+}
+
+private fun presetLabel(p: Preset) = when (p) {
+    Preset.MAX -> R.string.tdp_preset_max
+    Preset.GAMING -> R.string.tdp_preset_gaming
+    Preset.BALANCED -> R.string.tdp_preset_balanced
+    Preset.ECONOMY -> R.string.tdp_preset_economy
+}
+
+private fun overlayLabel(m: OverlayMode) = when (m) {
+    OverlayMode.OFF -> R.string.ov_mode_off
+    OverlayMode.MINI -> R.string.ov_mode_mini
+    OverlayMode.COMPACT -> R.string.ov_mode_compact
+    OverlayMode.FULL -> R.string.ov_mode_full
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -302,22 +644,6 @@ internal fun anchorName(a: OverlayAnchor) = when (a) {
     OverlayAnchor.BOTTOM_START -> R.string.ov_bottom_left
     OverlayAnchor.BOTTOM_MIDDLE -> R.string.ov_bottom_middle
     OverlayAnchor.BOTTOM_END -> R.string.ov_bottom_right
-}
-
-/**
- * Session recording and automation, for tuning and scripting: folded away so the screen ends
- * with what most players use. Open by itself when one of them is on.
- */
-@Composable
-private fun AdvancedCards(s: PerformanceUiState, vm: PerformanceViewModel) {
-    var open by rememberSaveable { mutableStateOf(s.settings.record || s.automationToken != null) }
-    TextButton(onClick = { open = !open }, modifier = Modifier.control().fillMaxWidth()) {
-        Text(stringResource(if (open) R.string.tdp_advanced_hide else R.string.tdp_advanced_show))
-    }
-    if (open) {
-        SessionsCard(s, vm)
-        AutomationCard(s, vm)
-    }
 }
 
 /** Other apps (Tasker, a frontend) change settings with a broadcast or an intent carrying the token. */
@@ -393,119 +719,6 @@ private fun LiveCard(s: PerformanceUiState, cpu: List<CpuPolicy>) {
         if (t.gpuMhz != null) Mono(stringResource(R.string.tdp_live_gpu, t.gpuMhz, t.gpuCapMhz ?: 0, t.gpuBusy ?: 0))
         Mono(stringResource(R.string.tdp_live_temps, temp(t.cpuTemp), temp(t.gpuTemp), temp(t.skinTemp)))
         Mono(t.watts?.let { stringResource(R.string.tdp_live_power, "%.1f".format(it)) } ?: stringResource(R.string.tdp_charging))
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun LimitsCard(
-    s: PerformanceUiState,
-    vm: PerformanceViewModel,
-    cpu: List<CpuPolicy>,
-    gpu: GpuInfo?,
-    onAddGame: () -> Unit,
-) {
-    SectionCard(stringResource(R.string.tdp_profiles)) {
-        // A green dot marks the profile in use right now.
-        val inUse: @Composable (Boolean) -> (@Composable () -> Unit)? = { on ->
-            if (on) {
-                { Box(Modifier.size(8.dp).background(OkColor, CircleShape)) }
-            } else null
-        }
-        val running = s.runtime.running
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Gap), verticalArrangement = Arrangement.spacedBy(Gap)) {
-            AppChip(
-                selected = s.editing == null,
-                onClick = { vm.edit(null) },
-                label = stringResource(R.string.tdp_default),
-                leadingIcon = inUse(running && s.runtime.activeProfile == null),
-            )
-            s.settings.games.keys.sortedBy { s.labels[it]?.lowercase() ?: it }.forEach { pkg ->
-                AppChip(
-                    selected = s.editing == pkg,
-                    onClick = { vm.edit(pkg) },
-                    label = s.labels[pkg] ?: pkg,
-                    leadingIcon = inUse(running && s.runtime.activeProfile == pkg),
-                )
-            }
-            AppChip(
-                selected = false,
-                onClick = onAddGame,
-                label = stringResource(R.string.tdp_add_game),
-                leadingIcon = { Icon(Icons.Default.Add, null) },
-            )
-        }
-        Muted(stringResource(if (s.editing == null) R.string.tdp_default_hint else R.string.tdp_game_hint))
-        // Selected = the preset the sliders match; moving one makes it Custom.
-        val matching = vm.matchingPreset(s)
-        // Custom (null) shows only while the sliders match no preset; picking it does nothing.
-        ChoiceChips(
-            listOfNotNull(
-                Preset.MAX to R.string.tdp_preset_max,
-                Preset.GAMING to R.string.tdp_preset_gaming,
-                Preset.BALANCED to R.string.tdp_preset_balanced,
-                Preset.ECONOMY to R.string.tdp_preset_economy,
-                (null to R.string.tdp_preset_custom).takeIf { matching == null },
-            ).map { (preset, label) -> preset to stringResource(label) },
-            matching,
-            { it?.let(vm::applyPreset) },
-        )
-        val caps = s.editingCaps
-        val key = s.editing ?: ""
-        cpu.forEachIndexed { index, p ->
-            // Slider over the real OPPs, slowest left; the rightmost step means "no limit".
-            val steps = p.available.ifEmpty { listOf(p.hwMax) }
-            StepSlider(
-                key = "$key/cpu${p.id}/${caps.cpu[p.id]}",
-                label = stringResource(clusterName(index, cpu.size), cores(p)),
-                count = steps.size,
-                position = caps.cpu[p.id]?.let { steps.indexOf(it) }?.takeIf { it >= 0 } ?: steps.lastIndex,
-                text = { i -> if (i == steps.lastIndex) stringResource(R.string.tdp_no_limit) else mhz(steps[i] / 1000) },
-                onSet = { i -> vm.setCpuCap(p.id, steps[i].takeIf { i != steps.lastIndex }) },
-            )
-        }
-        gpu?.frequencies?.takeIf { it.isNotEmpty() }?.let { freqs ->
-            // KGSL level 0 is the fastest: flip it so faster is to the right like the CPU sliders.
-            val last = freqs.lastIndex
-            StepSlider(
-                key = "$key/gpu/${caps.gpuLevel}",
-                label = stringResource(R.string.tdp_gpu_label),
-                count = freqs.size,
-                position = last - (caps.gpuLevel ?: 0),
-                text = { i -> if (i == last) stringResource(R.string.tdp_no_limit) else mhz((freqs[last - i] / 1_000_000).toInt()) },
-                onSet = { i -> vm.setGpuLevel((last - i).takeIf { it != 0 }) },
-            )
-        }
-        val rates = displayRates()
-        if (s.clocksOnly) {
-            Muted(stringResource(R.string.tdp_via_ayaneo_mode))
-        } else {
-            if (rates.size > 1) RefreshRow(rates, caps.refreshHz, onSet = vm::setRefreshHz)
-            // The power limit (watts/onWatts) is hidden: on the ACE it never acted above the game's draw and
-            // cost FPS below it without saving power (2026-12 sessions). A lower FPS target saves more.
-            AutoRow(rates.maxOrNull() ?: 60, caps.autoFps, caps.autoStyle, onSet = vm::setAutoFps, onStyle = vm::setAutoStyle)
-            if (s.fanSupported) {
-                // The fan does not depend on AutoTDP: a line keeps it from reading as one of its options.
-                HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                FanRow(caps.fan, custom = s.runtime.fanCustom, onSet = vm::setFan)
-            }
-        }
-        if (s.editing != null) OverlayRow(caps.overlay, onSet = vm::setProfileOverlay)
-        s.editing?.let { pkg ->
-            var confirm by remember { mutableStateOf(false) }
-            TextButton(onClick = { confirm = true }, modifier = Modifier.control()) { Text(stringResource(R.string.tdp_remove_profile)) }
-            if (confirm) {
-                AlertDialog(
-                    onDismissRequest = { confirm = false },
-                    title = { Text(stringResource(R.string.tdp_remove_title, s.labels[pkg] ?: pkg)) },
-                    text = { Text(stringResource(R.string.tdp_remove_text)) },
-                    confirmButton = {
-                        TextButton(onClick = { confirm = false; vm.removeGame(pkg) }, modifier = Modifier.control()) { Text(stringResource(R.string.tdp_remove_profile)) }
-                    },
-                    dismissButton = { TextButton(onClick = { confirm = false }, modifier = Modifier.control()) { Text(stringResource(R.string.cancel)) } },
-                )
-            }
-        }
     }
 }
 
@@ -662,27 +875,6 @@ private fun StepSlider(
             modifier = Modifier.focusRing(12).dpadSlider(pos, range, 1f) { pos = it; onSet(it.roundToInt()) },
         )
     }
-}
-
-@Composable
-private fun GamePicker(apps: List<AppEntry>?, onPick: (String) -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.tdp_pick_game)) },
-        text = {
-            if (apps == null) Text(stringResource(R.string.loading))
-            else LazyColumn(Modifier.heightIn(max = 420.dp)) {
-                items(apps, key = { it.pkg }) { a ->
-                    Column(Modifier.fillMaxWidth().clickable { onPick(a.pkg) }.padding(vertical = 10.dp)) {
-                        Text(a.label)
-                        Muted(a.pkg)
-                    }
-                }
-            }
-        },
-        confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss, modifier = Modifier.control()) { Text(stringResource(R.string.cancel)) } },
-    )
 }
 
 /** Three or more clusters have a clear efficiency/prime split; with fewer the cores are just numbered. */

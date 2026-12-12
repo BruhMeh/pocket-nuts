@@ -189,9 +189,11 @@ class PerformanceViewModel(app: Application) : AndroidViewModel(app) {
     val gaming get() = repo.gaming
 
     /** The preset the edited profile's clock limits match, or null when the sliders were moved (custom). */
-    fun matchingPreset(s: PerformanceUiState): Preset? {
+    fun matchingPreset(s: PerformanceUiState): Preset? = presetOf(s, s.editingCaps)
+
+    /** The preset [caps]' clock limits match, or null (custom). */
+    fun presetOf(s: PerformanceUiState, caps: ClockCaps): Preset? {
         val hw = s.hw ?: return null
-        val caps = s.editingCaps
         return Preset.entries.firstOrNull { p ->
             ClockPlan.preset(hw, p, gaming).let { it.cpu == caps.cpu && it.gpuLevel == caps.gpuLevel }
         }
