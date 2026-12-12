@@ -32,6 +32,8 @@
   restarted or updated.
 - After a reboot on models whose firmware allows root only a few seconds after unlock (Pocket DMG),
   display and system settings are re-applied again, and Refresh finds root without restarting the app.
+- With Magisk, root commands share one su session, so Magisk no longer shows a "granted" or "denied"
+  toast every few seconds; after a denial Pocket Nuts asks again only when it starts or on Refresh.
 - Pocket MICRO 2 without Shizuku: Debloat, Tweaks and the clock loop work through AYANEO's root
   service, and clock changes apply within about a second.
 - Settings backup format v2 (overlay level and position); v1 files still import.
