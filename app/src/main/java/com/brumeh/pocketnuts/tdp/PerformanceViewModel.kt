@@ -64,6 +64,10 @@ class PerformanceViewModel(app: Application) : AndroidViewModel(app) {
     init {
         viewModelScope.launch {
             val backends = deps.shell.refresh()
+            if (backends.hasShell) {
+                runCatching { deps.shell.exec(deps.shell.readPrivilege, AyaMode.READ_NEWEST) }.getOrNull()
+                    ?.takeIf { it.ok }?.let { AyaMode.gamingSpec(it.output) }?.let { gaming = it }
+            }
             val hw = if (backends.hasRoot || repo.clocksViaAyaneoMode) repo.hardware() else null
             _state.update { it.copy(loading = false, noRoot = hw == null, hw = hw, clocksOnly = repo.clocksViaAyaneoMode) }
         }
@@ -186,14 +190,18 @@ class PerformanceViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setFan(mode: FanMode) = editCaps { it.copy(fan = mode) }
 
-    /** AYANEO's own Gaming mode for this model, when it was measured (devices.json). */
-    val gaming = deps.devices.profile?.presets?.get("gaming")
+    /**
+     * AYANEO's own Gaming mode: read from this unit's mode file (its firmware's values), else as
+     * measured in devices.json; null falls back to [Preset.GAMING]'s fraction.
+     */
+    var gaming = deps.devices.profile?.presets?.get("gaming")
+        private set
 
     /** The preset the edited profile's clock limits match, or null when the sliders were moved (custom). */
     fun matchingPreset(s: PerformanceUiState): Preset? {
         val hw = s.hw ?: return null
         val caps = s.editingCaps
-        return Preset.entries.filter { it != Preset.GAMING || gaming != null }.firstOrNull { p ->
+        return Preset.entries.firstOrNull { p ->
             ClockPlan.preset(hw, p, gaming).let { it.cpu == caps.cpu && it.gpuLevel == caps.gpuLevel }
         }
     }

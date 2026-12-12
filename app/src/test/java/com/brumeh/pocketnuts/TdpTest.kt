@@ -173,8 +173,13 @@ class TdpTest {
         val caps = ClockPlan.preset(hw, Preset.GAMING, spec)
         assertEquals(mapOf(0 to 2016000, 3 to 2803200, 7 to 1593600), caps.cpu)
         assertEquals(680_000_000L, freqs[caps.gpuLevel!!])
-        // No measured mode: the button is hidden and the preset sets nothing.
-        assertEquals(ClockCaps(), ClockPlan.preset(hw, Preset.GAMING, null))
+    }
+
+    @Test fun everyModelHasAGamingPreset() {
+        // No AYANEO mode read and none measured: between Balanced (0.8) and Max, on real steps.
+        val g = ClockPlan.preset(hw, Preset.GAMING, null)
+        assertEquals(mapOf(0 to 1612800, 3 to 2227200, 7 to 2707200), g.cpu)
+        assertEquals(1, g.gpuLevel) // 900 MHz → 860
     }
 
     @Test fun presetsSnapToRealSteps() {

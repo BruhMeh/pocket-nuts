@@ -122,9 +122,10 @@ data class Step(
 
 /**
  * MAX sets nothing; BALANCED and ECONOMY are fractions of each domain's top; GAMING copies the
- * AYANEO "Gaming" mode measured on the model (see `presets` in devices.json).
+ * model's AYANEO "Gaming" mode when it is known (read from AYANEO's file, else measured in
+ * devices.json), else sits between Balanced and Max.
  */
-enum class Preset(val fraction: Double?) { MAX(null), GAMING(null), BALANCED(0.8), ECONOMY(0.6) }
+enum class Preset(val fraction: Double?) { MAX(null), GAMING(0.9), BALANCED(0.8), ECONOMY(0.6) }
 
 object ClockPlan {
     const val CPUFREQ = "/sys/devices/system/cpu/cpufreq"
@@ -254,11 +255,11 @@ object ClockPlan {
 
     /**
      * Caps of a preset. MAX sets nothing. BALANCED/ECONOMY put each domain at the fastest real step
-     * not above the fraction of its top. GAMING uses the model's measured spec, or nothing.
+     * not above the fraction of its top. GAMING uses the model's AYANEO spec, or its fraction.
      */
     fun preset(hw: HardwareSnapshot, preset: Preset, gaming: PresetSpec? = null): ClockCaps {
-        if (preset == Preset.GAMING) {
-            val spec = gaming ?: return ClockCaps()
+        if (preset == Preset.GAMING && gaming != null) {
+            val spec = gaming
             return ClockCaps(
                 cpu = spec.cpu.filterKeys { id -> hw.cpu.any { it.id == id } },
                 gpuLevel = spec.gpuMhz?.let { mhz ->

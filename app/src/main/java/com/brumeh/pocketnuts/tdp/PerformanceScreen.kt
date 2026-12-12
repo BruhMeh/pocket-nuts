@@ -402,7 +402,7 @@ private fun LimitsCard(
         ChoiceChips(
             listOfNotNull(
                 Preset.MAX to R.string.tdp_preset_max,
-                (Preset.GAMING to R.string.tdp_preset_gaming).takeIf { vm.gaming != null },
+                Preset.GAMING to R.string.tdp_preset_gaming,
                 Preset.BALANCED to R.string.tdp_preset_balanced,
                 Preset.ECONOMY to R.string.tdp_preset_economy,
                 (null to R.string.tdp_preset_custom).takeIf { matching == null },
