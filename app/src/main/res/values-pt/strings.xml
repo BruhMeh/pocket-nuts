@@ -404,8 +404,9 @@
     <string name="ov_auto_off">AutoTDP desligado</string>
     <string name="ov_charging">carregando</string>
     <string name="ov_title">Overlay</string>
-    <string name="ov_desc">Mostra FPS, clocks e o que o AutoTDP está fazendo por cima do jogo. Compacto é uma linha; Completo mostra tudo, para ajuste manual.</string>
+    <string name="ov_desc">FPS e o que o AutoTDP faz, por cima do jogo. Um jogo pode ter o próprio nível no perfil.</string>
     <string name="ov_mode_off">Desligado</string>
+    <string name="ov_mode_mini">Mini</string>
     <string name="ov_mode_compact">Compacto</string>
     <string name="ov_mode_full">Completo</string>
     <string name="ov_permission">Permita que o Pocket Nuts sobreponha outros apps para ver o overlay.</string>
@@ -414,6 +415,18 @@
     <string name="ov_top_right">Superior direito</string>
     <string name="ov_bottom_left">Inferior esquerdo</string>
     <string name="ov_bottom_right">Inferior direito</string>
+    <string name="ov_top_middle">Superior central</string>
+    <string name="ov_bottom_middle">Inferior central</string>
+    <string name="ov_left_middle">Esquerda central</string>
+    <string name="ov_right_middle">Direita central</string>
+    <string name="ov_custom_spot">Posição livre</string>
+    <string name="ov_position">Posição</string>
+    <string name="ov_position_land">%1$s, na horizontal</string>
+    <string name="ov_position_port">%1$s, na vertical</string>
+    <string name="ov_move">Mover o overlay</string>
+    <string name="ov_move_hint">Direcional ou arrastar: mover    Ⓐ Pronto    Ⓑ Cancelar    Ⓨ Voltar ao canto</string>
+    <string name="ov_legend">= mantendo · ▼ baixou um clock · ▲ subiu · ↺ desfez um corte · ‖ esperando o jogo</string>
+    <string name="ov_hist">tempos de quadro, 2 s</string>
     <string name="ov_fan">ventoinha</string>
     <string name="ov_left">restantes</string>
     <string name="ds_screens_title">Duas telas</string>

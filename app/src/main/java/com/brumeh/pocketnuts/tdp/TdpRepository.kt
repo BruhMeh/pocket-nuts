@@ -40,6 +40,8 @@ data class TdpRuntime(
     val late: Int? = null,
     val low1: Double? = null,
     val live: TelemetrySample? = null,
+    /** The last window's frames per frame-time bucket ([AutoTdp.HIST_EDGES]). */
+    val hist: List<Int> = emptyList(),
     /** policy id → load of its busiest core, %. */
     val cpuLoad: Map<Int, Int> = emptyMap(),
     /** AutoTDP is held back by the system's limit (AyaSettings' mode or heat) on this domain. */
@@ -248,6 +250,7 @@ class TdpRepository(
                 gpuHeldMhz = step?.state?.ours?.get(ClockPlan.GPU_MAX_FREQ)?.toLongOrNull()?.let { (it / 1_000_000).toInt() },
                 late = sample?.late,
                 low1 = sample?.low1,
+                hist = sample?.hist.orEmpty(),
                 live = frames?.live,
                 cpuLoad = frames?.let { f -> hw.cpu.associate { p -> p.id to (p.cpus.maxOfOrNull { f.load[it] ?: 0 } ?: 0) } }.orEmpty(),
                 systemLimit = limit,

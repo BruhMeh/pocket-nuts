@@ -7,6 +7,9 @@ import com.brumeh.pocketnuts.tdp.ClockCaps
 import com.brumeh.pocketnuts.tdp.ClockPlan
 import com.brumeh.pocketnuts.tdp.FrontGrace
 import com.brumeh.pocketnuts.tdp.OverlayMode
+import com.brumeh.pocketnuts.tdp.OverlayAnchor
+import com.brumeh.pocketnuts.tdp.OverlayPlace
+import com.brumeh.pocketnuts.tdp.OverlayPosition
 import com.brumeh.pocketnuts.tdp.Preset
 import com.brumeh.pocketnuts.tdp.Telemetry
 import com.brumeh.pocketnuts.tdp.TdpSettings
@@ -299,30 +302,38 @@ class TdpTest {
     }
 
     @Test
-    fun overlayTileTogglesTheGameInFrontOnly() {
+    fun overlayTileCyclesTheLevelOfTheGameInFrontOnly() {
         val game = "com.droiddeck.launcher/TheKnightWitch.exe"
         val other = "com.other.game"
-        val s = TdpSettings(overlay = OverlayMode.FULL, games = mapOf(game to ClockCaps(), other to ClockCaps()))
-        assertEquals(OverlayMode.FULL, s.overlayFor(game)) // follows the global one
-
-        val hidden = s.toggleOverlay(game)
-        assertEquals(OverlayMode.OFF, hidden.overlayFor(game))
-        assertEquals(OverlayMode.FULL, hidden.overlayFor(other))
-        assertEquals(OverlayMode.FULL, hidden.overlay)
-
-        // Shown again: back to following the global setting.
-        assertNull(hidden.toggleOverlay(game).games.getValue(game).overlay)
-
-        // Global off: the game alone shows it, and the service still has work.
-        val alone = TdpSettings(games = mapOf(game to ClockCaps())).toggleOverlay(game)
-        assertEquals(OverlayMode.COMPACT, alone.overlayFor(game))
-        assertEquals(OverlayMode.OFF, alone.overlayFor(other))
+        val s = TdpSettings(overlay = OverlayMode.COMPACT, games = mapOf(game to ClockCaps(), other to ClockCaps()))
+        assertEquals(OverlayMode.COMPACT, s.overlayFor(game)) // follows the global one
+        val levels = generateSequence(s) { it.nextOverlay(game) }.take(5).map { it.overlayFor(game) }.toList()
+        assertEquals(listOf(OverlayMode.COMPACT, OverlayMode.FULL, OverlayMode.OFF, OverlayMode.MINI, OverlayMode.COMPACT), levels)
+        assertEquals(OverlayMode.COMPACT, s.nextOverlay(game).overlayFor(other))
+        // The game alone shows it: the service still has work.
+        val alone = TdpSettings(games = mapOf(game to ClockCaps())).nextOverlay(game)
+        assertEquals(OverlayMode.MINI, alone.overlayFor(game))
         assertTrue(alone.anyOverlay && alone.serviceNeeded)
-        assertFalse(alone.toggleOverlay(game).anyOverlay)
+        // No profile in front: the global level.
+        assertEquals(OverlayMode.MINI, TdpSettings().nextOverlay(null).overlay)
+    }
 
-        // No profile in front: the global switch.
-        assertEquals(OverlayMode.COMPACT, TdpSettings().toggleOverlay(null).overlay)
-        assertEquals(OverlayMode.OFF, s.toggleOverlay(null).overlay)
+    @Test
+    fun overlaySnapsToAnchorsAndKeepsTheAnchoredEdge() {
+        // 1000×500 screen, 12 px margin, a 170×30 overlay.
+        fun at(p: OverlayPosition, w: Int = 170, h: Int = 30) = OverlayPlace.topLeft(p, 1000, 500, w, h, 12)
+        assertEquals(12 to 12, at(OverlayPosition()))
+        assertEquals(818 to 12, at(OverlayPosition(OverlayAnchor.TOP_END)))
+        // Full at the top right grows left and down; the right edge stays.
+        assertEquals(658 to 12, at(OverlayPosition(OverlayAnchor.TOP_END), 330, 150))
+        assertEquals(415 to 458, at(OverlayPosition(OverlayAnchor.BOTTOM_MIDDLE)))
+        // Never off the screen.
+        assertEquals(830 to 0, at(OverlayPosition(OverlayAnchor.TOP_END, dx = 0.5f, dy = -0.5f)))
+        // Released 20 px from the top right corner: snapped; 100 px away: a free spot from that anchor.
+        assertEquals(OverlayPosition(OverlayAnchor.TOP_END), OverlayPlace.position(800, 24, 1000, 500, 170, 30, 12, 24))
+        val free = OverlayPlace.position(718, 112, 1000, 500, 170, 30, 12, 24)
+        assertEquals(OverlayAnchor.TOP_END, free.anchor)
+        assertEquals(718 to 112, at(free))
     }
 
     @Test

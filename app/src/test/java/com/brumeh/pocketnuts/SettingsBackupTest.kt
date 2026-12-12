@@ -8,6 +8,8 @@ import com.brumeh.pocketnuts.tdp.ChargeSettings
 import com.brumeh.pocketnuts.tdp.ClockCaps
 import com.brumeh.pocketnuts.tdp.FanMode
 import com.brumeh.pocketnuts.tdp.OverlayMode
+import com.brumeh.pocketnuts.tdp.OverlayAnchor
+import com.brumeh.pocketnuts.tdp.OverlayPosition
 import com.brumeh.pocketnuts.tdp.TdpSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -46,6 +48,32 @@ class SettingsBackupTest {
         // A newer app's extra fields do not break an older reader of the same version.
         val extra = SettingsBackup.encode(file).replaceFirst("{", "{\"later\": true,")
         assertTrue(SettingsBackup.decode(extra) is SettingsBackup.Read.Ok)
+    }
+
+    @Test
+    fun readsVersionOneWithItsCornerAsThePosition() {
+        // Written by 0.9.x: version 1, overlay corner, no Mini, no position.
+        val v1 = """{"format": "pocket-nuts-settings", "version": 1, "app": "0.9.5", "device": "PocketACE",
+            "performance": {"overlay": "COMPACT", "overlayCorner": "BOTTOM_END"}}"""
+        val p = (SettingsBackup.decode(v1) as SettingsBackup.Read.Ok).file.performance
+        assertEquals(OverlayMode.COMPACT, p.overlay)
+        assertEquals(OverlayPosition(OverlayAnchor.BOTTOM_END), p.overlayPosition(landscape = true))
+        assertEquals(OverlayPosition(OverlayAnchor.BOTTOM_END), p.overlayPosition(landscape = false))
+    }
+
+    @Test
+    fun versionTwoKeepsMiniAndThePositionPerOrientation() {
+        val spot = OverlayPosition(OverlayAnchor.TOP_END, dx = -0.05f, dy = 0.1f)
+        val v2 = file.copy(performance = file.performance.copy(overlay = OverlayMode.MINI, overlayLandscape = spot))
+        val text = SettingsBackup.encode(v2)
+        assertTrue(text.contains("\"version\": 2"))
+        val back = (SettingsBackup.decode(text) as SettingsBackup.Read.Ok).file.performance
+        assertEquals(OverlayMode.MINI, back.overlay)
+        assertEquals(spot, back.overlayPosition(landscape = true))
+        assertEquals(OverlayPosition(OverlayAnchor.TOP_START), back.overlayPosition(landscape = false))
+        // A file cannot put the overlay off the screen.
+        val far = v2.copy(performance = v2.performance.copy(overlayPortrait = OverlayPosition(dx = 40f, dy = -9f)))
+        assertEquals(OverlayPosition(dx = 1f, dy = -1f), SettingsBackup.sanitize(far, "PocketACE", known).performance.overlayPortrait)
     }
 
     @Test

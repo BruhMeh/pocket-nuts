@@ -9,6 +9,8 @@ import com.brumeh.pocketnuts.ui.AppChip
 import com.brumeh.pocketnuts.ui.ChoiceChips
 import com.brumeh.pocketnuts.ui.control
 import com.brumeh.pocketnuts.ui.focusRing
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.SliderDefaults
@@ -242,13 +244,23 @@ private fun OverlayCard(s: PerformanceUiState, vm: PerformanceViewModel) {
         ChoiceChips(
             listOf(
                 OverlayMode.OFF to R.string.ov_mode_off,
+                OverlayMode.MINI to R.string.ov_mode_mini,
                 OverlayMode.COMPACT to R.string.ov_mode_compact,
                 OverlayMode.FULL to R.string.ov_mode_full,
             ).map { (mode, label) -> mode to stringResource(label) },
             s.settings.overlay,
             vm::setOverlay,
         )
-        // A game of its own may show it with the global one off: the permission and corner still apply.
+        // A live preview of the picked level, drawn by the overlay's own view.
+        if (s.settings.overlay != OverlayMode.OFF) {
+            val profile = stringResource(R.string.tdp_default)
+            val readout = ReadoutModel.build(s.runtime, s.settings.overlay, s.hw?.cpu.orEmpty(), profile, context::getString)
+            Box(
+                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.shapes.small).padding(12.dp),
+            ) { AndroidView({ ReadoutView(it) }, update = { it.readout = readout }) }
+            if (s.settings.overlay == OverlayMode.COMPACT) Muted(stringResource(R.string.ov_legend))
+        }
+        // A game of its own may show it with the global one off: the permission and position still apply.
         if (!s.settings.anyOverlay) return@SectionCard
         if (!s.overlayAllowed) {
             Warn(stringResource(R.string.ov_permission))
@@ -259,18 +271,32 @@ private fun OverlayCard(s: PerformanceUiState, vm: PerformanceViewModel) {
                 )
             }, modifier = Modifier.control()) { Text(stringResource(R.string.ov_permission_open)) }
         }
-        ChoiceChips(
-            listOf(
-                OverlayCorner.TOP_START to R.string.ov_top_left,
-                OverlayCorner.TOP_END to R.string.ov_top_right,
-                OverlayCorner.BOTTOM_START to R.string.ov_bottom_left,
-                OverlayCorner.BOTTOM_END to R.string.ov_bottom_right,
-            ).map { (corner, label) -> corner to stringResource(label) },
-            s.settings.overlayCorner,
-            vm::setOverlayCorner,
-            minWidth = 136.dp,
-        )
+        val landscape = LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }
+        val spot = s.settings.overlayPosition(landscape)
+        val where = if (spot.dx != 0f || spot.dy != 0f) stringResource(R.string.ov_custom_spot) else stringResource(anchorName(spot.anchor))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.ov_position))
+                Muted(stringResource(if (landscape) R.string.ov_position_land else R.string.ov_position_port, where))
+            }
+            // Over the home screen: the app goes to the background first.
+            OutlinedButton(onClick = {
+                TdpService.move(context)
+                (context as? android.app.Activity)?.moveTaskToBack(true)
+            }, enabled = s.overlayAllowed, modifier = Modifier.control()) { Text(stringResource(R.string.ov_move)) }
+        }
     }
+}
+
+internal fun anchorName(a: OverlayAnchor) = when (a) {
+    OverlayAnchor.TOP_START -> R.string.ov_top_left
+    OverlayAnchor.TOP_MIDDLE -> R.string.ov_top_middle
+    OverlayAnchor.TOP_END -> R.string.ov_top_right
+    OverlayAnchor.MIDDLE_START -> R.string.ov_left_middle
+    OverlayAnchor.MIDDLE_END -> R.string.ov_right_middle
+    OverlayAnchor.BOTTOM_START -> R.string.ov_bottom_left
+    OverlayAnchor.BOTTOM_MIDDLE -> R.string.ov_bottom_middle
+    OverlayAnchor.BOTTOM_END -> R.string.ov_bottom_right
 }
 
 /**
@@ -528,6 +554,7 @@ internal fun OverlayRow(overlay: OverlayMode?, compact: Boolean = false, onSet: 
             listOf(
                 null to R.string.tdp_default,
                 OverlayMode.OFF to R.string.ov_mode_off,
+                OverlayMode.MINI to R.string.ov_mode_mini,
                 OverlayMode.COMPACT to R.string.ov_mode_compact,
                 OverlayMode.FULL to R.string.ov_mode_full,
             ).map { (mode, label) -> mode to stringResource(label) },

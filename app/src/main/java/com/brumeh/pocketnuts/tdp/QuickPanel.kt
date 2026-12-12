@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.view.KeyEvent
 import android.view.ViewGroup
 import android.service.quicksettings.Tile
+import androidx.compose.material3.OutlinedButton
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Arrangement
@@ -177,7 +178,16 @@ class QuickPanelActivity : ComponentActivity() {
                     )
                 }
                 if (root && repo.fanDriver != null) Section(1) { FanRow(caps.fan, runtime.fanCustom, compact = true) { mode -> edit { it.copy(fan = mode) } } }
-                if (key != null) Section(2) { OverlayRow(caps.overlay, compact = true) { mode -> edit { it.copy(overlay = mode) } } }
+                if (key != null) Section(2) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OverlayRow(caps.overlay, compact = true) { mode -> edit { it.copy(overlay = mode) } }
+                        // The panel closes and move mode starts over the game.
+                        OutlinedButton(onClick = {
+                            TdpService.move(this@QuickPanelActivity)
+                            finish()
+                        }, modifier = Modifier.control().fillMaxWidth()) { Text(stringResource(R.string.ov_move)) }
+                    }
+                }
                 Section(3) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = {
