@@ -16,16 +16,25 @@ abstract class ProcessShell : PrivilegedShell {
     /** How long the first `id -u` may take. */
     protected open val probeTimeoutMs = 5_000L
 
+    /**
+     * Keep a failed probe until [forget]. Off by default: the user may grant root later, and right
+     * after boot some firmware still blocks xsu until it relaxes SELinux a few seconds after unlock.
+     */
+    protected open val rememberFailure = false
+
     override suspend fun isReady(): Boolean {
         ready?.let { return it }
-        // Do not cache a failure: the user may grant root later, and right after boot some firmware
-        // still blocks xsu until it relaxes SELinux a few seconds after unlock.
         if (!binaryPresent()) return false
         val ok = runCatching { exec("id -u", probeTimeoutMs) }
             .map { it.ok && it.output.trim() == "0" }
             .getOrDefault(false)
-        if (ok) ready = true
+        if (ok || rememberFailure) ready = ok
         return ok
+    }
+
+    /** Probe again on the next [isReady] after a remembered failure. */
+    fun forget() {
+        if (ready == false) ready = null
     }
 
     /** Longest command passed inline; longer ones go through a script file. Null = no limit. */
@@ -91,6 +100,15 @@ class RootShell : ProcessShell() {
 
     override fun argv(wrappedCommand: String) = listOf("su", "-c", wrappedCommand)
 
+    // Magisk shows a toast for every su call, granted or denied: one su for all commands.
+    private val session = ShellSession { ProcessBuilder("su").redirectErrorStream(true).start() }
+
+    override suspend fun exec(command: String, timeoutMs: Long): ShellResult =
+        withContext(Dispatchers.IO) { session.exec(command, timeoutMs) }
+
     // The first call blocks on Magisk's grant prompt, which can take longer than 5 s to answer.
     override val probeTimeoutMs = 15_000L
+
+    // Each su call after a deny shows Magisk's "denied" toast, and each one before an answer a prompt.
+    override val rememberFailure = true
 }
