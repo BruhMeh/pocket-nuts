@@ -252,7 +252,11 @@ object AgentdSpool {
             call("rm -f $out", CHUNK_TIMEOUT_MS)
         }
         // Another command's output (another app's call through the same service) is not this file's size.
-        if (!matches(joined, size)) return ShellResult(-1, "AYANEO root service: the reply was not this command's") to true
+        if (!matches(joined, size)) {
+            // This command's own file was never read: it would stay in /data/local/tmp until the next sweep.
+            call("rm -f $out", CHUNK_TIMEOUT_MS)
+            return ShellResult(-1, "AYANEO root service: the reply was not this command's") to true
+        }
         return first.copy(output = joined.removeSuffix("\n")) to true
     }
 

@@ -87,6 +87,7 @@ class AgentdSpoolTest {
         val loop = "fg|topResumedActivity=x\n/sys/devices/system/cpu/cpufreq/policy0/scaling_max_freq:1075200"
         val inline = FakeDaemon { cmd -> if (cmd.startsWith("__o=")) ShellResult(0, "n=500\n$loop") else ShellResult(0, "") }
         assertEquals(-1, AgentdSpool.exec("pm list packages", out, 5_000, spool = true, call = inline::call).first.exitCode)
+        assertEquals("rm -f $out", inline.calls.last())
         // Pieces that add up to another size: lost too.
         val pieces = FakeDaemon { cmd ->
             when {
