@@ -269,8 +269,11 @@ private fun SideRail(current: Screen, hs: HomeState, expanded: Boolean, onSelect
                     .background(if (on) MaterialTheme.colorScheme.onSurface else Color.Transparent)
                     // The ring alone marks focus: an accent fill under the accent ring hides it.
                     .clickable(remember { MutableInteractionSource() }, null, enabled = enabled, role = Role.Tab) {
-                        chosen = true
-                        if (on) focus.moveFocus(FocusDirection.Right) else onSelect(target)
+                        // The open section does not change, so nothing would reset [chosen]: move now.
+                        if (on) focus.moveFocus(FocusDirection.Right) else {
+                            chosen = true
+                            onSelect(target)
+                        }
                     }
                     .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,

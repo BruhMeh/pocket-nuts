@@ -219,11 +219,8 @@ class TdpRepository(
         val sample = auto?.sample ?: frames?.let { f -> fg?.let { AutoTdp.parseTimestats(f.timestats, it, caps.autoFps ?: 60, uidOf(it)) } }
         // A limited game swings around its target (43–60 FPS in The Knight Witch on the ACE), so
         // consecutive misses are rare: count them over the last few cycles.
-        recentLimits.addLast(auto?.limit)
-        if (recentLimits.size > AutoTdp.LIMIT_WINDOW) recentLimits.removeFirst()
-        val limit = AutoTdp.shownLimit(recentLimits)
-        recentReach.addLast(auto?.outOfReach == true)
-        if (recentReach.size > AutoTdp.REACH_WINDOW) recentReach.removeFirst()
+        val limit = AutoTdp.shownLimit(recentLimits.add(key, auto?.limit))
+        val reach = recentReach.add(key, auto?.outOfReach == true)
         val now = System.currentTimeMillis()
         // Play time: a trip to the launcher keeps it, another game starts over; a gap (screen off) does not count.
         val tick = android.os.SystemClock.elapsedRealtime()
@@ -256,7 +253,7 @@ class TdpRepository(
                 systemLimit = limit,
                 lastLimit = lastLimit,
                 // The mode's limit says more: it names what holds the game back.
-                outOfReach = limit == null && AutoTdp.shownOutOfReach(recentReach),
+                outOfReach = limit == null && AutoTdp.shownOutOfReach(reach),
                 fanCustom = fan?.ayaWindowMode?.let { m -> m == FanPlan.CUSTOM_MODE },
                 chargerFree = settings.chargerFree && plugged,
                 onHome = onHome,
@@ -319,10 +316,10 @@ class TdpRepository(
         val ceiling = ClockPlan.target(caps, before.system, gpuFreqs)
         val domains = AutoTdp.domains(ceiling, policies.mapValues { it.value.available }, gpuFreqs)
         val live = frames.live
-        val util = domains.associate { d ->
-            d.path to if (d.isGpu) live.gpuBusy ?: 0
-            else policies[d.path]?.cpus?.maxOfOrNull { frames.load[it] ?: 0 } ?: 0
-        }
+        // A domain without a reading is left out, not read as 0 %: AutoTDP must not take it for idle.
+        val util = domains.mapNotNull { d ->
+            (if (d.isGpu) live.gpuBusy else policies[d.path]?.cpus?.mapNotNull { frames.load[it] }?.maxOrNull())?.let { d.path to it }
+        }.toMap()
         return View(domains, policies, util, live.hot)
     }
 
@@ -357,9 +354,9 @@ class TdpRepository(
     private var rootCheckIn = 0
 
     /** The system's limit over the last cycles, see [AutoTdp.shownLimit]. */
-    private val recentLimits = ArrayDeque<AutoTdp.SystemLimit?>()
+    private val recentLimits = KeyedWindow<AutoTdp.SystemLimit?>(AutoTdp.LIMIT_WINDOW)
     private var lastLimit: LastLimit? = null
-    private val recentReach = ArrayDeque<Boolean>()
+    private val recentReach = KeyedWindow<Boolean>(AutoTdp.REACH_WINDOW)
 
     private val _pcGames = MutableStateFlow(
         prefs.getString(KEY_PC_GAMES, null)
@@ -450,7 +447,7 @@ class TdpRepository(
             listOfNotNull(gpuFreqs.firstOrNull()?.let { ClockPlan.GPU_MAX_FREQ to (it / 1_000_000).toInt() })
         val limit = AutoTdp.systemLimit(v.domains, was.levels, v.util, sample, targetFps, systemMhz, topMhz)
         val atTop = systemMhz.filter { (path, mhz) -> topMhz[path]?.let { mhz >= it * 0.97 } == true }.keys
-        val outOfReach = limit == null && AutoTdp.outOfReach(v.domains, was.levels, sample, targetFps)
+        val outOfReach = limit == null && AutoTdp.outOfReach(v.domains, was.levels, sample, targetFps, v.util)
         return AutoResult(picked, sample, trace, limit, atTop, next.action, outOfReach)
     }
 

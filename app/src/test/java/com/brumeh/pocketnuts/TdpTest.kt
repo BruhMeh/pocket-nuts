@@ -208,9 +208,13 @@ class TdpTest {
         assertEquals(game, at(10, "com.android.chrome"))
         assertEquals(game, at(14, "com.android.chrome"))
         assertEquals(listOf("com.android.chrome"), at(16, "com.android.chrome"))
-        // Leaving any app for the launcher waits out the grace too.
-        assertEquals(listOf("com.android.chrome"), at(18, home))
-        assertEquals(listOf(home), at(24, home))
+        // Going home is never held: clocks and profile are released at once.
+        assertEquals(listOf(home), at(18, home))
+        assertEquals(game, at(20, game[0]))
+        assertEquals(listOf(home), at(22, home))
+        // No reading of the front at all is not going home: held like any other change.
+        assertEquals(game, at(24, game[0]))
+        assertEquals(game, at(26))
     }
 
     @Test fun aGameStillOnAnotherScreenIsNoChange() {

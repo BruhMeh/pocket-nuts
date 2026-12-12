@@ -7,6 +7,7 @@ import com.brumeh.pocketnuts.tdp.AutoTdp
 import com.brumeh.pocketnuts.tdp.ClockPlan
 import com.brumeh.pocketnuts.tdp.Domain
 import com.brumeh.pocketnuts.tdp.FrameSample
+import com.brumeh.pocketnuts.tdp.KeyedWindow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -169,6 +170,9 @@ class AutoTdpTest {
         }
         assertEquals(state.levels, s.levels)
         assertEquals(state.floors, s.floors)
+        // No GPU load reading: it may be the limit, so this is not taken for idle.
+        val unread = AutoTdp.next(s, domains, 30, FrameSample(fps = 24.0, frames = 48, late = 48), idle - gpu, hot = false)
+        assertEquals(AutoAction.RAISED, unread.action)
         // Loaded: a real drop, clocks come back as before.
         val busy = AutoTdp.next(s, domains, 30, FrameSample(fps = 24.0, frames = 48, late = 48), idle + (gpu to 80), hot = false)
         assertEquals(AutoAction.RAISED, busy.action)
@@ -337,14 +341,19 @@ class AutoTdpTest {
 
     @Test fun outOfReachOnlyWithEveryClockGivenBack() {
         val slow = FrameSample(fps = 41.0, frames = 82, late = 30)
-        assertTrue(AutoTdp.outOfReach(domains, emptyMap(), slow, 60))
-        assertTrue(AutoTdp.outOfReach(domains, mapOf(prime to 0, gpu to 0), slow, 60))
+        val busy = mapOf(mid to 40, prime to 97, gpu to 60)
+        assertTrue(AutoTdp.outOfReach(domains, emptyMap(), slow, 60, busy))
+        assertTrue(AutoTdp.outOfReach(domains, mapOf(prime to 0, gpu to 0), slow, 60, busy))
         // Something still cut: AutoTDP can give it back.
-        assertFalse(AutoTdp.outOfReach(domains, mapOf(gpu to 1), slow, 60))
+        assertFalse(AutoTdp.outOfReach(domains, mapOf(gpu to 1), slow, 60, busy))
         // On target, paused, or no frames read.
-        assertFalse(AutoTdp.outOfReach(domains, emptyMap(), smooth, 60))
-        assertFalse(AutoTdp.outOfReach(domains, emptyMap(), FrameSample(fps = 5.0, frames = 10, late = 0), 60))
-        assertFalse(AutoTdp.outOfReach(domains, emptyMap(), null, 60))
+        assertFalse(AutoTdp.outOfReach(domains, emptyMap(), smooth, 60, busy))
+        assertFalse(AutoTdp.outOfReach(domains, emptyMap(), FrameSample(fps = 5.0, frames = 10, late = 0), 60, busy))
+        assertFalse(AutoTdp.outOfReach(domains, emptyMap(), null, 60, busy))
+        // Every domain idle: a game capped under the target or a cutscene, more clocks would not help.
+        assertFalse(AutoTdp.outOfReach(domains, emptyMap(), slow, 60, quietLoad))
+        // An unread domain might be the busy one.
+        assertTrue(AutoTdp.outOfReach(domains, emptyMap(), slow, 60, quietLoad - gpu))
     }
 
     @Test fun outOfReachShowsOnlyWhenItLasts() {
@@ -354,6 +363,14 @@ class AutoTdpTest {
         val lasting = List(15) { it % 4 != 0 } // swings around the target, mostly under it
         assertTrue(AutoTdp.shownOutOfReach(lasting))
         assertFalse(AutoTdp.shownOutOfReach(List(9) { true }))
+    }
+
+    @Test fun aNewGameStartsWithAnEmptyWindow() {
+        val w = KeyedWindow<Boolean>(3)
+        w.add("a", true)
+        assertEquals(listOf(true, true, true), (1..3).map { w.add("a", true) }.last())
+        assertEquals(listOf(false), w.add("b", false))
+        assertEquals(listOf(false, true), w.add("b", true))
     }
 
     @Test fun reportsTheGpuHeldByTheMode() {
