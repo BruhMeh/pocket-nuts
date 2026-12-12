@@ -106,9 +106,10 @@ class OverlayWindow(private val context: Context) {
             typeface = Typeface.MONOSPACE
             setPadding((10 * dp).toInt(), (6 * dp).toInt(), (10 * dp).toInt(), (6 * dp).toInt())
             background = GradientDrawable().apply {
-                setColor(0xB3111214.toInt())
+                // Window alpha is 0.8 (see params), so these alphas are raised to keep a 70 % panel and 40 % stroke.
+                setColor(0xDF111214.toInt())
                 cornerRadius = 10 * dp
-                setStroke((1 * dp).toInt(), 0x66FF6A2B)
+                setStroke((1 * dp).toInt(), 0x80FF6A2B.toInt())
             }
         }
         corner = OverlayCorner.TOP_START
@@ -124,6 +125,8 @@ class OverlayWindow(private val context: Context) {
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
         PixelFormat.TRANSLUCENT,
     ).apply {
+        // Android 12+ drops touches passing through an app overlay more opaque than 0.8; 12 does not clamp it.
+        alpha = 0.8f
         val m = (8 * context.resources.displayMetrics.density).toInt()
         x = m
         y = m
