@@ -177,6 +177,7 @@ class MainActivity : ComponentActivity() {
                         // Focus is still where it was placed: no key pressed since. Only then may a start the page
                         // names later (with its data) move it; a reload that names it again must not move a user's focus.
                         val placed = remember { booleanArrayOf(false) }
+                        val pageHasFocus = remember { booleanArrayOf(false) }
                         LaunchedEffect(screen) {
                             if (!railOpen) {
                                 delay(120)
@@ -194,20 +195,30 @@ class MainActivity : ComponentActivity() {
                         DisposableEffect(view) {
                             val listener = ViewTreeObserver.OnTouchModeChangeListener { touch ->
                                 // Compose's own first focus may have taken the top bar already: the page's start wins.
+                                // Again a frame later: on Android 12 the first request can come before the window has focus.
                                 if (!touch && !railOpen) {
                                     focusPage()
                                     placed[0] = true
+                                    // Only if it did not take: the key that left touch mode may already have moved it on.
+                                    view.post { if (!pageHasFocus[0]) focusPage() }
                                 }
                             }
+                            val windowFocus = ViewTreeObserver.OnWindowFocusChangeListener { focused ->
+                                if (focused && !view.isInTouchMode && !railOpen && !pageHasFocus[0]) view.post { focusPage() }
+                            }
                             view.viewTreeObserver.addOnTouchModeChangeListener(listener)
-                            onDispose { view.viewTreeObserver.removeOnTouchModeChangeListener(listener) }
+                            view.viewTreeObserver.addOnWindowFocusChangeListener(windowFocus)
+                            onDispose {
+                                view.viewTreeObserver.removeOnTouchModeChangeListener(listener)
+                                view.viewTreeObserver.removeOnWindowFocusChangeListener(windowFocus)
+                            }
                         }
                         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                             Row(Modifier.fillMaxSize()) {
                                 Spacer(Modifier.width(RAIL_WIDTH))
                                 Column(Modifier.weight(1f)) {
                                     Box(
-                                        Modifier.weight(1f).focusRequester(page)
+                                        Modifier.weight(1f).focusRequester(page).onFocusChanged { pageHasFocus[0] = it.hasFocus }
                                             .onGloballyPositioned { pageCoords[0] = it }
                                             .onPreviewKeyEvent { placed[0] = false; false }
                                             .onFocusedBoundsChanged { focusedInPage[0] = it }

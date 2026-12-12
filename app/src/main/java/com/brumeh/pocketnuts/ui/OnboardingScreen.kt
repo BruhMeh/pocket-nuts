@@ -135,6 +135,8 @@ fun OnboardingScreen(vm: HomeViewModel, startAtAccess: Boolean, onFinish: (Scree
         else -> top
     }
     val inputMode = LocalInputModeManager.current
+    val focusIn = remember { booleanArrayOf(false) }
+    val dotsFocused = remember { booleanArrayOf(false) }
     LaunchedEffect(step) {
         if (inputMode.inputMode == InputMode.Keyboard) runCatching { start.requestFocus() }
         scroll.scrollTo(0)
@@ -142,15 +144,31 @@ fun OnboardingScreen(vm: HomeViewModel, startAtAccess: Boolean, onFinish: (Scree
     // The app opens in touch mode, where a focus request is dropped: focus on the first D-pad press.
     val view = LocalView.current
     DisposableEffect(view, start) {
+        // Not only without focus: Compose's own first focus lands on the invisible step dots. Asked again a
+        // frame later and when the window gets focus: on Android 12 (Konkr Pocket Block) the first request
+        // came before the window had focus and was dropped, so only the second key placed it.
+        val place = { runCatching { start.requestFocus() } }
+        // Nothing focused yet, or only the step dots: a retry must not undo a key that already moved focus on.
+        val unplaced = { !focusIn[0] || dotsFocused[0] }
         val listener = ViewTreeObserver.OnTouchModeChangeListener { touch ->
-            // Not only without focus: Compose's own first focus lands on the invisible step dots.
-            if (!touch) runCatching { start.requestFocus() }
+            if (!touch) {
+                place()
+                view.post { if (unplaced()) place() }
+            }
+        }
+        val windowFocus = ViewTreeObserver.OnWindowFocusChangeListener { focused ->
+            if (focused && !view.isInTouchMode) view.post { if (unplaced()) place() }
         }
         view.viewTreeObserver.addOnTouchModeChangeListener(listener)
-        onDispose { view.viewTreeObserver.removeOnTouchModeChangeListener(listener) }
+        view.viewTreeObserver.addOnWindowFocusChangeListener(windowFocus)
+        onDispose {
+            view.viewTreeObserver.removeOnTouchModeChangeListener(listener)
+            view.viewTreeObserver.removeOnWindowFocusChangeListener(windowFocus)
+        }
     }
 
     Scaffold(
+        Modifier.onFocusChanged { focusIn[0] = it.hasFocus },
         bottomBar = {
             if (step == Step.WELCOME) {
                 Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), contentAlignment = Alignment.CenterEnd) {
@@ -163,12 +181,12 @@ fun OnboardingScreen(vm: HomeViewModel, startAtAccess: Boolean, onFinish: (Scree
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
             Column(
-                Modifier.widthIn(max = 1100.dp).fillMaxWidth().verticalScroll(scroll).padding(24.dp),
+                Modifier.widthIn(max = 1100.dp).fillMaxWidth().verticalScroll(scroll).padding(bottom = PaneEnd).padding(24.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp),
             ) {
                 // Read out when it takes the focus, instead of an empty stop.
                 val dots = stringResource(R.string.ob_step_of, step.ordinal + 1, Step.entries.size)
-                Box(Modifier.focusRequester(top).focusable().semantics { contentDescription = dots }) { StepDots(step.ordinal) }
+                Box(Modifier.focusRequester(top).onFocusChanged { dotsFocused[0] = it.isFocused }.focusable().semantics { contentDescription = dots }) { StepDots(step.ordinal) }
                 when (step) {
                     Step.WELCOME -> Welcome(s, vm, rememberReportSaver(vm))
                     Step.ACCESS -> Access(s, vm, onDone = { step = Step.READY })

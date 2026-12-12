@@ -108,6 +108,13 @@ fun <T> ChoiceChips(options: List<Pair<T, String>>, selected: T?, onSelect: (T) 
     }
 }
 
+/**
+ * Room at the end of every scrolling pane, as tall as the [HintBar] (one bodySmall line and its
+ * 4 dp padding): the last card scrolls fully clear of the bar (Battery's Health card stayed under it
+ * on the Micro Classic and the Block).
+ */
+val PaneEnd = 28.dp
+
 /** The buttons that work on this screen, at its foot, as in the sibling apps. */
 @Composable
 fun HintBar(text: String) =
