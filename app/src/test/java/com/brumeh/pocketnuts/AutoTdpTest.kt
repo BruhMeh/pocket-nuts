@@ -155,6 +155,23 @@ class AutoTdpTest {
         assertEquals(mapOf(gpu to 1), s.floors) // the prime can still go deeper later
     }
 
+    @Test fun aCutsceneBelowTheTargetWithEverythingIdleKeepsTheCuts() {
+        // A 24 FPS pre-rendered cutscene in a 30 FPS game: every domain has headroom, the clocks
+        // are not what holds the frames back.
+        val state = AutoState(levels = mapOf(mid to 2, prime to 2, gpu to 1), floors = mapOf(gpu to 2), calmCycles = 3)
+        val idle = mapOf(mid to 30, prime to 20, gpu to 45)
+        var s = state
+        repeat(10) {
+            s = AutoTdp.next(s, domains, 30, FrameSample(fps = 24.0, frames = 48, late = 48), idle, hot = false)
+            assertEquals(AutoAction.HOLDING, s.action)
+        }
+        assertEquals(state.levels, s.levels)
+        assertEquals(state.floors, s.floors)
+        // Loaded: a real drop, clocks come back as before.
+        val busy = AutoTdp.next(s, domains, 30, FrameSample(fps = 24.0, frames = 48, late = 48), idle + (gpu to 80), hot = false)
+        assertEquals(AutoAction.RAISED, busy.action)
+    }
+
     @Test fun nothingComesBackWhenTheLimitIsAnUncutDomain() {
         // The Knight Witch on the ACE: the prime core, uncut, at 97%; the GPU cut and at 74%.
         val state = AutoState(levels = mapOf(mid to 2, prime to 0, gpu to 2))
