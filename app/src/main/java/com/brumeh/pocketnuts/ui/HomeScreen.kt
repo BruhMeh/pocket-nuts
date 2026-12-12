@@ -42,6 +42,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -319,10 +320,13 @@ fun SwitchRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     enabled: Boolean = true,
+    modifier: Modifier = Modifier,
+    /** Shows a progress ring in place of the switch, keeping the row (and its focus) in place. */
+    busy: Boolean = false,
     label: @Composable ColumnScope.() -> Unit,
 ) {
     Row(
-        Modifier
+        modifier
             .rowFocus()
             .fillMaxWidth()
             .heightIn(min = 48.dp)
@@ -332,7 +336,10 @@ fun SwitchRow(
     ) {
         Column(Modifier.weight(1f), content = label)
         Spacer(Modifier.width(12.dp))
-        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+        Box(Modifier.size(52.dp, 32.dp), contentAlignment = Alignment.Center) {
+            if (busy) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
+            else Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+        }
     }
 }
 

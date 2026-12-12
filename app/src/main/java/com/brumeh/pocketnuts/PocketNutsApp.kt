@@ -58,6 +58,11 @@ class PocketNutsApp : Application() {
         )
         charge = ChargeController(shell, watchdog)
         updater = AppUpdater(this, shell)
+        // Our Warm tone tile only where Android has no Night Light tile of its own.
+        val warmTile = android.content.ComponentName(this, com.brumeh.pocketnuts.optimize.WarmToneTile::class.java)
+        if (!optimizations.systemNightLight && packageManager.getComponentEnabledSetting(warmTile) != android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
+            packageManager.setComponentEnabledSetting(warmTile, android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED, android.content.pm.PackageManager.DONT_KILL_APP)
+        }
         // A content-triggered job does not survive a reboot or an update: set it up again.
         com.brumeh.pocketnuts.optimize.DisplayMatrixJob.schedule(this)
         // Nor does the matrix always survive the process being killed (force-stop, update).

@@ -128,6 +128,19 @@
             </intent-filter>
         </service>
 
+        <!-- Enabled at app start only where Android has no Night Light (and no tile of its own). -->
+        <service
+            android:name=".optimize.WarmToneTile"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_warm"
+            android:label="@string/tile_warm"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
         <service
             android:name=".tdp.AutoTdpTile"
             android:exported="true"
