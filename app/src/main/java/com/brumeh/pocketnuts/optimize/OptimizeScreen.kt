@@ -88,6 +88,9 @@ import com.brumeh.pocketnuts.R
 import com.brumeh.pocketnuts.ui.SectionCard
 import com.brumeh.pocketnuts.ui.topBarHeight
 import com.brumeh.pocketnuts.ui.focusRing
+import com.brumeh.pocketnuts.ui.dpadScrollKeys
+import com.brumeh.pocketnuts.ui.dpadScrollPane
+import com.brumeh.pocketnuts.ui.rememberDpadScroll
 import com.brumeh.pocketnuts.ui.SwitchRow
 import com.brumeh.pocketnuts.ui.theme.WarnColor
 
@@ -118,7 +121,9 @@ private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Bo
         onDispose { view.keepScreenOn = false }
     }
 
+    val scroll = rememberDpadScroll()
     Scaffold(
+        modifier = Modifier.dpadScrollKeys(scroll),
         topBar = {
             TopAppBar(
                 expandedHeight = topBarHeight(),
@@ -142,7 +147,7 @@ private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Bo
                 Modifier
                     .widthIn(max = 900.dp)
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
+                    .dpadScrollPane(scroll).verticalScroll(scroll.state)
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {

@@ -2,6 +2,9 @@ package com.brumeh.pocketnuts.battery
 
 import com.brumeh.pocketnuts.ui.WarnLine
 import com.brumeh.pocketnuts.ui.focusRing
+import com.brumeh.pocketnuts.ui.dpadScrollKeys
+import com.brumeh.pocketnuts.ui.dpadScrollPane
+import com.brumeh.pocketnuts.ui.rememberDpadScroll
 import com.brumeh.pocketnuts.ui.dpadSlider
 import android.Manifest
 import android.app.Application
@@ -121,7 +124,9 @@ fun BatteryScreen(onBack: () -> Unit, vm: BatteryViewModel = viewModel()) {
         vm.load()
         onPauseOrDispose { }
     }
+    val scroll = rememberDpadScroll()
     Scaffold(
+        modifier = Modifier.dpadScrollKeys(scroll),
         topBar = {
             TopAppBar(
                 expandedHeight = topBarHeight(),
@@ -134,7 +139,7 @@ fun BatteryScreen(onBack: () -> Unit, vm: BatteryViewModel = viewModel()) {
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
             Column(
-                Modifier.widthIn(max = 900.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
+                Modifier.widthIn(max = 900.dp).fillMaxWidth().dpadScrollPane(scroll).verticalScroll(scroll.state).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (s.chargeBackend != null) ChargeCard(s, vm)
