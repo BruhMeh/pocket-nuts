@@ -154,6 +154,29 @@ class TdpTest {
         assertEquals("3360000", s.state.system[p7])
     }
 
+    @Test fun aNodeHeldAboveOurCapIsNotTheSystemsValue() {
+        // Pocket MICRO 2 under AyaSettings Max: AutoTDP cuts the prime to 844.8 MHz, something holds
+        // it at 1075.2 MHz. Clock control off must give back Max, not 1075.2.
+        val max = balancedNow + (p3 to "2803200") + (p7 to "3360000")
+        val cut = ClockCaps(cpu = mapOf(7 to 844800))
+        val held = ClockPlan.step(cut, ClockPlan.initialState(hw, max), max, freqs, "performance").state
+        val s = ClockPlan.step(cut, held, max + (p7 to "1075200"), freqs, "performance")
+        assertEquals(mapOf(p7 to "844800"), s.writes)
+        assertEquals(setOf(p7), s.overridden)
+        assertEquals("3360000", s.state.system[p7])
+        assertEquals(mapOf(p7 to "3360000"), ClockPlan.release(s.state))
+    }
+
+    @Test fun maxAfterBalancedWritesTheSystemsValues() {
+        val max = balancedNow + (p3 to "2803200") + (p7 to "3360000")
+        val balanced = ClockCaps(cpu = mapOf(3 to 1785600, 7 to 2131200))
+        var st = ClockPlan.step(balanced, ClockPlan.initialState(hw, max), max, freqs, "performance").state
+        // A boost holds the prime above Balanced for a while.
+        st = ClockPlan.step(balanced, st, max + (p3 to "1785600") + (p7 to "2400000"), freqs, "performance").state
+        val m = ClockPlan.step(ClockCaps(), st, max + (p3 to "1785600") + (p7 to "2131200"), freqs, "performance")
+        assertEquals(mapOf(p3 to "2803200", p7 to "3360000"), m.writes)
+    }
+
     @Test fun stopReleasesOnlyOurNodes() {
         val held = ClockPlan.step(ClockCaps(gpuLevel = 3), start, balancedNow, freqs).state
         assertEquals(mapOf(gpu to "1000000000"), ClockPlan.release(held))

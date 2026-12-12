@@ -252,8 +252,11 @@ object ClockPlan {
 
     /**
      * One control cycle. The system (AyaSettings/AyaWindow modes) is followed, never fought:
-     * - A node read *above* what we or the system had was raised by the system: that is its new
-     *   value (and our cap, if any, is put back on top).
+     * - A node read *above* the system's value was raised by the system: that is its new value
+     *   (and our cap, if any, is put back on top). A node above our cap but still under the
+     *   system's value is only re-asserted: something holds it up (Pocket MICRO 2: 1075 MHz on the
+     *   prime under a lower AutoTDP cap), and taking that as the system's value made clock control
+     *   off and Max write our own cap back.
      * - A *lower* reading is never taken as the system's value: heat lowers `scaling_max_freq` too,
      *   and following it ratcheted the ceiling down for good while AutoTDP held and released nodes
      *   (Pocket ACE: the prime stuck at 1593 of 3360 MHz, the game at 22 FPS "at full clocks").
@@ -281,7 +284,7 @@ object ClockPlan {
             val now = current[path]
             when {
                 now == null || path == GPU_MAX_FREQ -> sys
-                num(now) > num(held[path] ?: sys) -> now
+                num(now) > num(sys) -> now
                 modeSwitched -> now
                 else -> sys
             }
