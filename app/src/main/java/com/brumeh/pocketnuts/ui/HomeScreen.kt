@@ -22,6 +22,9 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.remember
+import androidx.compose.ui.focus.onFocusChanged
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -170,7 +173,10 @@ fun HomeScreen(onOpen: (Screen) -> Unit, vm: HomeViewModel = viewModel()) {
                     }
                 }
                 var backup by rememberSaveable { mutableStateOf(false) }
-                ToolTiles(state, tdp, columns = columns, onOpen = onOpen, backupOpen = backup) { backup = !backup }
+                val scope = rememberCoroutineScope()
+                // The first tile row fits on every screen: with it focused, Home shows from the top (a cold start
+                // on the DS left the hero half scrolled away).
+                ToolTiles(state, tdp, columns = columns, onOpen = onOpen, backupOpen = backup, onStartFocused = { scope.launch { scroll.state.animateScrollTo(0) } }) { backup = !backup }
                 if (backup) BackupCard(state, vm)
                 HelpCard(state, vm, send)
                 AboutCard()
@@ -570,7 +576,7 @@ internal fun mark(done: Int?, total: Int?) = when {
 
 /** The tools as equal-height tiles: name, state line, state icon. A tool without access is disabled with its reason. */
 @Composable
-private fun ToolTiles(state: HomeState, tdp: TdpSettings, columns: Int, onOpen: (Screen) -> Unit, backupOpen: Boolean, onBackup: () -> Unit) {
+private fun ToolTiles(state: HomeState, tdp: TdpSettings, columns: Int, onOpen: (Screen) -> Unit, backupOpen: Boolean, onStartFocused: () -> Unit, onBackup: () -> Unit) {
     val t = state.tools
     val charge = tdp.charge
     val fixes = state.profile?.fixes.orEmpty()
@@ -641,7 +647,10 @@ private fun ToolTiles(state: HomeState, tdp: TdpSettings, columns: Int, onOpen: 
     }
     Column(verticalArrangement = Arrangement.spacedBy(Gap)) {
         tools.chunked(columns).forEach { row ->
-            CardRow(row, columns) { tool, m -> ToolTile(tool, if (tool === first) m.focusRequester(start) else m, selected = tool.onClick == onBackup && backupOpen) }
+            CardRow(row, columns) { tool, m ->
+                val tm = if (tool === first) m.focusRequester(start).onFocusChanged { if (it.isFocused) onStartFocused() } else m
+                ToolTile(tool, tm, selected = tool.onClick == onBackup && backupOpen)
+            }
         }
     }
 }

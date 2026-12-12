@@ -189,7 +189,8 @@ fun ConfirmBlock(c: Confirm, ask: String, detail: String, action: String, onConf
     val error = MaterialTheme.colorScheme.error
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(ask, style = MaterialTheme.typography.titleSmall, color = WarnColor)
-        Text(detail, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        // In full: a narrow column (Debloat's 260 dp side on the DS) cut it after three lines.
+        Text(detail, style = MaterialTheme.typography.bodyMedium)
         ButtonGroup {
             OutlinedButton(c::cancel, Modifier.control().weight(1f).focusRequester(cancel)) { Text(stringResource(R.string.cancel)) }
             OutlinedButton(

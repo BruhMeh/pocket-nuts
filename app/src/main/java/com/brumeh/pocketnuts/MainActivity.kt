@@ -168,6 +168,8 @@ class MainActivity : ComponentActivity() {
                         // D-pad press (the app opens in touch mode, where a focus request is dropped).
                         val page = remember { FocusRequester() }
                         val railItems = remember { SECTIONS.associate { it.first to FocusRequester() } }
+                        // Set while the page sends focus into the rail on purpose (see leftGoesToRail).
+                        val railAsked = remember { booleanArrayOf(false) }
                         val focusManager = LocalFocusManager.current
                         // The focused control in the page, from its own focus events (null outside the page).
                         val focusedInPage = remember { arrayOfNulls<LayoutCoordinates>(1) }
@@ -231,7 +233,9 @@ class MainActivity : ComponentActivity() {
                                                 val to = focusedInPage[0]?.takeIf { it.isAttached }?.boundsInRoot()
                                                 val shown = pageCoords[0]?.takeIf { it.isAttached }?.boundsInRoot()
                                                 if (to != null && shown != null && leftGoesToRail(from, to, shown)) {
+                                                    railAsked[0] = true
                                                     runCatching { railItems.getValue(screen).requestFocus() }
+                                                    railAsked[0] = false
                                                 }
                                                 true
                                             }
@@ -249,6 +253,7 @@ class MainActivity : ComponentActivity() {
                                 onSelect = { screen = it },
                                 page = page,
                                 requesters = railItems,
+                                asked = { railAsked[0] },
                                 enterPage = { focusPage() },
                                 modifier = Modifier.zIndex(1f).onFocusChanged { railOpen = it.hasFocus },
                             )
@@ -327,6 +332,7 @@ private fun SideRail(
     onSelect: (Screen) -> Unit,
     page: FocusRequester,
     requesters: Map<Screen, FocusRequester>,
+    asked: () -> Boolean,
     enterPage: () -> Unit,
     modifier: Modifier,
 ) {
@@ -350,7 +356,9 @@ private fun SideRail(
             // Only a D-pad Left enters the rail, onto the open section. Any other way in (the
             // window's first focus search when nothing is focused) goes to the page instead, so the
             // rail does not open by itself; cancelling here would stop that search altogether.
-            .focusProperties { enter = { dir -> if (dir == FocusDirection.Left) requesters.getValue(current) else page } }
+            // A request for a rail item runs this with Enter too (seen on the DS): when the page asked for the
+            // rail itself, it lands on the open section instead of bouncing back to the page.
+            .focusProperties { enter = { dir -> if (dir == FocusDirection.Left || asked()) requesters.getValue(current) else page } }
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 8.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
