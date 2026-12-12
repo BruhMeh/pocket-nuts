@@ -409,7 +409,7 @@
     <string name="filter_caution">Efeitos colaterais %1$d</string>
     <string name="filter_safe">Sem efeitos %1$d</string>
     <string name="filter_removed_count">Removidos %1$d</string>
-    <string name="debloat_picked">%1$d escolhidos</string>
+    <string name="debloat_picked">%1$d escolhidos · Direita na lista vem para cá</string>
     <plurals name="confirm_caution_ask">
         <item quantity="one">Remover %1$d app com efeitos colaterais?</item>
         <item quantity="other">Remover %1$d apps com efeitos colaterais?</item>

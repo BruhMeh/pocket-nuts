@@ -382,8 +382,10 @@ private fun ListPane(s: DebloatUiState, vm: DebloatViewModel, modifier: Modifier
                 runCatching { searchIcon.requestFocus() }
             }
         }
-        PackageList(s, query, vm::toggle, Modifier.weight(1f))
-        PickedBar(s, vm)
+        // Down reaches the bar only past the last row (126 on the MICRO 2): Right from any row goes there.
+        val bar = remember { FocusRequester() }
+        PackageList(s, query, vm::toggle, Modifier.weight(1f), toBar = bar.takeIf { s.selected.isNotEmpty() })
+        PickedBar(s, vm, bar)
     }
 }
 
@@ -421,7 +423,7 @@ private fun SearchField(query: String, onQuery: (String) -> Unit, onClose: () ->
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun PackageList(s: DebloatUiState, query: String, onToggle: (String) -> Unit, modifier: Modifier) {
+private fun PackageList(s: DebloatUiState, query: String, onToggle: (String) -> Unit, modifier: Modifier, toBar: FocusRequester?) {
     val q = query.trim()
     val groups = s.visible
         .filter { q.isEmpty() || it.packageName.contains(q, ignoreCase = true) || it.label?.contains(q, ignoreCase = true) == true }
@@ -439,7 +441,7 @@ private fun PackageList(s: DebloatUiState, query: String, onToggle: (String) -> 
                 }
             }
             items(entries, key = { it.packageName }) { e ->
-                PackageRow(e, checked = e.packageName in s.selected, onToggle = { onToggle(e.packageName) })
+                PackageRow(e, checked = e.packageName in s.selected, onToggle = { onToggle(e.packageName) }, toBar = toBar)
                 HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerHigh)
             }
         }
@@ -454,9 +456,13 @@ private fun PackageList(s: DebloatUiState, query: String, onToggle: (String) -> 
 }
 
 @Composable
-private fun PackageRow(e: DebloatEntry, checked: Boolean, onToggle: () -> Unit) {
+private fun PackageRow(e: DebloatEntry, checked: Boolean, onToggle: () -> Unit, toBar: FocusRequester?) {
     Row(
         Modifier
+            .onKeyEvent { k ->
+                if (toBar == null || k.key != Key.DirectionRight || k.type != KeyEventType.KeyDown) return@onKeyEvent false
+                runCatching { toBar.requestFocus() }.isSuccess
+            }
             // Full-width rows with no side padding: the ring goes inside.
             .focusRing(4, inset = true)
             .fillMaxWidth()
@@ -510,12 +516,15 @@ private fun StateIcon(e: DebloatEntry) {
 /** Only while something is picked: how many, Restore and Remove; apps with side effects ask in place first. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PickedBar(s: DebloatUiState, vm: DebloatViewModel) {
+private fun PickedBar(s: DebloatUiState, vm: DebloatViewModel, entry: FocusRequester) {
     val ask = rememberConfirm()
     val running = s.running != null && s.from == DebloatFrom.LIST
     if (s.selected.isEmpty() && !running && !(s.from == DebloatFrom.LIST && s.results != null)) return
     Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(
+            Modifier.fillMaxWidth().focusRequester(entry).focusGroup().padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             if (s.from == DebloatFrom.LIST) Outcome(s)
             if (s.selected.isEmpty()) return@Column
             if (ask.open) {
