@@ -324,7 +324,7 @@ private fun Access(s: HomeState, vm: HomeViewModel, onDone: () -> Unit) {
 
     Text(stringResource(R.string.ob_access_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Medium)
     Muted(stringResource(R.string.ob_access_sub))
-    if (s.backends.agentdStopped) Text(stringResource(R.string.agentd_stopped), style = MaterialTheme.typography.bodyMedium, color = WarnColor)
+    if (s.backends.agentdStopped) WarnLine(stringResource(R.string.agentd_stopped), MaterialTheme.typography.bodyMedium)
     if (!b.checked) {
         CircularProgressIndicator()
         return

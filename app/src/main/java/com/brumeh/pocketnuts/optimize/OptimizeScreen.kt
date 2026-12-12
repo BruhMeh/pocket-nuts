@@ -1,5 +1,7 @@
 package com.brumeh.pocketnuts.optimize
 
+import com.brumeh.pocketnuts.ui.WarnLine
+import com.brumeh.pocketnuts.ui.StatusLine
 import com.brumeh.pocketnuts.ui.ButtonGroup
 import com.brumeh.pocketnuts.ui.ChoiceChips
 import com.brumeh.pocketnuts.ui.rowFocus
@@ -420,7 +422,7 @@ private fun DisplayCard(s: OptimizeUiState, vm: OptimizeViewModel) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (s.contrast != 1f) TextButton(onClick = { vm.setContrast(1f) }, modifier = Modifier.control()) { Text(stringResource(R.string.disp_reset)) }
-        if (s.displayFailed) Text(stringResource(R.string.disp_failed), style = MaterialTheme.typography.bodySmall, color = WarnColor)
+        if (s.displayFailed) StatusLine(false, stringResource(R.string.disp_failed), small = true)
     }
 }
 
@@ -442,7 +444,7 @@ private fun MaintenanceCard(s: OptimizeUiState, vm: OptimizeViewModel) {
             } else {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
             }
-            Text(stringResource(R.string.maint_keep_open), style = MaterialTheme.typography.bodySmall, color = WarnColor)
+            WarnLine(stringResource(R.string.maint_keep_open))
             OutlinedButton(modifier = Modifier.control(), onClick = vm::cancelMaintenance) { Text(stringResource(R.string.cancel)) }
             return@SectionCard
         }

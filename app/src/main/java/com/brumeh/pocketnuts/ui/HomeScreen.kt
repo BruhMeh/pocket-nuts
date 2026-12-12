@@ -384,7 +384,7 @@ private fun DeviceHero(state: HomeState, onShareReport: () -> Unit, onSaveReport
                     }
                     Chip("${state.info.soc} · Android ${state.info.androidRelease}", MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                if (b.checked && b.agentdStopped) Text(stringResource(R.string.agentd_stopped), style = MaterialTheme.typography.bodySmall, color = WarnColor)
+                if (b.checked && b.agentdStopped) WarnLine(stringResource(R.string.agentd_stopped))
                 if (p == null) Muted(stringResource(R.string.share_report_hint))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.Center) {
                     TextButton(onClick = onShareReport, enabled = !state.reportBusy, contentPadding = PaddingValues(0.dp), modifier = Modifier.control()) {
@@ -697,7 +697,7 @@ private fun GpuRow(g: GpuInfo) {
 private fun mhz(khz: Int) = "${khz / 1000} MHz"
 
 @Composable
-private fun StatusLine(ok: Boolean?, text: String, small: Boolean = false) {
+fun StatusLine(ok: Boolean?, text: String, small: Boolean = false) {
     val (icon, tint) = when (ok) {
         true -> Icons.Default.CheckCircle to OkColor
         false -> Icons.Default.Cancel to MaterialTheme.colorScheme.error
