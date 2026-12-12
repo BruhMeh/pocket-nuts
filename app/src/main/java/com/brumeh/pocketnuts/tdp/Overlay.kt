@@ -1,14 +1,22 @@
 package com.brumeh.pocketnuts.tdp
 
+import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Canvas
+import android.graphics.DashPathEffect
+import android.graphics.Paint
 import android.graphics.PixelFormat
+import android.graphics.RectF
 import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.provider.Settings
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.View
 import android.view.WindowManager
-import android.widget.TextView
+import android.widget.FrameLayout
+import androidx.core.content.res.ResourcesCompat
 import com.brumeh.pocketnuts.R
 import com.brumeh.pocketnuts.device.CpuPolicy
 
@@ -78,51 +86,251 @@ object OverlayText {
     }
 }
 
+/** A warning the overlay marks with a coloured dot: red, the system's mode or heat; amber, the target is out of reach. */
+enum class OvWarn { SYSTEM, REACH }
+
+/** A run of text in the overlay: the big FPS, a value, a small grey unit, or a thin rule between groups. */
+data class Span(val text: String, val kind: Kind = Kind.VALUE, val warn: OvWarn? = null) {
+    enum class Kind { BIG, VALUE, UNIT, RULE }
+}
+
+/** One line of the overlay, or the frame-time bars ([hist], buckets from [slowFrom] on drawn as late). */
+data class Line(val spans: List<Span> = emptyList(), val hist: List<Int>? = null, val slowFrom: Int = Int.MAX_VALUE)
+
+/** What the overlay draws at one level: a left column, Full's right column and its full-width warning line. */
+data class Readout(val level: OverlayMode, val left: List<Line>, val right: List<Line> = emptyList(), val footer: Line? = null)
+
+/** The overlay's layout model, built from the control loop's state. Pure, like [OverlayText]. */
+object ReadoutModel {
+    /** AutoTDP's action as one glyph, for Compact (the legend under the preview names them). */
+    fun glyph(a: AutoAction?) = when (a) {
+        AutoAction.HOLDING -> "="
+        AutoAction.CUT -> "▼"
+        AutoAction.RAISED -> "▲"
+        AutoAction.REVERTED -> "↺"
+        AutoAction.WAITING -> "‖"
+        null -> null
+    }
+
+    private fun warn(r: TdpRuntime) = when {
+        r.systemLimit != null -> OvWarn.SYSTEM
+        r.outOfReach -> OvWarn.REACH
+        else -> null
+    }
+
+    private fun fps(r: TdpRuntime) = r.fps?.let { "%.0f".format(it) } ?: "–"
+
+    fun build(r: TdpRuntime, level: OverlayMode, cpu: List<CpuPolicy>, profile: String, label: (Int) -> String): Readout {
+        val t = r.live
+        val w = warn(r)
+        val dot = w?.let { Span("●", warn = it) }
+        return when (level) {
+            OverlayMode.OFF, OverlayMode.MINI -> Readout(OverlayMode.MINI, listOf(Line(listOfNotNull(Span(fps(r), Span.Kind.BIG), dot))))
+            OverlayMode.COMPACT -> {
+                val auto = r.autoFps != null
+                val groups = listOfNotNull(
+                    listOfNotNull(Span(fps(r), Span.Kind.BIG), r.autoFps?.let { Span("/$it", Span.Kind.UNIT) }),
+                    when {
+                        w == OvWarn.SYSTEM -> listOf(dot!!, Span(label(R.string.ov_system_limit), warn = w))
+                        w == OvWarn.REACH -> listOf(dot!!, Span(label(R.string.ov_out_of_reach), warn = w))
+                        auto -> glyph(r.autoAction)?.let { listOf(Span(it)) }
+                        else -> null
+                    },
+                    t?.watts?.let { listOf(Span("%.1f".format(it)), Span("W", Span.Kind.UNIT)) },
+                    listOfNotNull(t?.cpuTemp, t?.gpuTemp).maxOrNull()?.let { listOf(Span("%.0f".format(it)), Span("°", Span.Kind.UNIT)) },
+                )
+                Readout(OverlayMode.COMPACT, listOf(Line(groups.flatMapIndexed { i, g -> if (i == 0) g else listOf(Span("", Span.Kind.RULE)) + g })))
+            }
+            OverlayMode.FULL -> full(r, cpu, profile, label, w, dot)
+        }
+    }
+
+    private fun full(r: TdpRuntime, cpu: List<CpuPolicy>, profile: String, label: (Int) -> String, w: OvWarn?, dot: Span?): Readout {
+        val t = r.live
+        fun unit(s: String) = Span(s, Span.Kind.UNIT)
+        val left = listOfNotNull(
+            Line(listOf(Span(fps(r), Span.Kind.BIG), unit((r.autoFps?.let { " / $it" } ?: "") + " FPS"))),
+            Line(listOfNotNull(r.low1?.let { Span("1%% %.0f".format(it)) }, r.late?.let { unit(" · ${label(R.string.ov_late)} $it") })).takeIf { it.spans.isNotEmpty() },
+            r.hist.takeIf { it.any { n -> n > 0 } }?.let { Line(hist = it, slowFrom = AutoTdp.histSlowFrom(r.autoFps ?: 60)) },
+            r.hist.takeIf { it.any { n -> n > 0 } }?.let { Line(listOf(unit(label(R.string.ov_hist)))) },
+            Line(listOf(Span(profile), unit(" · " + (actionWord(r.autoAction, label) ?: label(R.string.ov_auto_off))))),
+        )
+        val right = cpu.map { p ->
+            Line(listOf(
+                unit("CPU ${cores(p)} "), Span("${t?.cpuMhz?.get(p.id) ?: 0}"), unit(" /${t?.cpuCapMhz?.get(p.id) ?: 0} "),
+                Span("${r.cpuLoad[p.id] ?: 0}%"),
+            ))
+        } + listOfNotNull(
+            t?.gpuMhz?.let { Line(listOf(unit("GPU "), Span("$it"), unit(" /${t.gpuCapMhz ?: 0} "), Span("${t.gpuBusy ?: 0}%"))) },
+            Line(listOfNotNull(
+                t?.cpuTemp?.let { listOf(Span("%.0f°".format(it)), unit(" CPU ")) },
+                t?.gpuTemp?.let { listOf(Span("%.0f°".format(it)), unit(" GPU ")) },
+                t?.skinTemp?.let { listOf(Span("%.0f°".format(it)), unit(" skin")) },
+            ).flatten()).takeIf { it.spans.isNotEmpty() },
+            Line(listOfNotNull(
+                t?.watts?.let { Span("%.1f W".format(it) + (r.powerLimit?.let { l -> " /$l" } ?: "")) } ?: unit(label(R.string.ov_charging)),
+                t?.batteryMinutes?.let { unit(" · %dh%02d".format(it / 60, it % 60)) },
+                t?.fanRpm?.let { unit(" · ${label(R.string.ov_fan)} $it") },
+            )),
+        )
+        val footer = when (w) {
+            OvWarn.SYSTEM -> r.systemLimit!!.let { lim ->
+                val domain = cpu.firstOrNull { ClockPlan.cpuMaxPath(it.id) == lim.path }?.let { "CPU ${cores(it)}" } ?: "GPU"
+                Line(listOf(dot!!, Span(" ${label(R.string.ov_system_limit_full)}: $domain ${lim.mhz}/${lim.maxMhz} MHz")))
+            }
+            OvWarn.REACH -> Line(listOf(dot!!, Span(" " + label(R.string.ov_out_of_reach_full))))
+            null -> null
+        }
+        return Readout(OverlayMode.FULL, left, right, footer)
+    }
+
+    private fun cores(p: CpuPolicy) = if (p.cpus.size > 1) "${p.cpus.first()}-${p.cpus.last()}" else p.cpus.joinToString()
+
+    private fun actionWord(a: AutoAction?, label: (Int) -> String) = when (a) {
+        AutoAction.CUT -> label(R.string.ov_cut)
+        AutoAction.RAISED -> label(R.string.ov_raised)
+        AutoAction.REVERTED -> label(R.string.ov_reverted)
+        AutoAction.HOLDING -> label(R.string.ov_holding)
+        AutoAction.WAITING -> label(R.string.ov_waiting)
+        null -> null
+    }
+}
+
 /**
- * A small text window over every app (the game included). It never takes touches or focus, so the
- * game keeps all input. Needs "Display over other apps".
+ * Draws a [Readout]: Inter with tabular digits so numbers don't jitter, the FPS big, units small
+ * and grey, on a solid dark panel without a border (state is never in the accent colour).
+ */
+class ReadoutView(context: Context) : View(context) {
+    var readout: Readout = Readout(OverlayMode.MINI, listOf(Line(listOf(Span("–", Span.Kind.BIG)))))
+        set(v) {
+            if (v == field) return
+            field = v
+            requestLayout()
+            invalidate()
+        }
+
+    private val dp = resources.displayMetrics.density
+    private val inter = ResourcesCompat.getFont(context, R.font.inter) ?: Typeface.DEFAULT
+    private fun paint(sp: Float, weight: Int, color: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, resources.displayMetrics)
+        typeface = Typeface.create(inter, weight, false)
+        fontFeatureSettings = "tnum"
+        this.color = color
+    }
+    private val value = paint(13f, 600, TEXT)
+    private val unit = paint(11f, 400, MUTED)
+    private val bigMini = paint(20f, 700, TEXT)
+    private val bigCompact = paint(17f, 700, TEXT)
+    private val bigFull = paint(18f, 700, TEXT)
+    private val rule = Paint().apply { color = 0x33FFFFFF; strokeWidth = dp }
+    private val bar = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val panel = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = PANEL }
+
+    private fun big() = when (readout.level) {
+        OverlayMode.FULL -> bigFull
+        OverlayMode.COMPACT -> bigCompact
+        else -> bigMini
+    }
+
+    private fun paintOf(s: Span): Paint {
+        val p = when (s.kind) {
+            Span.Kind.BIG -> big()
+            Span.Kind.UNIT -> unit
+            else -> value
+        }
+        val c = when (s.warn) {
+            OvWarn.SYSTEM -> RED
+            OvWarn.REACH -> AMBER
+            null -> null
+        }
+        return if (c == null) p else Paint(p).apply { color = c }
+    }
+
+    private val ruleGap get() = 6 * dp
+
+    private fun width(s: Span) = if (s.kind == Span.Kind.RULE) 2 * ruleGap + dp else paintOf(s).measureText(s.text)
+
+    private fun width(l: Line) = l.hist?.let { histW() } ?: l.spans.sumOf { width(it).toDouble() }.toFloat()
+
+    private fun height(l: Line) = if (l.hist != null) 16 * dp else l.spans.maxOfOrNull { paintOf(it).fontSpacing } ?: value.fontSpacing
+
+    private fun histW() = (7 * 5 + 6 * 2) * dp
+
+    private fun column(lines: List<Line>) = (lines.maxOfOrNull { width(it) } ?: 0f) to lines.sumOf { height(it).toDouble() }.toFloat()
+
+    private val padH get() = (if (readout.level == OverlayMode.FULL) 12 else 10) * dp
+    private val padV get() = (if (readout.level == OverlayMode.FULL) 10 else 4) * dp
+    private val colGap get() = 14 * dp
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val (lw, lh) = column(readout.left)
+        val (rw, rh) = column(readout.right)
+        val footer = readout.footer
+        val body = lw + if (readout.right.isEmpty()) 0f else colGap + rw
+        val w = maxOf(body, footer?.let { width(it) } ?: 0f) + 2 * padH
+        val h = maxOf(lh, rh) + (footer?.let { height(it) + 6 * dp } ?: 0f) + 2 * padV
+        setMeasuredDimension(w.toInt() + 1, h.toInt() + 1)
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        canvas.drawRoundRect(RectF(0f, 0f, width.toFloat(), height.toFloat()), 10 * dp, 10 * dp, panel)
+        val (lw, lh) = column(readout.left)
+        val (_, rh) = column(readout.right)
+        drawColumn(canvas, readout.left, padH, padV)
+        if (readout.right.isNotEmpty()) drawColumn(canvas, readout.right, padH + lw + colGap, padV)
+        readout.footer?.let { drawColumn(canvas, listOf(it), padH, padV + maxOf(lh, rh) + 6 * dp) }
+    }
+
+    private fun drawColumn(canvas: Canvas, lines: List<Line>, x0: Float, y0: Float) {
+        var y = y0
+        for (l in lines) {
+            val h = height(l)
+            l.hist?.let { drawHist(canvas, it, l.slowFrom, x0, y, h) }
+            // One baseline per line, so the big FPS and its small unit sit on it together.
+            val ascent = l.spans.maxOfOrNull { -paintOf(it).fontMetrics.ascent } ?: 0f
+            val base = y + (h - (l.spans.maxOfOrNull { paintOf(it).fontMetrics.let { m -> m.descent - m.ascent } } ?: 0f)) / 2 + ascent
+            var x = x0
+            for (s in l.spans) {
+                if (s.kind == Span.Kind.RULE) {
+                    canvas.drawLine(x + ruleGap, y + h * 0.2f, x + ruleGap, y + h * 0.8f, rule)
+                } else {
+                    canvas.drawText(s.text, x, base, paintOf(s))
+                }
+                x += width(s)
+            }
+            y += h
+        }
+    }
+
+    private fun drawHist(canvas: Canvas, hist: List<Int>, slowFrom: Int, x0: Float, y: Float, h: Float) {
+        val top = hist.maxOrNull()?.takeIf { it > 0 } ?: return
+        hist.forEachIndexed { i, n ->
+            if (n == 0) return@forEachIndexed
+            val bh = maxOf(2 * dp, (h - 2 * dp) * n / top)
+            bar.color = if (i >= slowFrom) AMBER else MUTED
+            val x = x0 + i * 7 * dp
+            canvas.drawRect(x, y + h - bh, x + 5 * dp, y + h, bar)
+        }
+    }
+
+    companion object {
+        /** #111214 at 0xDF: inside the 0.8 window it reads as the ~70 % panel of before. */
+        const val PANEL = 0xDF111214.toInt()
+        const val TEXT = 0xFFF2F2F4.toInt()
+        const val MUTED = 0xFFB4B5BC.toInt()
+        const val RED = 0xFFFF6B6B.toInt()
+        const val AMBER = 0xFFFFC857.toInt()
+    }
+}
+
+/**
+ * The overlay window over every app (the game included). It never takes touches or focus, so the
+ * game keeps all input; it moves only in [MoveView]'s move mode. Needs "Display over other apps".
  */
 class OverlayWindow(private val context: Context) {
     private val wm = context.getSystemService(WindowManager::class.java)
-    private var view: TextView? = null
-    private var corner: OverlayCorner? = null
-
-    fun show(text: String, mode: OverlayMode, at: OverlayCorner) {
-        if (!Settings.canDrawOverlays(context)) return hide()
-        val v = view ?: create().also { view = it }
-        if (corner != at) {
-            corner = at
-            runCatching { wm.updateViewLayout(v, params(at)) }
-        }
-        v.setTextSize(TypedValue.COMPLEX_UNIT_SP, if (mode == OverlayMode.FULL) 11f else 13f)
-        v.text = text
-    }
-
-    fun hide() {
-        view?.let { runCatching { wm.removeView(it) } }
-        view = null
-        corner = null
-    }
-
-    private fun create(): TextView {
-        val dp = context.resources.displayMetrics.density
-        val v = TextView(context).apply {
-            setTextColor(0xFFF2F2F4.toInt())
-            typeface = Typeface.MONOSPACE
-            setPadding((10 * dp).toInt(), (6 * dp).toInt(), (10 * dp).toInt(), (6 * dp).toInt())
-            background = GradientDrawable().apply {
-                // Window alpha is 0.8 (see params), so these alphas are raised to keep a 70 % panel and 40 % stroke.
-                setColor(0xDF111214.toInt())
-                cornerRadius = 10 * dp
-                setStroke((1 * dp).toInt(), 0x80FF6A2B.toInt())
-            }
-        }
-        corner = OverlayCorner.TOP_START
-        wm.addView(v, params(OverlayCorner.TOP_START))
-        return v
-    }
-
-    private fun params(at: OverlayCorner) = WindowManager.LayoutParams(
+    private var view: ReadoutView? = null
+    private val params = WindowManager.LayoutParams(
         WindowManager.LayoutParams.WRAP_CONTENT,
         WindowManager.LayoutParams.WRAP_CONTENT,
         WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
@@ -130,16 +338,203 @@ class OverlayWindow(private val context: Context) {
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
         PixelFormat.TRANSLUCENT,
     ).apply {
+        gravity = Gravity.TOP or Gravity.LEFT
+        layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         // Android 12+ drops touches passing through an app overlay more opaque than 0.8; 12 does not clamp it.
         alpha = 0.8f
-        val m = (8 * context.resources.displayMetrics.density).toInt()
-        x = m
-        y = m
-        gravity = when (at) {
-            OverlayCorner.TOP_START -> Gravity.TOP or Gravity.START
-            OverlayCorner.TOP_END -> Gravity.TOP or Gravity.END
-            OverlayCorner.BOTTOM_START -> Gravity.BOTTOM or Gravity.START
-            OverlayCorner.BOTTOM_END -> Gravity.BOTTOM or Gravity.END
+    }
+
+    fun show(readout: Readout, description: String, settings: TdpSettings) {
+        if (!Settings.canDrawOverlays(context)) return hide()
+        val v = view ?: ReadoutView(context).also {
+            view = it
+            runCatching { wm.addView(it, params) }
         }
+        v.readout = readout
+        v.contentDescription = description
+        v.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
+        val screen = wm.currentWindowMetrics.bounds
+        val landscape = screen.width() > screen.height()
+        val (x, y) = OverlayPlace.topLeft(
+            settings.overlayPosition(landscape), screen.width(), screen.height(), v.measuredWidth, v.measuredHeight, margin(context),
+        )
+        if (x != params.x || y != params.y) {
+            params.x = x
+            params.y = y
+            runCatching { wm.updateViewLayout(v, params) }
+        }
+    }
+
+    fun hide() {
+        view?.let { runCatching { wm.removeView(it) } }
+        view = null
+    }
+
+    companion object {
+        fun margin(context: Context) = (12 * context.resources.displayMetrics.density).toInt()
+    }
+}
+
+/**
+ * Move mode: a full-screen window that, unlike the overlay, takes touches and keys. It dims the
+ * screen, shows the anchors and the overlay with a ring; drag or D-pad moves it (8 dp a press,
+ * 24 dp held), released within 24 dp of an anchor it snaps there. A or 30 s without input saves,
+ * B puts it back, Y goes to the top-left corner. [onDone] gets the new spot, or null for none.
+ */
+@SuppressLint("ViewConstructor")
+class MoveView(
+    context: Context,
+    readout: Readout,
+    private val start: OverlayPosition,
+    private val onDone: (OverlayPosition?) -> Unit,
+) : FrameLayout(context) {
+    private val dp = resources.displayMetrics.density
+    private val margin = OverlayWindow.margin(context)
+    private val snap = (24 * dp).toInt()
+    private val item = ReadoutView(context).apply { this.readout = readout }
+    private var x0 = 0
+    private var y0 = 0
+    private var placed = false
+    private var done = false
+    private val hint = context.getString(R.string.ov_move_hint)
+
+    private val scrim = Paint().apply { color = 0x73000000 }
+    private val guide = Paint().apply { color = 0x4DFFFFFF; strokeWidth = dp; pathEffect = DashPathEffect(floatArrayOf(4 * dp, 4 * dp), 0f) }
+    private val anchor = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x99FFFFFF.toInt(); style = Paint.Style.STROKE; strokeWidth = 1.5f * dp }
+    private val near = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFF6A2B.toInt() }
+    private val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFFF6A2B.toInt(); style = Paint.Style.STROKE; strokeWidth = 3 * dp }
+    private val pill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xE6111214.toInt() }
+    private val hintText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = ReadoutView.TEXT
+        textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 13f, resources.displayMetrics)
+        typeface = ResourcesCompat.getFont(context, R.font.inter)
+    }
+    private val timeout = Runnable { finish(spot()) }
+
+    init {
+        setWillNotDraw(false)
+        isFocusable = true
+        isFocusableInTouchMode = true
+        addView(item, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT))
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        requestFocus()
+        poke()
+    }
+
+    override fun onDetachedFromWindow() {
+        removeCallbacks(timeout)
+        super.onDetachedFromWindow()
+    }
+
+    private fun poke() {
+        removeCallbacks(timeout)
+        postDelayed(timeout, TIMEOUT_MS)
+    }
+
+    private fun spot() = OverlayPlace.position(x0, y0, width, height, item.measuredWidth, item.measuredHeight, margin, snap)
+
+    private fun moveTo(p: OverlayPosition) {
+        val (x, y) = OverlayPlace.topLeft(p, width, height, item.measuredWidth, item.measuredHeight, margin)
+        moveTo(x, y)
+    }
+
+    private fun moveTo(x: Int, y: Int) {
+        x0 = x.coerceIn(0, (width - item.measuredWidth).coerceAtLeast(0))
+        y0 = y.coerceIn(0, (height - item.measuredHeight).coerceAtLeast(0))
+        item.x = x0.toFloat()
+        item.y = y0.toFloat()
+        invalidate()
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        if (!placed && width > 0) {
+            placed = true
+            moveTo(start)
+        }
+    }
+
+    private var dragX = 0f
+    private var dragY = 0f
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        poke()
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { dragX = e.rawX; dragY = e.rawY }
+            MotionEvent.ACTION_MOVE -> {
+                moveTo(x0 + (e.rawX - dragX).toInt(), y0 + (e.rawY - dragY).toInt())
+                dragX = e.rawX
+                dragY = e.rawY
+            }
+            MotionEvent.ACTION_UP -> moveTo(spot())
+        }
+        return true
+    }
+
+    override fun dispatchKeyEvent(e: KeyEvent): Boolean {
+        poke()
+        if (e.action != KeyEvent.ACTION_DOWN) return true
+        val step = ((if (e.repeatCount > 0) 24 else 8) * dp).toInt()
+        when (e.keyCode) {
+            KeyEvent.KEYCODE_DPAD_LEFT -> moveTo(x0 - step, y0)
+            KeyEvent.KEYCODE_DPAD_RIGHT -> moveTo(x0 + step, y0)
+            KeyEvent.KEYCODE_DPAD_UP -> moveTo(x0, y0 - step)
+            KeyEvent.KEYCODE_DPAD_DOWN -> moveTo(x0, y0 + step)
+            KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> finish(spot())
+            KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE -> finish(null)
+            KeyEvent.KEYCODE_BUTTON_Y -> moveTo(OverlayPosition())
+        }
+        return true
+    }
+
+    private fun finish(p: OverlayPosition?) {
+        if (done) return
+        done = true
+        onDone(p)
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        val w = width.toFloat()
+        val h = height.toFloat()
+        canvas.drawRect(0f, 0f, w, h, scrim)
+        canvas.drawLine(w / 2, 0f, w / 2, h, guide)
+        canvas.drawLine(0f, h / 2, w, h / 2, guide)
+        val iw = item.measuredWidth
+        val ih = item.measuredHeight
+        val nearest = spot().takeIf { it.dx == 0f && it.dy == 0f }?.anchor
+        for (a in OverlayAnchor.entries) {
+            // The point of the overlay that sits on this anchor (its matching corner or edge middle).
+            val (ax, ay) = OverlayPlace.topLeft(OverlayPosition(a), width, height, iw, ih, margin)
+            val cx = ax + a.x * iw
+            val cy = ay + a.y * ih
+            if (a == nearest) canvas.drawCircle(cx, cy, 5 * dp, near) else canvas.drawCircle(cx, cy, 4 * dp, anchor)
+        }
+        val tw = hintText.measureText(hint)
+        val ph = 36 * dp
+        val box = RectF(w / 2 - tw / 2 - 16 * dp, h - ph - 16 * dp, w / 2 + tw / 2 + 16 * dp, h - 16 * dp)
+        canvas.drawRoundRect(box, ph / 2, ph / 2, pill)
+        canvas.drawText(hint, w / 2 - tw / 2, box.centerY() - (hintText.descent() + hintText.ascent()) / 2, hintText)
+    }
+
+    override fun dispatchDraw(canvas: Canvas) {
+        super.dispatchDraw(canvas)
+        val r = RectF(x0 - 3 * dp, y0 - 3 * dp, x0 + item.measuredWidth + 3 * dp, y0 + item.measuredHeight + 3 * dp)
+        canvas.drawRoundRect(r, 13 * dp, 13 * dp, ring)
+    }
+
+    companion object {
+        private const val TIMEOUT_MS = 30_000L
+
+        fun params() = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT,
+        ).apply { layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS }
     }
 }

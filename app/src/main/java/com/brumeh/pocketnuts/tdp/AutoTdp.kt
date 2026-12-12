@@ -12,6 +12,8 @@ data class FrameSample(
     val late: Int,
     /** 1% low FPS: the slowest 1% of frames in the window, as a frame rate. */
     val low1: Double? = null,
+    /** Frames per frame-time bucket of [AutoTdp.HIST_EDGES], for the overlay. */
+    val hist: List<Int> = emptyList(),
 )
 
 /** One clock domain: a cpufreq policy or the GPU, by its node path. */
@@ -452,10 +454,24 @@ object AutoTdp {
                 val buckets = Regex("""(\d+)ms=(\d+)""").findAll(hist)
                     .map { it.groupValues[1].toInt() to it.groupValues[2].toInt() }.toList()
                 val late = buckets.filter { it.first > budgetMs * 1.5 }.sumOf { it.second }
-                FrameSample(fps, frames, late, low1(buckets))
+                FrameSample(fps, frames, late, low1(buckets), histogram(buckets))
             }
             .maxByOrNull { it.frames }
     }
+
+    /** Upper edges (ms) of the overlay's frame-time buckets; the last bucket holds everything slower. */
+    val HIST_EDGES = listOf(8, 17, 25, 34, 50, 67)
+
+    /** SurfaceFlinger's per-millisecond histogram folded into the [HIST_EDGES] buckets. */
+    fun histogram(buckets: List<Pair<Int, Int>>): List<Int> {
+        val out = IntArray(HIST_EDGES.size + 1)
+        for ((ms, n) in buckets) out[HIST_EDGES.indexOfFirst { ms <= it }.let { if (it < 0) HIST_EDGES.size else it }] += n
+        return out.toList()
+    }
+
+    /** First bucket whose frames are all late at [targetFps] (more than 1.5 frame budgets, as [FrameSample.late]). */
+    fun histSlowFrom(targetFps: Int): Int =
+        (listOf(0) + HIST_EDGES).indexOfFirst { it >= 1500.0 / targetFps }.let { if (it < 0) HIST_EDGES.size else it }
 
     /** Walks the histogram from the slowest bucket until 1% of the frames are covered. */
     private fun low1(buckets: List<Pair<Int, Int>>): Double? {

@@ -10,6 +10,8 @@ import android.content.Context
 import android.content.IntentFilter
 import android.os.BatteryManager
 import android.content.Intent
+import android.view.WindowManager
+import android.provider.Settings
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.PowerManager
@@ -108,6 +110,7 @@ class TdpService : Service() {
             notification(),
             if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0,
         )
+        if (intent?.action == ACTION_MOVE) scope.launch(Dispatchers.Main) { startMove() }
         if (loop == null) {
             loop = scope.launch {
                 var asleep = false
@@ -134,22 +137,49 @@ class TdpService : Service() {
     }
 
     private suspend fun drawOverlay() {
+        if (moving != null) return
         val s = repo.settings.value
         val r = repo.runtime.value
         val mode = s.overlayFor(r.activeProfile)
         if (mode == OverlayMode.OFF || r.onHome) return overlay.hide()
-        val text = if (mode == OverlayMode.COMPACT) {
-            OverlayText.compact(r, ::getString)
-        } else {
-            val profile = r.activeProfile?.let { PcGames.label(packageManager, it, repo.pcGames.value) }
-                ?: getString(R.string.tdp_default)
-            OverlayText.full(r, repo.hardware()?.cpu.orEmpty(), profile, ::getString)
+        val (readout, words) = readout(mode)
+        overlay.show(readout, words, s)
+    }
+
+    /** What the overlay draws at [mode], and the same in words for accessibility. */
+    private suspend fun readout(mode: OverlayMode): Pair<Readout, String> {
+        val r = repo.runtime.value
+        val profile = r.activeProfile?.let { PcGames.label(packageManager, it, repo.pcGames.value) } ?: getString(R.string.tdp_default)
+        val cpu = if (mode == OverlayMode.FULL) repo.hardware()?.cpu.orEmpty() else emptyList()
+        val words = if (mode == OverlayMode.FULL) OverlayText.full(r, cpu, profile, ::getString) else OverlayText.compact(r, ::getString)
+        return ReadoutModel.build(r, mode, cpu, profile, ::getString) to words
+    }
+
+    /** The move-mode window while it is open. */
+    private var moving: MoveView? = null
+
+    /** Move mode over whatever is in front, launchers included; the overlay is hidden meanwhile. */
+    private suspend fun startMove() {
+        if (moving != null || !Settings.canDrawOverlays(this)) return
+        val s = repo.settings.value
+        val wm = getSystemService(WindowManager::class.java)
+        val landscape = wm.currentWindowMetrics.bounds.let { it.width() > it.height() }
+        val mode = s.overlayFor(repo.runtime.value.activeProfile).takeIf { it != OverlayMode.OFF } ?: OverlayMode.COMPACT
+        overlay.hide()
+        val view = MoveView(this, readout(mode).first, s.overlayPosition(landscape)) { spot ->
+            moving?.let { runCatching { wm.removeView(it) } }
+            moving = null
+            if (spot != null) repo.update { it.withOverlayPosition(landscape, spot) }
+            if (!repo.settings.value.serviceNeeded) stopSelf()
         }
-        overlay.show(text, mode, s.overlayCorner)
+        moving = view
+        runCatching { wm.addView(view, MoveView.params()) }.onFailure { moving = null }
     }
 
     override fun onDestroy() {
         overlay.hide()
+        moving?.let { runCatching { getSystemService(WindowManager::class.java).removeView(it) } }
+        moving = null
         runCatching { unregisterReceiver(batteryReceiver) }
         settingsJob?.cancel()
         val running = loop
@@ -195,5 +225,11 @@ class TdpService : Service() {
             ContextCompat.startForegroundService(context, Intent(context, TdpService::class.java))
 
         fun stop(context: Context) = context.stopService(Intent(context, TdpService::class.java))
+
+        private const val ACTION_MOVE = "com.brumeh.pocketnuts.MOVE_OVERLAY"
+
+        /** Starts move mode for the overlay (the service starts too, if it was not running). */
+        fun move(context: Context) =
+            ContextCompat.startForegroundService(context, Intent(context, TdpService::class.java).setAction(ACTION_MOVE))
     }
 }

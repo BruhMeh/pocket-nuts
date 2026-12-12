@@ -33,7 +33,8 @@ data class SettingsFile(
 ) {
     companion object {
         const val FORMAT = "pocket-nuts-settings"
-        const val VERSION = 1
+        /** 2: the overlay's Mini level and its position per orientation (an older app cannot read Mini). 1 still reads. */
+        const val VERSION = 2
     }
 }
 
@@ -90,6 +91,8 @@ object SettingsBackup {
         return file.copy(
             performance = p.copy(
                 fineVolume = p.fineVolume.coerceIn(0, 4),
+                overlayLandscape = p.overlayLandscape?.clamped(),
+                overlayPortrait = p.overlayPortrait?.clamped(),
                 default = caps(p.default),
                 games = p.games.filterKeys(::isValidKey).mapValues { (_, c) -> caps(c) },
                 charge = p.charge.copy(limit = p.charge.limit.coerceIn(ChargeLimit.MIN, ChargeLimit.MAX)),

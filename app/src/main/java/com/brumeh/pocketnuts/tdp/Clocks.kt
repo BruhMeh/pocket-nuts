@@ -3,6 +3,7 @@ package com.brumeh.pocketnuts.tdp
 import com.brumeh.pocketnuts.device.HardwareSnapshot
 import com.brumeh.pocketnuts.device.PresetSpec
 import kotlinx.serialization.Serializable
+import kotlin.math.roundToInt
 
 /** Upper clock limits. A domain that is not listed is left to the system (AyaSettings mode). */
 @Serializable
@@ -37,7 +38,11 @@ data class TdpSettings(
     val default: ClockCaps = ClockCaps(),
     val games: Map<String, ClockCaps> = emptyMap(),
     val overlay: OverlayMode = OverlayMode.OFF,
+    /** The corner of files and settings from before the free position; the default spot until one is set. */
     val overlayCorner: OverlayCorner = OverlayCorner.TOP_START,
+    /** Where the overlay sits, set in move mode, one per orientation; null = [overlayCorner]. */
+    val overlayLandscape: OverlayPosition? = null,
+    val overlayPortrait: OverlayPosition? = null,
     val charge: ChargeSettings = ChargeSettings(),
     /** Session recording: every cycle with a game in front goes to a file, for tuning AutoTDP. */
     val record: Boolean = false,
@@ -50,6 +55,12 @@ data class TdpSettings(
 
     /** Overlay with [profile] in front: the game's own setting, else the global one. */
     fun overlayFor(profile: String?): OverlayMode = games[profile]?.overlay ?: overlay
+
+    fun overlayPosition(landscape: Boolean): OverlayPosition =
+        (if (landscape) overlayLandscape else overlayPortrait) ?: OverlayPosition(overlayCorner.anchor)
+
+    fun withOverlayPosition(landscape: Boolean, p: OverlayPosition): TdpSettings =
+        if (landscape) copy(overlayLandscape = p) else copy(overlayPortrait = p)
 
     /** The overlay shows in some game, or in all of them. */
     val anyOverlay: Boolean get() = overlay != OverlayMode.OFF || games.values.any { it.overlay.let { m -> m != null && m != OverlayMode.OFF } }
@@ -69,19 +80,15 @@ data class TdpSettings(
         if (profile != null && profile in games) copy(games = games + (profile to caps)) else copy(default = caps)
 
     /**
-     * Quick Settings tile: shows or hides the overlay in [profile] (the game in front). A game with
-     * a profile gets its own setting, so hiding it there leaves the others alone; showing it again
-     * goes back to the global setting when that is on. Without a profile the global one switches.
+     * Quick Settings tile: the overlay's next level in [profile] (the game in front), Off → Mini →
+     * Compact → Full → Off. A game with a profile gets its own level, so the others are left alone;
+     * without a profile the global level moves.
      */
-    fun toggleOverlay(profile: String?): TdpSettings {
-        val show = overlayFor(profile) == OverlayMode.OFF
-        val caps = games[profile] ?: return copy(overlay = if (show) OverlayMode.COMPACT else OverlayMode.OFF)
-        val mode = when {
-            !show -> OverlayMode.OFF
-            overlay != OverlayMode.OFF -> null
-            else -> OverlayMode.COMPACT
-        }
-        return withCaps(profile, caps.copy(overlay = mode))
+    fun nextOverlay(profile: String?): TdpSettings {
+        val levels = OverlayMode.entries
+        val next = levels[(overlayFor(profile).ordinal + 1) % levels.size]
+        val caps = games[profile] ?: return copy(overlay = next)
+        return withCaps(profile, caps.copy(overlay = next))
     }
 
     /** Quick Settings tile: [profile]'s AutoTDP mode, Smooth → Balanced → Aggressive → Smooth. */
@@ -93,10 +100,53 @@ data class TdpSettings(
 }
 
 @Serializable
-enum class OverlayMode { OFF, COMPACT, FULL }
+enum class OverlayMode { OFF, MINI, COMPACT, FULL }
 
 @Serializable
-enum class OverlayCorner { TOP_START, TOP_END, BOTTOM_START, BOTTOM_END }
+enum class OverlayCorner(val anchor: OverlayAnchor) {
+    TOP_START(OverlayAnchor.TOP_START),
+    TOP_END(OverlayAnchor.TOP_END),
+    BOTTOM_START(OverlayAnchor.BOTTOM_START),
+    BOTTOM_END(OverlayAnchor.BOTTOM_END),
+}
+
+/** The corners and edge middles the overlay snaps to; [x] and [y] are 0 (left, top) to 1 (right, bottom). */
+@Serializable
+enum class OverlayAnchor(val x: Float, val y: Float) {
+    TOP_START(0f, 0f), TOP_MIDDLE(0.5f, 0f), TOP_END(1f, 0f),
+    MIDDLE_START(0f, 0.5f), MIDDLE_END(1f, 0.5f),
+    BOTTOM_START(0f, 1f), BOTTOM_MIDDLE(0.5f, 1f), BOTTOM_END(1f, 1f),
+}
+
+/**
+ * The overlay's spot: the nearest anchor plus an offset in fractions of the screen, so it survives a
+ * resolution or density change; at an anchor the offsets are 0. A level change keeps the anchored
+ * edge: at the top right, Full grows left and down.
+ */
+@Serializable
+data class OverlayPosition(val anchor: OverlayAnchor = OverlayAnchor.TOP_START, val dx: Float = 0f, val dy: Float = 0f) {
+    /** Offsets from outside (a settings file) kept on the screen. */
+    fun clamped() = copy(dx = dx.coerceIn(-1f, 1f), dy = dy.coerceIn(-1f, 1f))
+}
+
+/** Pixels ↔ [OverlayPosition], for a [w]×[h] overlay on a [screenW]×[screenH] screen, [margin] from the edges. */
+object OverlayPlace {
+    fun topLeft(p: OverlayPosition, screenW: Int, screenH: Int, w: Int, h: Int, margin: Int): Pair<Int, Int> {
+        val x = margin + p.anchor.x * (screenW - w - 2 * margin) + p.dx * screenW
+        val y = margin + p.anchor.y * (screenH - h - 2 * margin) + p.dy * screenH
+        return x.roundToInt().coerceIn(0, (screenW - w).coerceAtLeast(0)) to y.roundToInt().coerceIn(0, (screenH - h).coerceAtLeast(0))
+    }
+
+    /** The spot for a top-left corner at [x], [y]: the nearest anchor, and exactly on it within [snap] px. */
+    fun position(x: Int, y: Int, screenW: Int, screenH: Int, w: Int, h: Int, margin: Int, snap: Int): OverlayPosition {
+        val at = OverlayAnchor.entries.associateWith { topLeft(OverlayPosition(it), screenW, screenH, w, h, margin) }
+        val (anchor, xy) = at.entries.minBy { (_, p) -> (p.first - x).toLong().let { it * it } + (p.second - y).toLong().let { it * it } }
+        val ox = x - xy.first
+        val oy = y - xy.second
+        if (ox * ox + oy * oy <= snap * snap) return OverlayPosition(anchor)
+        return OverlayPosition(anchor, ox.toFloat() / screenW, oy.toFloat() / screenH)
+    }
+}
 
 /**
  * What the control loop remembers between cycles, kept on disk so a killed service can still

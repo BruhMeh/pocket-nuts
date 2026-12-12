@@ -63,7 +63,7 @@ abstract class GameTile : TileService() {
     }
 }
 
-/** Shows or hides the overlay in the game in front (or everywhere, without a profile). */
+/** The overlay's next level (Off, Mini, Compact, Full) in the game in front, or everywhere without a profile. */
 class OverlayTile : GameTile() {
     override fun draw(tile: Tile) {
         tile.state = if (repo.settings.value.overlayFor(profile) != OverlayMode.OFF) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
@@ -72,8 +72,8 @@ class OverlayTile : GameTile() {
 
     override fun onClick() {
         val p = profile
-        val show = repo.settings.value.overlayFor(p) == OverlayMode.OFF
-        repo.update { it.toggleOverlay(p) }
+        repo.update { it.nextOverlay(p) }
+        val show = repo.settings.value.overlayFor(p) != OverlayMode.OFF
         scope.launch {
             val allowed = !show || withContext(Dispatchers.IO) { repo.grantOverlay() }
             val s = repo.settings.value

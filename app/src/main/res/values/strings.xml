@@ -404,8 +404,9 @@
     <string name="ov_auto_off">AutoTDP off</string>
     <string name="ov_charging">charging</string>
     <string name="ov_title">Overlay</string>
-    <string name="ov_desc">Shows FPS, clocks and what AutoTDP is doing on top of the game. Compact is one line; Full is everything, for tuning by hand.</string>
+    <string name="ov_desc">FPS and what AutoTDP does, on top of the game. A game can have its own level in its profile.</string>
     <string name="ov_mode_off">Off</string>
+    <string name="ov_mode_mini">Mini</string>
     <string name="ov_mode_compact">Compact</string>
     <string name="ov_mode_full">Full</string>
     <string name="ov_permission">Allow Pocket Nuts to display over other apps to see the overlay.</string>
@@ -414,6 +415,18 @@
     <string name="ov_top_right">Top right</string>
     <string name="ov_bottom_left">Bottom left</string>
     <string name="ov_bottom_right">Bottom right</string>
+    <string name="ov_top_middle">Top middle</string>
+    <string name="ov_bottom_middle">Bottom middle</string>
+    <string name="ov_left_middle">Left middle</string>
+    <string name="ov_right_middle">Right middle</string>
+    <string name="ov_custom_spot">Custom spot</string>
+    <string name="ov_position">Position</string>
+    <string name="ov_position_land">%1$s, in landscape</string>
+    <string name="ov_position_port">%1$s, in portrait</string>
+    <string name="ov_move">Move overlay</string>
+    <string name="ov_move_hint">D-pad or drag: move    Ⓐ Done    Ⓑ Cancel    Ⓨ Back to the corner</string>
+    <string name="ov_legend">= holding · ▼ lowered a clock · ▲ raised · ↺ undid a cut · ‖ waiting for the game</string>
+    <string name="ov_hist">frame times, 2 s</string>
     <string name="ov_fan">fan</string>
     <string name="ov_left">left</string>
     <string name="ds_screens_title">Two screens</string>
