@@ -54,6 +54,13 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import com.brumeh.pocketnuts.ui.LocalPageStart
 import androidx.compose.runtime.setValue
 import androidx.compose.material3.Slider
 import kotlin.math.roundToInt
@@ -90,6 +97,14 @@ fun FixesScreen(onBack: () -> Unit, vm: FixesViewModel = viewModel()) = Optimize
 @Composable
 private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Boolean) {
     val s by vm.state.collectAsStateWithLifecycle()
+    // The D-pad starts on Apply all, not on the top bar's refresh.
+    val applyAll = remember { FocusRequester() }
+    val pageStart = LocalPageStart.current
+    val hasSummary = !s.noAccess && s.items.isNotEmpty()
+    DisposableEffect(hasSummary) {
+        pageStart.value = if (hasSummary) applyAll else null
+        onDispose { pageStart.value = null }
+    }
 
     // Long jobs (AoT compile) die with the xsu client, so keep the screen on while they run.
     val view = LocalView.current
@@ -132,7 +147,7 @@ private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Bo
                     // The Device screen can have no fixes for this model, only the display card.
                     s.items.isEmpty() && (s.loading || !fixes) -> Muted(stringResource(R.string.loading))
                     else -> {
-                        if (s.items.isNotEmpty()) SummaryCard(s, vm, fixes)
+                        if (s.items.isNotEmpty()) SummaryCard(s, vm, fixes, applyAll)
                         OptSection.entries.forEach { section ->
                             val items = s.items.filter { it.item.section == section }
                             if (items.isNotEmpty()) SectionCard(stringResource(section.labelRes)) {
@@ -211,10 +226,10 @@ private fun Muted(text: String) = Text(text, color = MaterialTheme.colorScheme.o
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SummaryCard(s: OptimizeUiState, vm: OptimizeViewModel, fixes: Boolean) {
+private fun SummaryCard(s: OptimizeUiState, vm: OptimizeViewModel, fixes: Boolean, applyAll: FocusRequester) {
     SectionCard(stringResource(if (fixes) R.string.fix_summary else R.string.opt_summary, s.appliedCount, s.applicableCount)) {
         ButtonGroup {
-            Button(modifier = Modifier.control().weight(1f), onClick = { vm.applyAll(true) }, enabled = !s.anyRunning) { Text(stringResource(R.string.opt_apply_all)) }
+            Button(modifier = Modifier.control().weight(1f).focusRequester(applyAll), onClick = { vm.applyAll(true) }, enabled = !s.anyRunning) { Text(stringResource(R.string.opt_apply_all)) }
             OutlinedButton(modifier = Modifier.control().weight(1f), onClick = { vm.applyAll(false) }, enabled = !s.anyRunning) { Text(stringResource(R.string.opt_undo_all)) }
         }
         SwitchRow(s.reapplyAtBoot, vm::setReapplyAtBoot) {
@@ -313,6 +328,23 @@ private fun VolumeCard(s: OptimizeUiState, vm: OptimizeViewModel) {
     }
 }
 
+/**
+ * A slider track that is all grey at the stock value and otherwise fills from the stock value to
+ * the setting (from the centre for saturation and contrast), without step dots: full orange bars at
+ * stock read as something already turned up.
+ */
+@Composable
+private fun StockTrack(value: Float, range: ClosedFloatingPointRange<Float>, stock: Float) {
+    val scheme = MaterialTheme.colorScheme
+    Canvas(Modifier.fillMaxWidth().height(4.dp)) {
+        fun x(v: Float) = size.width * ((v - range.start) / (range.endInclusive - range.start)).coerceIn(0f, 1f)
+        val y = size.height / 2
+        drawLine(scheme.outlineVariant, Offset(0f, y), Offset(size.width, y), size.height, StrokeCap.Round)
+        if (value != stock) drawLine(scheme.primary, Offset(x(stock), y), Offset(x(value), y), size.height, StrokeCap.Round)
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun DisplayCard(s: OptimizeUiState, vm: OptimizeViewModel) {
     SectionCard(stringResource(R.string.disp_title)) {
@@ -328,6 +360,7 @@ private fun DisplayCard(s: OptimizeUiState, vm: OptimizeViewModel) {
             onValueChangeFinished = { vm.setSaturation(v) },
             valueRange = 0.5f..1.5f,
             steps = 19,
+            track = { StockTrack(v, 0.5f..1.5f, stock = 1f) },
             modifier = Modifier.focusRing(12).dpadSlider(v, 0.5f..1.5f, 0.05f) {
                 v = (it * 20).roundToInt() / 20f
                 vm.setSaturation(v)
@@ -351,6 +384,7 @@ private fun DisplayCard(s: OptimizeUiState, vm: OptimizeViewModel) {
             onValueChangeFinished = { vm.setBlackLevel(b) },
             valueRange = 0f..BLACK_LEVEL_MAX,
             steps = 19,
+            track = { StockTrack(b, 0f..BLACK_LEVEL_MAX, stock = 0f) },
             modifier = Modifier.focusRing(12).dpadSlider(b, 0f..BLACK_LEVEL_MAX, 0.005f) {
                 b = (it * 200).roundToInt() / 200f
                 vm.setBlackLevel(b)
@@ -374,6 +408,7 @@ private fun DisplayCard(s: OptimizeUiState, vm: OptimizeViewModel) {
             onValueChangeFinished = { vm.setContrast(g) },
             valueRange = CONTRAST_MIN..CONTRAST_MAX,
             steps = 19,
+            track = { StockTrack(g, CONTRAST_MIN..CONTRAST_MAX, stock = 1f) },
             modifier = Modifier.focusRing(12).dpadSlider(g, CONTRAST_MIN..CONTRAST_MAX, 0.01f) {
                 g = (it * 100).roundToInt() / 100f
                 vm.setContrast(g)

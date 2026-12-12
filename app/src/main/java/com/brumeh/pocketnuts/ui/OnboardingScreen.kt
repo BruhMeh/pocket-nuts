@@ -70,6 +70,10 @@ import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import android.view.ViewTreeObserver
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -121,14 +125,38 @@ fun OnboardingScreen(vm: HomeViewModel, startAtAccess: Boolean, onFinish: (Scree
     val scroll = rememberScrollState()
     // With a D-pad, Android would hand focus to the last button and scroll the page down to it:
     // start each step on the (invisible) step indicator at the top instead.
+    // Welcome starts on Continue, which stays on screen at the bottom, so the first A goes on.
     val top = remember { FocusRequester() }
+    val next = remember { FocusRequester() }
+    val start = if (step == Step.WELCOME) next else top
     val inputMode = LocalInputModeManager.current
+    var hasFocus by remember { mutableStateOf(false) }
     LaunchedEffect(step) {
-        if (inputMode.inputMode == InputMode.Keyboard) runCatching { top.requestFocus() }
+        if (inputMode.inputMode == InputMode.Keyboard) runCatching { start.requestFocus() }
         scroll.scrollTo(0)
     }
+    // The app opens in touch mode, where a focus request is dropped: focus on the first D-pad press.
+    val view = LocalView.current
+    DisposableEffect(view, start) {
+        val listener = ViewTreeObserver.OnTouchModeChangeListener { touch ->
+            if (!touch && !hasFocus) runCatching { start.requestFocus() }
+        }
+        view.viewTreeObserver.addOnTouchModeChangeListener(listener)
+        onDispose { view.viewTreeObserver.removeOnTouchModeChangeListener(listener) }
+    }
 
-    Scaffold { padding ->
+    Scaffold(
+        Modifier.onFocusChanged { hasFocus = it.hasFocus },
+        bottomBar = {
+            if (step == Step.WELCOME) {
+                Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), contentAlignment = Alignment.CenterEnd) {
+                    Button(onClick = { step = Step.ACCESS }, modifier = Modifier.control().focusRequester(next).testTag("ob_continue")) {
+                        Text(stringResource(R.string.ob_continue))
+                    }
+                }
+            }
+        },
+    ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
             Column(
                 Modifier.widthIn(max = 1100.dp).fillMaxWidth().verticalScroll(scroll).padding(24.dp),
@@ -138,7 +166,7 @@ fun OnboardingScreen(vm: HomeViewModel, startAtAccess: Boolean, onFinish: (Scree
                 val dots = stringResource(R.string.ob_step_of, step.ordinal + 1, Step.entries.size)
                 Box(Modifier.focusRequester(top).focusable().semantics { contentDescription = dots }) { StepDots(step.ordinal) }
                 when (step) {
-                    Step.WELCOME -> Welcome(s, vm, rememberReportSaver(vm)) { step = Step.ACCESS }
+                    Step.WELCOME -> Welcome(s, vm, rememberReportSaver(vm))
                     Step.ACCESS -> Access(s, vm, onDone = { step = Step.READY })
                     Step.READY -> Ready(s, onFinish)
                 }
@@ -166,13 +194,20 @@ private fun StepDots(current: Int) {
 
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
-private fun Welcome(s: HomeState, vm: HomeViewModel, onSave: () -> Unit, onNext: () -> Unit) {
+private fun Welcome(s: HomeState, vm: HomeViewModel, onSave: () -> Unit) {
     val p = s.profile
     BoxWithConstraints {
         val wide = maxWidth >= 720.dp
         // About 480 dp tall: the drawing beside the name, so "Continue" is not two screens down.
         val short = !wide && LocalConfiguration.current.screenHeightDp < 520
         val device: @Composable () -> Unit = {
+            val pill: @Composable () -> Unit = {
+                Pill(
+                    stringResource(if (p != null) R.string.ob_recognized else R.string.ob_generic),
+                    if (p != null) OkColor else WarnColor,
+                    if (p != null) Icons.Default.CheckCircle else Icons.Default.Warning,
+                )
+            }
             val texts: @Composable () -> Unit = {
                 Text(
                     stringResource(if (p != null) R.string.ob_found else R.string.ob_not_listed).uppercase(),
@@ -185,17 +220,15 @@ private fun Welcome(s: HomeState, vm: HomeViewModel, onSave: () -> Unit, onNext:
                     fontWeight = FontWeight.Medium,
                     textAlign = if (short) TextAlign.Start else TextAlign.Center,
                 )
-                Pill(
-                    stringResource(if (p != null) R.string.ob_recognized else R.string.ob_generic),
-                    if (p != null) OkColor else WarnColor,
-                    if (p != null) Icons.Default.CheckCircle else Icons.Default.Warning,
-                )
+                if (!short) pill()
             }
             if (short) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     DeviceDrawing(p, Modifier.size(width = 160.dp, height = 100.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) { texts() }
                 }
+                // Beside the drawing it wrapped to two lines (DMG); under it the line is wide enough.
+                pill()
             } else {
                 Column(
                     Modifier.fillMaxWidth(),
@@ -260,9 +293,6 @@ private fun Welcome(s: HomeState, vm: HomeViewModel, onSave: () -> Unit, onNext:
             } else {
                 device()
                 features()
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                Button(onClick = onNext, modifier = Modifier.control().testTag("ob_continue")) { Text(stringResource(R.string.ob_continue)) }
             }
         }
     }
