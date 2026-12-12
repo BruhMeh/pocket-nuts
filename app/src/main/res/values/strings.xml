@@ -413,6 +413,8 @@
     <string name="ov_left">left</string>
     <string name="ds_screens_title">Two screens</string>
     <string name="ds_screens_desc">An app opens on the screen it was started from, or on the screen where it already runs: started from the bottom launcher, it opens below. To bring it to the top screen, close it (recent apps) and start it again from the top screen.</string>
+    <string name="hint_bar">Ⓐ Select    Ⓑ Back    L1/R1 Sections</string>
+    <string name="hint_bar_setup">Ⓐ Select</string>
     <string name="vol_title">Volume steps</string>
     <string name="vol_desc">Splits each of the 15 media volume steps, so the wheel and the volume keys move in smaller, even steps. Needs Shizuku running; while it is not, the wheel works as usual. Pocket Nuts turns on its accessibility service for this, to get the wheel before the system, and shows its own volume bar.</string>
     <string name="vol_off">Standard</string>

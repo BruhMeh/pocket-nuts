@@ -91,6 +91,11 @@ fun <T> ChoiceChips(options: List<Pair<T, String>>, selected: T?, onSelect: (T) 
     }
 }
 
+/** The buttons that work on this screen, at its foot, as in the sibling apps. */
+@Composable
+fun HintBar(text: String) =
+    Text(text, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+
 /** A warning: always with its icon, so it never reads as the accent's "set" or "selected". */
 @Composable
 fun WarnLine(text: String, style: TextStyle = MaterialTheme.typography.bodySmall) {
