@@ -48,17 +48,59 @@ class AgentdSpoolTest {
     @Test fun withoutWriteAccessTheCommandRunsOnceThePlainWayAndSpoolingStops() {
         // The redirect fails, so the block does not run; the size line still prints, without a number.
         val daemon = FakeDaemon { cmd ->
-            if (cmd.startsWith("__o=")) ShellResult(1, "sh: can't create $out: Permission denied\nwc: $out: No such file\nn=")
-            else ShellResult(0, "1")
+            when {
+                cmd.startsWith("__o=") -> ShellResult(1, "sh: can't create $out: Permission denied\nwc: $out: No such file\nn=")
+                cmd.startsWith("echo ok > ") -> ShellResult(1, "sh: can't create $out: Permission denied")
+                else -> ShellResult(0, "1")
+            }
         }
         val (r, spool) = AgentdSpool.exec("echo 1 > /sys/x", out, 5_000, spool = true, call = daemon::call)
         assertEquals(ShellResult(0, "1"), r)
         assertFalse(spool)
-        assertEquals(listOf("echo 1 > /sys/x"), daemon.calls.drop(1))
+        // The write test, then the command the plain way.
+        assertEquals("echo 1 > /sys/x", daemon.calls.last())
+        assertEquals(3, daemon.calls.size)
         // Later commands of the process go the plain way at once.
         val later = FakeDaemon { ShellResult(0, "ok") }
         assertEquals(ShellResult(0, "ok") to false, AgentdSpool.exec("id -u", out, 5_000, spool = false, call = later::call))
         assertEquals(listOf("id -u"), later.calls)
+    }
+
+    @Test fun aStrayReplyDoesNotTurnSpoolingOff() {
+        // A reply that is not this call's (another command's size line under its own output), while the
+        // daemon can write the file: this call fails, the command is not run again, spooling stays on.
+        val daemon = FakeDaemon { cmd ->
+            when {
+                cmd.startsWith("__o=") -> ShellResult(-1, "Success\nn=812")
+                cmd.startsWith("echo ok > ") -> ShellResult(0, "ok")
+                else -> ShellResult(0, "")
+            }
+        }
+        val (r, spool) = AgentdSpool.exec("pm list packages", out, 5_000, spool = true, call = daemon::call)
+        assertEquals(-1, r.exitCode)
+        assertTrue(spool)
+        assertEquals(2, daemon.calls.size)
+    }
+
+    @Test fun anotherCommandsReplyIsRejected() {
+        // The MICRO 2's Debloat read came back with the clock loop's lines under its own exit code.
+        val loop = "fg|topResumedActivity=x\n/sys/devices/system/cpu/cpufreq/policy0/scaling_max_freq:1075200"
+        val inline = FakeDaemon { cmd -> if (cmd.startsWith("__o=")) ShellResult(0, "n=500\n$loop") else ShellResult(0, "") }
+        assertEquals(-1, AgentdSpool.exec("pm list packages", out, 5_000, spool = true, call = inline::call).first.exitCode)
+        assertEquals("rm -f $out", inline.calls.last())
+        // Pieces that add up to another size: lost too.
+        val pieces = FakeDaemon { cmd ->
+            when {
+                cmd.startsWith("__o=") -> ShellResult(0, "n=2000")
+                cmd.startsWith("dd ") -> ShellResult(0, "package:a.b\n.")
+                else -> ShellResult(0, "")
+            }
+        }
+        assertEquals(-1, AgentdSpool.exec("pm list packages", out, 5_000, spool = true, call = pieces::call).first.exitCode)
+        // The file's own text passes, with or without its final newline and with folded line ends.
+        assertTrue(AgentdSpool.matches("package:a.b", 12) && AgentdSpool.matches("package:a.b\n", 12))
+        assertTrue(AgentdSpool.matches("a\nb", 5)) // "a\r\nb" on the device
+        assertFalse(AgentdSpool.matches(loop, 500))
     }
 
     @Test fun aDaemonFailureIsNotTakenForMissingWriteAccess() {
