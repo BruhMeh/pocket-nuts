@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -207,7 +208,10 @@ private class WindowOwner : LifecycleOwner, SavedStateRegistryOwner {
 private fun LiveScreen(data: MutableStateFlow<LiveData>, repo: TdpRepository, onHide: () -> Unit) {
     val d by data.collectAsStateWithLifecycle()
     var tab by remember { mutableStateOf(0) }
-    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).padding(16.dp)) {
+    // A Surface gives the text its colour: MaterialTheme alone leaves LocalContentColor black, and in this
+    // window (no Scaffold) titles, the FPS figure and the tab labels were near-black on the dark panels.
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+    Column(Modifier.fillMaxSize().padding(16.dp)) {
         Box(Modifier.weight(1f)) {
             if (tab == 0) LiveTab(d) else ControlsTab(d, repo)
         }
@@ -216,6 +220,7 @@ private fun LiveScreen(data: MutableStateFlow<LiveData>, repo: TdpRepository, on
             TabButton(stringResource(R.string.ds_tab_controls), tab == 1, Modifier.weight(1f)) { tab = 1 }
             TabButton(stringResource(R.string.ds_hide), false, Modifier.weight(1f), onHide)
         }
+    }
     }
 }
 
@@ -226,7 +231,13 @@ private fun TabButton(text: String, selected: Boolean, modifier: Modifier, onCli
             .background(if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
-    ) { Text(text, style = MaterialTheme.typography.labelLarge) }
+    ) {
+        Text(
+            text,
+            style = MaterialTheme.typography.labelLarge,
+            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface,
+        )
+    }
 }
 
 private val Tabular = TextStyle(fontFeatureSettings = "tnum")
