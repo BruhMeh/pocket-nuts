@@ -3,7 +3,7 @@ package com.brumeh.pocketnuts.battery
 import com.brumeh.pocketnuts.ui.WarnLine
 import com.brumeh.pocketnuts.ui.focusRing
 import com.brumeh.pocketnuts.ui.PaneEnd
-import com.brumeh.pocketnuts.ui.backArrow
+import com.brumeh.pocketnuts.ui.BackArrow
 import com.brumeh.pocketnuts.ui.dpadScrollKeys
 import com.brumeh.pocketnuts.ui.dpadScrollPane
 import com.brumeh.pocketnuts.ui.rememberDpadScroll
@@ -26,10 +26,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
@@ -134,9 +132,7 @@ fun BatteryScreen(onBack: () -> Unit, vm: BatteryViewModel = viewModel()) {
             TopAppBar(
                 expandedHeight = topBarHeight(),
                 title = { Text(stringResource(R.string.tool_battery)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack, modifier = Modifier.backArrow()) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
-                },
+                navigationIcon = { BackArrow(onBack) },
             )
         },
     ) { padding ->

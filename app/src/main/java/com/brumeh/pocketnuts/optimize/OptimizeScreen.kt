@@ -31,7 +31,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.Info
@@ -90,7 +89,7 @@ import com.brumeh.pocketnuts.ui.SectionCard
 import com.brumeh.pocketnuts.ui.topBarHeight
 import com.brumeh.pocketnuts.ui.focusRing
 import com.brumeh.pocketnuts.ui.PaneEnd
-import com.brumeh.pocketnuts.ui.backArrow
+import com.brumeh.pocketnuts.ui.BackArrow
 import com.brumeh.pocketnuts.ui.dpadScrollKeys
 import com.brumeh.pocketnuts.ui.dpadScrollPane
 import com.brumeh.pocketnuts.ui.rememberDpadScroll
@@ -141,11 +140,7 @@ private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Bo
             TopAppBar(
                 expandedHeight = topBarHeight(),
                 title = { Text(stringResource(if (fixes) R.string.tool_device else R.string.tool_optimize)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack, modifier = Modifier.backArrow()) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
-                    }
-                },
+                navigationIcon = { BackArrow(onBack) },
                 actions = {
                     if (s.loading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                     IconButton(onClick = { if (!s.anyRunning) vm.load() }, modifier = Modifier.focusRing(inset = true)) {

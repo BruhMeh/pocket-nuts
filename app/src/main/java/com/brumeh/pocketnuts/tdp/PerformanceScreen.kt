@@ -40,7 +40,7 @@ import com.brumeh.pocketnuts.ui.ChoiceChips
 import com.brumeh.pocketnuts.ui.control
 import com.brumeh.pocketnuts.ui.focusRing
 import com.brumeh.pocketnuts.ui.PaneEnd
-import com.brumeh.pocketnuts.ui.backArrow
+import com.brumeh.pocketnuts.ui.BackArrow
 import com.brumeh.pocketnuts.ui.dpadScrollKeys
 import com.brumeh.pocketnuts.ui.dpadScrollPane
 import com.brumeh.pocketnuts.ui.rememberDpadScroll
@@ -81,7 +81,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.runtime.LaunchedEffect
@@ -190,9 +189,7 @@ fun PerformanceScreen(onBack: () -> Unit, vm: PerformanceViewModel = viewModel()
                         }
                     }
                 },
-                navigationIcon = {
-                    IconButton(onClick = onBack, modifier = Modifier.backArrow()) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
-                },
+                navigationIcon = { BackArrow(onBack) },
                 actions = { if (!s.noRoot && !s.loading) ClockSwitch(s, vm) },
             )
         },

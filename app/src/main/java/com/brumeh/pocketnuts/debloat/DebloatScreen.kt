@@ -27,7 +27,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
@@ -108,7 +107,7 @@ import com.brumeh.pocketnuts.ui.WarnLine
 import com.brumeh.pocketnuts.ui.control
 import com.brumeh.pocketnuts.ui.focusRing
 import com.brumeh.pocketnuts.ui.PaneEnd
-import com.brumeh.pocketnuts.ui.backArrow
+import com.brumeh.pocketnuts.ui.BackArrow
 import com.brumeh.pocketnuts.ui.rememberConfirm
 import com.brumeh.pocketnuts.ui.theme.HeroTint
 import com.brumeh.pocketnuts.ui.theme.OkColor
@@ -132,11 +131,7 @@ fun DebloatScreen(onBack: () -> Unit, vm: DebloatViewModel = viewModel()) {
             TopAppBar(
                 expandedHeight = topBarHeight(),
                 title = { Text(stringResource(R.string.debloat_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack, modifier = Modifier.backArrow()) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
-                    }
-                },
+                navigationIcon = { BackArrow(onBack) },
                 actions = {
                     IconButton(onClick = vm::load, enabled = !s.loading && s.running == null, modifier = Modifier.focusRing(inset = true)) {
                         Icon(Icons.Default.Refresh, stringResource(R.string.refresh))

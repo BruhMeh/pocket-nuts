@@ -17,6 +17,12 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.compositionLocalOf
+import com.brumeh.pocketnuts.R
+import androidx.compose.ui.res.stringResource
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.Icons
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
@@ -180,3 +186,15 @@ fun dpadScrollStep(height: Float, top: Float?, bottom: Float?, down: Boolean, ma
  * landscape Left then reaches the rail instead.
  */
 fun Modifier.backArrow(): Modifier = focusRing(inset = true).focusProperties { canFocus = false }
+
+/** True where the side rail is shown (landscape): it and B go back, so no back arrow is drawn. */
+val LocalRailShown = compositionLocalOf { false }
+
+/** The top bar's back arrow, only without the rail (portrait). */
+@Composable
+fun BackArrow(onBack: () -> Unit) {
+    if (LocalRailShown.current) return
+    IconButton(onClick = onBack, modifier = Modifier.backArrow()) {
+        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
+    }
+}
