@@ -185,6 +185,15 @@ class PerformanceViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setFan(mode: FanMode) = editCaps { it.copy(fan = mode) }
 
+    /** Pocket DS: the bottom display can show the live screen. */
+    val dualScreen = deps.devices.profile?.form == com.brumeh.pocketnuts.device.DeviceForm.DUAL
+
+    fun setDsLiveScreen(on: Boolean) {
+        repo.update { it.copy(dsLiveScreen = on) }
+        val ctx = getApplication<Application>()
+        if (on) TdpService.start(ctx) else if (!repo.settings.value.serviceNeeded) TdpService.stop(ctx)
+    }
+
     /** The Gaming preset's spec, shared with the control loop (see [TdpRepository.gaming]). */
     val gaming get() = repo.gaming
 

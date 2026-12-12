@@ -50,6 +50,8 @@ data class TdpSettings(
     val chargerFree: Boolean = false,
     /** Sub-steps per media volume step (see [FineVolume], Konkr Pocket Advance); below 2 = off. */
     val fineVolume: Int = 0,
+    /** Pocket DS: the live screen on the bottom display while a game runs on the top one. */
+    val dsLiveScreen: Boolean = false,
 ) {
     fun capsFor(pkg: String?): ClockCaps = games[pkg] ?: default
 
@@ -66,10 +68,10 @@ data class TdpSettings(
     val anyOverlay: Boolean get() = overlay != OverlayMode.OFF || games.values.any { it.overlay.let { m -> m != null && m != OverlayMode.OFF } }
 
     /** The service runs for clock control, the overlay, or both. */
-    val serviceNeeded: Boolean get() = enabled || anyOverlay || charge.enabled || record
+    val serviceNeeded: Boolean get() = enabled || anyOverlay || charge.enabled || record || dsLiveScreen
 
     /** Clock control or the overlay: the 2 s loop has work. */
-    val clocksOrOverlay: Boolean get() = enabled || anyOverlay || record
+    val clocksOrOverlay: Boolean get() = enabled || anyOverlay || record || dsLiveScreen
 
     /** [profile]'s caps as they apply now: with [chargerFree] on the charger, no clock limit and no AutoTDP. */
     fun effectiveCaps(profile: String?, plugged: Boolean): ClockCaps =
