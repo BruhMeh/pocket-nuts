@@ -40,6 +40,7 @@ class AgentdShell(private val context: Context) : PrivilegedShell {
     private val calls = Executors.newCachedThreadPool()
     /** Cleared for the rest of the process once the daemon could not write the output file (see [AgentdSpool]). */
     @Volatile private var spool = true
+    @Volatile private var swept = false
 
     /** The firmware ships AYANEO's root service (whether or not it is running). */
     fun present(): Boolean = File(SOCKET_BINARY).exists() &&
@@ -65,6 +66,10 @@ class AgentdShell(private val context: Context) : PrivilegedShell {
             command
         }
         // It also returns at most 1023 bytes of output, so the output goes to a file read back in pieces.
+        if (spool && !swept) {
+            swept = true
+            call(binder, AgentdSpool.SWEEP, 5_000)
+        }
         try {
             val (result, spoolWorks) = AgentdSpool.exec(toRun, AgentdSpool.path(CommandWrapper.newMarker()), timeoutMs, spool) { cmd, t ->
                 call(binder, cmd, t)
@@ -192,6 +197,9 @@ object AgentdSpool {
 
     fun chunks(size: Int) = (size + CHUNK - 1) / CHUNK
 
+    /** Files left by an earlier process (a timed-out command keeps writing its own): older than 10 minutes. */
+    const val SWEEP = "find /data/local/tmp -maxdepth 1 -name 'pocketnuts-*.out' -mmin +10 -delete 2>/dev/null; true"
+
     /**
      * Runs [command] through [call] (one daemon call: command, timeout), spooled to [out] while
      * [spool]. Returns the result and whether spooling still works. A first reply without the size
@@ -213,7 +221,10 @@ object AgentdSpool {
         val text = inline ?: buildString {
             for (i in 0 until chunks(size)) {
                 val piece = call(chunk(out, i), CHUNK_TIMEOUT_MS)
-                if (!piece.ok) return ShellResult(-1, "AYANEO root service: output lost after $length bytes") to true
+                if (!piece.ok) {
+                    call("rm -f $out", CHUNK_TIMEOUT_MS)
+                    return ShellResult(-1, "AYANEO root service: output lost after $length bytes") to true
+                }
                 append(unchunk(piece.output))
             }
             call("rm -f $out", CHUNK_TIMEOUT_MS)

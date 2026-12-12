@@ -86,4 +86,18 @@ class AgentdSpoolTest {
         assertTrue(spool && r.ok)
         assertTrue(daemon.calls.last().startsWith("rm -f "))
     }
+
+    @Test fun aLostPieceStillRemovesTheFile() {
+        val daemon = FakeDaemon { cmd ->
+            when {
+                cmd.startsWith("__o=") -> ShellResult(0, "n=2000")
+                cmd.startsWith("dd ") -> ShellResult(-1, "", timedOut = true)
+                else -> ShellResult(0, "")
+            }
+        }
+        val (r, _) = AgentdSpool.exec("pm list packages", out, 5_000, spool = true, call = daemon::call)
+        assertEquals(-1, r.exitCode)
+        assertEquals("rm -f $out", daemon.calls.last())
+    }
 }
+
