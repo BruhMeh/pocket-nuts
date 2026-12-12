@@ -6,6 +6,8 @@ import com.brumeh.pocketnuts.device.PresetSpec
 import com.brumeh.pocketnuts.tdp.AutoStyle
 import com.brumeh.pocketnuts.tdp.ClockCaps
 import com.brumeh.pocketnuts.tdp.ClockPlan
+import com.brumeh.pocketnuts.tdp.ControlState
+import com.brumeh.pocketnuts.tdp.AyaMode
 import com.brumeh.pocketnuts.tdp.FrontGrace
 import com.brumeh.pocketnuts.tdp.OverlayMode
 import com.brumeh.pocketnuts.tdp.PerfItem
@@ -187,6 +189,62 @@ class TdpTest {
         assertEquals(mapOf(p7 to "1132800"), s.writes)
         assertEquals("3360000", s.state.system[p7])
         assertEquals(mapOf(p7 to "3360000"), ClockPlan.release(s.state))
+    }
+
+    // AYANEO's mode file for this test hardware, current mode Max: cpu0-2 2016 MHz, 3-6 2803 MHz, 7 3360 MHz.
+    private val modeMax = (0..2).associateWith { 2016000 } + (3..6).associateWith { 2803200 } + mapOf(7 to 3360000)
+
+    @Test fun aPollutedSavedStateIsRaisedToTheModesValues() {
+        // Saved by a build that followed a node held above our cap: the prime's "system" is 1075 MHz
+        // and the node still reads it, so no reading would ever heal it.
+        val polluted = ControlState(system = start.system + (p7 to "1075200") + (p3 to "1056000"), governor = "performance")
+        val floor = ClockPlan.floor(hw, modeMax, "performance")
+        val fixed = ClockPlan.sanitized(polluted, floor)
+        assertEquals("3360000", fixed.system[p7])
+        assertEquals("2803200", fixed.system[p3])
+        // Balanced is now a real cap again, and Max then writes the mode's values.
+        val bal = ClockCaps(cpu = mapOf(3 to 1785600, 7 to 2131200))
+        val now = balancedNow + (p3 to "1056000") + (p7 to "1075200")
+        val b = ClockPlan.step(bal, fixed, now, freqs, "performance")
+        assertEquals("1785600", b.writes[p3])
+        assertEquals("2131200", b.writes[p7])
+        val m = ClockPlan.step(ClockCaps(), b.state, now + (p3 to "1785600") + (p7 to "2131200"), freqs, "performance")
+        assertEquals("2803200", m.writes[p3])
+        assertEquals("3360000", m.writes[p7])
+        // Straight to Max with the nodes still stuck: they are written up once, then left alone.
+        val max1 = ClockPlan.step(ClockCaps(), fixed, now, freqs, "performance")
+        assertEquals(mapOf(p3 to "2803200", p7 to "3360000"), max1.writes)
+        val max2 = ClockPlan.step(ClockCaps(), ClockPlan.sanitized(max1.state, floor), now + (p3 to "2803200") + (p7 to "3360000"), freqs, "performance")
+        assertEquals(emptyMap<String, String>(), max2.writes)
+    }
+
+    @Test fun clockControlOffWritesTheModesValuesEvenWithNothingRecordedAsHeld() {
+        // The caps were applied but their write reported a failure, so nothing was recorded as ours.
+        val saved = ControlState(system = start.system + (p7 to "1075200"), governor = "performance")
+        val off = ClockPlan.release(saved, ClockPlan.floor(hw, modeMax, "performance"))
+        assertEquals("3360000", off[p7])
+        assertEquals("2803200", off[p3])
+        assertEquals("2016000", off[ClockPlan.cpuMaxPath(0)])
+        // Without a floor (slower mode, no mode file) only held nodes are written, as before.
+        assertEquals(emptyMap<String, String>(), ClockPlan.release(saved))
+    }
+
+    @Test fun aWriteThatReportedAFailureStaysHeld() {
+        val before = ControlState(system = start.system, ours = mapOf(p3 to "1708800"))
+        val next = ControlState(system = start.system, ours = mapOf(p7 to "1132800"))
+        assertEquals(mapOf(p3 to "1708800", p7 to "1132800"), ClockPlan.afterFailedWrite(before, next).ours)
+    }
+
+    @Test fun theFloorComesFromTheModeFileElseTheHardwareTopUnderPerformance() {
+        assertEquals("2803200", ClockPlan.floor(hw, modeMax, "walt")[p3])
+        assertEquals("3360000", ClockPlan.floor(hw, null, "performance\n")[p7])
+        assertEquals(emptyMap<String, String>(), ClockPlan.floor(hw, null, "walt"))
+    }
+
+    @Test fun readsTheCurrentModesCpuLimits() {
+        val text = """{"currentMode":1,"modeConfigurations":{"1":{"cpuFrequencies":[{"cpuId":0,"selectedFrequency":1420800},{"cpuId":7,"selectedFrequency":2265600}]},"4":{"cpuFrequencies":[{"cpuId":0,"selectedFrequency":1804800}]}}}"""
+        assertEquals(mapOf(0 to 1420800, 7 to 2265600), AyaMode.currentCpus(text))
+        assertEquals(null, AyaMode.currentCpus("not json"))
     }
 
     @Test fun stopReleasesOnlyOurNodes() {

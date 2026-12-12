@@ -198,7 +198,8 @@ class TdpRepository(
         // The package in front (frames are read by package); the key (profile, learning, sessions).
         val fg = profile?.let { PcGames.split(it).first } ?: focused
         val key = if (fg == focused) game ?: fg else fg
-        val before = state.takeIf { it.system.isNotEmpty() } ?: ClockPlan.initialState(hw, current, resolveGaming())
+        val floor = if (settings.enabled) modeFloor(hw, governor) else emptyMap()
+        val before = ClockPlan.sanitized(state.takeIf { it.system.isNotEmpty() } ?: ClockPlan.initialState(hw, current, resolveGaming()), floor)
         val caps = settings.effectiveCaps(profile, plugged)
         // Shared by AutoTDP and the overlay.
         val frames = zones?.let { z ->
@@ -218,7 +219,11 @@ class TdpRepository(
         // The overlay alone: no clock is touched.
         val step = if (control && !viaMode) ClockPlan.step(auto?.caps ?: caps, before, current, hw.gpu?.frequencies.orEmpty(), governor) else null
         if (step != null) {
-            if (step.writes.isNotEmpty() && !shell.exec(Privilege.ROOT, writeScript(step.writes, step.state.system)).ok) return
+            if (step.writes.isNotEmpty() && !shell.exec(Privilege.ROOT, writeScript(step.writes, step.state.system)).ok) {
+                state = ClockPlan.afterFailedWrite(before, step.state)
+                guard()
+                return
+            }
             if (step.overridden.isNotEmpty()) Log.i(TAG, "re-asserted caps raised by someone else: ${step.overridden}")
             if (step.state != before) state = step.state
             applyRefresh(caps.refreshHz)
@@ -290,7 +295,7 @@ class TdpRepository(
 
     /** What [watchdog] runs if the app dies now: the nodes we hold, the fan curve and the refresh rate back. */
     private suspend fun guard() {
-        val clocks = state.let { s -> ClockPlan.release(s).takeIf { it.isNotEmpty() }?.let { writeScript(it, s.system) } }
+        val clocks = state.let { s -> ClockPlan.release(s, lastFloor).takeIf { it.isNotEmpty() }?.let { writeScript(it, s.system) } }
         val fan = fanDriver?.let { d -> FanPlan.release(fanState)?.let { FanPlan.writeScript(d, it) } }
         val refresh = prefs.getString(KEY_REFRESH_ORIGINAL, null)?.let(::refreshBack)
         val rooted = listOfNotNull(clocks, fan, refresh)
@@ -475,8 +480,10 @@ class TdpRepository(
     suspend fun restore() {
         ayaMode?.apply(emptyMap(), homeInFront = false)
         releaseFan()
-        val writes = ClockPlan.release(state)
-        val ok = writes.isEmpty() || shell.exec(Privilege.ROOT, writeScript(writes, state.system)).ok
+        val s = state
+        val floor = hardware()?.let { hw -> runCatching { modeFloor(hw, s.governor) }.getOrNull() } ?: lastFloor
+        val writes = ClockPlan.release(s, floor)
+        val ok = writes.isEmpty() || shell.exec(Privilege.ROOT, writeScript(writes, s.system)).ok
         if (ok) prefs.edit { remove(KEY_STATE) }
         stopTimestats()
         autoStates.clear()
@@ -603,6 +610,25 @@ class TdpRepository(
             check(r.ok) { r.output }
             AyaMode.gamingSpec(r.output)
         }
+    }
+
+    /** The current AYANEO mode's CPU limits, read again when the governor changes (see [ClockPlan.floor]). */
+    private var modeCpus: Map<Int, Int>? = null
+    private var modeGovernor: String? = null
+    private var modeRead = false
+    /** The last floor, for the watchdog's restore script. */
+    private var lastFloor: Map<String, String> = emptyMap()
+
+    private suspend fun modeFloor(hw: HardwareSnapshot, governor: String?): Map<String, String> {
+        if (!modeRead || governor != modeGovernor) {
+            val r = runCatching { shell.exec(shell.readPrivilege, AyaMode.READ_NEWEST) }.getOrNull()
+            if (r?.ok == true) {
+                modeCpus = AyaMode.currentCpus(r.output)
+                modeRead = true
+                modeGovernor = governor
+            }
+        }
+        return ClockPlan.floor(hw, modeCpus, governor).also { lastFloor = it }
     }
 
     /** Set while the quick panel is in front (see [cycle]). */
