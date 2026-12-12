@@ -269,6 +269,9 @@ object ClockPlan {
      *
      * shortcut: Max → Gaming keeps the governor, so that slower switch is not seen; turning clock
      * control off and on picks up the new values.
+     * shortcut: likewise a same-governor switch to a mode under the system's value but above our cap is
+     * not learned while the cap is held (only re-asserted), so clock control off gives back the previous
+     * mode's value; follow such writes if a model shows one.
      */
     fun step(
         caps: ClockCaps,

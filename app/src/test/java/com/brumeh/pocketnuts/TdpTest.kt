@@ -177,6 +177,18 @@ class TdpTest {
         assertEquals(mapOf(p3 to "2803200", p7 to "3360000"), m.writes)
     }
 
+    @Test fun aSlowerModeWithTheSameGovernorIsNotLearnedUnderOurCap() {
+        // Known limit: AyaSettings Max → a slower mode that keeps the governor writes 2131.2 MHz over our
+        // 1132.8 MHz cap on the prime. That is only re-asserted, so release gives back Max's 3360 MHz.
+        val max = balancedNow + (p3 to "2803200") + (p7 to "3360000")
+        val caps = ClockCaps(cpu = mapOf(7 to 1132800))
+        val held = ClockPlan.step(caps, ClockPlan.initialState(hw, max), max, freqs, "performance").state
+        val s = ClockPlan.step(caps, held, max + (p7 to "2131200"), freqs, "performance")
+        assertEquals(mapOf(p7 to "1132800"), s.writes)
+        assertEquals("3360000", s.state.system[p7])
+        assertEquals(mapOf(p7 to "3360000"), ClockPlan.release(s.state))
+    }
+
     @Test fun stopReleasesOnlyOurNodes() {
         val held = ClockPlan.step(ClockCaps(gpuLevel = 3), start, balancedNow, freqs).state
         assertEquals(mapOf(gpu to "1000000000"), ClockPlan.release(held))
