@@ -300,3 +300,28 @@ object ClockPlan {
     fun parseForeground(line: String): String? =
         Regex("""\{\S+ u\d+ ([\w.]+)/""").find(line)?.groupValues?.get(1)
 }
+
+/**
+ * The apps in front, held for [GRACE_MS] after an app leaves: a share sheet, a permission dialog or
+ * a quick menu over a game for a few seconds keeps the game's profile, AutoTDP state and session.
+ * A launcher ([settled]) is never held, so a game started from it takes over at once.
+ */
+class FrontGrace {
+    private var kept: List<String> = emptyList()
+    private var awaySince: Long? = null
+
+    fun apply(seen: List<String>, now: Long, settled: (String) -> Boolean): List<String> {
+        // An app left the front; a reorder (the DS moves focus between its screens) is not leaving.
+        if (!kept.filterNot(settled).all { it in seen }) {
+            val since = awaySince ?: now.also { awaySince = it }
+            if (now - since < GRACE_MS) return kept
+        }
+        kept = seen
+        awaySince = null
+        return seen
+    }
+
+    companion object {
+        const val GRACE_MS = 5_000L
+    }
+}
