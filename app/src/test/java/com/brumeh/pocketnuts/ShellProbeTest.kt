@@ -4,6 +4,9 @@ import com.brumeh.pocketnuts.optimize.BootRetryJob
 import com.brumeh.pocketnuts.shell.BackendKind
 import com.brumeh.pocketnuts.shell.ProcessShell
 import com.brumeh.pocketnuts.shell.ShellResult
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -22,8 +25,15 @@ class ShellProbeTest {
         override fun argv(wrappedCommand: String) = listOf(wrappedCommand)
         override suspend fun exec(command: String, timeoutMs: Long): ShellResult {
             probes++
+            kotlinx.coroutines.delay(50)
             return if (timedOut) ShellResult(-1, "", timedOut = true) else ShellResult(0, uid)
         }
+    }
+
+    @Test fun probesAtTheSameTimeAskSuOnce() = runBlocking {
+        val su = DeniedSu()
+        (1..5).map { async(Dispatchers.Default) { su.isReady() } }.awaitAll()
+        assertEquals(1, su.probes)
     }
 
     @Test fun aSuPromptLeftUnansweredIsNotTakenAsADeny() = runBlocking {

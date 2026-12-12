@@ -1,6 +1,8 @@
 package com.brumeh.pocketnuts.shell
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -23,13 +25,19 @@ abstract class ProcessShell : PrivilegedShell {
      */
     protected open val rememberFailure = false
 
+    // One probe at a time: the app opening refreshes twice at once, which showed su's prompt twice.
+    private val probeLock = Mutex()
+
     override suspend fun isReady(): Boolean {
         ready?.let { return it }
         if (!binaryPresent()) return false
-        val r = runCatching { exec("id -u", probeTimeoutMs) }.getOrNull()
-        val ok = r != null && r.ok && r.output.trim() == "0"
-        if (ok || (rememberFailure && r != null && !r.timedOut)) ready = ok
-        return ok
+        return probeLock.withLock {
+            ready?.let { return@withLock it }
+            val r = runCatching { exec("id -u", probeTimeoutMs) }.getOrNull()
+            val ok = r != null && r.ok && r.output.trim() == "0"
+            if (ok || (rememberFailure && r != null && !r.timedOut)) ready = ok
+            ok
+        }
     }
 
     /** Probe again on the next [isReady] after a remembered failure. */
