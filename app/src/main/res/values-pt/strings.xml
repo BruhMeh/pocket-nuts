@@ -178,7 +178,7 @@
     <string name="opt_cne_desc">Libera cerca de 90 MB de RAM; o Wi-Fi continua funcionando.</string>
     <string name="opt_cne_more">Escolhe entre Wi-Fi e dados móveis, o que um aparelho só com Wi-Fi não precisa (~90 MB de RAM). O Wi-Fi continuou funcionando nos testes; reative se notar problemas de conexão.</string>
     <string name="opt_animations_title">Animações mais rápidas</string>
-    <string name="opt_animations_desc">Menus e launchers mais ágeis: animações em 0,5x.</string>
+    <string name="opt_animations_desc">Menus e launchers mais ágeis (animações em 0,5×).</string>
     <string name="opt_animations_more">Coloca a velocidade de janelas, transições e animações em 0,5x para menus e launchers responderem mais rápido.</string>
     <string name="opt_charger_wake_title">Não acordar no carregador</string>
     <string name="opt_charger_wake_desc">A tela fica apagada ao ligar ou tirar o carregador.</string>
@@ -503,7 +503,7 @@
     <string name="ds_controls_note">As mudanças vão para o perfil deste jogo</string>
     <string name="ds_ctl_off_reason">O controle de clock está desligado: ligue no Pocket Nuts.</string>
     <string name="ds_screens_title">Duas telas</string>
-    <string name="ds_screens_desc">Um app abre na tela de onde foi iniciado, ou na tela em que já está rodando: iniciado pelo launcher de baixo, ele abre embaixo. Para levá-lo à tela de cima, feche-o (apps recentes) e inicie de novo pela tela de cima.</string>
+    <string name="ds_screens_desc">Um app abre na tela de onde foi iniciado. Iniciado pelo launcher de baixo, ele fica embaixo até você fechá-lo (apps recentes) e iniciá-lo de novo pela tela de cima.</string>
     <string name="hint_bar">Ⓐ Selecionar    Ⓑ Voltar    L1/R1 Seções</string>
     <string name="hint_bar_setup">Ⓐ Selecionar</string>
     <string name="vol_title">Passos de volume</string>
@@ -516,12 +516,14 @@
     <string name="vol_service_desc">Recebe a roda e as teclas de volume antes do sistema, para mudar o volume em passos menores. Não lê nada da tela e só age nas teclas de volume.</string>
     <string name="disp_title">Tela</string>
     <string name="disp_saturation">Saturação de cor</string>
-    <string name="disp_saturation_desc">Cores mais suaves abaixo de 1,00 e mais fortes acima, útil principalmente em telas IPS. 1,00 é o original. Reaplicada depois de reiniciar (root).</string>
+    <string name="disp_saturation_desc">Cores mais suaves ou mais fortes; 1,00 é o original.</string>
+    <string name="disp_saturation_more">Cores mais suaves abaixo de 1,00 e mais fortes acima, útil principalmente em telas IPS. 1,00 é o original. Reaplicada depois de reiniciar (root).</string>
     <string name="disp_black_level">Nível de preto</string>
     <string name="disp_black_level_desc">Sombras mais fundas em telas IPS. Valores altos escondem detalhes.</string>
     <string name="disp_contrast">Contraste</string>
     <string name="disp_failed">O sistema não aceitou essa mudança neste aparelho. Envie um bug report (Início › Relatar um bug).</string>
-    <string name="disp_contrast_desc">Estica os tons em torno do cinza médio: acima de 1 escurece as sombras e clareia os brilhos, abaixo de 1 suaviza a imagem. Passos pequenos já fazem muita diferença: entre 1,02 e 1,05 é um bom começo, e valores maiores escondem detalhes em cenas escuras.</string>
+    <string name="disp_contrast_desc">Sombras mais escuras e luzes mais claras acima de 1; 1,02 a 1,05 é um bom começo.</string>
+    <string name="disp_contrast_more">Estica os tons em torno do cinza médio: acima de 1 escurece as sombras e clareia os brilhos, abaixo de 1 suaviza a imagem. Passos pequenos já fazem muita diferença: entre 1,02 e 1,05 é um bom começo, e valores maiores escondem detalhes em cenas escuras. Reaplicado depois de reiniciar (root).</string>
     <string name="disp_reset">Voltar ao original</string>
     <string name="charge_title">Carga</string>
     <string name="charge_limit_switch">Limitar a carga</string>

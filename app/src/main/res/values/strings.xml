@@ -179,7 +179,7 @@
     <string name="opt_cne_desc">Frees about 90 MB of RAM; Wi-Fi keeps working.</string>
     <string name="opt_cne_more">Picks between Wi-Fi and mobile data, which a Wi-Fi-only device does not need (~90 MB of RAM). Wi-Fi kept working in tests; re-enable it if you notice connection problems.</string>
     <string name="opt_animations_title">Faster animations</string>
-    <string name="opt_animations_desc">Menus and launchers feel snappier: animations at 0.5x.</string>
+    <string name="opt_animations_desc">Snappier menus and launchers (animations at 0.5×).</string>
     <string name="opt_animations_more">Sets window, transition and animator speed to 0.5x so menus and launchers feel snappier.</string>
     <string name="opt_charger_wake_title">No wake on the charger</string>
     <string name="opt_charger_wake_desc">The screen stays off when you plug in or unplug.</string>
@@ -453,7 +453,7 @@
     <string name="ov_system_limit_full">AyaSettings mode or heat limits</string>
     <string name="ov_out_of_reach">out of reach</string>
     <string name="ov_out_of_reach_full">Target out of reach at the profile\'s top clocks</string>
-    <string name="tdp_out_of_reach">The game stays under %1$d FPS with every clock at the profile\'s top. Lower the target, or raise the profile\'s caps.</string>
+    <string name="tdp_out_of_reach">The game stays under %1$d FPS with every clock at the profile\'s top. Lower the target, or raise the profile\'s limits.</string>
     <string name="tdp_out_of_reach_last">%1$s (%2$s): the game stayed under %3$d FPS with every clock at the profile\'s top. Lower the target, or raise the profile\'s caps.</string>
     <string name="tdp_system_limit">AutoTDP has nothing left to give: %1$s is at %2$d of %3$d MHz, the limit of AyaSettings\' mode (or heat), and the game is under its target. Set AyaSettings › Performance › Max for more FPS.</string>
     <string name="ov_waiting">waiting</string>
@@ -505,7 +505,7 @@
     <string name="ds_controls_note">Changes save to this game\'s profile</string>
     <string name="ds_ctl_off_reason">Clock control is off: turn it on in Pocket Nuts.</string>
     <string name="ds_screens_title">Two screens</string>
-    <string name="ds_screens_desc">An app opens on the screen it was started from, or on the screen where it already runs: started from the bottom launcher, it opens below. To bring it to the top screen, close it (recent apps) and start it again from the top screen.</string>
+    <string name="ds_screens_desc">An app opens on the screen it was started from. Started from the bottom launcher, it stays below until you close it (recent apps) and start it again from the top screen.</string>
     <string name="hint_bar">Ⓐ Select    Ⓑ Back    L1/R1 Sections</string>
     <string name="hint_bar_setup">Ⓐ Select</string>
     <string name="vol_title">Volume steps</string>
@@ -518,12 +518,14 @@
     <string name="vol_service_desc">Gets the volume wheel and keys before the system, to move the volume in smaller steps. It reads no screen content and only acts on the volume keys.</string>
     <string name="disp_title">Display</string>
     <string name="disp_saturation">Color saturation</string>
-    <string name="disp_saturation_desc">Softer colors below 1.00, stronger above, mostly useful on IPS screens. 1.00 is stock. Re-applied after a reboot (root).</string>
+    <string name="disp_saturation_desc">Softer or stronger colors; 1.00 is stock.</string>
+    <string name="disp_saturation_more">Softer colors below 1.00, stronger above, mostly useful on IPS screens. 1.00 is stock. Re-applied after a reboot (root).</string>
     <string name="disp_black_level">Black level</string>
     <string name="disp_black_level_desc">Deeper shadows on IPS screens. High values hide detail.</string>
     <string name="disp_contrast">Contrast</string>
     <string name="disp_failed">The system did not take this change on this device. Please send a bug report (Home › Report a bug).</string>
-    <string name="disp_contrast_desc">Stretches the tones around mid-grey: above 1 darkens shadows and brightens highlights, below 1 softens the image. Small steps go a long way: 1.02 to 1.05 is a good start, and higher values hide detail in dark scenes.</string>
+    <string name="disp_contrast_desc">Darker shadows and brighter highlights above 1; 1.02 to 1.05 is a good start.</string>
+    <string name="disp_contrast_more">Stretches the tones around mid-grey: above 1 darkens shadows and brightens highlights, below 1 softens the image. Small steps go a long way: 1.02 to 1.05 is a good start, and higher values hide detail in dark scenes. Re-applied after a reboot (root).</string>
     <string name="disp_reset">Back to stock</string>
     <string name="charge_title">Charging</string>
     <string name="charge_limit_switch">Limit charging</string>

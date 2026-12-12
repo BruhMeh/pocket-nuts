@@ -179,9 +179,10 @@ private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Bo
                                 }
                             }
                         }
-                        if (fixes && s.dualScreen) SectionCard(stringResource(R.string.ds_screens_title)) { Muted(stringResource(R.string.ds_screens_desc)) }
                         if (fixes && s.volumeSteps) VolumeCard(s, vm, volumeStart)
                         if (fixes && s.hasRoot) DisplayCard(s, vm, displayStart)
+                        // Below Display: at the top it was three lines to scroll past on every visit.
+                        if (fixes && s.dualScreen) SectionCard(stringResource(R.string.ds_screens_title)) { Muted(stringResource(R.string.ds_screens_desc)) }
                         if (!fixes) MaintenanceCard(s, vm)
                     }
                 }
@@ -345,11 +346,7 @@ private fun DisplayCard(s: OptimizeUiState, vm: OptimizeViewModel, start: FocusR
                 vm.setSaturation(v)
             },
         )
-        Text(
-            stringResource(R.string.disp_saturation_desc),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        DescWithMore(R.string.disp_saturation_desc, R.string.disp_saturation_more)
         if (s.saturation != 1f) TextButton(onClick = { vm.setSaturation(1f) }, modifier = Modifier.control()) { Text(stringResource(R.string.disp_reset)) }
 
         var b by remember(s.blackLevel) { mutableFloatStateOf(s.blackLevel) }
@@ -393,14 +390,27 @@ private fun DisplayCard(s: OptimizeUiState, vm: OptimizeViewModel, start: FocusR
                 vm.setContrast(g)
             },
         )
-        Text(
-            stringResource(R.string.disp_contrast_desc),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        DescWithMore(R.string.disp_contrast_desc, R.string.disp_contrast_more)
         if (s.contrast != 1f) TextButton(onClick = { vm.setContrast(1f) }, modifier = Modifier.control()) { Text(stringResource(R.string.disp_reset)) }
         if (s.displayFailed) StatusLine(false, stringResource(R.string.disp_failed), small = true)
     }
+}
+
+/** A slider's short line with its longer text behind the info button, as on the optimization rows. */
+@Composable
+private fun DescWithMore(desc: Int, more: Int) {
+    var expanded by remember { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(desc), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        IconButton(onClick = { expanded = !expanded }, modifier = Modifier.focusRing()) {
+            Icon(
+                if (expanded) Icons.Default.ExpandLess else Icons.Outlined.Info,
+                stringResource(if (expanded) R.string.opt_less else R.string.opt_more),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+    if (expanded) Text(stringResource(more), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /** How to do a fix by hand when the app cannot (Developer options), in place under its row. */
