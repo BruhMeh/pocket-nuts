@@ -162,13 +162,15 @@ class OptimizationRepository(
      * API call needs CONTROL_DISPLAY_COLOR_TRANSFORMS, which shell lacks: root only. Reading the
      * temperature back checks the transaction codes on this Android version.
      */
-    private suspend fun setNightLightKelvin(k: Int): Boolean = shell.status.value.hasRoot && runCatching {
+    private suspend fun setNightLightKelvin(k: Int): Boolean = nightApiCalls && runCatching {
         val r = shell.exec(Privilege.ROOT, "service call color_display $NIGHT_SET_TEMP i32 $k >/dev/null; service call color_display $NIGHT_GET_TEMP")
         parcelInt(r.output) == k
     }.getOrDefault(false)
 
     /** Android takes a new intensity from us here; without root only its own Night Light page sets it. */
-    val canSetWarmIntensity: Boolean get() = !systemNightLight || shell.status.value.hasRoot
+    val canSetWarmIntensity: Boolean get() = !systemNightLight || nightApiCalls
+
+    private val nightApiCalls: Boolean get() = shell.status.value.hasRoot && sdkInt in NIGHT_CODES_SDK
 
     /** Keeps what Android's Night Light shows, so the backup has it. */
     fun rememberWarm(on: Boolean, intensity: Int) {
@@ -297,7 +299,7 @@ class OptimizationRepository(
      */
     suspend fun importSettings(
         ids: Set<String>, saturation: Float, blackLevel: Float, contrast: Float, reapplyAtBoot: Boolean,
-        warmTone: Boolean = false, warmIntensity: Int = DisplayState.DEFAULT_PERCENT,
+        warmTone: Boolean? = null, warmIntensity: Int? = null,
     ): Int {
         this.reapplyAtBoot = reapplyAtBoot
         val failed = items.filter { it.id in ids && it.id !in wanted }.count { !runCatching { apply(it) }.getOrDefault(false) }
@@ -305,7 +307,7 @@ class OptimizationRepository(
         if (contrast != this.contrast) setContrast(contrast)
         if (blackLevel != this.blackLevel) setBlackLevel(blackLevel)
         // Where Android has Night Light, the file's values go to its settings.
-        if (currentWarm() != (warmTone to warmIntensity)) setWarm(warmTone, warmIntensity)
+        warmFromFile(warmTone, warmIntensity)?.let { if (currentWarm() != it) setWarm(it.first, it.second) }
         return failed
     }
 
@@ -378,9 +380,15 @@ class OptimizationRepository(
         private const val KEY_REAPPLY = "reapply_at_boot"
         private const val KEY_REAPPLIED_BOOT = "reapplied_boot"
         private const val KEY_MATRIX_BOOT = "matrix_boot"
-        /** IColorDisplayManager: setNightDisplayColorTemperature, getNightDisplayColorTemperature (Android 10 to 13). */
+        /** IColorDisplayManager: setNightDisplayColorTemperature, getNightDisplayColorTemperature. */
         private const val NIGHT_SET_TEMP = 9
         private const val NIGHT_GET_TEMP = 8
+        /** Where AOSP's IColorDisplayManager.aidl has them in that place: Android 10 to 16. Newer: not called. */
+        private val NIGHT_CODES_SDK = 29..36
+
+        /** A file without warm tone values (written before they existed) leaves the current one alone. */
+        internal fun warmFromFile(on: Boolean?, intensity: Int?): Pair<Boolean, Int>? =
+            on?.let { it to (intensity ?: DisplayState.DEFAULT_PERCENT).coerceIn(0, 100) }
 
         /** The int a `service call` returned, from "Result: Parcel(00000000 00000d0b ...)"; null on an exception reply. */
         internal fun parcelInt(output: String): Int? =

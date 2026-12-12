@@ -59,9 +59,9 @@ class SettingsBackupTest {
         assertEquals(OverlayMode.COMPACT, p.overlay)
         assertEquals(OverlayPosition(OverlayAnchor.BOTTOM_END), p.overlayPosition(landscape = true))
         assertEquals(OverlayPosition(OverlayAnchor.BOTTOM_END), p.overlayPosition(landscape = false))
-        // No warm tone in older files: off at Android's default intensity.
+        // No warm tone in older files: nothing to import, so the current one is left alone.
         val o = (SettingsBackup.decode(v1) as SettingsBackup.Read.Ok).file.optimizations
-        assertEquals(false to 83, o.warmTone to o.warmIntensity)
+        assertEquals(null to null, o.warmTone to o.warmIntensity)
     }
 
     @Test

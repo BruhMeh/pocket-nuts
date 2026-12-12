@@ -46,10 +46,10 @@ data class OptimizationSettings(
     val blackLevel: Float = 0f,
     val contrast: Float = 1f,
     val reapplyAtBoot: Boolean = true,
-    /** Warm tone; where Android has Night Light, its on/off and intensity. */
-    val warmTone: Boolean = false,
+    /** Warm tone; where Android has Night Light, its on/off and intensity. Null in older files: left as it is. */
+    val warmTone: Boolean? = null,
     /** 0-100 %, 83 = Android's default 2850 K. */
-    val warmIntensity: Int = 83,
+    val warmIntensity: Int? = null,
 )
 
 object SettingsBackup {
@@ -107,7 +107,7 @@ object SettingsBackup {
                 saturation = file.optimizations.saturation.coerceIn(0.5f, 1.5f),
                 blackLevel = file.optimizations.blackLevel.coerceIn(0f, BLACK_LEVEL_MAX),
                 contrast = file.optimizations.contrast.coerceIn(CONTRAST_MIN, CONTRAST_MAX),
-                warmIntensity = file.optimizations.warmIntensity.coerceIn(0, 100),
+                warmIntensity = file.optimizations.warmIntensity?.coerceIn(0, 100),
             ),
         )
     }
