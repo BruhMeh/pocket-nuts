@@ -234,14 +234,15 @@ private fun ItemRow(state: ItemState, busy: Boolean, failed: Boolean, enabled: B
                 style = MaterialTheme.typography.titleSmall,
                 color = if (available) Color.Unspecified else MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            // One line by default; the info button shows the rest.
+            // What the user gets, in full (at most two lines on the DMG); how it works behind the info button.
             Text(
                 stringResource(item.descRes),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = if (expanded) Int.MAX_VALUE else 1,
-                overflow = TextOverflow.Ellipsis,
             )
+            if (expanded) item.moreRes?.let {
+                Text(stringResource(it), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             // The switch already says on or off: only what needs attention gets a label.
             val partial = state.status == ItemStatus.PARTIAL
             if (partial || item.needsReboot || failed) {
@@ -252,7 +253,7 @@ private fun ItemRow(state: ItemState, busy: Boolean, failed: Boolean, enabled: B
                 }
             }
         }
-        IconButton(onClick = { expanded = !expanded }, modifier = Modifier.focusRing()) {
+        if (item.moreRes != null) IconButton(onClick = { expanded = !expanded }, modifier = Modifier.focusRing()) {
             Icon(
                 if (expanded) Icons.Default.ExpandLess else Icons.Outlined.Info,
                 stringResource(if (expanded) R.string.opt_less else R.string.opt_more),
