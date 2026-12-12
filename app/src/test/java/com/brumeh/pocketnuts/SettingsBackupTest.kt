@@ -59,6 +59,9 @@ class SettingsBackupTest {
         assertEquals(OverlayMode.COMPACT, p.overlay)
         assertEquals(OverlayPosition(OverlayAnchor.BOTTOM_END), p.overlayPosition(landscape = true))
         assertEquals(OverlayPosition(OverlayAnchor.BOTTOM_END), p.overlayPosition(landscape = false))
+        // No warm tone in older files: off at Android's default intensity.
+        val o = (SettingsBackup.decode(v1) as SettingsBackup.Read.Ok).file.optimizations
+        assertEquals(false to 83, o.warmTone to o.warmIntensity)
     }
 
     @Test
@@ -96,7 +99,7 @@ class SettingsBackupTest {
                 charge = ChargeSettings(limit = 100),
             ),
             pcGames = mapOf(witch to "Two\nlines"),
-            optimizations = OptimizationSettings(wanted = setOf("animations", "gone_item"), saturation = 9f, blackLevel = 0.5f, contrast = 3f),
+            optimizations = OptimizationSettings(wanted = setOf("animations", "gone_item"), saturation = 9f, blackLevel = 0.5f, contrast = 3f, warmIntensity = 140),
         )
         val s = SettingsBackup.sanitize(bad, "PocketACE", known)
         assertEquals(setOf(witch, "org.ppsspp.ppsspp"), s.performance.games.keys)
@@ -106,6 +109,7 @@ class SettingsBackupTest {
         assertEquals(1.5f, s.optimizations.saturation)
         assertEquals(0.1f, s.optimizations.blackLevel)
         assertEquals(1.1f, s.optimizations.contrast)
+        assertEquals(100, s.optimizations.warmIntensity)
         assertTrue(SettingsBackup.isValidKey(witch))
         assertFalse(SettingsBackup.isValidKey("com.game/a/b.exe"))
     }

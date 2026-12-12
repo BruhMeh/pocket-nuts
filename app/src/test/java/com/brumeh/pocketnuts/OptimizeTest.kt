@@ -298,6 +298,52 @@ class ScreenGhostingFixTest {
         assertTrue(OptimizationRepository.colorMatrixCmd(0f, 1f, w).contains("i32 1 "))
     }
 
+    @Test fun intensityFollowsAndroidsNightLightSlider() {
+        // 0 % is Android's warmest-but-one end (4082 K), 100 % its warmest (2596 K); its default reads 83 %.
+        assertEquals(4082, DisplayState.kelvinFor(0))
+        assertEquals(2596, DisplayState.kelvinFor(100))
+        assertEquals(DisplayState.DEFAULT_PERCENT, DisplayState.percentFor(DisplayState.DEFAULT_K))
+        assertEquals(DisplayState.DEFAULT_K.toFloat(), DisplayState.kelvinFor(DisplayState.DEFAULT_PERCENT).toFloat(), 8f)
+        assertEquals(3339, DisplayState.kelvinFor(50))
+        // Every step survives the trip through Android's setting, and the ends clamp.
+        for (p in 0..100) assertEquals(p, DisplayState.percentFor(DisplayState.kelvinFor(p)))
+        assertEquals(0, DisplayState.percentFor(6500))
+        assertEquals(100, DisplayState.percentFor(1000))
+        assertEquals(2596, DisplayState.kelvinFor(150))
+    }
+
+    @Test fun ownWarmToneIsTheTintAfterBlackLevelAndContrast() {
+        val w = DisplayState.tint(DisplayState.kelvinFor(DisplayState.DEFAULT_PERCENT))
+        fun matrix(c: Float, g: Float) = OptimizationRepository.colorMatrixCmd(c, g, w).substringAfter("i32 1 ").split(" ")
+            .filter { it != "f" }.map { it.toFloat() }
+        // At stock black level and contrast: only the tint on the diagonal, no offsets.
+        val stock = matrix(0f, 1f)
+        assertEquals(listOf(w[0], w[1], w[2], 1f), listOf(stock[0], stock[5], stock[10], stock[15]))
+        assertEquals(listOf(0f, 0f, 0f), listOf(stock[12], stock[13], stock[14]))
+        // With them: a black pixel still maps to black and white to the tint colour, per channel.
+        val m = matrix(0.05f, 1.04f)
+        for ((ch, i) in listOf(0 to 0, 1 to 5, 2 to 10)) {
+            val offset = m[12 + ch]
+            assertTrue(offset <= 0f)
+            val plainWhite = OptimizationRepository.colorMatrixCmd(0.05f, 1.04f).substringAfter("i32 1 ").split(" ")
+                .filter { it != "f" }.map { it.toFloat() }.let { it[i] + it[12 + ch] }
+            assertEquals(plainWhite * w[ch], m[i] + offset, 1e-6f)
+        }
+    }
+
+    @Test fun readsNightLightScheduleAndColorOverrides() {
+        val d = DisplayState.parse("1\n3000\n0\n1\n75600000\n21600000\n0\n1")
+        assertEquals(1, d.autoMode)
+        assertEquals(21 * 3_600_000, d.startMs)
+        assertEquals(6 * 3_600_000, d.endMs)
+        assertTrue(d.colorOverride)
+        // Unset: no schedule, Android's default times, nothing overriding.
+        val unset = DisplayState.parse("null\nnull\nnull\nnull\nnull\nnull\nnull\nnull")
+        assertEquals(DisplayState(nightLight = false, kelvin = DisplayState.DEFAULT_K, extraDim = false), unset)
+        assertEquals(22 * 3_600_000, unset.startMs)
+        assertEquals(DisplayState.KEYS.size, DisplayState.COMMAND.split(";").size - 1)
+    }
+
     @Test fun readsNightLightAndExtraDimFromSettings() {
         assertEquals(DisplayState(nightLight = true, kelvin = 3400, extraDim = false), DisplayState.parse("1\n3400\n0"))
         // Unset settings read "null": off, default temperature.

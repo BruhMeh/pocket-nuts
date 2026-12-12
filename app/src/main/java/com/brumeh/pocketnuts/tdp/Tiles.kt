@@ -52,14 +52,16 @@ abstract class GameTile : TileService() {
     protected fun profileLabel(): String =
         profile?.let { PcGames.label(packageManager, it, repo.pcGames.value) } ?: getString(R.string.tile_all_games)
 
-    protected fun openApp() {
-        val intent = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        if (Build.VERSION.SDK_INT >= 34) {
-            startActivityAndCollapse(PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE))
-        } else {
-            @Suppress("DEPRECATION")
-            startActivityAndCollapse(intent)
-        }
+}
+
+/** Opens Pocket Nuts and closes the Quick Settings panel. */
+fun TileService.openPocketNuts() {
+    val intent = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    if (Build.VERSION.SDK_INT >= 34) {
+        startActivityAndCollapse(PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE))
+    } else {
+        @Suppress("DEPRECATION")
+        startActivityAndCollapse(intent)
     }
 }
 
@@ -80,7 +82,7 @@ class OverlayTile : GameTile() {
             // Started from a tile tap: allowed while "Display over other apps" is granted.
             val started = runCatching { if (s.serviceNeeded) TdpService.start(this@OverlayTile) else TdpService.stop(this@OverlayTile) }.isSuccess
             // The app's Performance screen asks for the permission.
-            if (!allowed || !started) openApp()
+            if (!allowed || !started) openPocketNuts()
         }
     }
 }

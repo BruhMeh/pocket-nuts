@@ -283,12 +283,13 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
     fun exportSettings(uri: Uri) = backup {
         val opt = deps.optimizations
+        val (warmTone, warmIntensity) = if (_state.value.backends.hasShell) opt.currentWarm() else opt.warmTone to opt.warmIntensity
         val file = SettingsFile(
             app = BuildConfig.VERSION_NAME,
             device = com.brumeh.pocketnuts.device.DeviceInfo.current().device,
             performance = deps.tdp.settings.value,
             pcGames = deps.tdp.pcGames.value.filterKeys { it in deps.tdp.settings.value.games },
-            optimizations = OptimizationSettings(opt.wanted, opt.saturation, opt.blackLevel, opt.contrast, opt.reapplyAtBoot),
+            optimizations = OptimizationSettings(opt.wanted, opt.saturation, opt.blackLevel, opt.contrast, opt.reapplyAtBoot, warmTone, warmIntensity),
         )
         withContext(Dispatchers.IO) {
             getApplication<Application>().contentResolver.openOutputStream(uri, "wt")!!.use { it.write(SettingsBackup.encode(file).toByteArray()) }
@@ -320,7 +321,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                 val ctx = getApplication<Application>()
                 if (f.performance.serviceNeeded) runCatching { TdpService.start(ctx) } else TdpService.stop(ctx)
                 val o = f.optimizations
-                val failed = if (_state.value.backends.hasShell) deps.optimizations.importSettings(o.wanted, o.saturation, o.blackLevel, o.contrast, o.reapplyAtBoot) else o.wanted.size
+                val failed = if (_state.value.backends.hasShell) deps.optimizations.importSettings(o.wanted, o.saturation, o.blackLevel, o.contrast, o.reapplyAtBoot, o.warmTone, o.warmIntensity) else o.wanted.size
                 refresh()
                 BackupResult.Imported(otherModel = read.file.device != device, failedOptimizations = failed)
             }

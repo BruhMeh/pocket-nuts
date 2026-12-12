@@ -5,7 +5,12 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.brumeh.pocketnuts.PocketNutsApp
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,6 +31,14 @@ data class OptimizeUiState(
     val saturation: Float = 1f,
     val blackLevel: Float = 0f,
     val contrast: Float = 1f,
+    /** Android has its own Night Light here, which the warm tone drives; else Pocket Nuts draws it (root). */
+    val systemNightLight: Boolean = false,
+    val warmTone: Boolean = false,
+    val warmIntensity: Int = DisplayState.DEFAULT_PERCENT,
+    /** Android's 3 s Night Light fade is running: nothing is written until it ends. */
+    val warmFading: Boolean = false,
+    /** Night Light's schedule and whether inversion or color correction is on, read while the card is open. */
+    val display: DisplayState? = null,
     /** Sub-steps per media volume step, 0 = off; [volumeSteps]: this model offers it. */
     val fineVolume: Int = 0,
     val volumeSteps: Boolean = false,
@@ -51,12 +64,27 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
     private val repo = deps.optimizations
     private val maintenance = deps.maintenance
 
-    private val _state = MutableStateFlow(OptimizeUiState(reapplyAtBoot = repo.reapplyAtBoot, saturation = repo.saturation, blackLevel = repo.blackLevel, contrast = repo.contrast))
+    private val _state = MutableStateFlow(
+        OptimizeUiState(
+            reapplyAtBoot = repo.reapplyAtBoot, saturation = repo.saturation, blackLevel = repo.blackLevel, contrast = repo.contrast,
+            systemNightLight = repo.systemNightLight, warmTone = repo.warmTone, warmIntensity = repo.warmIntensity,
+        ),
+    )
     val state: StateFlow<OptimizeUiState> = _state.asStateFlow()
 
     private var maintenanceJob: Job? = null
 
+    /** Android's Night Light schedule and tile change it on their own: the card follows while open. */
+    private val displayObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+        override fun onChange(selfChange: Boolean) {
+            if (!_state.value.warmFading) viewModelScope.launch { readDisplay() }
+        }
+    }
+
     init {
+        if (fixesMode) DisplayState.KEYS.forEach {
+            app.contentResolver.registerContentObserver(Settings.Secure.getUriFor(it), false, displayObserver)
+        }
         load()
         val profile = deps.devices.profile
         _state.update { it.copy(volumeSteps = profile?.volumeSteps == true, dualScreen = profile?.form == DeviceForm.DUAL) }
@@ -89,6 +117,7 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
             }
             // The Display card lives here: undo a Night Light toggle that replaced its matrix.
             if (fixesMode && backends.hasRoot) repo.reapplyColorMatrix()
+            if (fixesMode) readDisplay()
             val items = runCatching { visible(repo.status()) }.getOrNull()
             _state.update {
                 it.copy(
@@ -116,6 +145,30 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
             val ok = repo.setContrast(v)
             _state.update { it.copy(contrast = repo.contrast, displayFailed = !ok) }
         }
+    }
+
+    private suspend fun readDisplay() {
+        val d = repo.displayState()
+        if (d != null && repo.systemNightLight) repo.rememberWarm(d.nightLight, DisplayState.percentFor(d.kelvin))
+        _state.update { it.copy(display = d ?: it.display, warmTone = repo.warmTone, warmIntensity = repo.warmIntensity) }
+    }
+
+    /** Turning Android's Night Light on or off fades over 3 s, rewriting the matrix: no write meanwhile. */
+    fun setWarm(on: Boolean, intensity: Int = _state.value.warmIntensity) {
+        val s = _state.value
+        if (s.warmFading) return
+        val fade = s.systemNightLight && on != s.warmTone
+        _state.update { it.copy(warmTone = on, warmIntensity = intensity, warmFading = fade) }
+        viewModelScope.launch {
+            val ok = repo.setWarm(on, intensity)
+            if (fade) delay(FADE_MS)
+            _state.update { it.copy(warmFading = false, displayFailed = !ok) }
+            readDisplay()
+        }
+    }
+
+    override fun onCleared() {
+        getApplication<Application>().contentResolver.unregisterContentObserver(displayObserver)
     }
 
     fun setBlackLevel(v: Float) {
@@ -201,6 +254,9 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(maintenanceRunning = null, maintenanceProgress = null) }
     }
 }
+
+/** Android's Night Light fade, plus a little. */
+private const val FADE_MS = 3_200L
 
 class FixesViewModel(app: Application) : OptimizeViewModel(app) {
     override val fixesMode: Boolean get() = true

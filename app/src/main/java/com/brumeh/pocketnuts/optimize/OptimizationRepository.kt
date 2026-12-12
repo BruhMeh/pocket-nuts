@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.content.edit
+import kotlin.math.roundToInt
 import com.brumeh.pocketnuts.shell.Privilege
 import com.brumeh.pocketnuts.shell.ShellManager
 
@@ -97,14 +98,72 @@ class OptimizationRepository(
         return ok
     }
 
-    /** Ours with the system's Night Light tint on top, so moving a slider does not turn the tint off. */
-    private suspend fun writeMatrix(c: Float, g: Float): Boolean = runCatching {
-        val warm = displayState()?.warm
-        surfaceFlingerOk(shell.exec(Privilege.ROOT, colorMatrixCmd(c, g, warm))).also { if (it) markMatrixBoot() }
+    /** Ours with the warm tint on top (Android's Night Light or our own), so moving a slider does not turn it off. */
+    private suspend fun writeMatrix(c: Float, g: Float, own: FloatArray? = ownWarm): Boolean = runCatching {
+        val w = if (systemNightLight) displayState()?.warm else own
+        surfaceFlingerOk(shell.exec(Privilege.ROOT, colorMatrixCmd(c, g, w))).also { if (it) markMatrixBoot() }
     }.getOrDefault(false)
 
-    private suspend fun displayState(): DisplayState? =
-        runCatching { shell.exec(Privilege.ROOT, DisplayState.COMMAND) }.getOrNull()?.takeIf { it.ok }?.let { DisplayState.parse(it.output) }
+    /** Read as shell: Shizuku is enough for these settings. */
+    suspend fun displayState(): DisplayState? =
+        runCatching { shell.exec(Privilege.SHELL, DisplayState.COMMAND) }.getOrNull()?.takeIf { it.ok }?.let { DisplayState.parse(it.output) }
+
+    /**
+     * Android has its own Night Light here (`config_nightDisplayAvailable`), with its schedule and
+     * tile: the warm tone drives it. Without it (Pocket DMG, Pocket S) Pocket Nuts draws the tint itself.
+     */
+    val systemNightLight: Boolean by lazy {
+        val res = android.content.res.Resources.getSystem()
+        val id = res.getIdentifier("config_nightDisplayAvailable", "bool", "android")
+        id != 0 && runCatching { res.getBoolean(id) }.getOrDefault(false)
+    }
+
+    /** Warm tone on, as last set here or read from Android's Night Light (kept for the backup). */
+    var warmTone: Boolean
+        get() = prefs.getBoolean(KEY_WARM, false)
+        private set(v) = prefs.edit { putBoolean(KEY_WARM, v) }
+
+    /** 0-100 % over Android's Night Light range, see [DisplayState.kelvinFor]. */
+    var warmIntensity: Int
+        get() = prefs.getInt(KEY_WARM_INTENSITY, DisplayState.DEFAULT_PERCENT)
+        private set(v) = prefs.edit { putInt(KEY_WARM_INTENSITY, v) }
+
+    /** Our own tint, only where Android has no Night Light. */
+    private val ownWarm: FloatArray? get() = if (!systemNightLight && warmTone) DisplayState.tint(DisplayState.kelvinFor(warmIntensity)) else null
+
+    /**
+     * Where Android has Night Light, writes its settings (Shizuku is enough) and Android fades it in
+     * over 3 s; else our own tint in the root matrix, composed with black level and contrast.
+     */
+    suspend fun setWarm(on: Boolean, intensity: Int): Boolean {
+        val ok = if (systemNightLight) {
+            runCatching {
+                shell.exec(
+                    Privilege.SHELL,
+                    "settings put secure night_display_color_temperature ${DisplayState.kelvinFor(intensity)}; " +
+                        "settings put secure night_display_activated ${if (on) 1 else 0}",
+                ).ok
+            }.getOrDefault(false)
+        } else {
+            val warm = if (on) DisplayState.tint(DisplayState.kelvinFor(intensity)) else null
+            writeMatrix(blackLevel, contrast, warm)
+        }
+        if (ok) rememberWarm(on, intensity)
+        if (ok && !systemNightLight) DisplayMatrixJob.schedule(context)
+        return ok
+    }
+
+    /** Keeps what Android's Night Light shows, so the backup has it. */
+    fun rememberWarm(on: Boolean, intensity: Int) {
+        warmTone = on
+        warmIntensity = intensity
+    }
+
+    /** Warm tone now: Android's Night Light is read fresh, as its schedule and tile change it on their own. */
+    suspend fun currentWarm(): Pair<Boolean, Int> {
+        if (systemNightLight) displayState()?.let { rememberWarm(it.nightLight, DisplayState.percentFor(it.kelvin)) }
+        return warmTone to warmIntensity
+    }
 
     /**
      * Night Light, Extra dim, color correction and inversion set the same SurfaceFlinger matrix, so
@@ -113,10 +172,11 @@ class OptimizationRepository(
      * coefficients we do not read): ours comes back when it is turned off.
      */
     suspend fun reapplyColorMatrix() {
-        if (blackLevel == 0f && contrast == 1f) return
+        if (!ownsMatrix) return
         val state = displayState()
         if (state?.extraDim == true) return
-        runCatching { shell.exec(Privilege.ROOT, colorMatrixCmd(blackLevel, contrast, state?.warm)) }
+        val warm = if (systemNightLight) state?.warm else ownWarm
+        runCatching { shell.exec(Privilege.ROOT, colorMatrixCmd(blackLevel, contrast, warm)) }
             .getOrNull()?.takeIf { surfaceFlingerOk(it) }?.let { markMatrixBoot() }
     }
 
@@ -132,11 +192,11 @@ class OptimizationRepository(
         if (restoreOnStart(ownsMatrix, reapplyAtBoot, prefs.getInt(KEY_MATRIX_BOOT, -1), bootCount())) reapplyColorMatrix()
     }
 
-    /** A black level or contrast is set: the system's matrix changes have to be watched. */
-    val ownsMatrix: Boolean get() = blackLevel != 0f || contrast != 1f
+    /** A black level, contrast or our own warm tone is set: the system's matrix changes have to be watched. */
+    val ownsMatrix: Boolean get() = blackLevel != 0f || contrast != 1f || ownWarm != null
 
     /** Anything to put back after a reboot. */
-    val hasBootWork: Boolean get() = wanted.isNotEmpty() || saturation != 1f || blackLevel != 0f || contrast != 1f
+    val hasBootWork: Boolean get() = wanted.isNotEmpty() || saturation != 1f || ownsMatrix
 
     /** Reads every tweak of [subset] in one shell round trip. */
     suspend fun status(subset: List<OptimizationItem> = items): List<ItemState> {
@@ -218,12 +278,17 @@ class OptimizationRepository(
      * Optimizations from an imported file: each one not on yet is applied the usual way (snapshot
      * for undo, kept only if it took). Returns how many could not be applied here.
      */
-    suspend fun importSettings(ids: Set<String>, saturation: Float, blackLevel: Float, contrast: Float, reapplyAtBoot: Boolean): Int {
+    suspend fun importSettings(
+        ids: Set<String>, saturation: Float, blackLevel: Float, contrast: Float, reapplyAtBoot: Boolean,
+        warmTone: Boolean = false, warmIntensity: Int = DisplayState.DEFAULT_PERCENT,
+    ): Int {
         this.reapplyAtBoot = reapplyAtBoot
         val failed = items.filter { it.id in ids && it.id !in wanted }.count { !runCatching { apply(it) }.getOrDefault(false) }
         if (saturation != this.saturation) setSaturation(saturation)
         if (contrast != this.contrast) setContrast(contrast)
         if (blackLevel != this.blackLevel) setBlackLevel(blackLevel)
+        // Where Android has Night Light, the file's values go to its settings.
+        if (currentWarm() != (warmTone to warmIntensity)) setWarm(warmTone, warmIntensity)
         return failed
     }
 
@@ -296,6 +361,8 @@ class OptimizationRepository(
         private const val KEY_REAPPLY = "reapply_at_boot"
         private const val KEY_REAPPLIED_BOOT = "reapplied_boot"
         private const val KEY_MATRIX_BOOT = "matrix_boot"
+        private const val KEY_WARM = "warm_tone"
+        private const val KEY_WARM_INTENSITY = "warm_intensity"
 
         /**
          * Whether app start puts the matrix back: when one is set and it was written during this boot
@@ -367,20 +434,51 @@ class OptimizationRepository(
 
 /**
  * The system's own matrix features that clash with ours (SurfaceFlinger keeps one matrix, the last
- * write wins): Night Light with its temperature, and Extra dim. Read as shell from secure settings.
+ * write wins): Night Light with its temperature, Extra dim, and color inversion or correction. Also
+ * Night Light's schedule, to show it. Read as shell from secure settings.
  */
-data class DisplayState(val nightLight: Boolean, val kelvin: Int, val extraDim: Boolean) {
+data class DisplayState(
+    val nightLight: Boolean,
+    val kelvin: Int,
+    val extraDim: Boolean,
+    /** Night Light's schedule: 0 none, 1 custom times, 2 sunset to sunrise. */
+    val autoMode: Int = 0,
+    /** Custom times, ms since midnight. */
+    val startMs: Int = DEFAULT_START_MS,
+    val endMs: Int = DEFAULT_END_MS,
+    /** Color inversion or color correction is on: it replaces our matrix while on. */
+    val colorOverride: Boolean = false,
+) {
     /** Night Light's per-channel tint (R, G, B), or null while it is off. */
     val warm: FloatArray? get() = if (nightLight) tint(kelvin) else null
 
     companion object {
         const val COMMAND = "settings get secure night_display_activated; settings get secure night_display_color_temperature; " +
-            "settings get secure reduce_bright_colors_activated"
+            "settings get secure reduce_bright_colors_activated; settings get secure night_display_auto_mode; " +
+            "settings get secure night_display_custom_start_time; settings get secure night_display_custom_end_time; " +
+            "settings get secure accessibility_display_inversion_enabled; settings get secure accessibility_display_daltonizer_enabled"
+
+        /** The settings above, watched while the Display card is open. */
+        val KEYS = listOf(
+            "night_display_activated", "night_display_color_temperature", "night_display_auto_mode",
+            "night_display_custom_start_time", "night_display_custom_end_time",
+            "accessibility_display_inversion_enabled", "accessibility_display_daltonizer_enabled",
+        )
 
         /** AOSP's default and range (config.xml), the same on every unit read. */
         const val DEFAULT_K = 2850
         private const val MIN_K = 2596
         private const val MAX_K = 4082
+        /** [DEFAULT_K] as an intensity. */
+        const val DEFAULT_PERCENT = 83
+        /** AOSP's default custom schedule, 22:00 to 07:00. */
+        private const val DEFAULT_START_MS = 22 * 3_600_000
+        private const val DEFAULT_END_MS = 7 * 3_600_000
+
+        /** Intensity as in Android's own slider: linear over the range, 0 % = [MAX_K], 100 % = [MIN_K]. */
+        fun kelvinFor(percent: Int): Int = (MAX_K - percent.coerceIn(0, 100) * (MAX_K - MIN_K) / 100.0).roundToInt()
+
+        fun percentFor(kelvin: Int): Int = ((MAX_K - kelvin.coerceIn(MIN_K, MAX_K)) * 100.0 / (MAX_K - MIN_K)).roundToInt()
 
         fun parse(output: String): DisplayState {
             val v = output.lines().map { it.trim() }
@@ -388,6 +486,10 @@ data class DisplayState(val nightLight: Boolean, val kelvin: Int, val extraDim: 
                 nightLight = v.getOrNull(0) == "1",
                 kelvin = v.getOrNull(1)?.toIntOrNull() ?: DEFAULT_K,
                 extraDim = v.getOrNull(2) == "1",
+                autoMode = v.getOrNull(3)?.toIntOrNull() ?: 0,
+                startMs = v.getOrNull(4)?.toIntOrNull() ?: DEFAULT_START_MS,
+                endMs = v.getOrNull(5)?.toIntOrNull() ?: DEFAULT_END_MS,
+                colorOverride = v.getOrNull(6) == "1" || v.getOrNull(7) == "1",
             )
         }
 

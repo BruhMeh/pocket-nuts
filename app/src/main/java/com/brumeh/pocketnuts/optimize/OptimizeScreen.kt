@@ -119,7 +119,7 @@ private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Bo
         hasSummary -> applyAll
         !fixes || s.noAccess || s.loading -> null
         s.volumeSteps -> volumeStart
-        s.hasRoot -> displayStart
+        s.hasRoot || s.systemNightLight -> displayStart
         else -> null
     }
     DisposableEffect(start) {
@@ -180,7 +180,7 @@ private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Bo
                             }
                         }
                         if (fixes && s.volumeSteps) VolumeCard(s, vm, volumeStart)
-                        if (fixes && s.hasRoot) DisplayCard(s, vm, displayStart)
+                        if (fixes) DisplayCard(s, vm, displayStart)
                         // Below Display: at the top it was three lines to scroll past on every visit.
                         if (fixes && s.dualScreen) SectionCard(stringResource(R.string.ds_screens_title)) { Muted(stringResource(R.string.ds_screens_desc)) }
                         if (!fixes) MaintenanceCard(s, vm)
@@ -328,6 +328,11 @@ private fun StockTrack(value: Float, range: ClosedFloatingPointRange<Float>, sto
 @Composable
 private fun DisplayCard(s: OptimizeUiState, vm: OptimizeViewModel, start: FocusRequester) {
     SectionCard(stringResource(R.string.disp_title)) {
+        // First: the one changed at night; the others are set once.
+        WarmTone(s, vm, start)
+        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerHigh)
+        val root = s.hasRoot
+        if (!root) WarnLine(stringResource(R.string.disp_needs_root))
         // Follows the finger; applied when it lets go.
         var v by remember(s.saturation) { mutableFloatStateOf(s.saturation) }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -341,13 +346,14 @@ private fun DisplayCard(s: OptimizeUiState, vm: OptimizeViewModel, start: FocusR
             valueRange = 0.5f..1.5f,
             steps = 19,
             track = { StockTrack(v, 0.5f..1.5f, stock = 1f) },
-            modifier = Modifier.focusRing(12).focusRequester(start).dpadSlider(v, 0.5f..1.5f, 0.05f) {
+            enabled = root,
+            modifier = Modifier.focusRing(12).dpadSlider(v, 0.5f..1.5f, 0.05f) {
                 v = (it * 20).roundToInt() / 20f
                 vm.setSaturation(v)
             },
         )
         DescWithMore(R.string.disp_saturation_desc, R.string.disp_saturation_more)
-        if (s.saturation != 1f) TextButton(onClick = { vm.setSaturation(1f) }, modifier = Modifier.control()) { Text(stringResource(R.string.disp_reset)) }
+        if (root && s.saturation != 1f) TextButton(onClick = { vm.setSaturation(1f) }, modifier = Modifier.control()) { Text(stringResource(R.string.disp_reset)) }
 
         var b by remember(s.blackLevel) { mutableFloatStateOf(s.blackLevel) }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -361,17 +367,14 @@ private fun DisplayCard(s: OptimizeUiState, vm: OptimizeViewModel, start: FocusR
             valueRange = 0f..BLACK_LEVEL_MAX,
             steps = 19,
             track = { StockTrack(b, 0f..BLACK_LEVEL_MAX, stock = 0f) },
+            enabled = root,
             modifier = Modifier.focusRing(12).dpadSlider(b, 0f..BLACK_LEVEL_MAX, 0.005f) {
                 b = (it * 200).roundToInt() / 200f
                 vm.setBlackLevel(b)
             },
         )
-        Text(
-            stringResource(R.string.disp_black_level_desc),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        if (s.blackLevel != 0f) TextButton(onClick = { vm.setBlackLevel(0f) }, modifier = Modifier.control()) { Text(stringResource(R.string.disp_reset)) }
+        DescWithMore(R.string.disp_black_level_desc, R.string.disp_black_level_more)
+        if (root && s.blackLevel != 0f) TextButton(onClick = { vm.setBlackLevel(0f) }, modifier = Modifier.control()) { Text(stringResource(R.string.disp_reset)) }
 
         var g by remember(s.contrast) { mutableFloatStateOf(s.contrast) }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -385,14 +388,99 @@ private fun DisplayCard(s: OptimizeUiState, vm: OptimizeViewModel, start: FocusR
             valueRange = CONTRAST_MIN..CONTRAST_MAX,
             steps = 19,
             track = { StockTrack(g, CONTRAST_MIN..CONTRAST_MAX, stock = 1f) },
+            enabled = root,
             modifier = Modifier.focusRing(12).dpadSlider(g, CONTRAST_MIN..CONTRAST_MAX, 0.01f) {
                 g = (it * 100).roundToInt() / 100f
                 vm.setContrast(g)
             },
         )
         DescWithMore(R.string.disp_contrast_desc, R.string.disp_contrast_more)
-        if (s.contrast != 1f) TextButton(onClick = { vm.setContrast(1f) }, modifier = Modifier.control()) { Text(stringResource(R.string.disp_reset)) }
+        if (root && s.contrast != 1f) TextButton(onClick = { vm.setContrast(1f) }, modifier = Modifier.control()) { Text(stringResource(R.string.disp_reset)) }
         if (s.displayFailed) StatusLine(false, stringResource(R.string.disp_failed), small = true)
+        if (root && s.display?.colorOverride == true) WarnLine(stringResource(R.string.warm_inversion))
+    }
+}
+
+/**
+ * Drives Android's Night Light where the model has it (its schedule and tile keep working), else
+ * Pocket Nuts' own tint in the root matrix.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun WarmTone(s: OptimizeUiState, vm: OptimizeViewModel, start: FocusRequester) {
+    val usable = s.systemNightLight || s.hasRoot
+    if (!usable) WarnLine(stringResource(R.string.warm_needs_root))
+    // Stays enabled during the fade: a focused control that turns disabled drops the focus.
+    SwitchRow(
+        checked = s.warmTone,
+        onCheckedChange = { vm.setWarm(it) },
+        enabled = usable,
+        modifier = if (usable) Modifier.focusRequester(start) else Modifier,
+        busy = s.warmFading,
+    ) {
+        Text(stringResource(R.string.warm_title), style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(R.string.warm_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    if (usable && s.warmTone) {
+        var p by remember(s.warmIntensity) { mutableFloatStateOf(s.warmIntensity.toFloat()) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.warm_intensity), Modifier.weight(1f))
+            Text("%d %%".format(p.roundToInt()), fontFamily = FontFamily.Monospace)
+        }
+        Slider(
+            value = p,
+            onValueChange = { p = it.roundToInt().toFloat() },
+            onValueChangeFinished = { vm.setWarm(true, p.roundToInt()) },
+            valueRange = 0f..100f,
+            enabled = !s.warmFading,
+            track = { WarmTrack() },
+            modifier = Modifier.focusRing(12).dpadSlider(p, 0f..100f, 5f) {
+                p = it.roundToInt().toFloat()
+                vm.setWarm(true, p.roundToInt())
+            },
+        )
+    }
+    if (!usable) return
+    val small = MaterialTheme.typography.bodySmall
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    if (!s.systemNightLight) {
+        Text(stringResource(R.string.warm_own), style = small, color = muted)
+        return
+    }
+    Text(stringResource(R.string.warm_system), style = small, color = muted)
+    val context = LocalContext.current
+    val d = s.display
+    val schedule = when (d?.autoMode) {
+        1 -> {
+            // Ms since midnight, shown in the user's 12/24 h format.
+            val fmt = android.text.format.DateFormat.getTimeFormat(context).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }
+            stringResource(R.string.warm_schedule_custom, fmt.format(java.util.Date(d.startMs.toLong())), fmt.format(java.util.Date(d.endMs.toLong())))
+        }
+        2 -> stringResource(R.string.warm_schedule_sun)
+        else -> stringResource(R.string.warm_schedule_none)
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.warm_schedule), style = MaterialTheme.typography.titleSmall)
+            Text(schedule, style = small, color = muted)
+        }
+        OutlinedButton(
+            onClick = { runCatching { context.startActivity(Intent(ACTION_NIGHT_DISPLAY).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } },
+            modifier = Modifier.control(),
+        ) { Text(stringResource(R.string.warm_open_system)) }
+    }
+}
+
+/** `Settings.ACTION_NIGHT_DISPLAY_SETTINGS`. */
+private const val ACTION_NIGHT_DISPLAY = "android.settings.NIGHT_DISPLAY_SETTINGS"
+
+/** The intensity track shows the colour it makes, from 0 % to 100 %, instead of the accent. */
+@Composable
+private fun WarmTrack() {
+    val brush = androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color(0xFFFFDAB8), Color(0xFFFFB875)))
+    Canvas(Modifier.fillMaxWidth().height(4.dp)) {
+        val y = size.height / 2
+        drawLine(brush, Offset(0f, y), Offset(size.width, y), size.height, StrokeCap.Round)
     }
 }
 
