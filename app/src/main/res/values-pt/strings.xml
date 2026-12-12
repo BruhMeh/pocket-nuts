@@ -313,7 +313,7 @@
     <string name="nav_home">Início</string>
     <string name="nav_optimize">Otimizar</string>
     <string name="nav_fixes">Correções</string>
-    <string name="hero_recognized">Reconhecido: ajustes feitos para este modelo</string>
+    <string name="hero_recognized">Reconhecido</string>
     <string name="hero_unknown">Ainda não está na lista: perfil genérico</string>
     <string name="hero_access_root">Root · tudo disponível</string>
     <string name="hero_access_shizuku">Shizuku · tudo menos limites de CPU e GPU</string>

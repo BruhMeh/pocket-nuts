@@ -356,7 +356,8 @@ private fun DeviceHero(state: HomeState, send: SendActions) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            DeviceDrawing(p, Modifier.size(width = 96.dp, height = 70.dp))
+            // Under 520 dp tall (DMG, MICRO 2) the drawing made the hero three rows tall and pushed the tiles down.
+            if (LocalConfiguration.current.screenHeightDp >= 520) DeviceDrawing(p, Modifier.size(width = 96.dp, height = 70.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(p?.name ?: state.info.model, style = MaterialTheme.typography.headlineSmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
