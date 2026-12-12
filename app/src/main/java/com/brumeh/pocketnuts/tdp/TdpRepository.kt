@@ -463,7 +463,9 @@ class TdpRepository(
         }.filterValues { it != null }.mapValues { it.value!! }
         val topMhz = v.policies.mapValues { (_, p) -> (p.available.maxOrNull() ?: p.hwMax) / 1_000 } +
             listOfNotNull(gpuFreqs.firstOrNull()?.let { ClockPlan.GPU_MAX_FREQ to (it / 1_000_000).toInt() })
-        val limit = AutoTdp.systemLimit(v.domains, was.levels, v.util, sample, targetFps, systemMhz, topMhz)
+        val profileMhz = v.policies.mapNotNull { (path, p) -> caps.cpu[p.id]?.let { path to it / 1_000 } }.toMap() +
+            listOfNotNull(caps.gpuLevel?.let { gpuFreqs.getOrNull(it) }?.let { ClockPlan.GPU_MAX_FREQ to (it / 1_000_000).toInt() })
+        val limit = AutoTdp.systemLimit(v.domains, was.levels, v.util, sample, targetFps, systemMhz, topMhz, profileMhz)
         val atTop = systemMhz.filter { (path, mhz) -> topMhz[path]?.let { mhz >= it * 0.97 } == true }.keys
         val outOfReach = limit == null && AutoTdp.outOfReach(v.domains, was.levels, sample, targetFps, v.util)
         return AutoResult(picked, sample, trace, limit, atTop, next.action, outOfReach)

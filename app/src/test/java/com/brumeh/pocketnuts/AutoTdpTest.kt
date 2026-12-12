@@ -377,6 +377,22 @@ class AutoTdpTest {
         assertEquals(listOf(false, true), w.add("b", true))
     }
 
+    @Test fun theProfilesOwnCapIsNotASystemLimit() {
+        // Pocket DMG, Economy preset: GPU capped at 550 of 1000 MHz by the profile; the effective limit
+        // read back is our own write, so it looked like AyaSettings' mode.
+        val economy = listOf(Domain(gpu, listOf("550000000", "475000000"), isGpu = true))
+        val gpuBound = mapOf(gpu to 98)
+        val held = mapOf(gpu to 550)
+        val gpuTop = mapOf(gpu to 1000)
+        assertNull(AutoTdp.systemLimit(economy, emptyMap(), gpuBound, missed, 60, held, gpuTop, profileMhz = mapOf(gpu to 550)))
+        // A profile cap of 794 MHz with heat holding the GPU at 550: still the system's limit.
+        val capped = listOf(Domain(gpu, listOf("794000000", "550000000"), isGpu = true))
+        assertEquals(
+            AutoTdp.SystemLimit(gpu, 550, 1000),
+            AutoTdp.systemLimit(capped, emptyMap(), gpuBound, missed, 60, held, gpuTop, profileMhz = mapOf(gpu to 794)),
+        )
+    }
+
     @Test fun reportsTheGpuHeldByTheMode() {
         val limit = AutoTdp.systemLimit(gamingMode, emptyMap(), mapOf(mid to 30, prime to 40, gpu to 98), missed, 60, gamingSystem, tops)
         assertEquals(AutoTdp.SystemLimit(gpu, 680, 1000), limit)
