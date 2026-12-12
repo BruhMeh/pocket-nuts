@@ -2,6 +2,10 @@ package com.brumeh.pocketnuts.ui
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -82,4 +86,32 @@ fun Modifier.dpadSlider(
     }
     if (e.type == KeyEventType.KeyDown) onCommit((value + dir * step).coerceIn(range.start, range.endInclusive))
     true
+}
+
+/**
+ * The control a screen wants the D-pad to start on (its main action), set by the screen while it is
+ * shown; null starts on the page's first control. MainActivity focuses it when a section opens.
+ */
+val LocalPageStart = compositionLocalOf { mutableStateOf<FocusRequester?>(null) }
+
+/**
+ * Scrolling to a focused control keeps [margin] px of what is around it in view, so a card's title
+ * shows with its first row. Less when the control and both margins do not fit.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+class FocusMarginSpec(private val margin: Float) : BringIntoViewSpec {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
+        marginScroll(offset, size, containerSize, margin)
+}
+
+/** How far to scroll so [offset]..[offset]+[size] shows with [margin] on both sides, as far as it fits. */
+fun marginScroll(offset: Float, size: Float, containerSize: Float, margin: Float): Float {
+    val m = margin.coerceAtMost(((containerSize - size) / 2).coerceAtLeast(0f))
+    val before = offset - m
+    val after = offset + size + m - containerSize
+    return when {
+        before < 0 -> before
+        after > 0 -> minOf(after, before)
+        else -> 0f
+    }
 }

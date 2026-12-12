@@ -4,7 +4,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalInputModeManager
-import androidx.compose.ui.platform.LocalFocusManager
 import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -80,7 +79,9 @@ import com.brumeh.pocketnuts.battery.BatteryScreen
 import com.brumeh.pocketnuts.optimize.FixesScreen
 import com.brumeh.pocketnuts.optimize.OptimizeScreen
 import com.brumeh.pocketnuts.tdp.PerformanceScreen
+import androidx.compose.runtime.CompositionLocalProvider
 import com.brumeh.pocketnuts.ui.HomeScreen
+import com.brumeh.pocketnuts.ui.LocalPageStart
 import com.brumeh.pocketnuts.ui.HomeState
 import com.brumeh.pocketnuts.ui.HomeViewModel
 import com.brumeh.pocketnuts.ui.OnboardingScreen
@@ -141,17 +142,20 @@ class MainActivity : ComponentActivity() {
                         // sent to the page: at start, after each section change, and on the first
                         // D-pad press (the app opens in touch mode, where a focus request is dropped).
                         val page = remember { FocusRequester() }
+                        val pageStart = remember { mutableStateOf<FocusRequester?>(null) }
+                        val focusPage = { runCatching { (pageStart.value ?: page).requestFocus() } }
                         var pageFocused by remember { mutableStateOf(false) }
-                        LaunchedEffect(screen) {
+                        // Again once the page names its start: it may come with the page's data.
+                        LaunchedEffect(screen, pageStart.value) {
                             if (!railOpen) {
                                 delay(120)
-                                runCatching { page.requestFocus() }
+                                focusPage()
                             }
                         }
                         val view = LocalView.current
                         DisposableEffect(view) {
                             val listener = ViewTreeObserver.OnTouchModeChangeListener { touch ->
-                                if (!touch && !railOpen && !pageFocused) runCatching { page.requestFocus() }
+                                if (!touch && !railOpen && !pageFocused) focusPage()
                             }
                             view.viewTreeObserver.addOnTouchModeChangeListener(listener)
                             onDispose { view.viewTreeObserver.removeOnTouchModeChangeListener(listener) }
@@ -161,7 +165,7 @@ class MainActivity : ComponentActivity() {
                                 Spacer(Modifier.width(RAIL_WIDTH))
                                 Box(
                                     Modifier.weight(1f).focusRequester(page).onFocusChanged { pageFocused = it.hasFocus }.focusGroup(),
-                                ) { content() }
+                                ) { CompositionLocalProvider(LocalPageStart provides pageStart, content = content) }
                             }
                             // The open rail draws over the page, which never reflows; the scrim says so.
                             if (railOpen) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)))
@@ -171,6 +175,7 @@ class MainActivity : ComponentActivity() {
                                 expanded = railOpen,
                                 onSelect = { screen = it },
                                 page = page,
+                                enterPage = { focusPage() },
                                 modifier = Modifier.zIndex(1f).onFocusChanged { railOpen = it.hasFocus },
                             )
                         }
@@ -217,9 +222,8 @@ private val SECTIONS = listOf(
  */
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-private fun SideRail(current: Screen, hs: HomeState, expanded: Boolean, onSelect: (Screen) -> Unit, page: FocusRequester, modifier: Modifier) {
+private fun SideRail(current: Screen, hs: HomeState, expanded: Boolean, onSelect: (Screen) -> Unit, page: FocusRequester, enterPage: () -> Unit, modifier: Modifier) {
     val requesters = remember { SECTIONS.associate { it.first to FocusRequester() } }
-    val focus = LocalFocusManager.current
     val inputMode = LocalInputModeManager.current
     var chosen by remember { mutableStateOf(false) }
     val width by animateDpAsState(if (expanded) 204.dp else RAIL_WIDTH, tween(if (expanded) 160 else 120), label = "rail")
@@ -228,7 +232,8 @@ private fun SideRail(current: Screen, hs: HomeState, expanded: Boolean, onSelect
         if (chosen) {
             chosen = false
             withFrameNanos { }
-            if (inputMode.inputMode == InputMode.Keyboard) focus.moveFocus(FocusDirection.Right)
+            // Straight to the page's start: a move Right found the nearest control, or none.
+            if (inputMode.inputMode == InputMode.Keyboard) enterPage()
         }
     }
     Column(
@@ -270,7 +275,7 @@ private fun SideRail(current: Screen, hs: HomeState, expanded: Boolean, onSelect
                     // The ring alone marks focus: an accent fill under the accent ring hides it.
                     .clickable(remember { MutableInteractionSource() }, null, enabled = enabled, role = Role.Tab) {
                         // The open section does not change, so nothing would reset [chosen]: move now.
-                        if (on) focus.moveFocus(FocusDirection.Right) else {
+                        if (on) enterPage() else {
                             chosen = true
                             onSelect(target)
                         }

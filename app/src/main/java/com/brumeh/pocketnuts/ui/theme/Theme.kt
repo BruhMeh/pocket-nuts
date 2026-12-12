@@ -9,6 +9,10 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.ui.platform.LocalDensity
+import com.brumeh.pocketnuts.ui.FocusMarginSpec
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.sp
 import android.graphics.Typeface
@@ -107,11 +111,15 @@ private val AppShapes = Shapes(
 )
 
 /** Always dark: handheld screens, often played at night. */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun PocketNutsTheme(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = DarkColors, typography = AppTypography, shapes = AppShapes) {
-        CompositionLocalProvider(LocalRippleConfiguration provides DpadRipple, content = content)
+        CompositionLocalProvider(
+            LocalRippleConfiguration provides DpadRipple,
+            LocalBringIntoViewSpec provides FocusMarginSpec(with(LocalDensity.current) { 64.dp.toPx() }),
+            content = content,
+        )
     }
 }
 

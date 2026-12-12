@@ -28,6 +28,21 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.foundation.focusable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.mutableStateOf
@@ -139,10 +154,41 @@ private fun CenterText(text: String, progress: Boolean = false) {
 private fun Header(s: DebloatUiState, vm: DebloatViewModel, query: String, onQuery: (String) -> Unit) {
     val focus = LocalFocusManager.current
     Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // showKeyboardOnFocus = false did not stop Gboard on D-pad focus (Pocket S), so the D-pad never
+        // focuses the field itself: it stops on this box, and A hands focus to the field, which opens
+        // the keyboard. A tap focuses the field directly.
+        var editing by remember { mutableStateOf(false) }
+        val field = remember { FocusRequester() }
+        val inputMode = LocalInputModeManager.current
+        Box(
+            Modifier
+                .focusRing(24)
+                .onKeyEvent { e ->
+                    val press = e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.ButtonA
+                    if (e.type == KeyEventType.KeyUp && press) {
+                        editing = true
+                        runCatching { field.requestFocus() }
+                    }
+                    press
+                }
+                .focusable(),
+        ) {
         OutlinedTextField(
             value = query,
             onValueChange = onQuery,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusRequester(field)
+                .focusProperties { canFocus = editing || inputMode.inputMode == InputMode.Touch }
+                .onFocusChanged { if (!it.isFocused) editing = false }
+                // A single-line field keeps Up and Down for its cursor: leave it, as from any control.
+                .onPreviewKeyEvent { e ->
+                    e.type == KeyEventType.KeyDown && when (e.key) {
+                        Key.DirectionDown -> focus.moveFocus(FocusDirection.Down)
+                        Key.DirectionUp -> focus.moveFocus(FocusDirection.Up)
+                        else -> false
+                    }
+                },
             singleLine = true,
             shape = RoundedCornerShape(24.dp),
             leadingIcon = { Icon(Icons.Default.Search, null) },
@@ -151,10 +197,10 @@ private fun Header(s: DebloatUiState, vm: DebloatViewModel, query: String, onQue
                 { IconButton(onClick = { onQuery("") }, modifier = Modifier.focusRing()) { Icon(Icons.Default.Close, stringResource(R.string.debloat_search_clear)) } }
             },
             placeholder = { Text(stringResource(R.string.debloat_search)) },
-            // D-pad focus alone must not pop the keyboard over the list; A or a tap opens it.
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search, showKeyboardOnFocus = false),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
         )
+        }
         Text(
             stringResource(R.string.debloat_summary, s.removedCount, s.entries.size, s.absentCount),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
