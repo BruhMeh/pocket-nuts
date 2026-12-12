@@ -60,6 +60,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -235,16 +236,36 @@ private fun SafeCard(s: DebloatUiState, vm: DebloatViewModel) {
                 Text(stringResource(R.string.debloat_safe_sub, s.device), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (s.from == DebloatFrom.CARD) Outcome(s, done = R.string.debloat_safe_done)
-            // One button that changes its job (Remove → Restore all) and stays enabled while running: a focused
-            // control that is disabled or replaced loses the focus, which fell on the top bar.
-            val outline = MaterialTheme.colorScheme.outline
-            Button(
-                onClick = { if (s.running == null) { if (allRemoved) vm.restoreSafe() else vm.removeSafe() } },
-                modifier = Modifier.control().fillMaxWidth().focusRequester(start),
-                colors = if (allRemoved) ButtonDefaults.outlinedButtonColors() else ButtonDefaults.buttonColors(),
-                border = if (allRemoved) BorderStroke(1.dp, outline) else null,
-            ) {
-                Text(if (allRemoved) stringResource(R.string.debloat_restore_all) else stringResource(R.string.debloat_safe_do, left))
+            // Both mass actions ask in place: the button is the page's first focus, and one stray A on it
+            // restored 90 apps on the Pocket S.
+            val ask = rememberConfirm()
+            var asked by remember { mutableStateOf(false) }
+            if (ask.open) {
+                SideEffect { asked = true }
+                if (allRemoved) {
+                    ConfirmBlock(ask, stringResource(R.string.debloat_restore_ask, s.safeToRestore.size), stringResource(R.string.debloat_restore_detail), stringResource(R.string.debloat_restore_all), vm::restoreSafe)
+                } else {
+                    ConfirmBlock(ask, stringResource(R.string.debloat_remove_ask, left), stringResource(R.string.debloat_remove_detail), stringResource(R.string.debloat_safe_do, left), vm::removeSafe)
+                }
+            } else {
+                // One button that changes its job (Remove → Restore all) and stays enabled while running: a
+                // focused control that is disabled or replaced loses the focus, which fell on the top bar.
+                val outline = MaterialTheme.colorScheme.outline
+                Button(
+                    onClick = { if (s.running == null) ask.ask() },
+                    modifier = Modifier.control().fillMaxWidth().focusRequester(start),
+                    colors = if (allRemoved) ButtonDefaults.outlinedButtonColors() else ButtonDefaults.buttonColors(),
+                    border = if (allRemoved) BorderStroke(1.dp, outline) else null,
+                ) {
+                    Text(if (allRemoved) stringResource(R.string.debloat_restore_all) else stringResource(R.string.debloat_safe_do, left))
+                }
+                // Back from the confirm (Cancel or the action): focus on the button again, not lost.
+                LaunchedEffect(Unit) {
+                    if (asked) {
+                        asked = false
+                        runCatching { start.requestFocus() }
+                    }
+                }
             }
         }
     }
