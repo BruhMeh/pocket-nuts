@@ -21,6 +21,8 @@ class OverlayTextTest {
             R.string.ov_left -> "left"
             R.string.ov_system_limit -> "mode limit"
             R.string.ov_system_limit_full -> "AyaSettings mode or heat limits"
+            R.string.ov_out_of_reach -> "out of reach"
+            R.string.ov_out_of_reach_full -> "Target out of reach at the profile's top clocks"
             else -> "?"
         }
     }
@@ -61,6 +63,14 @@ class OverlayTextTest {
         assertEquals("52/60 FPS · mode limit · 7.3 W · 61°C", OverlayText.compact(r, label))
         val lines = OverlayText.full(r, cpu, "Default", label).lines()
         assertEquals("AyaSettings mode or heat limits: CPU 0-3 1593/2016 MHz", lines[2])
+    }
+
+    @Test fun anUnreachableTargetReplacesTheActionUnlessTheModeLimits() {
+        val r = TdpRuntime(fps = 41.0, autoFps = 60, autoAction = AutoAction.HOLDING, live = live, outOfReach = true)
+        assertEquals("41/60 FPS · out of reach · 7.3 W · 61°C", OverlayText.compact(r, label))
+        assertEquals("Target out of reach at the profile's top clocks", OverlayText.full(r, cpu, "Default", label).lines()[2])
+        val limited = r.copy(systemLimit = AutoTdp.SystemLimit(ClockPlan.cpuMaxPath(0), 1593, 2016))
+        assertEquals("41/60 FPS · mode limit · 7.3 W · 61°C", OverlayText.compact(limited, label))
     }
 
     @Test fun showsThePowerLimitAndPlayTime() {

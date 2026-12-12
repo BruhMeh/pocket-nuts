@@ -46,6 +46,8 @@ data class TdpRuntime(
     val systemLimit: AutoTdp.SystemLimit? = null,
     /** The last time that happened, kept for the Performance screen: the game is no longer in front there. */
     val lastLimit: LastLimit? = null,
+    /** The game stays under the target with every clock at the profile's caps, see [AutoTdp.shownOutOfReach]. */
+    val outOfReach: Boolean = false,
     /** AyaWindow's fan is in Custom, which a fan mode needs; null = not known (not read, or no root). */
     val fanCustom: Boolean? = null,
     /** On the charger with "no limits on the charger": clocks and AutoTDP are left to the system. */
@@ -218,6 +220,8 @@ class TdpRepository(
         recentLimits.addLast(auto?.limit)
         if (recentLimits.size > AutoTdp.LIMIT_WINDOW) recentLimits.removeFirst()
         val limit = AutoTdp.shownLimit(recentLimits)
+        recentReach.addLast(auto?.outOfReach == true)
+        if (recentReach.size > AutoTdp.REACH_WINDOW) recentReach.removeFirst()
         val now = System.currentTimeMillis()
         // Play time: a trip to the launcher keeps it, another game starts over; a gap (screen off) does not count.
         val tick = android.os.SystemClock.elapsedRealtime()
@@ -249,6 +253,8 @@ class TdpRepository(
                 cpuLoad = frames?.let { f -> hw.cpu.associate { p -> p.id to (p.cpus.maxOfOrNull { f.load[it] ?: 0 } ?: 0) } }.orEmpty(),
                 systemLimit = limit,
                 lastLimit = lastLimit,
+                // The mode's limit says more: it names what holds the game back.
+                outOfReach = limit == null && AutoTdp.shownOutOfReach(recentReach),
                 fanCustom = fan?.ayaWindowMode?.let { m -> m == FanPlan.CUSTOM_MODE },
                 chargerFree = settings.chargerFree && plugged,
                 onHome = onHome,
@@ -351,6 +357,7 @@ class TdpRepository(
     /** The system's limit over the last cycles, see [AutoTdp.shownLimit]. */
     private val recentLimits = ArrayDeque<AutoTdp.SystemLimit?>()
     private var lastLimit: LastLimit? = null
+    private val recentReach = ArrayDeque<Boolean>()
 
     private val _pcGames = MutableStateFlow(
         prefs.getString(KEY_PC_GAMES, null)
@@ -392,6 +399,7 @@ class TdpRepository(
         val limit: AutoTdp.SystemLimit?,
         val atTop: Set<String>,
         val action: AutoAction,
+        val outOfReach: Boolean,
     )
 
     /** Battery draw, smoothed over a few cycles: one reading swings with each frame's load. */
@@ -440,7 +448,8 @@ class TdpRepository(
             listOfNotNull(gpuFreqs.firstOrNull()?.let { ClockPlan.GPU_MAX_FREQ to (it / 1_000_000).toInt() })
         val limit = AutoTdp.systemLimit(v.domains, was.levels, v.util, sample, targetFps, systemMhz, topMhz)
         val atTop = systemMhz.filter { (path, mhz) -> topMhz[path]?.let { mhz >= it * 0.97 } == true }.keys
-        return AutoResult(picked, sample, trace, limit, atTop, next.action)
+        val outOfReach = limit == null && AutoTdp.outOfReach(v.domains, was.levels, sample, targetFps)
+        return AutoResult(picked, sample, trace, limit, atTop, next.action, outOfReach)
     }
 
     /** Hands every node we hold back to the system's value. */
