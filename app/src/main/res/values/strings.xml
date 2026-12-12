@@ -162,6 +162,9 @@
     <string name="rec_share">Share session</string>
     <string name="rec_privacy">A session holds this model, its Android build and the game\'s package name; nothing else. It stays on the device until you share it.</string>
     <string name="rec_delete_all">Delete all sessions</string>
+    <string name="rec_delete_ask">Delete every recorded session?</string>
+    <string name="rec_delete_detail">The recordings are deleted from this device and cannot be brought back.</string>
+    <string name="rec_delete_action">Delete all</string>
     <string name="update_title">Pocket Nuts %1$s is available</string>
     <string name="update_desc">You have %1$s. The update installs over this one and keeps your settings.</string>
     <string name="update_install">Update</string>
@@ -175,6 +178,8 @@
     <string name="maint_fstrim_title">Trim storage</string>
     <string name="maint_fstrim_desc">Runs fstrim on the internal storage.</string>
     <string name="maint_caches_title">Clear all app caches</string>
+    <string name="maint_caches_ask">Clear the cache of every app?</string>
+    <string name="maint_caches_action">Clear caches</string>
     <string name="maint_caches_desc">Deletes the cache of every app. This includes AyaWindow screen recordings that are still being processed.</string>
     <string name="maint_progress">%1$d/%2$d %3$s</string>
     <string name="maint_keep_open">Keep this screen open until it finishes.</string>

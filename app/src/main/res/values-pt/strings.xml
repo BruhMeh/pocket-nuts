@@ -163,6 +163,9 @@
     <string name="rec_share">Compartilhar sessão</string>
     <string name="rec_privacy">Uma sessão traz este modelo, a versão do Android e o nome do pacote do jogo; nada além disso. Ela fica no aparelho até você compartilhar.</string>
     <string name="rec_delete_all">Apagar todas as sessões</string>
+    <string name="rec_delete_ask">Apagar todas as sessões gravadas?</string>
+    <string name="rec_delete_detail">As gravações são apagadas deste aparelho e não podem ser recuperadas.</string>
+    <string name="rec_delete_action">Apagar todas</string>
     <string name="update_title">Pocket Nuts %1$s disponível</string>
     <string name="update_desc">Você tem a %1$s. A atualização instala por cima desta e mantém suas configurações.</string>
     <string name="update_install">Atualizar</string>
@@ -176,6 +179,8 @@
     <string name="maint_fstrim_title">Otimizar armazenamento (trim)</string>
     <string name="maint_fstrim_desc">Roda o fstrim no armazenamento interno.</string>
     <string name="maint_caches_title">Limpar o cache de todos os apps</string>
+    <string name="maint_caches_ask">Limpar o cache de todos os apps?</string>
+    <string name="maint_caches_action">Limpar caches</string>
     <string name="maint_caches_desc">Apaga o cache de todos os apps. Isso inclui gravações de tela da AyaWindow que ainda estão sendo processadas.</string>
     <string name="maint_progress">%1$d/%2$d %3$s</string>
     <string name="maint_keep_open">Mantenha esta tela aberta até terminar.</string>
