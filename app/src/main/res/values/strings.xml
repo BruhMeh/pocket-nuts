@@ -6,9 +6,7 @@
     <!-- Common -->
     <string name="refresh">Refresh</string>
     <string name="back">Back</string>
-    <string name="confirm">Confirm</string>
     <string name="cancel">Cancel</string>
-    <string name="ok">OK</string>
     <string name="loading">Loading…</string>
     <string name="available">available</string>
     <string name="unavailable">unavailable</string>
@@ -75,12 +73,8 @@
 
     <!-- Debloat -->
     <string name="debloat_title">Debloat</string>
-    <string name="debloat_summary">%1$d of %2$d removed · %3$d not on this device</string>
     <string name="debloat_no_access">Debloat needs Shizuku or root.</string>
     <string name="debloat_load_failed">Could not read the installed packages.</string>
-    <string name="filter_all">All</string>
-    <string name="filter_installed">Installed</string>
-    <string name="filter_removed">Removed</string>
     <string name="group_google">Google</string>
     <string name="group_qualcomm">Qualcomm</string>
     <string name="group_ayaneo">AYANEO</string>
@@ -91,26 +85,11 @@
     <string name="state_removed">Removed</string>
     <string name="state_absent">Not on device</string>
     <string name="state_protected">Protected</string>
-    <string name="select_all_installed">Select all installed</string>
-    <string name="select_all_removed">Select all removed</string>
-    <string name="clear_selection">Clear selection</string>
     <string name="remove_selected">Remove (%1$d)</string>
     <string name="restore_selected">Restore (%1$d)</string>
     <string name="confirm_remove_text">They are uninstalled for the current user only (pm uninstall --user 0) and keep their data. You can restore them here at any time. A reboot is recommended afterwards.</string>
-    <string name="confirm_restore_text">They will be reinstalled from the system partition.</string>
-    <string name="working_remove">Removing apps…</string>
-    <string name="working_restore">Restoring apps…</string>
-    <string name="result_title">Done</string>
     <string name="result_ok">%1$d succeeded.</string>
     <string name="result_failures">%1$d succeeded, %2$d failed:</string>
-    <plurals name="confirm_remove_title">
-        <item quantity="one">Remove %1$d app?</item>
-        <item quantity="other">Remove %1$d apps?</item>
-    </plurals>
-    <plurals name="confirm_restore_title">
-        <item quantity="one">Restore %1$d app?</item>
-        <item quantity="other">Restore %1$d apps?</item>
-    </plurals>
     <!-- Optimization -->
     <string name="opt_load_failed">Could not read the current system settings.</string>
     <string name="opt_summary">%1$d of %2$d optimizations applied</string>
@@ -223,7 +202,6 @@
     <string name="fix_controller_sleep_desc">The system turns the built-in controller off when the screen goes off, so it reconnects a few seconds after you wake the device. This keeps it connected for the first 10 minutes of sleep, so a quick break picks up right away; after that it turns off as usual. While it stays on, sleep drains about 4–5% of battery per hour instead of under 1%. Only while GamePad Mode (quick settings) is on.</string>
     <string name="fix_open_dev_options">Open Developer options</string>
     <!-- Debloat side effects -->
-    <string name="confirm_remove_cautions">%1$d of them have side effects (marked with ⚠). Read them in the list before confirming.</string>
     <string name="caution_captive">Without it you cannot sign in to Wi-Fi networks with a login page (hotels, airports).</string>
     <string name="caution_contacts">Apps that read or save contacts (Google contacts sync, messengers) may fail or crash.</string>
     <string name="caution_calendar">Calendar apps and calendar sync stop working.</string>
@@ -384,6 +362,26 @@
     <string name="tdp_cluster_prime">Prime core (%1$s)</string>
     <string name="tdp_remove_title">Remove the %1$s profile?</string>
     <string name="tdp_remove_text">Its clock limits, refresh rate and AutoTDP target are deleted. The game goes back to the default profile.</string>
+    <string name="debloat_intro">Removes preinstalled apps this handheld doesn\'t use, like phone services and Google extras. Fewer apps run in the background. It doesn\'t raise FPS by itself.</string>
+    <string name="debloat_safe_title">%1$d apps, no side effects</string>
+    <string name="debloat_safe_sub">Picked for the %1$s. Each one can be restored here.</string>
+    <string name="debloat_safe_do">Remove %1$d apps</string>
+    <string name="debloat_safe_progress">Removing %1$d of %2$d…</string>
+    <string name="debloat_restore_progress">Restoring %1$d of %2$d…</string>
+    <string name="debloat_safe_done">All %1$d removed. Restore any of them in the list.</string>
+    <string name="debloat_safe_all">All %1$d removed</string>
+    <string name="debloat_restore_all">Restore all</string>
+    <string name="debloat_caution_title">%1$d with side effects</string>
+    <string name="debloat_caution_sub">Your call: each says what stops working</string>
+    <string name="debloat_all_title">All %1$d apps</string>
+    <string name="debloat_all_sub">Pick one by one, restore, search</string>
+    <string name="filter_all_count">All %1$d</string>
+    <string name="filter_caution">Side effects %1$d</string>
+    <string name="filter_safe">No side effects %1$d</string>
+    <string name="filter_removed_count">Removed %1$d</string>
+    <string name="debloat_picked">%1$d picked</string>
+    <string name="confirm_caution_ask">Remove %1$d apps with side effects?</string>
+    <string name="confirm_caution_detail">Each one says what stops working. You can restore them here.</string>
     <string name="debloat_search">Search by name or package</string>
     <string name="debloat_search_clear">Clear search</string>
     <string name="debloat_no_match">No apps match.</string>
