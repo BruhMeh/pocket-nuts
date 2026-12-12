@@ -88,6 +88,7 @@ import com.brumeh.pocketnuts.R
 import com.brumeh.pocketnuts.ui.SectionCard
 import com.brumeh.pocketnuts.ui.topBarHeight
 import com.brumeh.pocketnuts.ui.focusRing
+import com.brumeh.pocketnuts.ui.PaneEnd
 import com.brumeh.pocketnuts.ui.backArrow
 import com.brumeh.pocketnuts.ui.dpadScrollKeys
 import com.brumeh.pocketnuts.ui.dpadScrollPane
@@ -148,7 +149,7 @@ private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Bo
                 Modifier
                     .widthIn(max = 900.dp)
                     .fillMaxWidth()
-                    .dpadScrollPane(scroll).verticalScroll(scroll.state)
+                    .dpadScrollPane(scroll).verticalScroll(scroll.state).padding(bottom = PaneEnd)
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {

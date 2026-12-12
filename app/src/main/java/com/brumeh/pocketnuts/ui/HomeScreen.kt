@@ -144,7 +144,7 @@ fun HomeScreen(onOpen: (Screen) -> Unit, vm: HomeViewModel = viewModel()) {
                 Modifier
                     .widthIn(max = 900.dp)
                     .fillMaxWidth()
-                    .dpadScrollPane(scroll).verticalScroll(scroll.state)
+                    .dpadScrollPane(scroll).verticalScroll(scroll.state).padding(bottom = PaneEnd)
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {

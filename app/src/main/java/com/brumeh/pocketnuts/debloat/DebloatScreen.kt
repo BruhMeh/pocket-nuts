@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -100,6 +101,7 @@ import com.brumeh.pocketnuts.ui.StatusLine
 import com.brumeh.pocketnuts.ui.WarnLine
 import com.brumeh.pocketnuts.ui.control
 import com.brumeh.pocketnuts.ui.focusRing
+import com.brumeh.pocketnuts.ui.PaneEnd
 import com.brumeh.pocketnuts.ui.backArrow
 import com.brumeh.pocketnuts.ui.rememberConfirm
 import com.brumeh.pocketnuts.ui.theme.HeroTint
@@ -155,7 +157,7 @@ fun DebloatScreen(onBack: () -> Unit, vm: DebloatViewModel = viewModel()) {
                                 Modifier.width(260.dp).fillMaxHeight()
                                     .focusProperties { exit = { dir -> if (dir == FocusDirection.Down) list else FocusRequester.Default } }
                                     .focusGroup()
-                                    .verticalScroll(rememberScrollState()).padding(16.dp),
+                                    .verticalScroll(rememberScrollState()).padding(bottom = PaneEnd).padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) { Overview(s, vm, rows = false) {} }
                             ListPane(s, vm, Modifier.weight(1f), list)
@@ -165,7 +167,7 @@ fun DebloatScreen(onBack: () -> Unit, vm: DebloatViewModel = viewModel()) {
                             ListPane(s, vm, Modifier.fillMaxSize())
                         }
                         else -> Column(
-                            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+                            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = PaneEnd).padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             Overview(s, vm, rows = true) { f ->
@@ -400,7 +402,7 @@ private fun PackageList(s: DebloatUiState, query: String, onToggle: (String) -> 
     val groups = s.visible
         .filter { q.isEmpty() || it.packageName.contains(q, ignoreCase = true) || it.label?.contains(q, ignoreCase = true) == true }
         .groupBy { it.group }
-    LazyColumn(modifier.fillMaxWidth()) {
+    LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(bottom = PaneEnd)) {
         groups.forEach { (group, entries) ->
             stickyHeader(key = "h-${group.name}") {
                 Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxWidth()) {

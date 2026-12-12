@@ -39,6 +39,7 @@ import com.brumeh.pocketnuts.ui.AppChip
 import com.brumeh.pocketnuts.ui.ChoiceChips
 import com.brumeh.pocketnuts.ui.control
 import com.brumeh.pocketnuts.ui.focusRing
+import com.brumeh.pocketnuts.ui.PaneEnd
 import com.brumeh.pocketnuts.ui.backArrow
 import com.brumeh.pocketnuts.ui.dpadScrollKeys
 import com.brumeh.pocketnuts.ui.dpadScrollPane
@@ -277,7 +278,7 @@ private fun MasterList(
     }
     val running = s.runtime.running
     Column(
-        modifier.verticalScroll(rememberScrollState()).padding(8.dp),
+        modifier.verticalScroll(rememberScrollState()).padding(bottom = PaneEnd).padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         val profiles = listOf<String?>(null) + s.settings.games.keys.sortedBy { s.labels[it]?.lowercase() ?: it }
@@ -382,7 +383,7 @@ private fun DetailPane(
             return@Box
         }
         Column(
-            Modifier.fillMaxSize().dpadScrollPane(scroll).verticalScroll(scroll.state).padding(16.dp),
+            Modifier.fillMaxSize().dpadScrollPane(scroll).verticalScroll(scroll.state).padding(bottom = PaneEnd).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             when (item) {
@@ -420,7 +421,7 @@ private fun DetailPane(
 private fun AddGamePane(s: PerformanceUiState, vm: PerformanceViewModel, onAdded: (String) -> Unit) {
     LaunchedEffect(Unit) { vm.loadApps() }
     val apps = s.apps?.filter { it.pkg !in s.settings.games }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + PaneEnd)) {
         item { Text(stringResource(R.string.tdp_pick_game), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 8.dp)) }
         if (apps == null) item { Muted(stringResource(R.string.loading)) }
         else items(apps, key = { it.pkg }) { a ->
