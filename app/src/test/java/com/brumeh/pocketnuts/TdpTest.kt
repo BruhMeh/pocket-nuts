@@ -9,6 +9,7 @@ import com.brumeh.pocketnuts.tdp.ClockPlan
 import com.brumeh.pocketnuts.tdp.FrontGrace
 import com.brumeh.pocketnuts.tdp.OverlayMode
 import com.brumeh.pocketnuts.tdp.PerfItem
+import com.brumeh.pocketnuts.tdp.lastSeenBelongs
 import com.brumeh.pocketnuts.tdp.code
 import com.brumeh.pocketnuts.tdp.perfItem
 import com.brumeh.pocketnuts.tdp.OverlayAnchor
@@ -321,6 +322,16 @@ class TdpTest {
         assertEquals(150, t.batteryMinutes) // 3000 mAh at 1200 mA
         assertEquals(908, t.fanRpm)
         assertNull(Telemetry.parse("/sys/class/power_supply/battery/status:Charging", zones).watts)
+    }
+
+    @Test
+    fun aGamesLastWarningShowsOnItsOwnProfileOrOnDefault() {
+        val profiles = setOf("org.ppsspp.ppsspp")
+        assertTrue(lastSeenBelongs("org.ppsspp.ppsspp", "org.ppsspp.ppsspp", profiles))
+        assertFalse(lastSeenBelongs(null, "org.ppsspp.ppsspp", profiles)) // it has its own profile
+        assertTrue(lastSeenBelongs(null, "com.other.game", profiles)) // played under Default
+        assertFalse(lastSeenBelongs("org.ppsspp.ppsspp", "com.other.game", profiles))
+        assertFalse(lastSeenBelongs(null, null, profiles))
     }
 
     @Test
