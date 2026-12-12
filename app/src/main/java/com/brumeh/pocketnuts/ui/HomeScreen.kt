@@ -2,6 +2,14 @@
 
 package com.brumeh.pocketnuts.ui
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Contrast
+import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -128,58 +136,43 @@ fun HomeScreen(onOpen: (Screen) -> Unit, vm: HomeViewModel = viewModel()) {
         },
     ) { padding ->
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
-            val twoColumns = maxWidth >= 840.dp
             val tdp by vm.tdpSettings.collectAsStateWithLifecycle()
+            // Three tiles a row on the Pocket S, two on near-square screens.
+            val columns = if (maxWidth >= 700.dp) 3 else 2
             Column(
                 Modifier
-                    .widthIn(max = if (twoColumns) 1200.dp else 760.dp)
+                    .widthIn(max = 900.dp)
                     .fillMaxWidth()
                     .dpadScrollPane(scroll).verticalScroll(scroll.state)
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                DeviceHero(state, onShareReport = vm::shareReport, onSaveReport = rememberReportSaver(vm), onOpenIssue = { vm.openIssue() }, onReportBug = { vm.openIssue(bug = true) })
+                val send = SendActions(vm::shareReport, rememberReportSaver(vm), { vm.openIssue() })
+                DeviceHero(state, send)
                 ReportStatus(state, vm)
                 val update by vm.update.collectAsStateWithLifecycle()
                 UpdateCard(update, onInstall = vm::installUpdate)
                 // The hero already says which access works; the card is only for setting it up
                 // (also after a reboot, when Shizuku has stopped).
-                val access: @Composable () -> Unit = {
-                    // Shizuku without root runs now: prepare the restart after the next reboot.
-                    if (state.backends.shizuku == ShizukuState.READY && !state.backends.hasRoot && !state.rebootReady) {
-                        SectionCard(stringResource(R.string.reboot_title)) {
-                            Muted(stringResource(R.string.reboot_desc))
-                            Button(modifier = Modifier.control(), onClick = vm::prepareForReboots) { Text(stringResource(R.string.reboot_prepare)) }
-                        }
-                    }
-                    // Pocket MICRO 2: AYANEO's root works, but FPS and reports need Shizuku too.
-                    val agentdNeedsShizuku = state.backends.agentd && state.backends.shizuku != ShizukuState.READY
-                    if (state.backends.checked && (!state.backends.hasShell || agentdNeedsShizuku)) {
-                        BackendsCard(state, onGrantShizuku = vm::requestShizukuPermission, onGuide = { onOpen(Screen.SETUP) }) {
-                            ShizukuSetup(state, setup, vm)
-                        }
+                // Shizuku without root runs now: prepare the restart after the next reboot.
+                if (state.backends.shizuku == ShizukuState.READY && !state.backends.hasRoot && !state.rebootReady) {
+                    SectionCard(stringResource(R.string.reboot_title)) {
+                        Muted(stringResource(R.string.reboot_desc))
+                        Button(modifier = Modifier.control(), onClick = vm::prepareForReboots) { Text(stringResource(R.string.reboot_prepare)) }
                     }
                 }
-                val tools: @Composable () -> Unit = { ToolsCard(state, tdp, onOpen) }
-                if (twoColumns) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            access()
-                            tools()
-                        }
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            HardwareCard(state)
-                            BackupCard(state, vm)
-                            AboutCard()
-                        }
+                // Pocket MICRO 2: AYANEO's root works, but FPS and reports need Shizuku too.
+                val agentdNeedsShizuku = state.backends.agentd && state.backends.shizuku != ShizukuState.READY
+                if (state.backends.checked && (!state.backends.hasShell || agentdNeedsShizuku)) {
+                    BackendsCard(state, onGrantShizuku = vm::requestShizukuPermission, onGuide = { onOpen(Screen.SETUP) }) {
+                        ShizukuSetup(state, setup, vm)
                     }
-                } else {
-                    access()
-                    tools()
-                    HardwareCard(state)
-                    BackupCard(state, vm)
-                    AboutCard()
                 }
+                var backup by rememberSaveable { mutableStateOf(false) }
+                ToolTiles(state, tdp, columns = columns, onOpen = onOpen, backupOpen = backup) { backup = !backup }
+                if (backup) BackupCard(state, vm)
+                HelpCard(state, vm, send)
+                AboutCard()
             }
         }
     }
@@ -335,10 +328,13 @@ fun SwitchRow(
     }
 }
 
-/** The device first, so it is plain whether Pocket Nuts knows this model. */
+/** The three ways to send the device report (share, save as a file, open on GitHub). */
+private class SendActions(val share: () -> Unit, val save: () -> Unit, val github: () -> Unit)
+
+/** The device first, so it is plain whether Pocket Nuts knows this model: one row, no links. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DeviceHero(state: HomeState, onShareReport: () -> Unit, onSaveReport: () -> Unit, onOpenIssue: () -> Unit, onReportBug: () -> Unit) {
+private fun DeviceHero(state: HomeState, send: SendActions) {
     val p = state.profile
     val b = state.backends
     Card(
@@ -349,18 +345,13 @@ private fun DeviceHero(state: HomeState, onShareReport: () -> Unit, onSaveReport
         Row(
             Modifier
                 .background(Brush.horizontalGradient(listOf(HeroTint, MaterialTheme.colorScheme.surfaceContainer)))
-                .padding(20.dp),
+                .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(18.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            DeviceDrawing(p, Modifier.size(width = 120.dp, height = 88.dp))
+            DeviceDrawing(p, Modifier.size(width = 96.dp, height = 70.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    stringResource(R.string.hero_label).uppercase(),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(p?.name ?: state.info.model, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Medium)
+                Text(p?.name ?: state.info.model, style = MaterialTheme.typography.headlineSmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (p != null) {
                         Chip(stringResource(R.string.hero_recognized), OkColor, Icons.Default.CheckCircle)
@@ -387,24 +378,48 @@ private fun DeviceHero(state: HomeState, onShareReport: () -> Unit, onSaveReport
                     Chip("${state.info.soc} · Android ${state.info.androidRelease}", MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (b.checked && b.agentdStopped) WarnLine(stringResource(R.string.agentd_stopped))
-                if (p == null) Muted(stringResource(R.string.share_report_hint))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalArrangement = Arrangement.Center) {
-                    TextButton(onClick = onShareReport, enabled = !state.reportBusy, contentPadding = PaddingValues(0.dp), modifier = Modifier.control()) {
-                        Text(stringResource(R.string.share_report))
-                    }
-                    TextButton(onClick = onSaveReport, enabled = !state.reportBusy, contentPadding = PaddingValues(0.dp), modifier = Modifier.control()) {
-                        Text(stringResource(R.string.save_report))
-                    }
-                    TextButton(onClick = onOpenIssue, enabled = !state.reportBusy, contentPadding = PaddingValues(0.dp), modifier = Modifier.control()) {
-                        Text(stringResource(R.string.open_issue))
-                    }
-                    TextButton(onClick = onReportBug, enabled = !state.reportBusy, contentPadding = PaddingValues(0.dp), modifier = Modifier.control()) {
-                        Text(stringResource(R.string.report_bug))
-                    }
-                    if (state.reportBusy) CircularProgressIndicator(Modifier.align(Alignment.CenterVertically).size(20.dp), strokeWidth = 2.dp)
+                // An unknown model: the report is what adds it, so the one button stays here.
+                if (p == null) {
+                    Muted(stringResource(R.string.share_report_hint))
+                    SendReport(state, send)
                 }
             }
         }
+    }
+}
+
+/** Send device report: the button, then in place where to send it. B goes back to the button. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SendReport(state: HomeState, send: SendActions, modifier: Modifier = Modifier) {
+    var asking by remember { mutableStateOf(false) }
+    if (!asking) {
+        OutlinedButton(onClick = { asking = true }, enabled = !state.reportBusy, modifier = modifier.control()) { Text(stringResource(R.string.send_report)) }
+        return
+    }
+    androidx.activity.compose.BackHandler { asking = false }
+    val first = remember { FocusRequester() }
+    ButtonGroup {
+        OutlinedButton(onClick = { asking = false; send.share() }, enabled = !state.reportBusy, modifier = Modifier.control().weight(1f).focusRequester(first)) { Text(stringResource(R.string.share_report)) }
+        OutlinedButton(onClick = { asking = false; send.save() }, enabled = !state.reportBusy, modifier = Modifier.control().weight(1f)) { Text(stringResource(R.string.save_report)) }
+        OutlinedButton(onClick = { asking = false; send.github() }, enabled = !state.reportBusy, modifier = Modifier.control().weight(1f)) { Text(stringResource(R.string.open_issue)) }
+        OutlinedButton(onClick = { asking = false }, modifier = Modifier.control().weight(1f)) { Text(stringResource(R.string.cancel)) }
+    }
+    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+}
+
+/** Report a bug and Send device report, the links the hero carried on every visit. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun HelpCard(state: HomeState, vm: HomeViewModel, send: SendActions) {
+    SectionCard(stringResource(R.string.help_title)) {
+        ButtonGroup {
+            OutlinedButton(onClick = { vm.openIssue(bug = true) }, enabled = !state.reportBusy, modifier = Modifier.control().weight(1f)) {
+                Text(stringResource(R.string.report_bug))
+            }
+            SendReport(state, send, Modifier.weight(1f))
+        }
+        if (state.reportBusy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
     }
 }
 
@@ -540,13 +555,26 @@ private fun ShizukuSetup(state: HomeState, setup: ShizukuSetupState, vm: HomeVie
 private fun Muted(text: String) =
     Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
 
+/** How far a tool's job is done, as the icon at its tile's right edge. */
+internal enum class Mark { DONE, PARTLY, OFF, NONE }
+
+private class Tool(val icon: ImageVector, val title: String, val state: String, val mark: Mark, val onClick: (() -> Unit)?)
+
+internal fun mark(done: Int?, total: Int?) = when {
+    done == null || total == null || total == 0 -> Mark.NONE
+    done >= total -> Mark.DONE
+    done > 0 -> Mark.PARTLY
+    else -> Mark.OFF
+}
+
+/** The tools as equal-height tiles: name, state line, state icon. A tool without access is disabled with its reason. */
 @Composable
-private fun ToolsCard(state: HomeState, tdp: TdpSettings, onOpen: (Screen) -> Unit) {
+private fun ToolTiles(state: HomeState, tdp: TdpSettings, columns: Int, onOpen: (Screen) -> Unit, backupOpen: Boolean, onBackup: () -> Unit) {
     val t = state.tools
-    val clockControl = tdp.enabled
-    val gameProfiles = tdp.games.size
-    SectionCard(stringResource(R.string.section_tools)) {
-        ToolRow(
+    val charge = tdp.charge
+    val fixes = state.profile?.fixes.orEmpty()
+    val tools = listOf(
+        Tool(
             Icons.Default.DeleteSweep,
             stringResource(R.string.tool_debloat),
             when {
@@ -554,33 +582,29 @@ private fun ToolsCard(state: HomeState, tdp: TdpSettings, onOpen: (Screen) -> Un
                 t.debloatRemoved != null -> stringResource(R.string.tool_debloat_status, t.debloatRemoved, state.debloatCount)
                 else -> stringResource(R.string.tool_debloat_sub, state.debloatCount)
             },
-            onClick = if (state.canDebloat) {
-                { onOpen(Screen.DEBLOAT) }
-            } else null,
-        )
-        ToolRow(
+            mark(t.debloatRemoved, state.debloatCount),
+            if (state.canDebloat) ({ onOpen(Screen.DEBLOAT) }) else null,
+        ),
+        Tool(
             Icons.Default.Speed,
             stringResource(R.string.tool_optimize),
             if (t.optApplied != null && t.optTotal != null) stringResource(R.string.tool_optimize_status, t.optApplied, t.optTotal)
             else stringResource(R.string.tool_optimize_sub),
-            onClick = if (state.canOptimize) {
-                { onOpen(Screen.OPTIMIZE) }
-            } else null,
-        )
-        ToolRow(
+            mark(t.optApplied, t.optTotal),
+            if (state.canOptimize) ({ onOpen(Screen.OPTIMIZE) }) else null,
+        ),
+        Tool(
             Icons.Default.Tune,
             stringResource(R.string.tool_performance),
             when {
                 !state.canPerformance -> stringResource(R.string.tool_performance_no_root)
-                clockControl -> stringResource(R.string.tool_performance_on, gameProfiles)
-                else -> stringResource(R.string.tool_performance_off, gameProfiles)
+                tdp.enabled -> stringResource(R.string.tool_performance_on, tdp.games.size)
+                else -> stringResource(R.string.tool_performance_off, tdp.games.size)
             },
-            onClick = if (state.canPerformance) {
-                { onOpen(Screen.PERFORMANCE) }
-            } else null,
-        )
-        val charge = tdp.charge
-        ToolRow(
+            if (!state.canPerformance) Mark.NONE else if (tdp.enabled) Mark.DONE else Mark.OFF,
+            if (state.canPerformance) ({ onOpen(Screen.PERFORMANCE) }) else null,
+        ),
+        Tool(
             Icons.Default.BatteryChargingFull,
             stringResource(R.string.tool_battery),
             when {
@@ -588,12 +612,10 @@ private fun ToolsCard(state: HomeState, tdp: TdpSettings, onOpen: (Screen) -> Un
                 charge.bypass -> stringResource(R.string.tool_battery_bypass, charge.limit)
                 else -> stringResource(R.string.tool_battery_on, charge.limit)
             },
-            onClick = if (state.canBattery) {
-                { onOpen(Screen.BATTERY) }
-            } else null,
-        )
-        val fixes = state.profile?.fixes.orEmpty()
-        ToolRow(
+            if (charge.enabled) Mark.DONE else Mark.OFF,
+            if (state.canBattery) ({ onOpen(Screen.BATTERY) }) else null,
+        ),
+        Tool(
             Icons.Default.Build,
             stringResource(R.string.tool_device),
             when {
@@ -603,100 +625,47 @@ private fun ToolsCard(state: HomeState, tdp: TdpSettings, onOpen: (Screen) -> Un
                 t.fixesApplied != null -> stringResource(R.string.tool_fixes_status, t.fixesApplied, fixes.size)
                 else -> stringResource(R.string.tool_fixes_count, fixes.size)
             },
-            onClick = if (state.canDevice) {
-                { onOpen(Screen.DEVICE) }
-            } else null,
-        )
+            mark(t.fixesApplied, fixes.size),
+            if (state.canDevice) ({ onOpen(Screen.DEVICE) }) else null,
+        ),
+        Tool(Icons.Default.Save, stringResource(R.string.backup_title), stringResource(R.string.backup_short), Mark.NONE, onBackup),
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(Gap)) {
+        tools.chunked(columns).forEach { row ->
+            CardRow(row, columns) { tool, m -> ToolTile(tool, m, selected = tool.onClick == onBackup && backupOpen) }
+        }
     }
 }
 
-/** A null [onClick] renders the row disabled (and not focusable). */
 @Composable
-private fun ToolRow(icon: ImageVector, title: String, subtitle: String, onClick: (() -> Unit)?) {
-    val enabled = onClick != null
+private fun ToolTile(tool: Tool, modifier: Modifier, selected: Boolean) {
+    val enabled = tool.onClick != null
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Row(
-        Modifier
-            .rowFocus()
-            .fillMaxWidth()
+        modifier
+            .focusRing(16)
+            .clip(MaterialTheme.shapes.medium)
+            .background(if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer)
+            .clickable(enabled = enabled) { tool.onClick?.invoke() }
             .heightIn(min = 56.dp)
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(enabled = enabled) { onClick?.invoke() }
-            .padding(8.dp),
+            .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(
-            icon,
-            null,
-            tint = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Icon(tool.icon, null, tint = if (enabled) MaterialTheme.colorScheme.onSurface else muted)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(
-                title,
-                style = MaterialTheme.typography.titleSmall,
-                color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(tool.title, style = MaterialTheme.typography.titleSmall, color = if (enabled) MaterialTheme.colorScheme.onSurface else muted)
+            Text(tool.state, style = MaterialTheme.typography.bodySmall, color = muted)
         }
-        if (enabled) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
-    }
-}
-
-@Composable
-private fun HardwareCard(state: HomeState) {
-    SectionCard(stringResource(R.string.section_hw)) {
-        val hw = state.hardware
-        when {
-            !state.backends.hasRoot && state.backends.checked ->
-                Text(stringResource(R.string.hw_needs_root), color = MaterialTheme.colorScheme.onSurfaceVariant)
-            hw == null ->
-                Text(
-                    stringResource(if (state.loading) R.string.loading else R.string.hw_failed),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            else -> {
-                hw.cpu.forEach { CpuRow(it) }
-                hw.gpu?.let { GpuRow(it) }
-                if (hw.cpu.any { it.isCapped } || hw.gpu?.isCapped == true) {
-                    // Same size as the clock lines it explains.
-                    StatusLine(null, stringResource(R.string.hw_caps_active), small = true)
-                }
-            }
+        when (tool.mark) {
+            Mark.DONE -> Icon(Icons.Default.CheckCircle, null, tint = OkColor, modifier = Modifier.size(20.dp))
+            Mark.PARTLY -> Icon(Icons.Default.Contrast, null, tint = muted, modifier = Modifier.size(20.dp))
+            Mark.OFF -> Icon(Icons.Outlined.Circle, null, tint = muted, modifier = Modifier.size(20.dp))
+            Mark.NONE -> Unit
         }
     }
 }
 
-@Composable
-private fun CpuRow(p: CpuPolicy) {
-    val cores = if (p.cpus.size > 1) "${p.cpus.first()}-${p.cpus.last()}" else p.cpus.joinToString()
-    Text(
-        stringResource(R.string.cpu_line, cores, mhz(p.hwMax), p.curMax?.let { mhz(it) } ?: "?", p.governor),
-        fontFamily = FontFamily.Monospace,
-        style = MaterialTheme.typography.bodySmall,
-        color = if (p.isCapped) WarnColor else MaterialTheme.colorScheme.onSurface,
-    )
-}
-
-@Composable
-private fun GpuRow(g: GpuInfo) {
-    val top = g.frequencies.firstOrNull()?.let { "${it / 1_000_000} MHz" } ?: "?"
-    val cap = g.maxClock?.let { "${it / 1_000_000} MHz" } ?: "?"
-    Text(
-        stringResource(
-            R.string.gpu_line,
-            g.model,
-            top,
-            cap,
-            g.capLevel?.toString() ?: "?",
-            (g.frequencies.size - 1).coerceAtLeast(0),
-        ),
-        fontFamily = FontFamily.Monospace,
-        style = MaterialTheme.typography.bodySmall,
-        color = if (g.isCapped) WarnColor else MaterialTheme.colorScheme.onSurface,
-    )
-}
-
-private fun mhz(khz: Int) = "${khz / 1000} MHz"
 
 @Composable
 fun StatusLine(ok: Boolean?, text: String, small: Boolean = false) {

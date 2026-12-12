@@ -34,7 +34,6 @@
     <string name="access_none">Nenhum acesso: instale e ative o Shizuku para continuar.</string>
 
     <!-- Home: ferramentas -->
-    <string name="section_tools">Ferramentas</string>
     <string name="tool_debloat">Debloat</string>
     <string name="tool_debloat_sub">%1$d pacotes no preset deste aparelho</string>
     <string name="tool_debloat_none">Sem preset para este aparelho</string>
@@ -46,7 +45,6 @@
 
     <!-- Home: hardware -->
     <string name="section_hw">CPU e GPU</string>
-    <string name="hw_needs_root">Precisa de root (xsu) para ler os clocks.</string>
     <string name="section_standby">Standby</string>
     <string name="standby_needs_shell">Precisa do Shizuku ou de root para ler as estatísticas de bateria.</string>
     <string name="standby_no_data">Ainda não há tempo suficiente de tela desligada na bateria desde a última carga.</string>
@@ -65,7 +63,6 @@
     <string name="health_eol_urgent">quase no fim</string>
     <string name="health_no_data">Não foi possível ler os dados da bateria e do armazenamento.</string>
     <string name="health_source">Como o kernel informa; – onde este modelo não informa.</string>
-    <string name="hw_failed">Não foi possível ler os clocks.</string>
     <string name="hw_caps_active">Há limites de clock ativos: modo de performance do AyaSettings (GPU Limit) ou underclock da AyaWindow.</string>
     <string name="cpu_line">CPU %1$s · máx %2$s · limite %3$s · %4$s</string>
     <string name="gpu_line">GPU %1$s · máx %2$s · limite %3$s (nível %4$s/%5$d)</string>
@@ -217,6 +214,9 @@
     <string name="caution_midi">Dispositivos MIDI Bluetooth param de funcionar.</string>
     <string name="caution_workprofile">Perfis de trabalho e a configuração de aparelho gerenciado param de funcionar.</string>
     <string name="caution_passpoint">O cadastro em redes Wi-Fi Passpoint (Hotspot 2.0) para de funcionar.</string>
+    <string name="help_title">Ajuda</string>
+    <string name="send_report">Enviar relatório do aparelho</string>
+    <string name="backup_short">Exportar ou importar suas configurações</string>
     <string name="share_report">Compartilhar relatório do aparelho</string>
     <string name="save_report">Salvar em arquivo</string>
     <string name="open_issue">Abrir no GitHub</string>
@@ -292,7 +292,6 @@
     <string name="nav_home">Início</string>
     <string name="nav_optimize">Otimizar</string>
     <string name="nav_fixes">Correções</string>
-    <string name="hero_label">Seu aparelho</string>
     <string name="hero_recognized">Reconhecido: ajustes feitos para este modelo</string>
     <string name="hero_unknown">Ainda não está na lista: perfil genérico</string>
     <string name="hero_access_root">Root · tudo disponível</string>
@@ -462,9 +461,9 @@
     <string name="charge_not_held">A carga continuou acima de %d%% depois que o Pocket Nuts a parou: o sistema não aceitou o comando neste aparelho. Envie um bug report (Início › Relatar um bug).</string>
     <string name="charge_fast_text">Este carregador continua carregando acima de %d%%. Desconecte, ou use um carregador comum de 5 V para manter o limite.</string>
     <string name="tool_battery">Bateria</string>
-    <string name="tool_device">Dispositivo</string>
+    <string name="tool_device">Ajustes finos</string>
     <string name="nav_battery">Bateria</string>
-    <string name="nav_device">Dispositivo</string>
+    <string name="nav_device">Ajustes finos</string>
     <string name="tool_battery_off">Limite de carga desligado · standby</string>
     <string name="tool_battery_on">Limite de carga em %d%%</string>
     <string name="tool_battery_bypass">Bypass em %d%%</string>

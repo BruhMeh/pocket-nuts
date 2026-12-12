@@ -35,7 +35,6 @@
     <string name="access_none">No access: install and start Shizuku to continue.</string>
 
     <!-- Home: tools -->
-    <string name="section_tools">Tools</string>
     <string name="tool_debloat">Debloat</string>
     <string name="tool_debloat_sub">%1$d packages in this device\'s preset</string>
     <string name="tool_debloat_none">No preset for this device</string>
@@ -47,7 +46,6 @@
 
     <!-- Home: hardware -->
     <string name="section_hw">CPU and GPU</string>
-    <string name="hw_needs_root">Needs root (xsu) to read the clocks.</string>
     <string name="section_standby">Standby</string>
     <string name="standby_needs_shell">Needs Shizuku or root to read the battery stats.</string>
     <string name="standby_no_data">Not enough time with the screen off on battery since the last charge yet.</string>
@@ -66,7 +64,6 @@
     <string name="health_eol_urgent">almost gone</string>
     <string name="health_no_data">Could not read the battery and storage data.</string>
     <string name="health_source">As the kernel reports it; – where this model does not.</string>
-    <string name="hw_failed">Could not read the clocks.</string>
     <string name="hw_caps_active">Clock limits are active: AyaSettings performance mode (GPU Limit) or AyaWindow\'s underclock.</string>
     <string name="cpu_line">CPU %1$s · max %2$s · limit %3$s · %4$s</string>
     <string name="gpu_line">GPU %1$s · max %2$s · limit %3$s (level %4$s/%5$d)</string>
@@ -218,6 +215,9 @@
     <string name="caution_midi">Bluetooth MIDI devices stop working.</string>
     <string name="caution_workprofile">Work profiles and managed device setup stop working.</string>
     <string name="caution_passpoint">Passpoint (Hotspot 2.0) Wi-Fi sign-up stops working.</string>
+    <string name="help_title">Help</string>
+    <string name="send_report">Send device report</string>
+    <string name="backup_short">Export or import your settings</string>
     <string name="share_report">Share device report</string>
     <string name="save_report">Save as a file</string>
     <string name="open_issue">Open on GitHub</string>
@@ -294,7 +294,6 @@
     <string name="nav_home">Home</string>
     <string name="nav_optimize">Optimize</string>
     <string name="nav_fixes">Fixes</string>
-    <string name="hero_label">Your device</string>
     <string name="hero_recognized">Recognized: settings made for this model</string>
     <string name="hero_unknown">Not in the list yet: generic profile</string>
     <string name="hero_access_root">Root · all features</string>
@@ -464,9 +463,9 @@
     <string name="charge_not_held">Charging went on past %d%% after Pocket Nuts stopped it: the system did not take the command on this device. Please send a bug report (Home › Report a bug).</string>
     <string name="charge_fast_text">This charger keeps charging past %d%%. Unplug it, or use a regular 5 V charger to keep the limit.</string>
     <string name="tool_battery">Battery</string>
-    <string name="tool_device">Device</string>
+    <string name="tool_device">Tweaks</string>
     <string name="nav_battery">Battery</string>
-    <string name="nav_device">Device</string>
+    <string name="nav_device">Tweaks</string>
     <string name="tool_battery_off">Charge limit off · standby</string>
     <string name="tool_battery_on">Charge limit at %d%%</string>
     <string name="tool_battery_bypass">Bypass at %d%%</string>

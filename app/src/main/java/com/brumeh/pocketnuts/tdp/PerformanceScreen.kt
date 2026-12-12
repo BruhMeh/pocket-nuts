@@ -114,6 +114,7 @@ import com.brumeh.pocketnuts.R
 import com.brumeh.pocketnuts.device.CpuPolicy
 import com.brumeh.pocketnuts.device.GpuInfo
 import com.brumeh.pocketnuts.ui.SectionCard
+import com.brumeh.pocketnuts.ui.StatusLine
 import com.brumeh.pocketnuts.ui.topBarHeight
 import com.brumeh.pocketnuts.ui.SwitchRow
 import com.brumeh.pocketnuts.ui.theme.WarnColor
@@ -382,7 +383,10 @@ private fun DetailPane(
             when (item) {
                 is PerfItem.Profile -> ProfilePane(s, vm, hw.cpu, hw.gpu) { onPick(PerfItem.Profile(null)) }
                 PerfItem.Overlay -> OverlayCard(s, vm)
-                PerfItem.Live -> s.live?.let { LiveCard(s, hw.cpu) } ?: Muted(stringResource(R.string.loading))
+                PerfItem.Live -> {
+                    s.live?.let { LiveCard(s, hw.cpu) } ?: Muted(stringResource(R.string.loading))
+                    ClockTables(hw)
+                }
                 PerfItem.Rec -> {
                     SessionsCard(s, vm)
                     AutomationCard(s, vm)
@@ -565,6 +569,37 @@ private fun StatusLines(s: PerformanceUiState) {
     val ours = s.runtime.gpuHeldMhz ?: s.hw?.gpu?.frequencies?.maxOrNull()?.let { (it / 1_000_000).toInt() }
     if (live?.gpuCapMhz != null && ours != null && live.gpuCapMhz < ours) {
         Warn(stringResource(R.string.tdp_aya_gpu_limit, live.gpuCapMhz))
+    }
+}
+
+/** Each cluster's top, its limit now and governor, and the GPU's: the lines Home used to show. */
+@Composable
+private fun ClockTables(hw: HardwareSnapshot) {
+    SectionCard(stringResource(R.string.section_hw)) {
+        hw.cpu.forEach { p ->
+            Text(
+                stringResource(R.string.cpu_line, cores(p), mhz(p.hwMax / 1000), p.curMax?.let { mhz(it / 1000) } ?: "?", p.governor),
+                fontFamily = FontFamily.Monospace,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (p.isCapped) WarnColor else MaterialTheme.colorScheme.onSurface,
+            )
+        }
+        hw.gpu?.let { g ->
+            Text(
+                stringResource(
+                    R.string.gpu_line,
+                    g.model,
+                    g.frequencies.firstOrNull()?.let { mhz((it / 1_000_000).toInt()) } ?: "?",
+                    g.maxClock?.let { mhz((it / 1_000_000).toInt()) } ?: "?",
+                    g.capLevel?.toString() ?: "?",
+                    (g.frequencies.size - 1).coerceAtLeast(0),
+                ),
+                fontFamily = FontFamily.Monospace,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (g.isCapped) WarnColor else MaterialTheme.colorScheme.onSurface,
+            )
+        }
+        if (hw.cpu.any { it.isCapped } || hw.gpu?.isCapped == true) StatusLine(null, stringResource(R.string.hw_caps_active), small = true)
     }
 }
 
