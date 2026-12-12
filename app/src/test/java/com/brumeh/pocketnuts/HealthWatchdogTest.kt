@@ -78,5 +78,7 @@ class HealthWatchdogTest {
         // The launching command must not contain the name pkill looks for, or it kills itself.
         assertFalse(cmd.contains(Watchdog.NAME))
         assertFalse(Watchdog.command(1234, "").contains("setsid"))
+        // Nothing inherited from the backend stays open, or its call waits for the watchdog to end.
+        assertTrue((3..9).all { cmd.contains(" $it>&-") } && cmd.contains("</dev/null >/dev/null 2>&1"))
     }
 }

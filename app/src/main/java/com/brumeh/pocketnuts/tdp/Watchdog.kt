@@ -39,14 +39,16 @@ class Watchdog(private val shell: ShellManager, private val pid: Int = android.o
          * Stops any watchdog, then starts one for [script] unless it is blank. setsid takes it out of
          * the backend's session (xsud kills a command's processes when its client exits). /proc, not
          * `kill -0`: uid shell cannot signal the app. The name is split in the launching command, or
-         * pkill would match that command's own shell.
+         * pkill would match that command's own shell. Descriptors 3-9 are closed too: on the MICRO 2
+         * the root daemon's call stayed open while the watchdog held one, so every start timed out
+         * after 30 s and held up the clock writes queued behind it.
          */
         fun command(pid: Int, script: String): String {
             val stop = "n=${NAME.dropLast(3)}; pkill -f \${n}dog 2>/dev/null"
             if (script.isBlank()) return "$stop; true"
             val b64 = java.util.Base64.getEncoder().encodeToString(script.toByteArray())
             return "$stop; setsid sh -c 'while [ -d /proc/$pid ]; do sleep 2; done; " +
-                "echo $b64 | base64 -d | sh' \${n}dog </dev/null >/dev/null 2>&1 &"
+                "echo $b64 | base64 -d | sh' \${n}dog </dev/null >/dev/null 2>&1 3>&- 4>&- 5>&- 6>&- 7>&- 8>&- 9>&- &"
         }
     }
 }

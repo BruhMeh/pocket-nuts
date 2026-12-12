@@ -48,17 +48,38 @@ class AgentdSpoolTest {
     @Test fun withoutWriteAccessTheCommandRunsOnceThePlainWayAndSpoolingStops() {
         // The redirect fails, so the block does not run; the size line still prints, without a number.
         val daemon = FakeDaemon { cmd ->
-            if (cmd.startsWith("__o=")) ShellResult(1, "sh: can't create $out: Permission denied\nwc: $out: No such file\nn=")
-            else ShellResult(0, "1")
+            when {
+                cmd.startsWith("__o=") -> ShellResult(1, "sh: can't create $out: Permission denied\nwc: $out: No such file\nn=")
+                cmd.startsWith("echo ok > ") -> ShellResult(1, "sh: can't create $out: Permission denied")
+                else -> ShellResult(0, "1")
+            }
         }
         val (r, spool) = AgentdSpool.exec("echo 1 > /sys/x", out, 5_000, spool = true, call = daemon::call)
         assertEquals(ShellResult(0, "1"), r)
         assertFalse(spool)
-        assertEquals(listOf("echo 1 > /sys/x"), daemon.calls.drop(1))
+        // The write test, then the command the plain way.
+        assertEquals("echo 1 > /sys/x", daemon.calls.last())
+        assertEquals(3, daemon.calls.size)
         // Later commands of the process go the plain way at once.
         val later = FakeDaemon { ShellResult(0, "ok") }
         assertEquals(ShellResult(0, "ok") to false, AgentdSpool.exec("id -u", out, 5_000, spool = false, call = later::call))
         assertEquals(listOf("id -u"), later.calls)
+    }
+
+    @Test fun aStrayReplyDoesNotTurnSpoolingOff() {
+        // A reply that is not this call's (another command's size line under its own output), while the
+        // daemon can write the file: this call fails, the command is not run again, spooling stays on.
+        val daemon = FakeDaemon { cmd ->
+            when {
+                cmd.startsWith("__o=") -> ShellResult(-1, "Success\nn=812")
+                cmd.startsWith("echo ok > ") -> ShellResult(0, "ok")
+                else -> ShellResult(0, "")
+            }
+        }
+        val (r, spool) = AgentdSpool.exec("pm list packages", out, 5_000, spool = true, call = daemon::call)
+        assertEquals(-1, r.exitCode)
+        assertTrue(spool)
+        assertEquals(2, daemon.calls.size)
     }
 
     @Test fun aDaemonFailureIsNotTakenForMissingWriteAccess() {

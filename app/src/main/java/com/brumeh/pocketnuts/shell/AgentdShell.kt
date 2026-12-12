@@ -6,6 +6,8 @@ import android.content.Intent
 import android.content.ServiceConnection
 import android.os.IBinder
 import android.os.Parcel
+import android.os.SystemClock
+import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
@@ -38,8 +40,9 @@ class AgentdShell(private val context: Context) : PrivilegedShell {
     private var connection: ServiceConnection? = null
     private val dir = File(context.cacheDir, "agentd")
     private val calls = Executors.newCachedThreadPool()
-    /** Cleared for the rest of the process once the daemon could not write the output file (see [AgentdSpool]). */
+    /** Cleared once the daemon could not write the output file (see [AgentdSpool]), tried again after [SPOOL_RETRY_MS]. */
     @Volatile private var spool = true
+    @Volatile private var spoolOffAt = 0L
     @Volatile private var swept = false
 
     /** The firmware ships AYANEO's root service (whether or not it is running). */
@@ -66,6 +69,8 @@ class AgentdShell(private val context: Context) : PrivilegedShell {
             command
         }
         // It also returns at most 1023 bytes of output, so the output goes to a file read back in pieces.
+        // Off for good, every longer read came back cut for the rest of the process (Tweaks, the 2 s clock read).
+        if (!spool && SystemClock.elapsedRealtime() - spoolOffAt > SPOOL_RETRY_MS) spool = true
         if (spool && !swept) {
             swept = true
             call(binder, AgentdSpool.SWEEP, 5_000)
@@ -73,6 +78,10 @@ class AgentdShell(private val context: Context) : PrivilegedShell {
         try {
             val (result, spoolWorks) = AgentdSpool.exec(toRun, AgentdSpool.path(CommandWrapper.newMarker()), timeoutMs, spool) { cmd, t ->
                 call(binder, cmd, t)
+            }
+            if (spool && !spoolWorks) {
+                spoolOffAt = SystemClock.elapsedRealtime()
+                Log.w(TAG, "output spool off: the daemon could not write ${AgentdSpool.DIR}")
             }
             spool = spoolWorks
             // The call goes on in the service; the script is left for it.
@@ -165,6 +174,8 @@ class AgentdShell(private val context: Context) : PrivilegedShell {
         private const val TRANSACTION_FIND_SERVICE = IBinder.FIRST_CALL_TRANSACTION + 1
         private const val TRANSACTION_SEND_COMMAND = IBinder.FIRST_CALL_TRANSACTION
         private const val BIND_TIMEOUT_MS = 5_000L
+        private const val SPOOL_RETRY_MS = 5 * 60_000L
+        private const val TAG = "PocketNutsShell"
 
         /** Below the daemon's 1024-byte read, with room for [AgentdSpool] and [CommandWrapper]'s additions. */
         const val MAX_INLINE = 600
@@ -180,8 +191,10 @@ object AgentdSpool {
     /** Fits a daemon reply with the marker, `n=` line and sentinel around it. */
     const val CHUNK = 900
 
-    /** In /data/local/tmp: the daemon writes it and reads it back; the app never opens it. */
-    fun path(marker: String) = "/data/local/tmp/pocketnuts-" + marker.filter(Char::isLetterOrDigit).takeLast(16) + ".out"
+    const val DIR = "/data/local/tmp"
+
+    /** In [DIR]: the daemon writes it and reads it back; the app never opens it. */
+    fun path(marker: String) = "$DIR/pocketnuts-" + marker.filter(Char::isLetterOrDigit).takeLast(16) + ".out"
 
     /** Runs [command] into [out], prints `n=<size>` and, up to [CHUNK] bytes, the output; keeps the command's exit code. */
     fun run(command: String, out: String) =
@@ -202,18 +215,20 @@ object AgentdSpool {
 
     /**
      * Runs [command] through [call] (one daemon call: command, timeout), spooled to [out] while
-     * [spool]. Returns the result and whether spooling still works. A first reply without the size
-     * line means the daemon could not write the file; the redirect failed, so the command did not
-     * run, and it runs once the plain way (output up to 1023 bytes, as before), as will every later
-     * command of the process.
+     * [spool]. Returns the result and whether spooling still works. A first reply with a size line
+     * that is not its first line may mean the daemon could not write the file: then the redirect
+     * failed, so the command did not run, and it runs once the plain way (output up to 1023 bytes, as
+     * before), as will later commands. Only a failed write test says so: a stray reply (seen on the
+     * MICRO 2 after long Debloat runs) turned spooling off and cut every later read; then this one
+     * call fails and spooling stays on.
      */
     fun exec(command: String, out: String, timeoutMs: Long, spool: Boolean, call: (String, Long) -> ShellResult): Pair<ShellResult, Boolean> {
         if (!spool) return call(command, timeoutMs) to false
         val first = call(run(command, out), timeoutMs)
         if (first.timedOut) return first to true
         val (size, inline) = head(first.output) ?: return if (first.output.lineSequence().any { it.startsWith("n=") }) {
-            // Our size line ran but found no file: the daemon may not write it.
-            call(command, timeoutMs) to false
+            // A size line, but not ours as the first line: test whether the daemon can write the file.
+            if (canWrite(out, call)) ShellResult(-1, first.output) to true else call(command, timeoutMs) to false
         } else {
             // The daemon or its service failed before running anything: nothing says spooling is the cause.
             first to true
@@ -233,6 +248,9 @@ object AgentdSpool {
     }
 
     private const val CHUNK_TIMEOUT_MS = 10_000L
+
+    private fun canWrite(out: String, call: (String, Long) -> ShellResult): Boolean =
+        call("echo ok > $out && cat $out; rm -f $out", CHUNK_TIMEOUT_MS).let { it.ok && it.output.trim() == "ok" }
 
     /** Piece [i] of [out]; the trailing dot keeps a newline at its end from being trimmed with the wrapper's. */
     fun chunk(out: String, i: Int) = "dd if=$out bs=$CHUNK skip=$i count=1 2>/dev/null; echo ."
