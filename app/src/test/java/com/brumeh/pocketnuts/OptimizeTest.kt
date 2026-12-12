@@ -331,6 +331,14 @@ class ScreenGhostingFixTest {
         }
     }
 
+    @Test fun aFileWithoutWarmToneLeavesItAlone() {
+        assertNull(OptimizationRepository.warmFromFile(null, null))
+        assertNull(OptimizationRepository.warmFromFile(null, 50))
+        assertEquals(false to 40, OptimizationRepository.warmFromFile(false, 40))
+        assertEquals(true to DisplayState.DEFAULT_PERCENT, OptimizationRepository.warmFromFile(true, null))
+        assertEquals(true to 100, OptimizationRepository.warmFromFile(true, 140))
+    }
+
     @Test fun readsTheIntAServiceCallReturned() {
         assertEquals(3339, OptimizationRepository.parcelInt("Result: Parcel(00000000 00000d0b   '........')"))
         assertEquals(1, OptimizationRepository.parcelInt("Result: Parcel(00000000 00000001   '........')"))

@@ -164,7 +164,8 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(warmTone = on, warmIntensity = intensity, warmFading = fade) }
         viewModelScope.launch {
             val ok = repo.setWarm(on, intensity)
-            if (fade) delay(FADE_MS)
+            // Nothing written, no fade to wait for.
+            if (fade && ok) delay(FADE_MS)
             _state.update { it.copy(warmFading = false, displayFailed = !ok) }
             readDisplay()
         }

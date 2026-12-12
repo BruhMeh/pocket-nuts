@@ -332,7 +332,8 @@ private fun DisplayCard(s: OptimizeUiState, vm: OptimizeViewModel, start: FocusR
         WarmTone(s, vm, start)
         HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerHigh)
         val root = s.hasRoot
-        if (!root) WarnLine(stringResource(R.string.disp_needs_root))
+        // Without root and Android's Night Light, the one line above the switch already says it.
+        if (!root && s.systemNightLight) WarnLine(stringResource(R.string.disp_needs_root))
         // Follows the finger; applied when it lets go.
         var v by remember(s.saturation) { mutableFloatStateOf(s.saturation) }
         Row(verticalAlignment = Alignment.CenterVertically) {
