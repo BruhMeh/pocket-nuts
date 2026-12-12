@@ -264,7 +264,11 @@
     <string name="tdp_in_use">in use</string>
     <string name="tdp_adjust_each">Adjust each core</string>
     <string name="tdp_on_every_game">On every game</string>
-    <string name="tdp_rec_auto">Recording and automation</string>
+    <string name="tdp_rec_auto">Recording</string>
+    <string name="rec_on">On</string>
+    <string name="rec_off">Off</string>
+    <string name="rec_auto_on">Automation on</string>
+    <string name="rec_auto_off">Automation off</string>
     <string name="confirm_remove_profile_ask">Remove the %1$s profile?</string>
     <string name="tdp_control_title">Clock control</string>
     <string name="tdp_default">Default</string>

@@ -262,7 +262,11 @@
     <string name="tdp_in_use">em uso</string>
     <string name="tdp_adjust_each">Ajustar cada núcleo</string>
     <string name="tdp_on_every_game">Em todos os jogos</string>
-    <string name="tdp_rec_auto">Gravação e automação</string>
+    <string name="tdp_rec_auto">Gravação</string>
+    <string name="rec_on">Ligada</string>
+    <string name="rec_off">Desligada</string>
+    <string name="rec_auto_on">Automação ligada</string>
+    <string name="rec_auto_off">Automação desligada</string>
     <string name="confirm_remove_profile_ask">Remover o perfil de %1$s?</string>
     <string name="tdp_control_title">Controle de clock</string>
     <string name="tdp_default">Padrão</string>

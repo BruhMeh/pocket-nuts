@@ -286,9 +286,10 @@ private fun MasterList(
             val code = PerfItem.Profile(key).code()
             val caps = s.settings.games[key] ?: s.settings.default
             val preset = vm.presetOf(s, caps)?.let { stringResource(presetLabel(it)) } ?: stringResource(R.string.tdp_preset_custom)
+            val fan = caps.fan.takeIf { s.fanSupported && it != FanMode.AYANEO }?.let { "${stringResource(R.string.ov_fan)} ${stringResource(fanLabel(it))}" }
             ListTile(
                 title = key?.let { s.labels[it] ?: it } ?: stringResource(R.string.tdp_default),
-                summary = preset + (caps.autoFps?.let { " · AutoTDP $it" } ?: ""),
+                summary = profileSummary(preset, caps.autoFps, fan),
                 selected = picked == code,
                 inUse = running && s.runtime.activeProfile == key,
                 requester = tile(code),
@@ -314,9 +315,18 @@ private fun MasterList(
             s.live?.let { t -> listOfNotNull(t.cpuTemp?.let { "CPU ${temp(it)}" }, t.watts?.let { "%.1f W".format(it) }).joinToString(" · ") },
             picked == PerfItem.Live.code(), false, tile(PerfItem.Live.code()),
         ) { onPick(PerfItem.Live.code()) }
-        ListTile(stringResource(R.string.tdp_rec_auto), null, picked == PerfItem.Rec.code(), false, tile(PerfItem.Rec.code())) { onPick(PerfItem.Rec.code()) }
+        ListTile(
+            stringResource(R.string.tdp_rec_auto),
+            stringResource(if (s.settings.record) R.string.rec_on else R.string.rec_off) + " · " +
+                stringResource(if (s.automationToken != null) R.string.rec_auto_on else R.string.rec_auto_off),
+            picked == PerfItem.Rec.code(), false, tile(PerfItem.Rec.code()),
+        ) { onPick(PerfItem.Rec.code()) }
     }
 }
+
+/** A profile in the list: its preset, the FPS AutoTDP holds and the fan mode it sets ("Max · 60 FPS · fan Cool"). */
+internal fun profileSummary(preset: String, autoFps: Int?, fan: String?) =
+    listOfNotNull(preset, autoFps?.let { "$it FPS" }, fan).joinToString(" · ")
 
 /** A two-line list item, 56 dp: picked = the accent's dim fill; a green dot while the profile is in use. */
 @Composable
@@ -835,12 +845,20 @@ private fun RefreshRow(rates: List<Int>, refreshHz: Int?, onSet: (Int?) -> Unit)
 
 /** Fan while the profile is active, through AyaWindow's Custom curve. */
 @OptIn(ExperimentalLayoutApi::class)
+internal fun fanLabel(m: FanMode) = when (m) {
+    FanMode.AYANEO -> R.string.tdp_fan_ayaneo
+    FanMode.QUIET -> R.string.tdp_fan_quiet
+    FanMode.BALANCED -> R.string.tdp_fan_balanced
+    FanMode.COOL -> R.string.tdp_fan_cool
+    FanMode.AUTO -> R.string.tdp_fan_auto
+}
+
 @Composable
 internal fun FanRow(fan: FanMode, custom: Boolean?, compact: Boolean = false, onSet: (FanMode) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(stringResource(R.string.tdp_fan_title))
         val modes = listOf(
-            FanMode.AYANEO to (R.string.tdp_fan_ayaneo to R.string.tdp_fan_ayaneo_desc),
+            FanMode.AYANEO to (fanLabel(FanMode.AYANEO) to R.string.tdp_fan_ayaneo_desc),
             FanMode.QUIET to (R.string.tdp_fan_quiet to R.string.tdp_fan_quiet_desc),
             FanMode.BALANCED to (R.string.tdp_fan_balanced to R.string.tdp_fan_balanced_desc),
             FanMode.COOL to (R.string.tdp_fan_cool to R.string.tdp_fan_cool_desc),
