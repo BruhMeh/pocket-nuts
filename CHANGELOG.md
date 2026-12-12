@@ -1,5 +1,35 @@
 # Changelog
 
+## Unreleased
+
+- **New look, made for the controller.** Every screen has a hint bar (A, B, L1/R1), L1/R1 move
+  between sections, and the first press of the D-pad lands on the main button of the page.
+  Buttons and chips are 48 dp, landscape uses an icon rail, the app runs full screen, and
+  confirmations open in place instead of in a dialog. New fonts (Chakra Petch and Inter).
+- **Home** is a dashboard: one tile per tool with its state, and a Help card with Report a bug and
+  Send device report. The "Device" section is now **Tweaks**.
+- **Debloat** says what it does, and removes the apps without side effects in one press (with a
+  confirm in place). Apps with side effects are their own list, each saying what stops working.
+- **Performance** lists the profiles beside the one you edit; AutoTDP is on the first screen and
+  the per-core sliders fold away. A game's last "out of reach" or "mode limit" warning stays on
+  its profile.
+- **Gaming preset on every model**, read from the firmware's own Gaming mode where it has one.
+- **Overlay** redrawn: Mini (FPS only), Compact and Full, with a frame-time chart in Full. A move
+  mode (quick panel or Performance) lets you drag it or move it with the D-pad; it snaps to the
+  corners and edges and remembers a spot per orientation. Taps under it reach the game on Android 12.
+- **Target out of reach** warning when the game stays under the FPS target with every clock at the
+  profile's top. A cap the profile set itself is no longer reported as the AyaSettings mode limit.
+- **Pocket DS:** an optional live screen on the bottom display (FPS, clocks, temperatures and quick
+  controls) while a game runs on top; it steps aside for games that use the bottom screen. Tweaks
+  explains why an app can open on the wrong screen.
+- AutoTDP keeps the clocks in cutscenes, menus and capped games, and a share sheet, dialog or quick
+  menu over a game no longer switches its profile or splits the recorded session.
+- Black level and contrast come back after Night Light or Extra dim change, and after the app is
+  restarted or updated.
+- Pocket MICRO 2 without Shizuku: Debloat, Tweaks and the clock loop work through AYANEO's root
+  service, and clock changes apply within about a second.
+- Settings backup format v2 (overlay level and position); v1 files still import.
+
 ## 0.9.5
 
 - The model is recognized with AYANEO's Device Spoofing on. The spoof changes what apps read as
