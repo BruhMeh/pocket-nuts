@@ -382,14 +382,23 @@
     <string name="debloat_intro">Remove apps de fábrica que este portátil não usa, como serviços de telefone e extras do Google. Menos apps rodam em segundo plano. Não aumenta o FPS sozinho.</string>
     <string name="debloat_safe_title">%1$d apps, sem efeitos colaterais</string>
     <string name="debloat_safe_sub">Escolhidos para o %1$s. Cada um pode ser restaurado aqui.</string>
-    <string name="debloat_safe_do">Remover %1$d apps</string>
+    <plurals name="debloat_safe_do">
+        <item quantity="one">Remover %1$d app</item>
+        <item quantity="other">Remover %1$d apps</item>
+    </plurals>
     <string name="debloat_safe_progress">Removendo %1$d de %2$d…</string>
     <string name="debloat_restore_progress">Restaurando %1$d de %2$d…</string>
     <string name="debloat_safe_done">Todos os %1$d removidos. Restaure qualquer um na lista.</string>
     <string name="debloat_safe_all">Todos os %1$d removidos</string>
-    <string name="debloat_remove_ask">Remover %1$d apps?</string>
+    <plurals name="debloat_remove_ask">
+        <item quantity="one">Remover %1$d app?</item>
+        <item quantity="other">Remover %1$d apps?</item>
+    </plurals>
     <string name="debloat_remove_detail">Eles são desinstalados só para você e mantêm os dados. Restaure qualquer um aqui, um a um ou todos de uma vez.</string>
-    <string name="debloat_restore_ask">Restaurar todos os %1$d apps?</string>
+    <plurals name="debloat_restore_ask">
+        <item quantity="one">Restaurar %1$d app?</item>
+        <item quantity="other">Restaurar todos os %1$d apps?</item>
+    </plurals>
     <string name="debloat_restore_detail">Eles voltam como vieram de fábrica e rodam de novo em segundo plano. Você pode removê-los aqui quando quiser.</string>
     <string name="debloat_restore_all">Restaurar todos</string>
     <string name="debloat_caution_title">%1$d com efeitos colaterais</string>
@@ -401,7 +410,10 @@
     <string name="filter_safe">Sem efeitos %1$d</string>
     <string name="filter_removed_count">Removidos %1$d</string>
     <string name="debloat_picked">%1$d escolhidos</string>
-    <string name="confirm_caution_ask">Remover %1$d apps com efeitos colaterais?</string>
+    <plurals name="confirm_caution_ask">
+        <item quantity="one">Remover %1$d app com efeitos colaterais?</item>
+        <item quantity="other">Remover %1$d apps com efeitos colaterais?</item>
+    </plurals>
     <string name="confirm_caution_detail">Cada um diz o que para de funcionar. Você pode restaurá-los aqui.</string>
     <string name="debloat_search">Buscar por nome ou pacote</string>
     <string name="debloat_search_clear">Limpar busca</string>
