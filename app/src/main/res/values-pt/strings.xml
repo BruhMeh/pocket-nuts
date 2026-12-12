@@ -387,6 +387,10 @@
     <string name="debloat_restore_progress">Restaurando %1$d de %2$d…</string>
     <string name="debloat_safe_done">Todos os %1$d removidos. Restaure qualquer um na lista.</string>
     <string name="debloat_safe_all">Todos os %1$d removidos</string>
+    <string name="debloat_remove_ask">Remover %1$d apps?</string>
+    <string name="debloat_remove_detail">Eles são desinstalados só para você e mantêm os dados. Restaure qualquer um aqui, um a um ou todos de uma vez.</string>
+    <string name="debloat_restore_ask">Restaurar todos os %1$d apps?</string>
+    <string name="debloat_restore_detail">Eles voltam como vieram de fábrica e rodam de novo em segundo plano. Você pode removê-los aqui quando quiser.</string>
     <string name="debloat_restore_all">Restaurar todos</string>
     <string name="debloat_caution_title">%1$d com efeitos colaterais</string>
     <string name="debloat_caution_sub">Você decide: cada um diz o que para de funcionar</string>

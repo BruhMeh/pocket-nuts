@@ -389,6 +389,10 @@
     <string name="debloat_restore_progress">Restoring %1$d of %2$d…</string>
     <string name="debloat_safe_done">All %1$d removed. Restore any of them in the list.</string>
     <string name="debloat_safe_all">All %1$d removed</string>
+    <string name="debloat_remove_ask">Remove %1$d apps?</string>
+    <string name="debloat_remove_detail">They are uninstalled for you only and keep their data. Restore any of them here, one by one or all at once.</string>
+    <string name="debloat_restore_ask">Restore all %1$d apps?</string>
+    <string name="debloat_restore_detail">They come back as they shipped and run in the background again. You can remove them here at any time.</string>
     <string name="debloat_restore_all">Restore all</string>
     <string name="debloat_caution_title">%1$d with side effects</string>
     <string name="debloat_caution_sub">Your call: each says what stops working</string>
