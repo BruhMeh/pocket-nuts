@@ -26,21 +26,24 @@ A get-state >/dev/null 2>&1 || { echo "Device $SERIAL not connected"; exit 2; }
 MODEL=$(A shell getprop ro.product.model | tr -d '\r')
 DEVICE=$(A shell getprop ro.product.device | tr -d '\r')
 PRODUCT=$(A shell getprop ro.product.name | tr -d '\r')
+BUILD=$(A shell getprop ro.build.display.id | tr -d '\r')
 echo "== $MODEL ($DEVICE) =="
 
 # Expected profile + preset from devices.json (strip any CR the Windows python adds).
-INFO=$("$PY" - "$(NATIVE "$ROOT/app/src/main/assets/devices/devices.json")" "$DEVICE" "$PRODUCT" "$MODEL" <<'PY' | tr -d '\r'
+INFO=$("$PY" - "$(NATIVE "$ROOT/app/src/main/assets/devices/devices.json")" "$DEVICE" "$PRODUCT" "$MODEL" "$BUILD" <<'PY' | tr -d '\r'
 import json,sys
-cat=json.load(open(sys.argv[1],encoding="utf-8")); dev,prod,model=sys.argv[2:5]
-best=("","")
+cat=json.load(open(sys.argv[1],encoding="utf-8")); dev,prod,model,build=sys.argv[2:6]
+best=("","","")
 for p in cat["profiles"]:
     m=p.get("match",{})
+    # Same rule as the app: build prefixes, when set, must match (the Pocket Air Mini and the Konkr Pocket Advance share an identity).
+    if m.get("build") and not any(build.lower().startswith(b.lower()) for b in m["build"]): continue
     if model in m.get("model",[]) or dev in m.get("device",[]) or prod in m.get("product",[]):
-        best=(p["id"], p.get("debloatPreset","")); break
-print((best[0] or "GENERIC"), (best[1] or "debloat/generic.json"))
+        best=(p["id"], p.get("debloatPreset",""), p.get("name","")); break
+print((best[0] or "GENERIC") + "|" + (best[1] or "debloat/generic.json") + "|" + best[2])
 PY
 )
-PROFILE=${INFO% *}; PRESET=${INFO#* }
+IFS='|' read -r PROFILE PRESET NAME <<< "$INFO"
 echo "  profile=$PROFILE preset=$PRESET"
 
 # Expected picked count = preset packages present on this device.
@@ -62,7 +65,8 @@ A shell pm clear "$PKG" >/dev/null 2>&1
 A shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
 sleep 6
 UI=$(dump)
-echo "$UI" | grep -q "$MODEL" && ok "model shown on first screen" || no "model shown ($MODEL)"
+# The app shows the profile name (the Konkr models report a code like GT78-VN as their model).
+echo "$UI" | grep -qF -e "$MODEL" -e "${NAME:-$MODEL}" && ok "model shown on first screen" || no "model shown ($MODEL / $NAME)"
 if [ "$PROFILE" = "GENERIC" ]; then
   echo "$UI" | grep -qiE "generic|not recognized" && ok "generic profile shown" || no "generic profile shown"
 else
