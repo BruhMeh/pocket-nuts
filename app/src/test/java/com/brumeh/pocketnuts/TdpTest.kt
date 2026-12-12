@@ -289,11 +289,47 @@ class TdpTest {
         assertEquals(null, AyaMode.index("fg|x"))
     }
 
-    @Test fun releaseLiftsTheMediatekLimitAtTheSystemsValue() {
+    @Test fun releaseLiftsTheMediatekLimitOnlyAtTheSystemsOwnValue() {
         val p6 = ClockPlan.cpuMaxPath(6)
         val system = mapOf(p6 to "1800000")
-        val writes = mapOf(p6 to "2000000") // the floor, above the saved value
-        assertEquals("echo 2000000 > $p6 || echo 0 -1 > ${ClockPlan.PPM_MAX}", ClockPlan.writeScript(writes, system + writes, listOf(6)))
+        // Back to the system's own value: the hard limit is lifted.
+        assertEquals("echo 1800000 > $p6 || echo 0 -1 > ${ClockPlan.PPM_MAX}", ClockPlan.writeScript(mapOf(p6 to "1800000"), system, listOf(6)))
+        // A floor above the saved value is written as is, so a mode that limits through PPM keeps its limit.
+        assertEquals("echo 2000000 > $p6 || echo 0 2000000 > ${ClockPlan.PPM_MAX}", ClockPlan.writeScript(mapOf(p6 to "2000000"), system, listOf(6)))
+    }
+
+    @Test fun aCycleThatBeganBeforeAStopDoesNotRearmTheWatchdog() = kotlinx.coroutines.runBlocking {
+        val gate = com.brumeh.pocketnuts.tdp.ControlGate()
+        var armed = 0
+        val epoch = gate.epoch // the cycle starts
+        gate.stop { armed = 0 } // clock control off: restore sets the watchdog for nothing held
+        gate.write(epoch) { armed++ } // the cycle's closing guard()
+        assertEquals(0, armed)
+    }
+
+    @Test fun theModeIndexScriptTellsNoFileFromUnreadableStorage() {
+        val sh = runCatching { ProcessBuilder("sh", "-c", "true").start().waitFor() == 0 }.getOrDefault(false)
+        org.junit.Assume.assumeTrue("needs sh", sh)
+        // From a file: on Windows the JVM breaks the quotes of a `sh -c` argument.
+        fun run(root: String): String? {
+            val f = java.io.File.createTempFile("idx", ".sh").apply { writeText(AyaMode.indexScript(root) + "\n") }
+            val out = ProcessBuilder("sh", f.path).redirectErrorStream(true).start().inputStream.bufferedReader().readText()
+            f.delete()
+            return AyaMode.index(out) ?: "raw: $out"
+        }
+        val dir = java.nio.file.Files.createTempDirectory("aya").toFile()
+        try {
+            // Storage not there yet (before it is mounted at boot): unknown, so no hardware-top floor.
+            assertEquals("unknown", run(java.io.File(dir, "missing").path.replace('\\', '/')))
+            // Storage readable, no AYANEO folder: no mode file on this model.
+            assertEquals("none", run(dir.path.replace('\\', '/')))
+            // A mode file, with spaces around the colon.
+            java.io.File(dir, ".aya").mkdir()
+            java.io.File(dir, ".aya/aya_performance_mode_v1.config").writeText("""{"currentMode" : 3, "modeConfigurations":{}}""")
+            assertEquals("3", run(dir.path.replace('\\', '/')))
+        } finally {
+            dir.deleteRecursively()
+        }
     }
 
     @Test fun aStopWaitsForTheWriteInProgressAndLaterWritesAreSkipped() = kotlinx.coroutines.runBlocking {
