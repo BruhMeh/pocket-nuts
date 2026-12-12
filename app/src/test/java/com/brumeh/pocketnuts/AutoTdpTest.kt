@@ -8,7 +8,9 @@ import com.brumeh.pocketnuts.tdp.ClockPlan
 import com.brumeh.pocketnuts.tdp.Domain
 import com.brumeh.pocketnuts.tdp.FrameSample
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AutoTdpTest {
@@ -331,6 +333,27 @@ class AutoTdpTest {
         // Shown while 2 of the last 5 cycles had it.
         assertEquals(listOf(null, null, null, l, l, null, null, l, null), shown)
         assertNull(AutoTdp.shownLimit(listOf(l, null, null, null, null)))
+    }
+
+    @Test fun outOfReachOnlyWithEveryClockGivenBack() {
+        val slow = FrameSample(fps = 41.0, frames = 82, late = 30)
+        assertTrue(AutoTdp.outOfReach(domains, emptyMap(), slow, 60))
+        assertTrue(AutoTdp.outOfReach(domains, mapOf(prime to 0, gpu to 0), slow, 60))
+        // Something still cut: AutoTDP can give it back.
+        assertFalse(AutoTdp.outOfReach(domains, mapOf(gpu to 1), slow, 60))
+        // On target, paused, or no frames read.
+        assertFalse(AutoTdp.outOfReach(domains, emptyMap(), smooth, 60))
+        assertFalse(AutoTdp.outOfReach(domains, emptyMap(), FrameSample(fps = 5.0, frames = 10, late = 0), 60))
+        assertFalse(AutoTdp.outOfReach(domains, emptyMap(), null, 60))
+    }
+
+    @Test fun outOfReachShowsOnlyWhenItLasts() {
+        // A heavy scene of a few cycles is not enough; most of the last ~30 s is.
+        val scene = List(10) { false } + List(5) { true }
+        assertFalse(AutoTdp.shownOutOfReach(scene))
+        val lasting = List(15) { it % 4 != 0 } // swings around the target, mostly under it
+        assertTrue(AutoTdp.shownOutOfReach(lasting))
+        assertFalse(AutoTdp.shownOutOfReach(List(9) { true }))
     }
 
     @Test fun reportsTheGpuHeldByTheMode() {

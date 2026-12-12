@@ -35,7 +35,11 @@ object OverlayText {
         return listOfNotNull(
             "${fps(r)}${r.autoFps?.let { "/$it" } ?: ""} FPS",
             // Nothing AutoTDP does matters more than the system's limit holding the game back.
-            if (r.systemLimit != null) label(R.string.ov_system_limit) else action(r.autoAction, label),
+            when {
+                r.systemLimit != null -> label(R.string.ov_system_limit)
+                r.outOfReach -> label(R.string.ov_out_of_reach)
+                else -> action(r.autoAction, label)
+            },
             t?.watts?.let { "%.1f".format(it) + (r.powerLimit?.let { "/$it" } ?: "") + " W" },
             t?.batteryMinutes?.let(::left),
             hottest?.let { "%.0f°C".format(it) },
@@ -56,6 +60,7 @@ object OverlayText {
                 ?.let { p -> "CPU " + if (p.cpus.size > 1) "${p.cpus.first()}-${p.cpus.last()}" else p.cpus.joinToString() } ?: "GPU"
             lines += "${label(R.string.ov_system_limit_full)}: $domain ${lim.mhz}/${lim.maxMhz} MHz"
         }
+        if (r.outOfReach) lines += label(R.string.ov_out_of_reach_full)
         cpu.forEach { p ->
             val cores = if (p.cpus.size > 1) "${p.cpus.first()}-${p.cpus.last()}" else p.cpus.joinToString()
             lines += "CPU %-4s %4d/%-4d MHz %3d%%".format(cores, t?.cpuMhz?.get(p.id) ?: 0, t?.cpuCapMhz?.get(p.id) ?: 0, r.cpuLoad[p.id] ?: 0)

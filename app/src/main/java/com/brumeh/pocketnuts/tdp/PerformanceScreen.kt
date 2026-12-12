@@ -211,6 +211,7 @@ private fun ControlCard(s: PerformanceUiState, vm: PerformanceViewModel) {
                 Warn(stringResource(R.string.tdp_system_limit_last, last.label, ago, name, lim.mhz, lim.maxMhz))
             }
         }
+        if (s.runtime.outOfReach) s.runtime.autoFps?.let { Warn(stringResource(R.string.tdp_out_of_reach, it)) }
         val live = s.live
         // No kernel node tells whose cap it is (ours moves thermal_pwrlevel on the ACE, AyaSettings'
         // moves devfreq max_freq on the Vert): blame AyaSettings only below the cap we hold.

@@ -371,6 +371,21 @@ object AutoTdp {
     fun shownLimit(recent: List<SystemLimit?>): SystemLimit? =
         recent.takeLast(LIMIT_WINDOW).filterNotNull().takeIf { it.size >= 2 }?.last()
 
+    /**
+     * Frames under the target with nothing cut: every clock is back at the profile's caps and the
+     * game still wants more (too heavy for the device, or capped under the target).
+     */
+    fun outOfReach(domains: List<Domain>, levels: Map<String, Int>, sample: FrameSample?, targetFps: Int): Boolean =
+        sample != null && sample.frames >= MIN_FRAMES && sample.fps < targetFps * 0.96 &&
+            domains.isNotEmpty() && domains.all { (levels[it.path] ?: 0) == 0 }
+
+    /** Cycles [shownOutOfReach] looks back over, ~30 s: a heavy scene passes, a target out of reach does not. */
+    const val REACH_WINDOW = 15
+
+    /** Shown once [outOfReach] held in two thirds of the last [REACH_WINDOW] cycles. */
+    fun shownOutOfReach(recent: List<Boolean>): Boolean =
+        recent.takeLast(REACH_WINDOW).count { it } >= REACH_WINDOW * 2 / 3
+
     /** `cpu7` for policy 7's node, `gpu` for the GPU's: the names a recorded session uses. */
     fun domainKey(path: String): String =
         if (path == ClockPlan.GPU_MAX_FREQ) "gpu" else "cpu" + path.substringAfter("/policy").substringBefore('/')
