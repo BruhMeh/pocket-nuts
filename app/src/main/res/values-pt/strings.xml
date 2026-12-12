@@ -88,7 +88,10 @@
     <string name="result_failures">%1$d com sucesso, %2$d falharam:</string>
     <!-- Otimização -->
     <string name="opt_load_failed">Não foi possível ler as configurações atuais do sistema.</string>
-    <string name="opt_summary">%1$d de %2$d otimizações aplicadas</string>
+    <plurals name="opt_summary">
+        <item quantity="one">%1$d de %2$d otimização aplicada</item>
+        <item quantity="other">%1$d de %2$d otimizações aplicadas</item>
+    </plurals>
     <string name="opt_apply_all">Aplicar todas</string>
     <string name="opt_undo_all">Desfazer todas</string>
     <string name="opt_reapply_boot">Reaplicar após reiniciar</string>
@@ -201,7 +204,10 @@
     <string name="fix_navbar_title">Esconder a barra de navegação</string>
     <string name="fix_navbar_desc">Navegação por gestos, sem barra: os jogos usam a tela inteira.</string>
     <string name="fix_navbar_more">Muda para a navegação por gestos, que não desenha barra, então jogos e menus usam a tela inteira. Desfazer traz de volta a barra de três botões.</string>
-    <string name="fix_summary">%1$d de %2$d fixes aplicados</string>
+    <plurals name="fix_summary">
+        <item quantity="one">%1$d de %2$d fix aplicado</item>
+        <item quantity="other">%1$d de %2$d fixes aplicados</item>
+    </plurals>
     <string name="fix_ghosting_title">Reduzir o ghosting da tela</string>
     <string name="fix_ghosting_desc">Menos ghosting neste painel: a GPU compõe a tela inteira.</string>
     <string name="fix_ghosting_more">Liga \"Desativar sobreposições de HW\": a GPU passa a compor a tela inteira, o que reduz o ghosting deste painel.</string>
@@ -324,8 +330,14 @@
     <string name="tool_debloat_status">%1$d de %2$d removidos</string>
     <string name="tool_optimize_status">%1$d de %2$d aplicadas</string>
     <string name="tool_fixes_status">%1$d de %2$d aplicadas</string>
-    <string name="tool_performance_on">Controle de clock ligado · %1$d perfis de jogo</string>
-    <string name="tool_performance_off">Controle de clock desligado · %1$d perfis de jogo</string>
+    <plurals name="tool_performance_on">
+        <item quantity="one">Controle de clock ligado · %1$d perfil de jogo</item>
+        <item quantity="other">Controle de clock ligado · %1$d perfis de jogo</item>
+    </plurals>
+    <plurals name="tool_performance_off">
+        <item quantity="one">Controle de clock desligado · %1$d perfil de jogo</item>
+        <item quantity="other">Controle de clock desligado · %1$d perfis de jogo</item>
+    </plurals>
     <string name="ob_found">Encontramos seu aparelho</string>
     <string name="ob_not_listed">Ainda não está na nossa lista</string>
     <string name="ob_recognized">Reconhecido: ajustes feitos para este modelo</string>

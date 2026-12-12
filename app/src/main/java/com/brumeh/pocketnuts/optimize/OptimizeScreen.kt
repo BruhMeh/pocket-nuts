@@ -77,6 +77,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import android.content.Intent
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
@@ -199,7 +200,7 @@ private fun Muted(text: String) = Text(text, color = MaterialTheme.colorScheme.o
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SummaryCard(s: OptimizeUiState, vm: OptimizeViewModel, fixes: Boolean, applyAll: FocusRequester) {
-    SectionCard(stringResource(if (fixes) R.string.fix_summary else R.string.opt_summary, s.appliedCount, s.applicableCount)) {
+    SectionCard(pluralStringResource(if (fixes) R.plurals.fix_summary else R.plurals.opt_summary, s.applicableCount, s.appliedCount, s.applicableCount)) {
         ButtonGroup {
             // Kept enabled while running (focus stays on them); a press then does nothing.
             Button(modifier = Modifier.control().weight(1f).focusRequester(applyAll), onClick = { if (!s.anyRunning) vm.applyAll(true) }) { Text(stringResource(R.string.opt_apply_all)) }

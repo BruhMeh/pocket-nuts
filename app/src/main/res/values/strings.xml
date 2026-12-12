@@ -89,7 +89,10 @@
     <string name="result_failures">%1$d succeeded, %2$d failed:</string>
     <!-- Optimization -->
     <string name="opt_load_failed">Could not read the current system settings.</string>
-    <string name="opt_summary">%1$d of %2$d optimizations applied</string>
+    <plurals name="opt_summary">
+        <item quantity="one">%1$d of %2$d optimization applied</item>
+        <item quantity="other">%1$d of %2$d optimizations applied</item>
+    </plurals>
     <string name="opt_apply_all">Apply all</string>
     <string name="opt_undo_all">Undo all</string>
     <string name="opt_reapply_boot">Re-apply after reboot</string>
@@ -202,7 +205,10 @@
     <string name="fix_navbar_title">Hide the navigation bar</string>
     <string name="fix_navbar_desc">Gesture navigation, no bar: games use the whole screen.</string>
     <string name="fix_navbar_more">Switches to gesture navigation, which draws no bar, so games and menus use the whole screen. Undo brings back the three-button bar.</string>
-    <string name="fix_summary">%1$d of %2$d fixes applied</string>
+    <plurals name="fix_summary">
+        <item quantity="one">%1$d of %2$d fix applied</item>
+        <item quantity="other">%1$d of %2$d fixes applied</item>
+    </plurals>
     <string name="fix_ghosting_title">Reduce screen ghosting</string>
     <string name="fix_ghosting_desc">Less ghosting on this panel: the GPU composes the whole screen.</string>
     <string name="fix_ghosting_more">Turns on \"Disable HW overlays\": the GPU composes the whole screen, which reduces ghosting on this panel.</string>
@@ -326,8 +332,14 @@
     <string name="tool_debloat_status">%1$d of %2$d removed</string>
     <string name="tool_optimize_status">%1$d of %2$d applied</string>
     <string name="tool_fixes_status">%1$d of %2$d applied</string>
-    <string name="tool_performance_on">Clock control on · %1$d game profiles</string>
-    <string name="tool_performance_off">Clock control off · %1$d game profiles</string>
+    <plurals name="tool_performance_on">
+        <item quantity="one">Clock control on · %1$d game profile</item>
+        <item quantity="other">Clock control on · %1$d game profiles</item>
+    </plurals>
+    <plurals name="tool_performance_off">
+        <item quantity="one">Clock control off · %1$d game profile</item>
+        <item quantity="other">Clock control off · %1$d game profiles</item>
+    </plurals>
     <string name="ob_found">We found your device</string>
     <string name="ob_not_listed">Not in our list yet</string>
     <string name="ob_recognized">Recognized: settings made for this model</string>
