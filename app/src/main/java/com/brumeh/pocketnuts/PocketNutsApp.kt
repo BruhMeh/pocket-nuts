@@ -1,5 +1,6 @@
 package com.brumeh.pocketnuts
 
+import kotlinx.coroutines.launch
 import android.app.Application
 import com.brumeh.pocketnuts.device.DeviceReport
 import com.brumeh.pocketnuts.device.DeviceRepository
@@ -59,6 +60,12 @@ class PocketNutsApp : Application() {
         updater = AppUpdater(this, shell)
         // A content-triggered job does not survive a reboot or an update: set it up again.
         com.brumeh.pocketnuts.optimize.DisplayMatrixJob.schedule(this)
+        // Nor does the matrix always survive the process being killed (force-stop, update).
+        if (optimizations.ownsMatrix) {
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
+                if (shell.refresh().hasRoot) runCatching { optimizations.restoreMatrixOnStart() }
+            }
+        }
         // Process restarted (crash, update) with clock control on: the service puts it back.
         // Refused when the app is in the background; BootReceiver covers the boot.
         if (tdp.settings.value.serviceNeeded) runCatching { TdpService.start(this) }
