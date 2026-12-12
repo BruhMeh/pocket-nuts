@@ -272,7 +272,7 @@ private fun LiveTab(d: LiveData) {
             ) {
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(r.fps?.let { "%.0f".format(it) } ?: "–", style = TextStyle(fontSize = 64.sp, fontWeight = FontWeight.Bold).merge(Tabular))
-                    Text(r.autoFps?.let { " / $it FPS" } ?: " FPS", color = muted, modifier = Modifier.padding(bottom = 12.dp))
+                    Text(shownTarget(r)?.let { " / $it FPS" } ?: " FPS", color = muted, modifier = Modifier.padding(bottom = 12.dp))
                 }
                 Text(
                     stringResource(R.string.ds_low_late, r.low1?.let { "%.0f".format(it) } ?: "–", r.late?.toString() ?: "–"),
