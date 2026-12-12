@@ -120,6 +120,7 @@ class TdpService : Service() {
                     if (!power.isInteractive) {
                         if (!asleep) {
                             asleep = true
+                            runCatching { withContext(Dispatchers.Main) { live?.hide() } }
                             runCatching { withContext(Dispatchers.Main) { overlay.hide() } }
                             runCatching { repo.pause() }
                         }
@@ -128,6 +129,7 @@ class TdpService : Service() {
                         // Running only for the charge limit: nothing to read every 2 s.
                         if (repo.settings.value.clocksOrOverlay) runCatching { repo.cycle() }
                         runCatching { withContext(Dispatchers.Main) { drawOverlay() } }
+                        runCatching { updateLive() }
                     }
                     delay(PERIOD_MS)
                 }
@@ -155,6 +157,52 @@ class TdpService : Service() {
         val cpu = if (mode == OverlayMode.FULL) repo.hardware()?.cpu.orEmpty() else emptyList()
         val words = if (mode == OverlayMode.FULL) OverlayText.full(r, cpu, profile, ::getString) else OverlayText.compact(r, ::getString)
         return ReadoutModel.build(r, mode, cpu, profile, ::getString) to words
+    }
+
+    /** Pocket DS only: the live screen on the bottom display. */
+    private val live: LiveScreenWindow? by lazy {
+        if (app.devices.profile?.form != com.brumeh.pocketnuts.device.DeviceForm.DUAL) null
+        else LiveScreenWindow(this, repo) {
+            // Hide: AYANEO's launcher is back until another game comes to the front.
+            hiddenFor = repo.runtime.value.foreground
+            live?.hide()
+        }
+    }
+    private val history = FpsHistory()
+    @Volatile private var hiddenFor: String? = null
+
+    /**
+     * Shows the live screen while the setting is on, a game is in front and the bottom display holds
+     * only AYANEO's launcher; hides it when an app or a dual-screen emulator's bottom window is there,
+     * and adds it again when AYANEO put its overlay above it.
+     */
+    private suspend fun updateLive() {
+        val screen = live ?: return
+        val s = repo.settings.value
+        val r = repo.runtime.value
+        history.add(r.foreground, r.fps, r.autoAction)
+        if (hiddenFor != null && hiddenFor != r.foreground) hiddenFor = null
+        val game = r.foreground?.takeIf { !r.onHome && it != packageName }
+        var want = s.dsLiveScreen && game != null && hiddenFor == null && Settings.canDrawOverlays(this)
+        var again = false
+        val display = screen.displayId()
+        if (want && display != null) {
+            // Only while it could show: 37 ms on the DS.
+            val windows = runCatching { app.shell.exec(app.shell.readPrivilege, BottomScreen.COMMAND) }.getOrNull()
+                ?.takeIf { it.ok }?.let { BottomScreen.windows(it.output, display) }
+            // Unread: better hidden than over an emulator's bottom screen.
+            if (windows == null || BottomScreen.taken(windows, packageName)) want = false
+            else again = screen.shown && BottomScreen.coveredByAyaneo(windows, packageName)
+        } else {
+            want = false
+        }
+        if (want) {
+            screen.data.value = LiveData(r, s, history.samples, repo.hardware()?.cpu.orEmpty(), PcGames.label(packageManager, game!!, repo.pcGames.value))
+        }
+        withContext(Dispatchers.Main) {
+            if (!want || again) screen.hide()
+            if (want) screen.show()
+        }
     }
 
     /** The move-mode window while it is open. */
@@ -190,6 +238,7 @@ class TdpService : Service() {
 
     override fun onDestroy() {
         overlay.hide()
+        live?.hide()
         moving?.let { runCatching { getSystemService(WindowManager::class.java).removeView(it) } }
         moving = null
         runCatching { unregisterReceiver(batteryReceiver) }

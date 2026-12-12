@@ -395,7 +395,10 @@ private fun DetailPane(
                         }
                     }
                 }
-                PerfItem.Overlay -> OverlayCard(s, vm)
+                PerfItem.Overlay -> {
+                    OverlayCard(s, vm)
+                    if (vm.dualScreen) BottomScreenCard(s, vm)
+                }
                 PerfItem.Live -> {
                     s.live?.let { LiveCard(s, hw.cpu) } ?: Muted(stringResource(R.string.loading))
                     ClockTables(hw)
@@ -634,7 +637,8 @@ private fun overlayLabel(m: OverlayMode) = when (m) {
 @Composable
 private fun OverlayCard(s: PerformanceUiState, vm: PerformanceViewModel) {
     val context = LocalContext.current
-    SectionCard(stringResource(R.string.ov_title)) {
+    // Pocket DS: this card is the top screen's, the next one the bottom screen's.
+    SectionCard(stringResource(if (vm.dualScreen) R.string.ov_top_screen else R.string.ov_title)) {
         Muted(stringResource(R.string.ov_desc))
         ChoiceChips(
             listOf(
@@ -679,6 +683,18 @@ private fun OverlayCard(s: PerformanceUiState, vm: PerformanceViewModel) {
                 TdpService.move(context)
                 (context as? android.app.Activity)?.moveTaskToBack(true)
             }, enabled = s.overlayAllowed, modifier = Modifier.control()) { Text(stringResource(R.string.ov_move)) }
+        }
+    }
+}
+
+/** Pocket DS: the live screen on the bottom display while a game runs on the top one. */
+@Composable
+private fun BottomScreenCard(s: PerformanceUiState, vm: PerformanceViewModel) {
+    SectionCard(stringResource(R.string.ov_bottom_screen)) {
+        if (!s.overlayAllowed) Warn(stringResource(R.string.ov_permission))
+        SwitchRow(s.settings.dsLiveScreen, vm::setDsLiveScreen, enabled = s.overlayAllowed) {
+            Text(stringResource(R.string.ds_live_switch))
+            Muted(stringResource(R.string.ds_live_desc))
         }
     }
 }

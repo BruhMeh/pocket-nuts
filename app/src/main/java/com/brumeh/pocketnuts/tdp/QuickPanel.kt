@@ -44,6 +44,7 @@ import androidx.lifecycle.lifecycleScope
 import com.brumeh.pocketnuts.MainActivity
 import com.brumeh.pocketnuts.PocketNutsApp
 import com.brumeh.pocketnuts.R
+import com.brumeh.pocketnuts.ui.SwitchRow
 import com.brumeh.pocketnuts.ui.theme.PocketNutsTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -187,6 +188,12 @@ class QuickPanelActivity : ComponentActivity() {
                             finish()
                         }, modifier = Modifier.control().fillMaxWidth()) { Text(stringResource(R.string.ov_move)) }
                     }
+                }
+                if ((application as PocketNutsApp).devices.profile?.form == com.brumeh.pocketnuts.device.DeviceForm.DUAL) {
+                    SwitchRow(settings.dsLiveScreen, { on ->
+                        repo.update { it.copy(dsLiveScreen = on) }
+                        if (on) runCatching { TdpService.start(this@QuickPanelActivity) }
+                    }) { Text(stringResource(R.string.ds_live_switch)) }
                 }
                 Section(3) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
