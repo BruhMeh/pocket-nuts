@@ -25,6 +25,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
+import kotlinx.coroutines.launch
 
 class TdpTest {
     @Test fun readsTheThermalServiceWithoutZones() {
@@ -198,7 +199,7 @@ class TdpTest {
         // Saved by a build that followed a node held above our cap: the prime's "system" is 1075 MHz
         // and the node still reads it, so no reading would ever heal it.
         val polluted = ControlState(system = start.system + (p7 to "1075200") + (p3 to "1056000"), governor = "performance")
-        val floor = ClockPlan.floor(hw, modeMax, "performance")
+        val floor = ClockPlan.floor(hw, modeMax, "performance", hasModeFile = true)
         val fixed = ClockPlan.sanitized(polluted, floor)
         assertEquals("3360000", fixed.system[p7])
         assertEquals("2803200", fixed.system[p3])
@@ -221,7 +222,7 @@ class TdpTest {
     @Test fun clockControlOffWritesTheModesValuesEvenWithNothingRecordedAsHeld() {
         // The caps were applied but their write reported a failure, so nothing was recorded as ours.
         val saved = ControlState(system = start.system + (p7 to "1075200"), governor = "performance")
-        val off = ClockPlan.release(saved, ClockPlan.floor(hw, modeMax, "performance"))
+        val off = ClockPlan.release(saved, ClockPlan.floor(hw, modeMax, "performance", hasModeFile = true))
         assertEquals("3360000", off[p7])
         assertEquals("2803200", off[p3])
         assertEquals("2016000", off[ClockPlan.cpuMaxPath(0)])
@@ -235,10 +236,86 @@ class TdpTest {
         assertEquals(mapOf(p3 to "1708800", p7 to "1132800"), ClockPlan.afterFailedWrite(before, next).ours)
     }
 
-    @Test fun theFloorComesFromTheModeFileElseTheHardwareTopUnderPerformance() {
-        assertEquals("2803200", ClockPlan.floor(hw, modeMax, "walt")[p3])
-        assertEquals("3360000", ClockPlan.floor(hw, null, "performance\n")[p7])
-        assertEquals(emptyMap<String, String>(), ClockPlan.floor(hw, null, "walt"))
+    @Test fun theFloorComesFromTheModeFileElseTheHardwareTopOnlyWithoutOne() {
+        assertEquals("2803200", ClockPlan.floor(hw, modeMax, "walt", hasModeFile = true)[p3])
+        // No mode file on the model: the hardware top under performance, nothing under a slower governor.
+        assertEquals("3360000", ClockPlan.floor(hw, null, "performance\n", hasModeFile = false)[p7])
+        assertEquals(emptyMap<String, String>(), ClockPlan.floor(hw, null, "walt", hasModeFile = false))
+        // The model has a file that could not be read: no floor, never the top (its Gaming can sit under it).
+        assertEquals(emptyMap<String, String>(), ClockPlan.floor(hw, null, "performance", hasModeFile = true))
+    }
+
+    @Test fun aSlowerModesFloorIsItsOwnValues() {
+        // AyaSettings Balanced in the file, below the hardware top: the floor never lifts a node above it.
+        val balanced = (0..2).associateWith { 1612800 } + (3..6).associateWith { 2227200 } + mapOf(7 to 2131200)
+        val floor = ClockPlan.floor(hw, balanced, "walt", hasModeFile = true)
+        assertEquals("2131200", floor[p7])
+        val st = ControlState(system = start.system + (p3 to "2227200") + (p7 to "2131200"))
+        assertEquals(st, ClockPlan.sanitized(st, floor))
+        assertEquals("2131200", ClockPlan.release(st, floor)[p7])
+    }
+
+    @Test fun gamingUnderTheHardwareTopIsKept() {
+        // Pocket DS Gaming: policy3 at 2707200, under its 2803200 top (here the middle cluster).
+        val gaming = modeMax + (3..6).associateWith { 2707200 }
+        assertEquals("2707200", ClockPlan.floor(hw, gaming, "performance", hasModeFile = true)[p3])
+    }
+
+    @Test fun theModeIsReadAgainOnAnyChangeAndAFailedReadLeavesNoFloor() {
+        val t = com.brumeh.pocketnuts.tdp.ModeTracker()
+        assertTrue(t.stale("4", "performance"))
+        t.read("4", "performance", modeMax)
+        assertFalse(t.stale("4", "performance"))
+        assertEquals("3360000", t.floor(hw, "4", "performance")[p7])
+        // Max → Eco: governor and index change, and the read fails: no Max values left behind.
+        assertTrue(t.stale("0", "powersave"))
+        t.read("0", "powersave", null)
+        assertEquals(emptyMap<String, String>(), t.floor(hw, "0", "powersave"))
+        // Max → Gaming keeps the governor: the index alone triggers a read.
+        t.read("4", "performance", modeMax)
+        assertFalse(t.stale("4", "performance"))
+        assertTrue(t.stale("3", "performance"))
+        // No AYANEO folder: no read, the hardware top under performance.
+        assertFalse(t.stale(AyaMode.NO_MODE_FILE, "performance"))
+        assertEquals("3360000", t.floor(hw, AyaMode.NO_MODE_FILE, "performance")[p7])
+        // Folder there but nothing readable: no floor.
+        assertFalse(t.stale("unknown", "performance"))
+        assertEquals(emptyMap<String, String>(), t.floor(hw, "unknown", "performance"))
+    }
+
+    @Test fun readsTheModeIndexLine() {
+        assertEquals("4", AyaMode.index("fg|x\nayamode|4\n"))
+        assertEquals("none", AyaMode.index("ayamode|none"))
+        assertEquals(null, AyaMode.index("fg|x"))
+    }
+
+    @Test fun releaseLiftsTheMediatekLimitAtTheSystemsValue() {
+        val p6 = ClockPlan.cpuMaxPath(6)
+        val system = mapOf(p6 to "1800000")
+        val writes = mapOf(p6 to "2000000") // the floor, above the saved value
+        assertEquals("echo 2000000 > $p6 || echo 0 -1 > ${ClockPlan.PPM_MAX}", ClockPlan.writeScript(writes, system + writes, listOf(6)))
+    }
+
+    @Test fun aStopWaitsForTheWriteInProgressAndLaterWritesAreSkipped() = kotlinx.coroutines.runBlocking {
+        val gate = com.brumeh.pocketnuts.tdp.ControlGate()
+        val order = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val epoch = gate.epoch
+        val writing = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val w = launch(kotlinx.coroutines.Dispatchers.Default) {
+            gate.write(epoch) {
+                writing.complete(Unit)
+                kotlinx.coroutines.delay(100)
+                order += "cap"
+            }
+        }
+        writing.await()
+        gate.stop { order += "restore" }
+        w.join()
+        // The same cycle's next write, after the stop, does not happen.
+        assertEquals(null, gate.write(epoch) { order += "late cap" })
+        assertEquals(listOf("cap", "restore"), order)
+        // A cycle that starts after the stop writes again.
+        assertEquals(Unit, gate.write(gate.epoch) { })
     }
 
     @Test fun readsTheCurrentModesCpuLimits() {
