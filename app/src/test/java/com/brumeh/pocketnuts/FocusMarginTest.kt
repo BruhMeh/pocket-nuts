@@ -24,14 +24,11 @@ class FocusMarginTest {
         assertEquals(100f, scroll(100f, 600f))
     }
 
-    @Test fun downWithNothingBelowScrollsTwoThirdsKeepingTheFocusInView() {
-        // Focus in the top bar (outside the 480 px pane): a full two-thirds step.
+    @Test fun downWithNothingBelowScrollsTwoThirdsPastTheLastControl() {
+        // Focus in the top bar, or on the last control already at the edge: still two thirds, so
+        // text below the last control is reachable (the scroll state stops at the end).
         assertEquals(320f, dpadScrollStep(480f, -60f, -12f, down = true, margin = 16f))
-        // A control 100 px from the top: only until it is 16 px from the edge.
-        assertEquals(84f, dpadScrollStep(480f, 100f, 148f, down = true, margin = 16f))
-        // Up from a control near the bottom: room below it.
-        assertEquals(36f, dpadScrollStep(480f, 380f, 428f, down = false, margin = 16f))
-        // Already at the edge: nothing.
-        assertEquals(0f, dpadScrollStep(480f, 8f, 56f, down = true, margin = 16f))
+        assertEquals(320f, dpadScrollStep(480f, 8f, 56f, down = true, margin = 16f))
+        assertEquals(320f, dpadScrollStep(480f, 380f, 428f, down = false, margin = 16f))
     }
 }

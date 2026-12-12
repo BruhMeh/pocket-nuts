@@ -166,15 +166,9 @@ fun Modifier.dpadScrollKeys(d: DpadScroll): Modifier = composed {
 }
 
 /**
- * How far one press scrolls a pane [height] tall: two thirds of it, but at most until the focused
- * control ([top]..[bottom] in the pane, null when none) reaches the edge, since scrolled out of view
- * it looks as if focus were gone. A control outside the pane (the top bar) does not limit it.
+ * How far one press scrolls a pane [height] tall: two thirds of it, also past the last focusable
+ * control, so text below it (Battery's Health card) can be read; the scroll stops at the end. A
+ * focused control scrolled out of view comes back with the next focus move.
  */
-fun dpadScrollStep(height: Float, top: Float?, bottom: Float?, down: Boolean, margin: Float): Float {
-    val room = when {
-        top == null || bottom == null || bottom <= 0f || top >= height -> Float.MAX_VALUE
-        down -> top - margin
-        else -> height - bottom - margin
-    }
-    return minOf(height * 2f / 3f, room).coerceAtLeast(0f)
-}
+@Suppress("UNUSED_PARAMETER")
+fun dpadScrollStep(height: Float, top: Float?, bottom: Float?, down: Boolean, margin: Float): Float = height * 2f / 3f
