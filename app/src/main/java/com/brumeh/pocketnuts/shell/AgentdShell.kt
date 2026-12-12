@@ -38,6 +38,8 @@ class AgentdShell(private val context: Context) : PrivilegedShell {
     private var connection: ServiceConnection? = null
     private val dir = File(context.cacheDir, "agentd")
     private val calls = Executors.newCachedThreadPool()
+    /** Cleared for the rest of the process once the daemon could not write the output file (see [AgentdSpool]). */
+    @Volatile private var spool = true
 
     /** The firmware ships AYANEO's root service (whether or not it is running). */
     fun present(): Boolean = File(SOCKET_BINARY).exists() &&
@@ -63,21 +65,14 @@ class AgentdShell(private val context: Context) : PrivilegedShell {
             command
         }
         // It also returns at most 1023 bytes of output, so the output goes to a file read back in pieces.
-        val out = AgentdSpool.path(CommandWrapper.newMarker())
         try {
-            val first = call(binder, AgentdSpool.run(toRun, out), timeoutMs)
+            val (result, spoolWorks) = AgentdSpool.exec(toRun, AgentdSpool.path(CommandWrapper.newMarker()), timeoutMs, spool) { cmd, t ->
+                call(binder, cmd, t)
+            }
+            spool = spoolWorks
             // The call goes on in the service; the script is left for it.
-            if (first.timedOut) script = null
-            val (size, inline) = AgentdSpool.head(first.output) ?: return@withContext first
-            val text = inline ?: buildString {
-                for (i in 0 until AgentdSpool.chunks(size)) {
-                    val piece = call(binder, AgentdSpool.chunk(out, i), CHUNK_TIMEOUT_MS)
-                    if (!piece.ok) return@withContext ShellResult(-1, "AYANEO root service: output lost after ${length} bytes")
-                    append(AgentdSpool.unchunk(piece.output))
-                }
-                call(binder, "rm -f $out", CHUNK_TIMEOUT_MS)
-            }.removeSuffix("\n")
-            first.copy(output = text)
+            if (result.timedOut) script = null
+            result
         } finally {
             script?.delete()
         }
@@ -168,7 +163,6 @@ class AgentdShell(private val context: Context) : PrivilegedShell {
 
         /** Below the daemon's 1024-byte read, with room for [AgentdSpool] and [CommandWrapper]'s additions. */
         const val MAX_INLINE = 600
-        private const val CHUNK_TIMEOUT_MS = 10_000L
     }
 }
 
@@ -197,6 +191,37 @@ object AgentdSpool {
     }
 
     fun chunks(size: Int) = (size + CHUNK - 1) / CHUNK
+
+    /**
+     * Runs [command] through [call] (one daemon call: command, timeout), spooled to [out] while
+     * [spool]. Returns the result and whether spooling still works. A first reply without the size
+     * line means the daemon could not write the file; the redirect failed, so the command did not
+     * run, and it runs once the plain way (output up to 1023 bytes, as before), as will every later
+     * command of the process.
+     */
+    fun exec(command: String, out: String, timeoutMs: Long, spool: Boolean, call: (String, Long) -> ShellResult): Pair<ShellResult, Boolean> {
+        if (!spool) return call(command, timeoutMs) to false
+        val first = call(run(command, out), timeoutMs)
+        if (first.timedOut) return first to true
+        val (size, inline) = head(first.output) ?: return if (first.output.lineSequence().any { it.startsWith("n=") }) {
+            // Our size line ran but found no file: the daemon may not write it.
+            call(command, timeoutMs) to false
+        } else {
+            // The daemon or its service failed before running anything: nothing says spooling is the cause.
+            first to true
+        }
+        val text = inline ?: buildString {
+            for (i in 0 until chunks(size)) {
+                val piece = call(chunk(out, i), CHUNK_TIMEOUT_MS)
+                if (!piece.ok) return ShellResult(-1, "AYANEO root service: output lost after $length bytes") to true
+                append(unchunk(piece.output))
+            }
+            call("rm -f $out", CHUNK_TIMEOUT_MS)
+        }.removeSuffix("\n")
+        return first.copy(output = text) to true
+    }
+
+    private const val CHUNK_TIMEOUT_MS = 10_000L
 
     /** Piece [i] of [out]; the trailing dot keeps a newline at its end from being trimmed with the wrapper's. */
     fun chunk(out: String, i: Int) = "dd if=$out bs=$CHUNK skip=$i count=1 2>/dev/null; echo ."
