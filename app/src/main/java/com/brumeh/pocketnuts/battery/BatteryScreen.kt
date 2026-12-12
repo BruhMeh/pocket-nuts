@@ -2,6 +2,7 @@ package com.brumeh.pocketnuts.battery
 
 import com.brumeh.pocketnuts.ui.WarnLine
 import com.brumeh.pocketnuts.ui.focusRing
+import com.brumeh.pocketnuts.ui.backArrow
 import com.brumeh.pocketnuts.ui.dpadScrollKeys
 import com.brumeh.pocketnuts.ui.dpadScrollPane
 import com.brumeh.pocketnuts.ui.rememberDpadScroll
@@ -132,7 +133,7 @@ fun BatteryScreen(onBack: () -> Unit, vm: BatteryViewModel = viewModel()) {
                 expandedHeight = topBarHeight(),
                 title = { Text(stringResource(R.string.tool_battery)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack, modifier = Modifier.focusRing(inset = true)) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
+                    IconButton(onClick = onBack, modifier = Modifier.backArrow()) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
                 },
             )
         },

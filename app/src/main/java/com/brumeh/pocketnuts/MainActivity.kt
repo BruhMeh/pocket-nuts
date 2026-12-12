@@ -6,6 +6,8 @@ import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalInputModeManager
 import android.content.Context
 import android.os.Bundle
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import com.brumeh.pocketnuts.ui.LocalRail
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.onKeyEvent
@@ -173,18 +175,30 @@ class MainActivity : ComponentActivity() {
                         val pageCoords = remember { arrayOfNulls<LayoutCoordinates>(1) }
                         val pageStart = remember { mutableStateOf<FocusRequester?>(null) }
                         val focusPage = { runCatching { (pageStart.value ?: page).requestFocus() } }
-                        var pageFocused by remember { mutableStateOf(false) }
-                        // Again once the page names its start: it may come with the page's data.
-                        LaunchedEffect(screen, pageStart.value) {
+                        // Focus is still where it was placed: no key pressed since. Only then may a start the page
+                        // names later (with its data) move it; a reload that names it again must not move a user's focus.
+                        val placed = remember { booleanArrayOf(false) }
+                        LaunchedEffect(screen) {
                             if (!railOpen) {
                                 delay(120)
                                 focusPage()
+                                placed[0] = true
+                            }
+                        }
+                        LaunchedEffect(pageStart.value) {
+                            if (pageStart.value != null && placed[0] && !railOpen) {
+                                delay(120)
+                                if (placed[0]) focusPage()
                             }
                         }
                         val view = LocalView.current
                         DisposableEffect(view) {
                             val listener = ViewTreeObserver.OnTouchModeChangeListener { touch ->
-                                if (!touch && !railOpen && !pageFocused) focusPage()
+                                // Compose's own first focus may have taken the top bar already: the page's start wins.
+                                if (!touch && !railOpen) {
+                                    focusPage()
+                                    placed[0] = true
+                                }
                             }
                             view.viewTreeObserver.addOnTouchModeChangeListener(listener)
                             onDispose { view.viewTreeObserver.removeOnTouchModeChangeListener(listener) }
@@ -194,8 +208,9 @@ class MainActivity : ComponentActivity() {
                                 Spacer(Modifier.width(RAIL_WIDTH))
                                 Column(Modifier.weight(1f)) {
                                     Box(
-                                        Modifier.weight(1f).focusRequester(page).onFocusChanged { pageFocused = it.hasFocus }
+                                        Modifier.weight(1f).focusRequester(page)
                                             .onGloballyPositioned { pageCoords[0] = it }
+                                            .onPreviewKeyEvent { placed[0] = false; false }
                                             .onFocusedBoundsChanged { focusedInPage[0] = it }
                                             // Only when no control used the key (a text field's cursor, a slider).
                                             .onKeyEvent { e ->
@@ -216,7 +231,7 @@ class MainActivity : ComponentActivity() {
                                                 true
                                             }
                                             .focusGroup(),
-                                    ) { CompositionLocalProvider(LocalPageStart provides pageStart, content = content) }
+                                    ) { CompositionLocalProvider(LocalPageStart provides pageStart, LocalRail provides true, content = content) }
                                     HintBar(stringResource(R.string.hint_bar))
                                 }
                             }

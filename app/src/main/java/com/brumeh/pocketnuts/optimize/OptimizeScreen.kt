@@ -88,6 +88,7 @@ import com.brumeh.pocketnuts.R
 import com.brumeh.pocketnuts.ui.SectionCard
 import com.brumeh.pocketnuts.ui.topBarHeight
 import com.brumeh.pocketnuts.ui.focusRing
+import com.brumeh.pocketnuts.ui.backArrow
 import com.brumeh.pocketnuts.ui.dpadScrollKeys
 import com.brumeh.pocketnuts.ui.dpadScrollPane
 import com.brumeh.pocketnuts.ui.rememberDpadScroll
@@ -129,13 +130,13 @@ private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Bo
                 expandedHeight = topBarHeight(),
                 title = { Text(stringResource(if (fixes) R.string.tool_device else R.string.tool_optimize)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack, modifier = Modifier.focusRing(inset = true)) {
+                    IconButton(onClick = onBack, modifier = Modifier.backArrow()) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
                     }
                 },
                 actions = {
                     if (s.loading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
-                    IconButton(onClick = vm::load, enabled = !s.anyRunning, modifier = Modifier.focusRing(inset = true)) {
+                    IconButton(onClick = { if (!s.anyRunning) vm.load() }, modifier = Modifier.focusRing(inset = true)) {
                         Icon(Icons.Default.Refresh, stringResource(R.string.refresh))
                     }
                 },
@@ -193,8 +194,9 @@ private fun Muted(text: String) = Text(text, color = MaterialTheme.colorScheme.o
 private fun SummaryCard(s: OptimizeUiState, vm: OptimizeViewModel, fixes: Boolean, applyAll: FocusRequester) {
     SectionCard(stringResource(if (fixes) R.string.fix_summary else R.string.opt_summary, s.appliedCount, s.applicableCount)) {
         ButtonGroup {
-            Button(modifier = Modifier.control().weight(1f).focusRequester(applyAll), onClick = { vm.applyAll(true) }, enabled = !s.anyRunning) { Text(stringResource(R.string.opt_apply_all)) }
-            OutlinedButton(modifier = Modifier.control().weight(1f), onClick = { vm.applyAll(false) }, enabled = !s.anyRunning) { Text(stringResource(R.string.opt_undo_all)) }
+            // Kept enabled while running (focus stays on them); a press then does nothing.
+            Button(modifier = Modifier.control().weight(1f).focusRequester(applyAll), onClick = { if (!s.anyRunning) vm.applyAll(true) }) { Text(stringResource(R.string.opt_apply_all)) }
+            OutlinedButton(modifier = Modifier.control().weight(1f), onClick = { if (!s.anyRunning) vm.applyAll(false) }) { Text(stringResource(R.string.opt_undo_all)) }
         }
         SwitchRow(s.reapplyAtBoot, vm::setReapplyAtBoot) {
             Text(stringResource(R.string.opt_reapply_boot))
@@ -221,9 +223,11 @@ private fun ItemRow(state: ItemState, busy: Boolean, failed: Boolean, enabled: B
             .heightIn(min = 64.dp)
             .toggleable(
                 value = checked,
-                enabled = available && !busy && enabled,
+                // Not disabled while busy: a focused control that turns disabled loses the focus, and it
+                // fell on the top bar's back arrow, where the next A left the page.
+                enabled = available,
                 role = Role.Switch,
-                onValueChange = { onToggle() },
+                onValueChange = { if (!busy && enabled) onToggle() },
             )
             .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -431,7 +435,10 @@ private fun MaintenanceCard(s: OptimizeUiState, vm: OptimizeViewModel) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
             }
             WarnLine(stringResource(R.string.maint_keep_open))
-            OutlinedButton(modifier = Modifier.control(), onClick = vm::cancelMaintenance) { Text(stringResource(R.string.cancel)) }
+            // The Run button that had the focus is gone: focus goes to Cancel, not to the top bar.
+            val cancel = remember { FocusRequester() }
+            OutlinedButton(modifier = Modifier.control().focusRequester(cancel), onClick = vm::cancelMaintenance) { Text(stringResource(R.string.cancel)) }
+            LaunchedEffect(running) { runCatching { cancel.requestFocus() } }
             return@SectionCard
         }
         // The last run's outcome, until the section is left.

@@ -39,6 +39,7 @@ import com.brumeh.pocketnuts.ui.AppChip
 import com.brumeh.pocketnuts.ui.ChoiceChips
 import com.brumeh.pocketnuts.ui.control
 import com.brumeh.pocketnuts.ui.focusRing
+import com.brumeh.pocketnuts.ui.backArrow
 import com.brumeh.pocketnuts.ui.dpadScrollKeys
 import com.brumeh.pocketnuts.ui.dpadScrollPane
 import com.brumeh.pocketnuts.ui.rememberDpadScroll
@@ -189,7 +190,7 @@ fun PerformanceScreen(onBack: () -> Unit, vm: PerformanceViewModel = viewModel()
                     }
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack, modifier = Modifier.focusRing(inset = true)) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
+                    IconButton(onClick = onBack, modifier = Modifier.backArrow()) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
                 },
                 actions = { if (!s.noRoot && !s.loading) ClockSwitch(s, vm) },
             )

@@ -39,6 +39,8 @@ import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.RemoveCircleOutline
 import androidx.compose.material3.Button
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -95,6 +97,7 @@ import com.brumeh.pocketnuts.ui.StatusLine
 import com.brumeh.pocketnuts.ui.WarnLine
 import com.brumeh.pocketnuts.ui.control
 import com.brumeh.pocketnuts.ui.focusRing
+import com.brumeh.pocketnuts.ui.backArrow
 import com.brumeh.pocketnuts.ui.rememberConfirm
 import com.brumeh.pocketnuts.ui.theme.HeroTint
 import com.brumeh.pocketnuts.ui.theme.OkColor
@@ -119,7 +122,7 @@ fun DebloatScreen(onBack: () -> Unit, vm: DebloatViewModel = viewModel()) {
                 expandedHeight = topBarHeight(),
                 title = { Text(stringResource(R.string.debloat_title)) },
                 navigationIcon = {
-                    IconButton(onClick = onBack, modifier = Modifier.focusRing(inset = true)) {
+                    IconButton(onClick = onBack, modifier = Modifier.backArrow()) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
                     }
                 },
@@ -232,14 +235,16 @@ private fun SafeCard(s: DebloatUiState, vm: DebloatViewModel) {
                 Text(stringResource(R.string.debloat_safe_sub, s.device), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (s.from == DebloatFrom.CARD) Outcome(s, done = R.string.debloat_safe_done)
-            if (allRemoved) {
-                OutlinedButton(onClick = vm::restoreSafe, enabled = s.running == null, modifier = Modifier.control().fillMaxWidth().focusRequester(start)) {
-                    Text(stringResource(R.string.debloat_restore_all))
-                }
-            } else {
-                Button(onClick = vm::removeSafe, enabled = s.running == null, modifier = Modifier.control().fillMaxWidth().focusRequester(start)) {
-                    Text(stringResource(R.string.debloat_safe_do, left))
-                }
+            // One button that changes its job (Remove → Restore all) and stays enabled while running: a focused
+            // control that is disabled or replaced loses the focus, which fell on the top bar.
+            val outline = MaterialTheme.colorScheme.outline
+            Button(
+                onClick = { if (s.running == null) { if (allRemoved) vm.restoreSafe() else vm.removeSafe() } },
+                modifier = Modifier.control().fillMaxWidth().focusRequester(start),
+                colors = if (allRemoved) ButtonDefaults.outlinedButtonColors() else ButtonDefaults.buttonColors(),
+                border = if (allRemoved) BorderStroke(1.dp, outline) else null,
+            ) {
+                Text(if (allRemoved) stringResource(R.string.debloat_restore_all) else stringResource(R.string.debloat_safe_do, left))
             }
         }
     }

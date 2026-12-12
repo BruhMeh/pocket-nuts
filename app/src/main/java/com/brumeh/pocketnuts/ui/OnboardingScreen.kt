@@ -128,9 +128,13 @@ fun OnboardingScreen(vm: HomeViewModel, startAtAccess: Boolean, onFinish: (Scree
     // Welcome starts on Continue, which stays on screen at the bottom, so the first A goes on.
     val top = remember { FocusRequester() }
     val next = remember { FocusRequester() }
-    val start = if (step == Step.WELCOME) next else top
+    val home = remember { FocusRequester() }
+    val start = when (step) {
+        Step.WELCOME -> next
+        Step.READY -> home
+        else -> top
+    }
     val inputMode = LocalInputModeManager.current
-    var hasFocus by remember { mutableStateOf(false) }
     LaunchedEffect(step) {
         if (inputMode.inputMode == InputMode.Keyboard) runCatching { start.requestFocus() }
         scroll.scrollTo(0)
@@ -139,14 +143,14 @@ fun OnboardingScreen(vm: HomeViewModel, startAtAccess: Boolean, onFinish: (Scree
     val view = LocalView.current
     DisposableEffect(view, start) {
         val listener = ViewTreeObserver.OnTouchModeChangeListener { touch ->
-            if (!touch && !hasFocus) runCatching { start.requestFocus() }
+            // Not only without focus: Compose's own first focus lands on the invisible step dots.
+            if (!touch) runCatching { start.requestFocus() }
         }
         view.viewTreeObserver.addOnTouchModeChangeListener(listener)
         onDispose { view.viewTreeObserver.removeOnTouchModeChangeListener(listener) }
     }
 
     Scaffold(
-        Modifier.onFocusChanged { hasFocus = it.hasFocus },
         bottomBar = {
             if (step == Step.WELCOME) {
                 Box(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 12.dp), contentAlignment = Alignment.CenterEnd) {
@@ -168,7 +172,7 @@ fun OnboardingScreen(vm: HomeViewModel, startAtAccess: Boolean, onFinish: (Scree
                 when (step) {
                     Step.WELCOME -> Welcome(s, vm, rememberReportSaver(vm))
                     Step.ACCESS -> Access(s, vm, onDone = { step = Step.READY })
-                    Step.READY -> Ready(s, onFinish)
+                    Step.READY -> Ready(s, home, onFinish)
                 }
             }
         }
@@ -479,7 +483,7 @@ private fun StepRow(n: Int, title: String, done: Boolean, current: Boolean) {
 }
 
 @Composable
-private fun Ready(s: HomeState, onFinish: (Screen) -> Unit) {
+private fun Ready(s: HomeState, home: FocusRequester, onFinish: (Screen) -> Unit) {
     val b = s.backends
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Icon(
@@ -529,7 +533,7 @@ private fun Ready(s: HomeState, onFinish: (Screen) -> Unit) {
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Muted(stringResource(R.string.ob_later))
-        Button(onClick = { onFinish(Screen.HOME) }, modifier = Modifier.control().testTag("ob_home")) { Text(stringResource(R.string.ob_home)) }
+        Button(onClick = { onFinish(Screen.HOME) }, modifier = Modifier.control().focusRequester(home).testTag("ob_home")) { Text(stringResource(R.string.ob_home)) }
     }
 }
 
