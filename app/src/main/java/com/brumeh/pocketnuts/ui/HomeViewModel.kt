@@ -8,7 +8,6 @@ import com.brumeh.pocketnuts.PocketNutsApp
 import com.brumeh.pocketnuts.device.DeviceInfo
 import com.brumeh.pocketnuts.device.DeviceProfile
 import com.brumeh.pocketnuts.shell.RootStarter
-import com.brumeh.pocketnuts.device.HardwareSnapshot
 import com.brumeh.pocketnuts.debloat.DebloatRepository
 import com.brumeh.pocketnuts.debloat.PkgState
 import com.brumeh.pocketnuts.optimize.ItemStatus
@@ -41,7 +40,6 @@ data class HomeState(
     val profile: DeviceProfile?,
     val debloatCount: Int? = null,
     val backends: BackendsStatus = BackendsStatus(),
-    val hardware: HardwareSnapshot? = null,
     val loading: Boolean = true,
     val reportBusy: Boolean = false,
     /** Share intent of a freshly generated device report, consumed by the screen. */
@@ -123,8 +121,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             _state.update { it.copy(loading = true) }
             val backends = deps.shell.refresh()
-            val hw = if (backends.hasRoot) deps.hardware.read() else null
-            _state.update { it.copy(backends = backends, hardware = hw, loading = false) }
+            _state.update { it.copy(backends = backends, loading = false) }
             // Pocket MICRO 2: ask once per launch; Shizuku stops asking after "deny and don't ask again".
             if (backends.agentd && backends.shizuku == ShizukuState.NO_PERMISSION && !askedShizuku) {
                 askedShizuku = true
