@@ -24,6 +24,10 @@
   explains why an app can open on the wrong screen.
 - AutoTDP keeps the clocks in cutscenes, menus and capped games, and a share sheet, dialog or quick
   menu over a game no longer switches its profile or splits the recorded session.
+- **Warm tone** in Tweaks › Display: one switch and intensity for less blue light. Where Android has
+  Night Light it drives it (its schedule and tile keep working; without root the intensity is set
+  in Android's Night Light page); on the Pocket DMG and Pocket S Pocket Nuts draws the tint itself
+  (root) and adds a Quick Settings tile. The Display card now shows with Shizuku too.
 - Black level and contrast come back after Night Light or Extra dim change, and after the app is
   restarted or updated.
 - Pocket MICRO 2 without Shizuku: Debloat, Tweaks and the clock loop work through AYANEO's root
