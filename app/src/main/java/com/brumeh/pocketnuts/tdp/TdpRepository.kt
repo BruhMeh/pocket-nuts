@@ -576,18 +576,16 @@ class TdpRepository(
      * check in [cycle]: mode 3 of this unit's mode file (its firmware's values), else devices.json;
      * null falls back to [Preset.GAMING]'s fraction. See [resolveGaming].
      */
-    @Volatile var gaming: PresetSpec? = measuredGaming
-        private set
-    @Volatile private var gamingRead = false
+    val gaming: PresetSpec? get() = gamingSpec.value
+    private val gamingSpec = ReadOnce(measuredGaming)
 
-    /** Reads the mode file once a shell can (see [gaming]). */
-    suspend fun resolveGaming(): PresetSpec? {
-        if (!gamingRead && shell.status.value.hasShell) {
-            gamingRead = true
-            runCatching { shell.exec(shell.readPrivilege, AyaMode.READ_NEWEST) }.getOrNull()
-                ?.takeIf { it.ok }?.let { AyaMode.gamingSpec(it.output) }?.let { gaming = it }
+    /** Reads the mode file once a shell can (see [gaming]); a failed read is tried again next time. */
+    suspend fun resolveGaming(): PresetSpec? = gamingSpec.get {
+        if (!shell.status.value.hasShell) null
+        else runCatching { shell.exec(shell.readPrivilege, AyaMode.READ_NEWEST) }.mapCatching { r ->
+            check(r.ok) { r.output }
+            AyaMode.gamingSpec(r.output)
         }
-        return gaming
     }
 
     /** Set while the quick panel is in front (see [cycle]). */

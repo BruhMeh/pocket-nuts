@@ -143,6 +143,8 @@ class TdpService : Service() {
         val mode = s.overlayFor(r.activeProfile)
         if (mode == OverlayMode.OFF || r.onHome) return overlay.hide()
         val (readout, words) = readout(mode)
+        // readout() may suspend (the hardware read): move mode can have opened meanwhile.
+        if (moving != null) return
         overlay.show(readout, words, s)
     }
 
@@ -160,7 +162,9 @@ class TdpService : Service() {
 
     /** Move mode over whatever is in front, launchers included; the overlay is hidden meanwhile. */
     private suspend fun startMove() {
-        if (moving != null || !Settings.canDrawOverlays(this)) return
+        // A second Move while one is open: that one ends the service when it is done.
+        if (moving != null) return
+        if (!Settings.canDrawOverlays(this)) return stopIfIdle()
         val s = repo.settings.value
         val wm = getSystemService(WindowManager::class.java)
         val landscape = wm.currentWindowMetrics.bounds.let { it.width() > it.height() }
@@ -170,10 +174,18 @@ class TdpService : Service() {
             moving?.let { runCatching { wm.removeView(it) } }
             moving = null
             if (spot != null) repo.update { it.withOverlayPosition(landscape, spot) }
-            if (!repo.settings.value.serviceNeeded) stopSelf()
+            stopIfIdle()
         }
         moving = view
-        runCatching { wm.addView(view, MoveView.params()) }.onFailure { moving = null }
+        runCatching { wm.addView(view, MoveView.params()) }.onFailure {
+            moving = null
+            stopIfIdle()
+        }
+    }
+
+    /** Started only for a Move (quick panel) that could not open: nothing else keeps the service. */
+    private fun stopIfIdle() {
+        if (!repo.settings.value.serviceNeeded) stopSelf()
     }
 
     override fun onDestroy() {

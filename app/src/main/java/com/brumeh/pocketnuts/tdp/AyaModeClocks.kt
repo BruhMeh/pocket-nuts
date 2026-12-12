@@ -134,7 +134,8 @@ object AyaMode {
     }.toMap()
 
     /** The newest of AYANEO's mode files, whatever its name on this firmware (`_v20260422.config`, `.config_v11.conf`, `_ar18.conf`). */
-    const val READ_NEWEST = "f=\$(ls -t /sdcard/.aya/aya_performance_mode* 2>/dev/null | head -1); [ -n \"\$f\" ] && cat \"\$f\""
+    // `true` at the end: no file is a successful read of nothing (not retried), unlike a failed call.
+    const val READ_NEWEST = "f=\$(ls -t /sdcard/.aya/aya_performance_mode* 2>/dev/null | head -1); [ -n \"\$f\" ] && cat \"\$f\"; true"
 
     /**
      * AYANEO's Gaming mode: mode 3 of the file (0 power saving, 1 balanced, 4 max; 3 matched the
