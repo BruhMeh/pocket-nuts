@@ -12,18 +12,25 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ShellProbeTest {
-    /** Like xsu right after boot: not usable at first, then works once SELinux is relaxed. */
     /** Like Magisk su after the user denied it: every probe would show a toast. */
     private class DeniedSu : ProcessShell() {
         var probes = 0
         var uid = "10178"
+        var timedOut = false
         override val kind = BackendKind.ROOT
         override val rememberFailure = true
         override fun argv(wrappedCommand: String) = listOf(wrappedCommand)
         override suspend fun exec(command: String, timeoutMs: Long): ShellResult {
             probes++
-            return ShellResult(0, uid)
+            return if (timedOut) ShellResult(-1, "", timedOut = true) else ShellResult(0, uid)
         }
+    }
+
+    @Test fun aSuPromptLeftUnansweredIsNotTakenAsADeny() = runBlocking {
+        val su = DeniedSu().apply { timedOut = true }
+        assertFalse(su.isReady())
+        assertFalse(su.isReady())
+        assertEquals(2, su.probes)
     }
 
     @Test fun aDeniedSuIsAskedOnceUntilTheUserRefreshes() = runBlocking {
@@ -37,6 +44,7 @@ class ShellProbeTest {
         assertEquals(2, su.probes)
     }
 
+    /** Like xsu right after boot: not usable at first, then works once SELinux is relaxed. */
     private class LateShell : ProcessShell() {
         var present = false
         var uid = "10123"

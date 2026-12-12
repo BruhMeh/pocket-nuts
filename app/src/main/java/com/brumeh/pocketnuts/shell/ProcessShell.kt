@@ -17,24 +17,29 @@ abstract class ProcessShell : PrivilegedShell {
     protected open val probeTimeoutMs = 5_000L
 
     /**
-     * Keep a failed probe until [forget]. Off by default: the user may grant root later, and right
-     * after boot some firmware still blocks xsu until it relaxes SELinux a few seconds after unlock.
+     * Keep a refused probe (it answered without uid 0) until [forget]; a timeout is never kept. Off by
+     * default: the user may grant root later, and right after boot some firmware still blocks xsu
+     * until it relaxes SELinux a few seconds after unlock.
      */
     protected open val rememberFailure = false
 
     override suspend fun isReady(): Boolean {
         ready?.let { return it }
         if (!binaryPresent()) return false
-        val ok = runCatching { exec("id -u", probeTimeoutMs) }
-            .map { it.ok && it.output.trim() == "0" }
-            .getOrDefault(false)
-        if (ok || rememberFailure) ready = ok
+        val r = runCatching { exec("id -u", probeTimeoutMs) }.getOrNull()
+        val ok = r != null && r.ok && r.output.trim() == "0"
+        if (ok || (rememberFailure && r != null && !r.timedOut)) ready = ok
         return ok
     }
 
     /** Probe again on the next [isReady] after a remembered failure. */
     fun forget() {
         if (ready == false) ready = null
+    }
+
+    /** Root was refused after it worked (revoked): stop asking until [forget]. */
+    protected fun refused() {
+        if (rememberFailure) ready = false
     }
 
     /** Longest command passed inline; longer ones go through a script file. Null = no limit. */
@@ -101,7 +106,7 @@ class RootShell : ProcessShell() {
     override fun argv(wrappedCommand: String) = listOf("su", "-c", wrappedCommand)
 
     // Magisk shows a toast for every su call, granted or denied: one su for all commands.
-    private val session = ShellSession { ProcessBuilder("su").redirectErrorStream(true).start() }
+    private val session = ShellSession({ ProcessBuilder("su").redirectErrorStream(true).start() }, ::refused)
 
     override suspend fun exec(command: String, timeoutMs: Long): ShellResult =
         withContext(Dispatchers.IO) { session.exec(command, timeoutMs) }
