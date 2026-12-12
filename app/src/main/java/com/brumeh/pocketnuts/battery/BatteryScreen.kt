@@ -15,6 +15,7 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -141,7 +142,11 @@ fun BatteryScreen(onBack: () -> Unit, vm: BatteryViewModel = viewModel()) {
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
             Column(
-                Modifier.widthIn(max = 900.dp).fillMaxWidth().dpadScrollPane(scroll).verticalScroll(scroll.state).padding(bottom = PaneEnd).padding(16.dp),
+                Modifier.widthIn(max = 900.dp).fillMaxWidth().dpadScrollPane(scroll)
+                    // Without a charge limit (Micro Classic, Block) nothing here takes focus, so no key reached the
+                    // D-pad scroll: then the pane itself is the focus stop.
+                    .then(if (s.chargeBackend == null) Modifier.focusable() else Modifier)
+                    .verticalScroll(scroll.state).padding(bottom = PaneEnd).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (s.chargeBackend != null) ChargeCard(s, vm)

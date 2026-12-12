@@ -64,6 +64,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.focusRequester
 import com.brumeh.pocketnuts.ui.LocalPageStart
 import androidx.compose.runtime.setValue
@@ -111,8 +112,18 @@ private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Bo
     val applyAll = remember { FocusRequester() }
     val pageStart = LocalPageStart.current
     val hasSummary = !s.noAccess && s.items.isNotEmpty()
-    DisposableEffect(hasSummary) {
-        pageStart.value = if (hasSummary) applyAll else null
+    // Tweaks without fixes (DS, DMG) has no Apply all: its first control, not the top bar's refresh.
+    val volumeStart = remember { FocusRequester() }
+    val displayStart = remember { FocusRequester() }
+    val start = when {
+        hasSummary -> applyAll
+        !fixes || s.noAccess || s.loading -> null
+        s.volumeSteps -> volumeStart
+        s.hasRoot -> displayStart
+        else -> null
+    }
+    DisposableEffect(start) {
+        pageStart.value = start
         onDispose { pageStart.value = null }
     }
 
@@ -173,8 +184,8 @@ private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Bo
                             }
                         }
                         if (fixes && s.dualScreen) SectionCard(stringResource(R.string.ds_screens_title)) { Muted(stringResource(R.string.ds_screens_desc)) }
-                        if (fixes && s.volumeSteps) VolumeCard(s, vm)
-                        if (fixes && s.hasRoot) DisplayCard(s, vm)
+                        if (fixes && s.volumeSteps) VolumeCard(s, vm, volumeStart)
+                        if (fixes && s.hasRoot) DisplayCard(s, vm, displayStart)
                         if (!fixes) MaintenanceCard(s, vm)
                     }
                 }
@@ -287,14 +298,16 @@ private fun Badge(text: String, color: Color) {
 }
 
 @Composable
-private fun VolumeCard(s: OptimizeUiState, vm: OptimizeViewModel) {
+private fun VolumeCard(s: OptimizeUiState, vm: OptimizeViewModel, start: FocusRequester) {
     SectionCard(stringResource(R.string.vol_title)) {
         Text(stringResource(R.string.vol_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Box(Modifier.focusRequester(start).focusGroup()) {
         ChoiceChips(
             listOf(0, 2, 3, 4).map { n -> n to if (n == 0) stringResource(R.string.vol_off) else stringResource(R.string.vol_steps, 15 * n) },
             if (s.fineVolume < 2) 0 else s.fineVolume,
             vm::setFineVolume,
         )
+        }
     }
 }
 
@@ -316,7 +329,7 @@ private fun StockTrack(value: Float, range: ClosedFloatingPointRange<Float>, sto
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DisplayCard(s: OptimizeUiState, vm: OptimizeViewModel) {
+private fun DisplayCard(s: OptimizeUiState, vm: OptimizeViewModel, start: FocusRequester) {
     SectionCard(stringResource(R.string.disp_title)) {
         // Follows the finger; applied when it lets go.
         var v by remember(s.saturation) { mutableFloatStateOf(s.saturation) }
@@ -331,7 +344,7 @@ private fun DisplayCard(s: OptimizeUiState, vm: OptimizeViewModel) {
             valueRange = 0.5f..1.5f,
             steps = 19,
             track = { StockTrack(v, 0.5f..1.5f, stock = 1f) },
-            modifier = Modifier.focusRing(12).dpadSlider(v, 0.5f..1.5f, 0.05f) {
+            modifier = Modifier.focusRing(12).focusRequester(start).dpadSlider(v, 0.5f..1.5f, 0.05f) {
                 v = (it * 20).roundToInt() / 20f
                 vm.setSaturation(v)
             },

@@ -79,6 +79,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
@@ -153,9 +154,16 @@ fun DebloatScreen(onBack: () -> Unit, vm: DebloatViewModel = viewModel()) {
                     when {
                         wide -> Row(Modifier.fillMaxSize()) {
                             // Down from the card (nothing below it in this column) goes into the list beside it.
+                            val focus = LocalFocusManager.current
                             Column(
                                 Modifier.width(260.dp).fillMaxHeight()
-                                    .focusProperties { exit = { dir -> if (dir == FocusDirection.Down) list else FocusRequester.Default } }
+                                    // A focus exit only runs when a move finds a target outside: below the card
+                                    // it finds none (DS), so Down goes into the list when nothing moved.
+                                    .onKeyEvent { e ->
+                                        if (e.key != Key.DirectionDown || e.type != KeyEventType.KeyDown) return@onKeyEvent false
+                                        if (!focus.moveFocus(FocusDirection.Down)) runCatching { list.requestFocus() }
+                                        true
+                                    }
                                     .focusGroup()
                                     .verticalScroll(rememberScrollState()).padding(bottom = PaneEnd).padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
