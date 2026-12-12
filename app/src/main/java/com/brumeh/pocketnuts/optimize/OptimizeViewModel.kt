@@ -1,5 +1,6 @@
 package com.brumeh.pocketnuts.optimize
 
+import com.brumeh.pocketnuts.device.DeviceForm
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -28,6 +29,8 @@ data class OptimizeUiState(
     /** Sub-steps per media volume step, 0 = off; [volumeSteps]: this model offers it. */
     val fineVolume: Int = 0,
     val volumeSteps: Boolean = false,
+    /** Two screens (Pocket DS): the Device tab says which screen an app opens on. */
+    val dualScreen: Boolean = false,
     val reapplyAtBoot: Boolean = true,
     val maintenanceRunning: MaintenanceAction? = null,
     val maintenanceProgress: MaintenanceProgress? = null,
@@ -56,7 +59,8 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         load()
-        _state.update { it.copy(volumeSteps = deps.devices.profile?.volumeSteps == true) }
+        val profile = deps.devices.profile
+        _state.update { it.copy(volumeSteps = profile?.volumeSteps == true, dualScreen = profile?.form == DeviceForm.DUAL) }
         viewModelScope.launch { deps.tdp.settings.collect { s -> _state.update { it.copy(fineVolume = s.fineVolume) } } }
     }
 

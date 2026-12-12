@@ -159,6 +159,7 @@ private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Bo
                                 }
                             }
                         }
+                        if (fixes && s.dualScreen) SectionCard(stringResource(R.string.ds_screens_title)) { Muted(stringResource(R.string.ds_screens_desc)) }
                         if (fixes && s.volumeSteps) VolumeCard(s, vm)
                         if (fixes && s.hasRoot) DisplayCard(s, vm)
                         if (!fixes) MaintenanceCard(s, vm)
