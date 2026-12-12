@@ -232,7 +232,7 @@ class TdpRepository(
                 }
             } ?: return
             if (!wrote) {
-                guard()
+                gate.write(epoch) { guard() }
                 return
             }
             if (step.overridden.isNotEmpty()) Log.i(TAG, "re-asserted caps raised by someone else: ${step.overridden}")
@@ -299,12 +299,13 @@ class TdpRepository(
             runCatching { sessions.append(key!!, trace) { sessionHeader(key, hw, before.system, governor, caps.fan.takeIf { control && !viaMode }, fan?.ayaWindowMode) } }
                 .onFailure { Log.w(TAG, "session recording failed", it) }
         }
-        guard()
+        // A stop since this cycle began already set the watchdog for the restore: leave it.
+        gate.write(epoch) { guard() }
     }
 
     /** What [watchdog] runs if the app dies now: the nodes we hold, the fan curve and the refresh rate back. */
     private suspend fun guard() {
-        val clocks = state.let { s -> ClockPlan.release(s, lastFloor).takeIf { it.isNotEmpty() }?.let { writeScript(it, s.system + it) } }
+        val clocks = state.let { s -> ClockPlan.release(s, lastFloor).takeIf { it.isNotEmpty() }?.let { writeScript(it, s.system) } }
         val fan = fanDriver?.let { d -> FanPlan.release(fanState)?.let { FanPlan.writeScript(d, it) } }
         val refresh = prefs.getString(KEY_REFRESH_ORIGINAL, null)?.let(::refreshBack)
         val rooted = listOfNotNull(clocks, fan, refresh)
@@ -495,8 +496,8 @@ class TdpRepository(
         val s = state
         val floor = hardware()?.let { hw -> currentFloor(hw) }.orEmpty()
         val writes = ClockPlan.release(s, floor)
-        // Each value is the system's own: lifts MediaTek's hard limit (-1) instead of pinning it.
-        val ok = writes.isEmpty() || shell.exec(Privilege.ROOT, writeScript(writes, s.system + writes)).ok
+        // MediaTek's hard limit gets -1 only where the value is the system's own; a floor above it is written as is.
+        val ok = writes.isEmpty() || shell.exec(Privilege.ROOT, writeScript(writes, s.system)).ok
         if (ok) prefs.edit { remove(KEY_STATE) }
         stopTimestats()
         autoStates.clear()

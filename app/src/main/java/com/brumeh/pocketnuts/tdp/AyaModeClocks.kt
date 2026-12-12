@@ -155,12 +155,20 @@ object AyaMode {
     }.getOrNull()
 
     /**
-     * One line with the current mode's index in the newest mode file: `ayamode|<n>`, `ayamode|unknown`
-     * (the AYANEO folder is there but no file could be read) or `ayamode|none` (no AYANEO folder).
+     * One line with the current mode's index in the newest mode file under [root]: `ayamode|<n>`,
+     * `ayamode|unknown` (the AYANEO folder is there but no file could be read, or [root] itself cannot
+     * be read yet, as right after boot before storage is mounted) or `ayamode|none` (storage readable,
+     * no AYANEO folder). One `sed` reads the index, spaces around the colon allowed.
      */
-    const val INDEX_SCRIPT = "f=\$(ls -t /sdcard/.aya/aya_performance_mode* 2>/dev/null | head -1); " +
-        "if [ -n \"\$f\" ]; then echo \"ayamode|\$(grep -o '\"currentMode\":[0-9]*' \"\$f\" | head -1 | cut -d: -f2)\"; " +
-        "elif [ -d /sdcard/.aya ]; then echo 'ayamode|unknown'; else echo 'ayamode|none'; fi"
+    fun indexScript(root: String = "/sdcard"): String = """
+f=${'$'}(ls -t $root/.aya/aya_performance_mode* 2>/dev/null | head -1)
+if [ -n "${'$'}f" ]; then echo "ayamode|${'$'}(sed -n '/"currentMode"/{s/.*"currentMode"[[:space:]]*:[[:space:]]*\([0-9]*\).*/\1/p;q;}' "${'$'}f")"
+elif [ -d $root/.aya ]; then echo 'ayamode|unknown'
+elif ls $root >/dev/null 2>&1; then echo 'ayamode|none'
+else echo 'ayamode|unknown'; fi
+""".trim()
+
+    val INDEX_SCRIPT = indexScript()
 
     /** What [INDEX_SCRIPT] printed; null when its line is missing. */
     fun index(output: String): String? =
