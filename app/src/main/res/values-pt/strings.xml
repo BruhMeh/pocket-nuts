@@ -263,7 +263,7 @@
     <string name="tdp_adjust_each">Ajustar cada núcleo</string>
     <string name="tdp_on_every_game">Em todos os jogos</string>
     <string name="tdp_rec_auto">Gravação e automação</string>
-    <string name="confirm_remove_profile_ask">Remover este perfil?</string>
+    <string name="confirm_remove_profile_ask">Remover o perfil de %1$s?</string>
     <string name="tdp_control_title">Controle de clock</string>
     <string name="tdp_default">Padrão</string>
     <string name="tdp_overrides">Algo subiu os clocks %1$d vezes e o Pocket Nuts recolocou os limites: o gerenciador de energia do próprio sistema (comum nos modelos MediaTek) ou o underclock da AyaWindow.</string>

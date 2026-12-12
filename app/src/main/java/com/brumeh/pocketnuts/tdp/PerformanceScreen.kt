@@ -11,6 +11,7 @@ import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.Switch
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -203,7 +204,7 @@ fun PerformanceScreen(onBack: () -> Unit, vm: PerformanceViewModel = viewModel()
                     val tiles = remember { mutableMapOf<String, FocusRequester>() }
                     fun tile(code: String) = tiles.getOrPut(code) { FocusRequester() }
                     val pane: @Composable (Modifier) -> Unit = { m ->
-                        DetailPane(s, vm, hw, item, back = tile(picked), modifier = m) { picked = it.code() }
+                        DetailPane(s, vm, hw, item, back = tile(picked), defaultTile = tile(PerfItem.Profile(null).code()), modifier = m) { picked = it.code() }
                     }
                     if (maxWidth < maxHeight) {
                         var open by rememberSaveable { mutableStateOf(false) }
@@ -362,9 +363,11 @@ private fun DetailPane(
     hw: HardwareSnapshot,
     item: PerfItem,
     back: FocusRequester,
+    defaultTile: FocusRequester,
     modifier: Modifier,
     onPick: (PerfItem) -> Unit,
 ) {
+    val scope = rememberCoroutineScope()
     val scroll = rememberDpadScroll()
     Box(
         modifier
@@ -381,7 +384,17 @@ private fun DetailPane(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             when (item) {
-                is PerfItem.Profile -> ProfilePane(s, vm, hw.cpu, hw.gpu) { onPick(PerfItem.Profile(null)) }
+                // Keyed by the profile: an open confirm (Remove) must not carry over to the next one picked.
+                is PerfItem.Profile -> key(item.key) {
+                    ProfilePane(s, vm, hw.cpu, hw.gpu) {
+                        onPick(PerfItem.Profile(null))
+                        // The removed game's tile is gone: focus lands on Default instead of nowhere.
+                        scope.launch {
+                            withFrameNanos { }
+                            runCatching { defaultTile.requestFocus() }
+                        }
+                    }
+                }
                 PerfItem.Overlay -> OverlayCard(s, vm)
                 PerfItem.Live -> {
                     s.live?.let { LiveCard(s, hw.cpu) } ?: Muted(stringResource(R.string.loading))
@@ -490,7 +503,7 @@ private fun ProfilePane(s: PerformanceUiState, vm: PerformanceViewModel, cpu: Li
         OverlayRow(caps.overlay, onSet = vm::setProfileOverlay)
         val remove = rememberConfirm()
         if (remove.open) {
-            ConfirmBlock(remove, stringResource(R.string.confirm_remove_profile_ask), stringResource(R.string.tdp_remove_text), stringResource(R.string.tdp_remove_profile)) {
+            ConfirmBlock(remove, stringResource(R.string.confirm_remove_profile_ask, s.labels[key] ?: key), stringResource(R.string.tdp_remove_text), stringResource(R.string.tdp_remove_profile)) {
                 vm.removeGame(key)
                 onRemoved()
             }

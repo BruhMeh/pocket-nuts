@@ -265,7 +265,7 @@
     <string name="tdp_adjust_each">Adjust each core</string>
     <string name="tdp_on_every_game">On every game</string>
     <string name="tdp_rec_auto">Recording and automation</string>
-    <string name="confirm_remove_profile_ask">Remove this profile?</string>
+    <string name="confirm_remove_profile_ask">Remove the %1$s profile?</string>
     <string name="tdp_control_title">Clock control</string>
     <string name="tdp_default">Default</string>
     <string name="tdp_overrides">Something else raised the clocks %1$d times and Pocket Nuts put its limits back: the system\'s own power manager (common on MediaTek models) or AyaWindow\'s underclock.</string>
