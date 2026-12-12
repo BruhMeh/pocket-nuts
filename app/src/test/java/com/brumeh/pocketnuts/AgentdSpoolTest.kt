@@ -3,7 +3,9 @@ package com.brumeh.pocketnuts
 import com.brumeh.pocketnuts.shell.AgentdShell
 import com.brumeh.pocketnuts.shell.AgentdSpool
 import com.brumeh.pocketnuts.shell.CommandWrapper
+import com.brumeh.pocketnuts.shell.ShellResult
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -35,5 +37,53 @@ class AgentdSpoolTest {
         val piece = "package:a.b\npackage:c.d\n"
         val parsed = CommandWrapper.parse(piece + ".\n" + "\n" + marker + "0", marker)!!.output
         assertEquals(piece, AgentdSpool.unchunk(parsed))
+    }
+
+    /** A daemon that runs nothing but answers like `sh` would, recording each call. */
+    private class FakeDaemon(val reply: (String) -> ShellResult) {
+        val calls = mutableListOf<String>()
+        fun call(cmd: String, @Suppress("UNUSED_PARAMETER") t: Long): ShellResult = reply(cmd).also { calls += cmd }
+    }
+
+    @Test fun withoutWriteAccessTheCommandRunsOnceThePlainWayAndSpoolingStops() {
+        // The redirect fails, so the block does not run; the size line still prints, without a number.
+        val daemon = FakeDaemon { cmd ->
+            if (cmd.startsWith("__o=")) ShellResult(1, "sh: can't create $out: Permission denied\nwc: $out: No such file\nn=")
+            else ShellResult(0, "1")
+        }
+        val (r, spool) = AgentdSpool.exec("echo 1 > /sys/x", out, 5_000, spool = true, call = daemon::call)
+        assertEquals(ShellResult(0, "1"), r)
+        assertFalse(spool)
+        assertEquals(listOf("echo 1 > /sys/x"), daemon.calls.drop(1))
+        // Later commands of the process go the plain way at once.
+        val later = FakeDaemon { ShellResult(0, "ok") }
+        assertEquals(ShellResult(0, "ok") to false, AgentdSpool.exec("id -u", out, 5_000, spool = false, call = later::call))
+        assertEquals(listOf("id -u"), later.calls)
+    }
+
+    @Test fun aDaemonFailureIsNotTakenForMissingWriteAccess() {
+        val daemon = FakeDaemon { ShellResult(-1, "AYANEO root service: binder died") }
+        val (r, spool) = AgentdSpool.exec("pm list packages", out, 5_000, spool = true, call = daemon::call)
+        assertEquals(-1, r.exitCode)
+        assertTrue(spool)
+        assertEquals(1, daemon.calls.size) // not run a second time
+    }
+
+    @Test fun longOutputIsJoinedFromItsPieces() {
+        val text = "package:a.b\n".repeat(150) // 1800 bytes: two pieces
+        val daemon = FakeDaemon { cmd ->
+            when {
+                cmd.startsWith("__o=") -> ShellResult(0, "n=${text.length}")
+                cmd.startsWith("dd ") -> {
+                    val i = Regex("skip=(\\d+)").find(cmd)!!.groupValues[1].toInt()
+                    ShellResult(0, text.drop(i * AgentdSpool.CHUNK).take(AgentdSpool.CHUNK) + ".")
+                }
+                else -> ShellResult(0, "")
+            }
+        }
+        val (r, spool) = AgentdSpool.exec("pm list packages", out, 5_000, spool = true, call = daemon::call)
+        assertEquals(text.removeSuffix("\n"), r.output)
+        assertTrue(spool && r.ok)
+        assertTrue(daemon.calls.last().startsWith("rm -f "))
     }
 }
