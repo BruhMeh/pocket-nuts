@@ -55,7 +55,14 @@ PY
 )
 rm -f "$TMPF"
 
-INST=$(A install -r "$(NATIVE "$APK")" 2>&1); echo "$INST" | grep -q Success || INST=$(A install -r "$(NATIVE "$APK")" 2>&1)
+# A prompt on the device (Google Play Protect's scan question) blocks `adb install` forever: time it out.
+T=""; command -v timeout >/dev/null 2>&1 && T="timeout ${INSTALL_TIMEOUT:-180}"
+inst() { INST=$($T adb -s "$SERIAL" install -r "$(NATIVE "$APK")" 2>&1); RC=$?; }
+inst; [ $RC -ne 124 ] && ! echo "$INST" | grep -q Success && inst
+if [ $RC -eq 124 ]; then
+  no "APK install timed out after ${INSTALL_TIMEOUT:-180} s: answer the prompt on the device (often Google Play Protect) and run again"
+  echo "== $MODEL: $pass passed, $fail failed =="; exit 1
+fi
 echo "$INST" | grep -q Success && ok "APK installs" || no "APK installs ($INST)"
 A logcat -c 2>/dev/null
 A shell pm clear "$PKG" >/dev/null 2>&1
