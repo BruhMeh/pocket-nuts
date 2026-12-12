@@ -89,6 +89,7 @@ import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
 import com.brumeh.pocketnuts.BuildConfig
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -356,7 +357,8 @@ private fun DeviceHero(state: HomeState, send: SendActions) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            DeviceDrawing(p, Modifier.size(width = 96.dp, height = 70.dp))
+            // Under 520 dp tall (DMG, MICRO 2) the drawing made the hero three rows tall and pushed the tiles down.
+            if (LocalConfiguration.current.screenHeightDp >= 520) DeviceDrawing(p, Modifier.size(width = 96.dp, height = 70.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(p?.name ?: state.info.model, style = MaterialTheme.typography.headlineSmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -605,8 +607,8 @@ private fun ToolTiles(state: HomeState, tdp: TdpSettings, columns: Int, onOpen: 
             stringResource(R.string.tool_performance),
             when {
                 !state.canPerformance -> stringResource(R.string.tool_performance_no_root)
-                tdp.enabled -> stringResource(R.string.tool_performance_on, tdp.games.size)
-                else -> stringResource(R.string.tool_performance_off, tdp.games.size)
+                tdp.enabled -> pluralStringResource(R.plurals.tool_performance_on, tdp.games.size, tdp.games.size)
+                else -> pluralStringResource(R.plurals.tool_performance_off, tdp.games.size, tdp.games.size)
             },
             if (!state.canPerformance) Mark.NONE else if (tdp.enabled) Mark.DONE else Mark.OFF,
             if (state.canPerformance) ({ onOpen(Screen.PERFORMANCE) }) else null,

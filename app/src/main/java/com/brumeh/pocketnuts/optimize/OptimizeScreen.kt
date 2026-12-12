@@ -31,7 +31,6 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.Info
@@ -78,6 +77,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import android.content.Intent
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
@@ -90,7 +90,7 @@ import com.brumeh.pocketnuts.ui.SectionCard
 import com.brumeh.pocketnuts.ui.topBarHeight
 import com.brumeh.pocketnuts.ui.focusRing
 import com.brumeh.pocketnuts.ui.PaneEnd
-import com.brumeh.pocketnuts.ui.backArrow
+import com.brumeh.pocketnuts.ui.BackArrow
 import com.brumeh.pocketnuts.ui.dpadScrollKeys
 import com.brumeh.pocketnuts.ui.dpadScrollPane
 import com.brumeh.pocketnuts.ui.rememberDpadScroll
@@ -141,11 +141,7 @@ private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Bo
             TopAppBar(
                 expandedHeight = topBarHeight(),
                 title = { Text(stringResource(if (fixes) R.string.tool_device else R.string.tool_optimize)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack, modifier = Modifier.backArrow()) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
-                    }
-                },
+                navigationIcon = { BackArrow(onBack) },
                 actions = {
                     if (s.loading) CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp)
                     IconButton(onClick = { if (!s.anyRunning) vm.load() }, modifier = Modifier.focusRing(inset = true)) {
@@ -183,9 +179,10 @@ private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Bo
                                 }
                             }
                         }
-                        if (fixes && s.dualScreen) SectionCard(stringResource(R.string.ds_screens_title)) { Muted(stringResource(R.string.ds_screens_desc)) }
                         if (fixes && s.volumeSteps) VolumeCard(s, vm, volumeStart)
                         if (fixes && s.hasRoot) DisplayCard(s, vm, displayStart)
+                        // Below Display: at the top it was three lines to scroll past on every visit.
+                        if (fixes && s.dualScreen) SectionCard(stringResource(R.string.ds_screens_title)) { Muted(stringResource(R.string.ds_screens_desc)) }
                         if (!fixes) MaintenanceCard(s, vm)
                     }
                 }
@@ -204,7 +201,7 @@ private fun Muted(text: String) = Text(text, color = MaterialTheme.colorScheme.o
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SummaryCard(s: OptimizeUiState, vm: OptimizeViewModel, fixes: Boolean, applyAll: FocusRequester) {
-    SectionCard(stringResource(if (fixes) R.string.fix_summary else R.string.opt_summary, s.appliedCount, s.applicableCount)) {
+    SectionCard(pluralStringResource(if (fixes) R.plurals.fix_summary else R.plurals.opt_summary, s.applicableCount, s.appliedCount, s.applicableCount)) {
         ButtonGroup {
             // Kept enabled while running (focus stays on them); a press then does nothing.
             Button(modifier = Modifier.control().weight(1f).focusRequester(applyAll), onClick = { if (!s.anyRunning) vm.applyAll(true) }) { Text(stringResource(R.string.opt_apply_all)) }
@@ -349,11 +346,7 @@ private fun DisplayCard(s: OptimizeUiState, vm: OptimizeViewModel, start: FocusR
                 vm.setSaturation(v)
             },
         )
-        Text(
-            stringResource(R.string.disp_saturation_desc),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        DescWithMore(R.string.disp_saturation_desc, R.string.disp_saturation_more)
         if (s.saturation != 1f) TextButton(onClick = { vm.setSaturation(1f) }, modifier = Modifier.control()) { Text(stringResource(R.string.disp_reset)) }
 
         var b by remember(s.blackLevel) { mutableFloatStateOf(s.blackLevel) }
@@ -397,14 +390,27 @@ private fun DisplayCard(s: OptimizeUiState, vm: OptimizeViewModel, start: FocusR
                 vm.setContrast(g)
             },
         )
-        Text(
-            stringResource(R.string.disp_contrast_desc),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        DescWithMore(R.string.disp_contrast_desc, R.string.disp_contrast_more)
         if (s.contrast != 1f) TextButton(onClick = { vm.setContrast(1f) }, modifier = Modifier.control()) { Text(stringResource(R.string.disp_reset)) }
         if (s.displayFailed) StatusLine(false, stringResource(R.string.disp_failed), small = true)
     }
+}
+
+/** A slider's short line with its longer text behind the info button, as on the optimization rows. */
+@Composable
+private fun DescWithMore(desc: Int, more: Int) {
+    var expanded by remember { mutableStateOf(false) }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(desc), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        IconButton(onClick = { expanded = !expanded }, modifier = Modifier.focusRing()) {
+            Icon(
+                if (expanded) Icons.Default.ExpandLess else Icons.Outlined.Info,
+                stringResource(if (expanded) R.string.opt_less else R.string.opt_more),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+    if (expanded) Text(stringResource(more), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /** How to do a fix by hand when the app cannot (Developer options), in place under its row. */

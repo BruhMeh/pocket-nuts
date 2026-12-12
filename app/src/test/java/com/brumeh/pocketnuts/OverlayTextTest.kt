@@ -13,6 +13,7 @@ import com.brumeh.pocketnuts.tdp.ReadoutModel
 import com.brumeh.pocketnuts.tdp.TdpRuntime
 import com.brumeh.pocketnuts.tdp.TelemetrySample
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class OverlayTextTest {
@@ -108,13 +109,27 @@ class OverlayTextTest {
         assertEquals(listOf("58|61°"), ReadoutModel.build(TdpRuntime(fps = 58.0, live = live.copy(watts = null)), OverlayMode.COMPACT, cpu, "Default", label).text())
     }
 
+    @Test fun theTargetShowsOnlyWhileAutoTdpActs() {
+        val menu = TdpRuntime(fps = 121.0, autoFps = 60, autoAction = AutoAction.WAITING, live = live)
+        assertEquals(listOf("121|‖|7.3W|61°"), ReadoutModel.build(menu, OverlayMode.COMPACT, cpu, "Default", label).text())
+        assertEquals("121 FPS", ReadoutModel.build(menu, OverlayMode.FULL, cpu, "Default", label).left[0].spans.joinToString("") { it.text })
+        assertEquals(listOf("58/60|=|7.3W|61°"), ReadoutModel.build(menu.copy(fps = 58.0, autoAction = AutoAction.HOLDING), OverlayMode.COMPACT, cpu, "Default", label).text())
+    }
+
+    @Test fun theHistogramWaitsForEnoughFrames() {
+        val r = TdpRuntime(fps = 58.0, live = live, hist = listOf(0, 12, 0, 3, 0, 0, 0))
+        assertTrue(ReadoutModel.build(r, OverlayMode.FULL, cpu, "Default", label).left.none { it.hist != null })
+        assertTrue(ReadoutModel.build(r.copy(hist = listOf(0, 17, 0, 3, 0, 0, 0)), OverlayMode.FULL, cpu, "Default", label).left.any { it.hist != null })
+    }
+
     @Test fun fullHasTwoColumnsTheHistogramAndTheWarningLine() {
         val r = TdpRuntime(fps = 58.0, autoFps = 60, low1 = 52.0, late = 3, autoAction = AutoAction.HOLDING, live = live, cpuLoad = mapOf(0 to 43), hist = listOf(0, 110, 0, 6, 4, 0, 0), outOfReach = true)
         val f = ReadoutModel.build(r, OverlayMode.FULL, cpu, "Genshin", label)
         assertEquals(listOf(0, 110, 0, 6, 4, 0, 0), f.left[2].hist)
         assertEquals(3, f.left[2].slowFrom)
         assertEquals(listOf("58 / 60 FPS", "1% 52 · late 3", "", "frame times, 2 s", "Genshin · holding"), f.left.map { l -> l.spans.joinToString("") { it.text } })
-        assertEquals("CPU 0-3 1785 /2016 43%", f.right[0].spans.joinToString("") { it.text })
+        assertEquals("CPU 0-3 1785 /2016 43%", f.right[0].spans.joinToString(" ") { it.text })
+        assertTrue(f.right[0].grid && f.right[0].spans[1].end && f.right[0].spans[3].end)
         assertEquals("● Target out of reach at the profile's top clocks", f.footer!!.spans.joinToString("") { it.text })
     }
 }

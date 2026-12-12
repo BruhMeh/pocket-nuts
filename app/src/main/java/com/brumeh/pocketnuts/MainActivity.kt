@@ -96,6 +96,7 @@ import com.brumeh.pocketnuts.tdp.PerformanceScreen
 import androidx.compose.runtime.CompositionLocalProvider
 import com.brumeh.pocketnuts.ui.HomeScreen
 import com.brumeh.pocketnuts.ui.LocalPageStart
+import com.brumeh.pocketnuts.ui.LocalRailShown
 import com.brumeh.pocketnuts.ui.HomeState
 import com.brumeh.pocketnuts.ui.HomeViewModel
 import com.brumeh.pocketnuts.ui.OnboardingScreen
@@ -242,7 +243,7 @@ class MainActivity : ComponentActivity() {
                                                 true
                                             }
                                             .focusGroup(),
-                                    ) { CompositionLocalProvider(LocalPageStart provides pageStart, content = content) }
+                                    ) { CompositionLocalProvider(LocalPageStart provides pageStart, LocalRailShown provides true, content = content) }
                                     HintBar(stringResource(R.string.hint_bar))
                                 }
                             }

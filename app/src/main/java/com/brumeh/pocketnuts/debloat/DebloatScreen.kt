@@ -27,7 +27,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
@@ -108,7 +107,7 @@ import com.brumeh.pocketnuts.ui.WarnLine
 import com.brumeh.pocketnuts.ui.control
 import com.brumeh.pocketnuts.ui.focusRing
 import com.brumeh.pocketnuts.ui.PaneEnd
-import com.brumeh.pocketnuts.ui.backArrow
+import com.brumeh.pocketnuts.ui.BackArrow
 import com.brumeh.pocketnuts.ui.rememberConfirm
 import com.brumeh.pocketnuts.ui.theme.HeroTint
 import com.brumeh.pocketnuts.ui.theme.OkColor
@@ -132,11 +131,7 @@ fun DebloatScreen(onBack: () -> Unit, vm: DebloatViewModel = viewModel()) {
             TopAppBar(
                 expandedHeight = topBarHeight(),
                 title = { Text(stringResource(R.string.debloat_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack, modifier = Modifier.backArrow()) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
-                    }
-                },
+                navigationIcon = { BackArrow(onBack) },
                 actions = {
                     IconButton(onClick = vm::load, enabled = !s.loading && s.running == null, modifier = Modifier.focusRing(inset = true)) {
                         Icon(Icons.Default.Refresh, stringResource(R.string.refresh))
@@ -156,6 +151,13 @@ fun DebloatScreen(onBack: () -> Unit, vm: DebloatViewModel = viewModel()) {
                     val wide = maxWidth >= 660.dp && maxWidth >= maxHeight * 0.85f
                     var listOpen by rememberSaveable { mutableStateOf(false) }
                     val list = remember { FocusRequester() }
+                    // Everything removed: the list is the page's start (wide), not the card's Restore all.
+                    val allRemoved = s.safe.isNotEmpty() && s.safeToRemove.isEmpty()
+                    val pageStart = LocalPageStart.current
+                    DisposableEffect(wide, allRemoved) {
+                        if (wide && allRemoved) pageStart.value = list
+                        onDispose { if (pageStart.value === list) pageStart.value = null }
+                    }
                     when {
                         wide -> Row(Modifier.fillMaxSize()) {
                             // Down from the card (nothing below it in this column) goes into the list beside it.
@@ -212,7 +214,8 @@ private fun CenterText(text: String, progress: Boolean = false) {
 private fun Overview(s: DebloatUiState, vm: DebloatViewModel, rows: Boolean, onOpen: (DebloatFilter) -> Unit) {
     var more by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.Top) {
-        Text(stringResource(R.string.debloat_intro), Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // The 260 dp side column (wide) shows the first sentence only: the whole intro took 9 lines there.
+        Text(stringResource(if (rows) R.string.debloat_intro else R.string.debloat_intro_short), Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
         IconButton(onClick = { more = !more }, modifier = Modifier.focusRing()) {
             Icon(
                 if (more) Icons.Default.ExpandLess else Icons.Outlined.Info,
@@ -221,13 +224,24 @@ private fun Overview(s: DebloatUiState, vm: DebloatViewModel, rows: Boolean, onO
             )
         }
     }
-    if (more) Text(stringResource(R.string.confirm_remove_text), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (more) {
+        val detail = stringResource(R.string.confirm_remove_text)
+        Text(if (rows) detail else stringResource(R.string.debloat_intro_rest) + "\n\n" + detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
     SafeCard(s, vm)
     if (rows) {
         if (s.cautionCount > 0) {
             NavRow(stringResource(R.string.debloat_caution_title, s.cautionCount), stringResource(R.string.debloat_caution_sub)) { onOpen(DebloatFilter.CAUTION) }
         }
-        NavRow(stringResource(R.string.debloat_all_title, s.entries.size), stringResource(R.string.debloat_all_sub)) { onOpen(DebloatFilter.ALL) }
+        // Everything removed: "All N apps" is the page's start, not the card's Restore all.
+        val all = remember { FocusRequester() }
+        val pageStart = LocalPageStart.current
+        val allRemoved = s.safe.isNotEmpty() && s.safeToRemove.isEmpty()
+        DisposableEffect(allRemoved) {
+            if (allRemoved) pageStart.value = all
+            onDispose { if (pageStart.value === all) pageStart.value = null }
+        }
+        NavRow(stringResource(R.string.debloat_all_title, s.entries.size), stringResource(R.string.debloat_all_sub), Modifier.focusRequester(all)) { onOpen(DebloatFilter.ALL) }
     }
 }
 
@@ -239,11 +253,11 @@ private fun SafeCard(s: DebloatUiState, vm: DebloatViewModel) {
     if (total == 0) return
     val left = s.safeToRemove.size
     val allRemoved = left == 0
-    // The page's first D-pad stop is this card's button.
+    // The page's first D-pad stop is this card's button while something is left to remove.
     val start = remember { FocusRequester() }
     val pageStart = LocalPageStart.current
-    DisposableEffect(start) {
-        pageStart.value = start
+    DisposableEffect(start, allRemoved) {
+        if (!allRemoved) pageStart.value = start
         onDispose { if (pageStart.value === start) pageStart.value = null }
     }
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = HeroTint)) {
@@ -254,6 +268,10 @@ private fun SafeCard(s: DebloatUiState, vm: DebloatViewModel) {
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.debloat_safe_all, total), style = MaterialTheme.typography.titleMedium)
                 }
+            } else if (s.safeToRestore.isNotEmpty()) {
+                // Some already removed: count what is left, or "90 apps" over "Remove 6 apps" reads like a mismatch.
+                Text(pluralStringResource(R.plurals.debloat_safe_left, left, left), style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.debloat_safe_left_sub, s.safeToRestore.size, total), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
                 Text(stringResource(R.string.debloat_safe_title, total), style = MaterialTheme.typography.titleMedium)
                 Text(stringResource(R.string.debloat_safe_sub, s.device), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -330,9 +348,9 @@ private fun Outcome(s: DebloatUiState, done: Int? = null) {
 }
 
 @Composable
-private fun NavRow(title: String, sub: String, onClick: () -> Unit) {
+private fun NavRow(title: String, sub: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Row(
-        Modifier
+        modifier
             .focusRing(12)
             .fillMaxWidth()
             .heightIn(min = 56.dp)

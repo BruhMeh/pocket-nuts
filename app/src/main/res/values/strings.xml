@@ -89,7 +89,10 @@
     <string name="result_failures">%1$d succeeded, %2$d failed:</string>
     <!-- Optimization -->
     <string name="opt_load_failed">Could not read the current system settings.</string>
-    <string name="opt_summary">%1$d of %2$d optimizations applied</string>
+    <plurals name="opt_summary">
+        <item quantity="one">%1$d of %2$d optimization applied</item>
+        <item quantity="other">%1$d of %2$d optimizations applied</item>
+    </plurals>
     <string name="opt_apply_all">Apply all</string>
     <string name="opt_undo_all">Undo all</string>
     <string name="opt_reapply_boot">Re-apply after reboot</string>
@@ -176,7 +179,7 @@
     <string name="opt_cne_desc">Frees about 90 MB of RAM; Wi-Fi keeps working.</string>
     <string name="opt_cne_more">Picks between Wi-Fi and mobile data, which a Wi-Fi-only device does not need (~90 MB of RAM). Wi-Fi kept working in tests; re-enable it if you notice connection problems.</string>
     <string name="opt_animations_title">Faster animations</string>
-    <string name="opt_animations_desc">Menus and launchers feel snappier: animations at 0.5x.</string>
+    <string name="opt_animations_desc">Snappier menus and launchers (animations at 0.5×).</string>
     <string name="opt_animations_more">Sets window, transition and animator speed to 0.5x so menus and launchers feel snappier.</string>
     <string name="opt_charger_wake_title">No wake on the charger</string>
     <string name="opt_charger_wake_desc">The screen stays off when you plug in or unplug.</string>
@@ -202,7 +205,10 @@
     <string name="fix_navbar_title">Hide the navigation bar</string>
     <string name="fix_navbar_desc">Gesture navigation, no bar: games use the whole screen.</string>
     <string name="fix_navbar_more">Switches to gesture navigation, which draws no bar, so games and menus use the whole screen. Undo brings back the three-button bar.</string>
-    <string name="fix_summary">%1$d of %2$d fixes applied</string>
+    <plurals name="fix_summary">
+        <item quantity="one">%1$d of %2$d fix applied</item>
+        <item quantity="other">%1$d of %2$d fixes applied</item>
+    </plurals>
     <string name="fix_ghosting_title">Reduce screen ghosting</string>
     <string name="fix_ghosting_desc">Less ghosting on this panel: the GPU composes the whole screen.</string>
     <string name="fix_ghosting_more">Turns on \"Disable HW overlays\": the GPU composes the whole screen, which reduces ghosting on this panel.</string>
@@ -264,7 +270,11 @@
     <string name="tdp_in_use">in use</string>
     <string name="tdp_adjust_each">Adjust each core</string>
     <string name="tdp_on_every_game">On every game</string>
-    <string name="tdp_rec_auto">Recording and automation</string>
+    <string name="tdp_rec_auto">Recording</string>
+    <string name="rec_on">On</string>
+    <string name="rec_off">Off</string>
+    <string name="rec_auto_on">Automation on</string>
+    <string name="rec_auto_off">Automation off</string>
     <string name="confirm_remove_profile_ask">Remove the %1$s profile?</string>
     <string name="tdp_control_title">Clock control</string>
     <string name="tdp_default">Default</string>
@@ -311,7 +321,7 @@
     <string name="nav_home">Home</string>
     <string name="nav_optimize">Optimize</string>
     <string name="nav_fixes">Fixes</string>
-    <string name="hero_recognized">Recognized: settings made for this model</string>
+    <string name="hero_recognized">Recognized</string>
     <string name="hero_unknown">Not in the list yet: generic profile</string>
     <string name="hero_access_root">Root · all features</string>
     <string name="hero_access_shizuku">Shizuku · all but CPU and GPU limits</string>
@@ -322,8 +332,14 @@
     <string name="tool_debloat_status">%1$d of %2$d removed</string>
     <string name="tool_optimize_status">%1$d of %2$d applied</string>
     <string name="tool_fixes_status">%1$d of %2$d applied</string>
-    <string name="tool_performance_on">Clock control on · %1$d game profiles</string>
-    <string name="tool_performance_off">Clock control off · %1$d game profiles</string>
+    <plurals name="tool_performance_on">
+        <item quantity="one">Clock control on · %1$d game profile</item>
+        <item quantity="other">Clock control on · %1$d game profiles</item>
+    </plurals>
+    <plurals name="tool_performance_off">
+        <item quantity="one">Clock control off · %1$d game profile</item>
+        <item quantity="other">Clock control off · %1$d game profiles</item>
+    </plurals>
     <string name="ob_found">We found your device</string>
     <string name="ob_not_listed">Not in our list yet</string>
     <string name="ob_recognized">Recognized: settings made for this model</string>
@@ -382,6 +398,13 @@
     <string name="tdp_cluster_prime">Prime core (%1$s)</string>
     <string name="tdp_remove_text">Its clock limits, refresh rate and AutoTDP target are deleted. The game goes back to the default profile.</string>
     <string name="debloat_intro">Removes preinstalled apps this handheld doesn\'t use, like phone services and Google extras. Fewer apps run in the background. It doesn\'t raise FPS by itself.</string>
+    <string name="debloat_intro_short">Removes preinstalled apps this handheld doesn\'t use.</string>
+    <string name="debloat_intro_rest">Like phone services and Google extras: fewer apps run in the background. It doesn\'t raise FPS by itself.</string>
+    <plurals name="debloat_safe_left">
+        <item quantity="one">%1$d app left, no side effects</item>
+        <item quantity="other">%1$d apps left, no side effects</item>
+    </plurals>
+    <string name="debloat_safe_left_sub">%1$d of %2$d already removed. Each one can be restored here.</string>
     <string name="debloat_safe_title">%1$d apps, no side effects</string>
     <string name="debloat_safe_sub">Picked for the %1$s. Each one can be restored here.</string>
     <plurals name="debloat_safe_do">
@@ -430,7 +453,7 @@
     <string name="ov_system_limit_full">AyaSettings mode or heat limits</string>
     <string name="ov_out_of_reach">out of reach</string>
     <string name="ov_out_of_reach_full">Target out of reach at the profile\'s top clocks</string>
-    <string name="tdp_out_of_reach">The game stays under %1$d FPS with every clock at the profile\'s top. Lower the target, or raise the profile\'s caps.</string>
+    <string name="tdp_out_of_reach">The game stays under %1$d FPS with every clock at the profile\'s top. Lower the target, or raise the profile\'s limits.</string>
     <string name="tdp_out_of_reach_last">%1$s (%2$s): the game stayed under %3$d FPS with every clock at the profile\'s top. Lower the target, or raise the profile\'s caps.</string>
     <string name="tdp_system_limit">AutoTDP has nothing left to give: %1$s is at %2$d of %3$d MHz, the limit of AyaSettings\' mode (or heat), and the game is under its target. Set AyaSettings › Performance › Max for more FPS.</string>
     <string name="ov_waiting">waiting</string>
@@ -482,7 +505,7 @@
     <string name="ds_controls_note">Changes save to this game\'s profile</string>
     <string name="ds_ctl_off_reason">Clock control is off: turn it on in Pocket Nuts.</string>
     <string name="ds_screens_title">Two screens</string>
-    <string name="ds_screens_desc">An app opens on the screen it was started from, or on the screen where it already runs: started from the bottom launcher, it opens below. To bring it to the top screen, close it (recent apps) and start it again from the top screen.</string>
+    <string name="ds_screens_desc">An app opens on the screen it was started from. Started from the bottom launcher, it stays below until you close it (recent apps) and start it again from the top screen.</string>
     <string name="hint_bar">Ⓐ Select    Ⓑ Back    L1/R1 Sections</string>
     <string name="hint_bar_setup">Ⓐ Select</string>
     <string name="vol_title">Volume steps</string>
@@ -495,12 +518,14 @@
     <string name="vol_service_desc">Gets the volume wheel and keys before the system, to move the volume in smaller steps. It reads no screen content and only acts on the volume keys.</string>
     <string name="disp_title">Display</string>
     <string name="disp_saturation">Color saturation</string>
-    <string name="disp_saturation_desc">Softer colors below 1.00, stronger above, mostly useful on IPS screens. 1.00 is stock. Re-applied after a reboot (root).</string>
+    <string name="disp_saturation_desc">Softer or stronger colors; 1.00 is stock.</string>
+    <string name="disp_saturation_more">Softer colors below 1.00, stronger above, mostly useful on IPS screens. 1.00 is stock. Re-applied after a reboot (root).</string>
     <string name="disp_black_level">Black level</string>
     <string name="disp_black_level_desc">Deeper shadows on IPS screens. High values hide detail.</string>
     <string name="disp_contrast">Contrast</string>
     <string name="disp_failed">The system did not take this change on this device. Please send a bug report (Home › Report a bug).</string>
-    <string name="disp_contrast_desc">Stretches the tones around mid-grey: above 1 darkens shadows and brightens highlights, below 1 softens the image. Small steps go a long way: 1.02 to 1.05 is a good start, and higher values hide detail in dark scenes.</string>
+    <string name="disp_contrast_desc">Darker shadows and brighter highlights above 1; 1.02 to 1.05 is a good start.</string>
+    <string name="disp_contrast_more">Stretches the tones around mid-grey: above 1 darkens shadows and brightens highlights, below 1 softens the image. Small steps go a long way: 1.02 to 1.05 is a good start, and higher values hide detail in dark scenes. Re-applied after a reboot (root).</string>
     <string name="disp_reset">Back to stock</string>
     <string name="charge_title">Charging</string>
     <string name="charge_limit_switch">Limit charging</string>

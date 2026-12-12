@@ -20,6 +20,12 @@ import androidx.core.content.res.ResourcesCompat
 import com.brumeh.pocketnuts.R
 import com.brumeh.pocketnuts.device.CpuPolicy
 
+/**
+ * The FPS target, only while AutoTDP acts on it: waiting or off, "121/60" in a 120 FPS menu read like a
+ * broken target.
+ */
+internal fun shownTarget(r: TdpRuntime): Int? = r.autoFps?.takeIf { r.autoAction != null && r.autoAction != AutoAction.WAITING }
+
 /** The overlay's text. Pure, so both modes can be checked without a window. */
 object OverlayText {
     /** What AutoTDP did this cycle, in a word or two; [label] resolves the string resources. */
@@ -41,7 +47,7 @@ object OverlayText {
         val t = r.live
         val hottest = listOfNotNull(t?.cpuTemp, t?.gpuTemp).maxOrNull()
         return listOfNotNull(
-            "${fps(r)}${r.autoFps?.let { "/$it" } ?: ""} FPS",
+            "${fps(r)}${shownTarget(r)?.let { "/$it" } ?: ""} FPS",
             // Nothing AutoTDP does matters more than the system's limit holding the game back.
             when {
                 r.systemLimit != null -> label(R.string.ov_system_limit)
@@ -58,7 +64,7 @@ object OverlayText {
     fun full(r: TdpRuntime, cpu: List<CpuPolicy>, profile: String, label: (Int) -> String): String {
         val t = r.live
         val lines = mutableListOf<String>()
-        lines += "FPS ${fps(r)}${r.autoFps?.let { " / $it" } ?: ""}" +
+        lines += "FPS ${fps(r)}${shownTarget(r)?.let { " / $it" } ?: ""}" +
             (r.low1?.let { "   1%% %.0f".format(it) } ?: "") +
             (r.late?.let { "   ${label(R.string.ov_late)} $it" } ?: "")
         lines += "$profile · " + (action(r.autoAction, label)?.let { "AutoTDP: $it" } ?: label(R.string.ov_auto_off)) +
@@ -89,13 +95,16 @@ object OverlayText {
 /** A warning the overlay marks with a coloured dot: red, the system's mode or heat; amber, the target is out of reach. */
 enum class OvWarn { SYSTEM, REACH }
 
-/** A run of text in the overlay: the big FPS, a value, a small grey unit, or a thin rule between groups. */
-data class Span(val text: String, val kind: Kind = Kind.VALUE, val warn: OvWarn? = null) {
+/** A run of text in the overlay: the big FPS, a value, a small grey unit, or a thin rule between groups; [end] right-aligns it in a grid cell. */
+data class Span(val text: String, val kind: Kind = Kind.VALUE, val warn: OvWarn? = null, val end: Boolean = false) {
     enum class Kind { BIG, VALUE, UNIT, RULE }
 }
 
-/** One line of the overlay, or the frame-time bars ([hist], buckets from [slowFrom] on drawn as late). */
-data class Line(val spans: List<Span> = emptyList(), val hist: List<Int>? = null, val slowFrom: Int = Int.MAX_VALUE)
+/**
+ * One line of the overlay, or the frame-time bars ([hist], buckets from [slowFrom] on drawn as late). In a
+ * [grid] line each span is a cell, its column as wide as the widest cell of the column's grid lines.
+ */
+data class Line(val spans: List<Span> = emptyList(), val hist: List<Int>? = null, val slowFrom: Int = Int.MAX_VALUE, val grid: Boolean = false)
 
 /** What the overlay draws at one level: a left column, Full's right column and its full-width warning line. */
 data class Readout(val level: OverlayMode, val left: List<Line>, val right: List<Line> = emptyList(), val footer: Line? = null)
@@ -129,7 +138,7 @@ object ReadoutModel {
             OverlayMode.COMPACT -> {
                 val auto = r.autoFps != null
                 val groups = listOfNotNull(
-                    listOfNotNull(Span(fps(r), Span.Kind.BIG), r.autoFps?.let { Span("/$it", Span.Kind.UNIT) }),
+                    listOfNotNull(Span(fps(r), Span.Kind.BIG), shownTarget(r)?.let { Span("/$it", Span.Kind.UNIT) }),
                     when {
                         w == OvWarn.SYSTEM -> listOf(dot!!, Span(label(R.string.ov_system_limit), warn = w))
                         w == OvWarn.REACH -> listOf(dot!!, Span(label(R.string.ov_out_of_reach), warn = w))
@@ -149,19 +158,20 @@ object ReadoutModel {
         val t = r.live
         fun unit(s: String) = Span(s, Span.Kind.UNIT)
         val left = listOfNotNull(
-            Line(listOf(Span(fps(r), Span.Kind.BIG), unit((r.autoFps?.let { " / $it" } ?: "") + " FPS"))),
+            Line(listOf(Span(fps(r), Span.Kind.BIG), unit((shownTarget(r)?.let { " / $it" } ?: "") + " FPS"))),
             Line(listOfNotNull(r.low1?.let { Span("1%% %.0f".format(it)) }, r.late?.let { unit(" · ${label(R.string.ov_late)} $it") })).takeIf { it.spans.isNotEmpty() },
-            r.hist.takeIf { it.any { n -> n > 0 } }?.let { Line(hist = it, slowFrom = AutoTdp.histSlowFrom(r.autoFps ?: 60)) },
-            r.hist.takeIf { it.any { n -> n > 0 } }?.let { Line(listOf(unit(label(R.string.ov_hist)))) },
+            // A few frames make two specks, not a shape: only from MIN_HIST_FRAMES on.
+            r.hist.takeIf { it.sum() >= MIN_HIST_FRAMES }?.let { Line(hist = it, slowFrom = AutoTdp.histSlowFrom(r.autoFps ?: 60)) },
+            r.hist.takeIf { it.sum() >= MIN_HIST_FRAMES }?.let { Line(listOf(unit(label(R.string.ov_hist)))) },
             Line(listOf(Span(profile), unit(" · " + (actionWord(r.autoAction, label) ?: label(R.string.ov_auto_off))))),
         )
+        // label · MHz · /cap · load, in columns so "1228 /1228" and "614 /614" line up.
+        fun clock(name: String, mhz: Int, cap: Int, load: Int) =
+            Line(listOf(unit(name), Span("$mhz", end = true), unit("/$cap"), Span("$load%", end = true)), grid = true)
         val right = cpu.map { p ->
-            Line(listOf(
-                unit("CPU ${cores(p)} "), Span("${t?.cpuMhz?.get(p.id) ?: 0}"), unit(" /${t?.cpuCapMhz?.get(p.id) ?: 0} "),
-                Span("${r.cpuLoad[p.id] ?: 0}%"),
-            ))
+            clock("CPU ${cores(p)}", t?.cpuMhz?.get(p.id) ?: 0, t?.cpuCapMhz?.get(p.id) ?: 0, r.cpuLoad[p.id] ?: 0)
         } + listOfNotNull(
-            t?.gpuMhz?.let { Line(listOf(unit("GPU "), Span("$it"), unit(" /${t.gpuCapMhz ?: 0} "), Span("${t.gpuBusy ?: 0}%"))) },
+            t?.gpuMhz?.let { clock("GPU", it, t.gpuCapMhz ?: 0, t.gpuBusy ?: 0) },
             Line(listOfNotNull(
                 t?.cpuTemp?.let { listOf(Span("%.0f°".format(it)), unit(" CPU ")) },
                 t?.gpuTemp?.let { listOf(Span("%.0f°".format(it)), unit(" GPU ")) },
@@ -183,6 +193,9 @@ object ReadoutModel {
         }
         return Readout(OverlayMode.FULL, left, right, footer)
     }
+
+    /** Frames in the histogram's window before it is drawn. */
+    const val MIN_HIST_FRAMES = 20
 
     private fun cores(p: CpuPolicy) = if (p.cpus.size > 1) "${p.cpus.first()}-${p.cpus.last()}" else p.cpus.joinToString()
 
@@ -250,13 +263,34 @@ class ReadoutView(context: Context) : View(context) {
 
     private fun width(s: Span) = if (s.kind == Span.Kind.RULE) 2 * ruleGap + dp else paintOf(s).measureText(s.text)
 
-    private fun width(l: Line) = l.hist?.let { histW() } ?: l.spans.sumOf { width(it).toDouble() }.toFloat()
+    private val cellGap get() = 6 * dp
 
-    private fun height(l: Line) = if (l.hist != null) 16 * dp else l.spans.maxOfOrNull { paintOf(it).fontSpacing } ?: value.fontSpacing
+    /** Each grid column's width: its widest cell over the grid lines of [lines]. */
+    private fun grid(lines: List<Line>): FloatArray {
+        val g = lines.filter { it.grid }
+        val n = g.maxOfOrNull { it.spans.size } ?: 0
+        return FloatArray(n) { c -> g.maxOf { l -> l.spans.getOrNull(c)?.let { width(it) } ?: 0f } }
+    }
 
-    private fun histW() = (7 * 5 + 6 * 2) * dp
+    private fun width(l: Line, cols: FloatArray = FloatArray(0)) = when {
+        l.hist != null -> histW(l.hist.size)
+        l.grid -> cols.sum() + cellGap * maxOf(0, cols.size - 1)
+        else -> l.spans.sumOf { width(it).toDouble() }.toFloat()
+    }
 
-    private fun column(lines: List<Line>) = (lines.maxOfOrNull { width(it) } ?: 0f) to lines.sumOf { height(it).toDouble() }.toFloat()
+    // Full is the dense level: its lines get 1.3x their text size (13 sp values on 17 sp lines).
+    private fun height(l: Line) = when {
+        l.hist != null -> HIST_H * dp + 2 * dp
+        readout.level == OverlayMode.FULL -> (l.spans.maxOfOrNull { paintOf(it).textSize } ?: value.textSize) * 1.3f
+        else -> l.spans.maxOfOrNull { paintOf(it).fontSpacing } ?: value.fontSpacing
+    }
+
+    private fun histW(n: Int) = (n * BAR_W + maxOf(0, n - 1) * BAR_GAP) * dp
+
+    private fun column(lines: List<Line>): Pair<Float, Float> {
+        val cols = grid(lines)
+        return (lines.maxOfOrNull { width(it, cols) } ?: 0f) to lines.sumOf { height(it).toDouble() }.toFloat()
+    }
 
     private val padH get() = (if (readout.level == OverlayMode.FULL) 12 else 10) * dp
     private val padV get() = (if (readout.level == OverlayMode.FULL) 10 else 4) * dp
@@ -282,6 +316,7 @@ class ReadoutView(context: Context) : View(context) {
     }
 
     private fun drawColumn(canvas: Canvas, lines: List<Line>, x0: Float, y0: Float) {
+        val cols = grid(lines)
         var y = y0
         for (l in lines) {
             val h = height(l)
@@ -290,32 +325,42 @@ class ReadoutView(context: Context) : View(context) {
             val ascent = l.spans.maxOfOrNull { -paintOf(it).fontMetrics.ascent } ?: 0f
             val base = y + (h - (l.spans.maxOfOrNull { paintOf(it).fontMetrics.let { m -> m.descent - m.ascent } } ?: 0f)) / 2 + ascent
             var x = x0
-            for (s in l.spans) {
+            for ((c, s) in l.spans.withIndex()) {
+                val cell = if (l.grid) cols.getOrElse(c) { width(s) } else width(s)
                 if (s.kind == Span.Kind.RULE) {
                     canvas.drawLine(x + ruleGap, y + h * 0.2f, x + ruleGap, y + h * 0.8f, rule)
                 } else {
-                    canvas.drawText(s.text, x, base, paintOf(s))
+                    canvas.drawText(s.text, if (s.end) x + cell - width(s) else x, base, paintOf(s))
                 }
-                x += width(s)
+                x += cell + if (l.grid) cellGap else 0f
             }
             y += h
         }
     }
 
+    /** Bars scaled to the tallest bucket, a non-empty one at least 3 dp, on a 1 dp baseline. */
     private fun drawHist(canvas: Canvas, hist: List<Int>, slowFrom: Int, x0: Float, y: Float, h: Float) {
         val top = hist.maxOrNull()?.takeIf { it > 0 } ?: return
+        val bottom = y + h - dp
+        canvas.drawRect(x0, bottom, x0 + histW(hist.size), bottom + dp, rule)
         hist.forEachIndexed { i, n ->
             if (n == 0) return@forEachIndexed
-            val bh = maxOf(2 * dp, (h - 2 * dp) * n / top)
+            val bh = maxOf(3 * dp, HIST_H * dp * n / top)
             bar.color = if (i >= slowFrom) AMBER else MUTED
-            val x = x0 + i * 7 * dp
-            canvas.drawRect(x, y + h - bh, x + 5 * dp, y + h, bar)
+            val x = x0 + i * (BAR_W + BAR_GAP) * dp
+            canvas.drawRect(x, bottom - bh, x + BAR_W * dp, bottom, bar)
         }
     }
 
     companion object {
-        /** #111214 at 0xDF: inside the 0.8 window it reads as the ~70 % panel of before. */
-        const val PANEL = 0xDF111214.toInt()
+        /**
+         * Opaque #111214: the window's 0.8 alpha (the most that still lets touches through on Android 12+)
+         * is all the see-through left; at 0xDF the game's own text read through the panel.
+         */
+        const val PANEL = 0xFF111214.toInt()
+        private const val BAR_W = 6
+        private const val BAR_GAP = 2
+        private const val HIST_H = 22
         const val TEXT = 0xFFF2F2F4.toInt()
         const val MUTED = 0xFFB4B5BC.toInt()
         const val RED = 0xFFFF6B6B.toInt()
