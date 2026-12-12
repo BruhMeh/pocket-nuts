@@ -34,6 +34,8 @@ data class OptimizationItem(
     @StringRes val titleRes: Int,
     @StringRes val descRes: Int,
     val tweaks: List<Tweak>,
+    /** How it works, behind the row's info button; [descRes] only says what the user gets. */
+    @StringRes val moreRes: Int? = null,
     /** Lost on reboot (runtime props, buckets the system re-evaluates…): re-applied at boot. */
     val volatile: Boolean = false,
     /** Only takes effect after a reboot. */
@@ -145,6 +147,7 @@ object OptimizationCatalog {
             section = OptSection.BACKGROUND,
             titleRes = R.string.opt_restrict_google_title,
             descRes = R.string.opt_restrict_google_desc,
+            moreRes = R.string.opt_restrict_google_more,
             tweaks = backgroundRestricted.flatMap {
                 listOf(AppOpTweak(it, "RUN_IN_BACKGROUND", "ignore"), StandbyBucketTweak(it))
             },
@@ -155,6 +158,7 @@ object OptimizationCatalog {
             section = OptSection.BACKGROUND,
             titleRes = R.string.opt_gms_permissions_title,
             descRes = R.string.opt_gms_permissions_desc,
+            moreRes = R.string.opt_gms_permissions_more,
             tweaks = gmsBlockedOps.map { AppOpTweak(GMS, it, "ignore") },
             // Android re-syncs permission-backed app ops (FINE_LOCATION was back to allow).
             volatile = true,
@@ -164,6 +168,7 @@ object OptimizationCatalog {
             section = OptSection.BACKGROUND,
             titleRes = R.string.opt_scans_title,
             descRes = R.string.opt_scans_desc,
+            moreRes = R.string.opt_scans_more,
             tweaks = listOf(
                 SettingTweak("global", "wifi_scan_always_enabled", "0"),
                 SettingTweak("global", "ble_scan_always_enabled", "0"),
@@ -176,6 +181,7 @@ object OptimizationCatalog {
             section = OptSection.BACKGROUND,
             titleRes = R.string.opt_duraspeed_title,
             descRes = R.string.opt_duraspeed_desc,
+            moreRes = R.string.opt_duraspeed_more,
             // MediaTek DuraSpeed (KPA, Air Mini) kills background apps while a game runs. Its switch
             // writes this key to both namespaces, and `dumpsys duraspeed status` follows a shell
             // write (KPA). Stock firmware has no key, but deleting it leaves the service
@@ -190,6 +196,7 @@ object OptimizationCatalog {
             section = OptSection.TELEPHONY,
             titleRes = R.string.opt_telephony_title,
             descRes = R.string.opt_telephony_desc,
+            moreRes = R.string.opt_telephony_more,
             tweaks = listOf(SettingTweak("global", "mobile_data_always_on", "0")) +
                 telephonyApps.map(::DisableAppTweak),
             // Persistent processes (uceShimService…) only go away after a reboot.
@@ -202,6 +209,7 @@ object OptimizationCatalog {
             section = OptSection.TELEPHONY,
             titleRes = R.string.opt_cne_title,
             descRes = R.string.opt_cne_desc,
+            moreRes = R.string.opt_cne_more,
             tweaks = listOf(DisableAppTweak("com.qualcomm.qti.cne")),
             needsReboot = true,
             requirement = Requirement.NO_TELEPHONY,
@@ -222,6 +230,7 @@ object OptimizationCatalog {
             section = OptSection.SYSTEM,
             titleRes = R.string.opt_disable_apps_title,
             descRes = R.string.opt_disable_apps_desc,
+            moreRes = R.string.opt_disable_apps_more,
             tweaks = disabledApps.map(::DisableAppTweak),
         ),
         OptimizationItem(
@@ -229,6 +238,7 @@ object OptimizationCatalog {
             section = OptSection.SYSTEM,
             titleRes = R.string.opt_jobs_title,
             descRes = R.string.opt_jobs_desc,
+            moreRes = R.string.opt_jobs_more,
             tweaks = listOf(
                 SettingTweak("global", "master_sync_allow_background_in_battery_saver", "0"),
                 SettingTweak("global", "job_scheduler_quota_controller_max_job_count_bg", "3"),
@@ -251,6 +261,7 @@ object OptimizationCatalog {
             section = OptSection.SYSTEM,
             titleRes = R.string.opt_captive_title,
             descRes = R.string.opt_captive_desc,
+            moreRes = R.string.opt_captive_more,
             tweaks = listOf(SettingTweak("global", "captive_portal_mode", "2")),
         ),
         OptimizationItem(
@@ -258,6 +269,7 @@ object OptimizationCatalog {
             section = OptSection.SYSTEM,
             titleRes = R.string.opt_animations_title,
             descRes = R.string.opt_animations_desc,
+            moreRes = R.string.opt_animations_more,
             tweaks = listOf(
                 SettingTweak("global", "window_animation_scale", "0.5"),
                 SettingTweak("global", "transition_animation_scale", "0.5"),
@@ -270,6 +282,7 @@ object OptimizationCatalog {
             section = OptSection.SYSTEM,
             titleRes = R.string.opt_charger_wake_title,
             descRes = R.string.opt_charger_wake_desc,
+            moreRes = R.string.opt_charger_wake_more,
             // Theater mode: PowerManager skips the plug/unplug wake-up (config_unplugTurnsOnScreen
             // is on in every AYANEO firmware). The power button and the fingerprint still wake
             // (Pocket ACE, Micro Classic); other wake keys and FLAG_TURN_SCREEN_ON (alarms, calls)
@@ -301,6 +314,7 @@ object OptimizationCatalog {
             section = OptSection.PERFORMANCE,
             titleRes = R.string.opt_phantom_title,
             descRes = R.string.opt_phantom_desc,
+            moreRes = R.string.opt_phantom_more,
             tweaks = listOf(
                 // Developer option "Disable child process restrictions" (Android 12L+).
                 SettingTweak("global", "settings_enable_monitor_phantom_procs", "false", sdk = 32..Int.MAX_VALUE),
@@ -316,6 +330,7 @@ object OptimizationCatalog {
             section = OptSection.PERFORMANCE,
             titleRes = R.string.opt_speed_compile_title,
             descRes = R.string.opt_speed_compile_desc,
+            moreRes = R.string.opt_speed_compile_more,
             tweaks = listOf(
                 PropTweak("pm.dexopt.install", "speed"),
                 PropTweak("pm.dexopt.install-bulk", "speed"),
@@ -337,6 +352,7 @@ object OptimizationCatalog {
             section = OptSection.DEVICE_FIX,
             titleRes = R.string.fix_navbar_title,
             descRes = R.string.fix_navbar_desc,
+            moreRes = R.string.fix_navbar_more,
             // Gesture navigation draws no bar on the Micro 2 (Android 13). `policy_control
             // immersive.full=*` no longer exists since Android 11.
             tweaks = listOf(
@@ -352,6 +368,7 @@ object OptimizationCatalog {
             section = OptSection.DEVICE_FIX,
             titleRes = R.string.fix_ghosting_title,
             descRes = R.string.fix_ghosting_desc,
+            moreRes = R.string.fix_ghosting_more,
             // Only the overlay switch helps: the PAM panel only has 60 Hz, and nothing in AOSP reads
             // persist.sys.sf.* props.
             tweaks = listOf(DisableHwOverlaysTweak),
@@ -366,6 +383,7 @@ object OptimizationCatalog {
             section = OptSection.DEVICE_FIX,
             titleRes = R.string.fix_vsync_title,
             descRes = R.string.fix_vsync_desc,
+            moreRes = R.string.fix_vsync_more,
             tweaks = listOf(VsyncKickTweak),
             volatile = true,
             requirement = Requirement.ROOT,
@@ -376,6 +394,7 @@ object OptimizationCatalog {
             section = OptSection.DEVICE_FIX,
             titleRes = R.string.fix_controller_sleep_title,
             descRes = R.string.fix_controller_sleep_desc,
+            moreRes = R.string.fix_controller_sleep_more,
             tweaks = listOf(ControllerSleepTweak),
             volatile = true,
             // About 4-5% of battery per hour while the controller is kept.
