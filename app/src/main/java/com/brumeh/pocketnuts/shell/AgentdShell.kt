@@ -53,8 +53,7 @@ class AgentdShell(private val context: Context) : PrivilegedShell {
 
     override suspend fun exec(command: String, timeoutMs: Long): ShellResult = withContext(Dispatchers.IO) {
         val binder = rootBinder() ?: return@withContext ShellResult(-1, "AYANEO root service unavailable")
-        // The daemon reads the command once into a 1 KB buffer: longer ones go through a file. It also
-        // returns at most 1023 bytes of output, so longer output loses the exit code (rc -1).
+        // The daemon reads the command once into a 1 KB buffer: longer ones go through a file.
         var script: File? = null
         val toRun = if (command.length > MAX_INLINE) {
             dir.mkdirs()
@@ -63,19 +62,38 @@ class AgentdShell(private val context: Context) : PrivilegedShell {
         } else {
             command
         }
-        val marker = CommandWrapper.newMarker()
-        val call = calls.submit<String> { sendCommand(binder, CommandWrapper.wrap(toRun, marker)) }
+        // It also returns at most 1023 bytes of output, so the output goes to a file read back in pieces.
+        val out = AgentdSpool.path(CommandWrapper.newMarker())
         try {
+            val first = call(binder, AgentdSpool.run(toRun, out), timeoutMs)
+            // The call goes on in the service; the script is left for it.
+            if (first.timedOut) script = null
+            val (size, inline) = AgentdSpool.head(first.output) ?: return@withContext first
+            val text = inline ?: buildString {
+                for (i in 0 until AgentdSpool.chunks(size)) {
+                    val piece = call(binder, AgentdSpool.chunk(out, i), CHUNK_TIMEOUT_MS)
+                    if (!piece.ok) return@withContext ShellResult(-1, "AYANEO root service: output lost after ${length} bytes")
+                    append(AgentdSpool.unchunk(piece.output))
+                }
+                call(binder, "rm -f $out", CHUNK_TIMEOUT_MS)
+            }.removeSuffix("\n")
+            first.copy(output = text)
+        } finally {
+            script?.delete()
+        }
+    }
+
+    /** One daemon call, its exit code read from [CommandWrapper]'s marker. */
+    private fun call(binder: IBinder, command: String, timeoutMs: Long): ShellResult {
+        val marker = CommandWrapper.newMarker()
+        val call = calls.submit<String> { sendCommand(binder, CommandWrapper.wrap(command, marker)) }
+        return try {
             CommandWrapper.result(call.get(timeoutMs, TimeUnit.MILLISECONDS), marker, timedOut = false)
         } catch (_: TimeoutException) {
-            // The call goes on in the service; the script is left for it.
-            script = null
             ShellResult(-1, "", timedOut = true)
         } catch (e: Exception) {
             root = null
             ShellResult(-1, "AYANEO root service: ${(e.cause ?: e).message}")
-        } finally {
-            script?.delete()
         }
     }
 
@@ -148,7 +166,41 @@ class AgentdShell(private val context: Context) : PrivilegedShell {
         private const val TRANSACTION_SEND_COMMAND = IBinder.FIRST_CALL_TRANSACTION
         private const val BIND_TIMEOUT_MS = 5_000L
 
-        /** Below the daemon's 1024-byte read, with room for [CommandWrapper]'s additions. */
-        private const val MAX_INLINE = 900
+        /** Below the daemon's 1024-byte read, with room for [AgentdSpool] and [CommandWrapper]'s additions. */
+        const val MAX_INLINE = 600
+        private const val CHUNK_TIMEOUT_MS = 10_000L
     }
+}
+
+/**
+ * Output longer than the root daemon returns (1023 bytes): the command writes it to a file, the
+ * same call prints its size and, when it fits, the output itself; longer output is read back in
+ * [CHUNK]-byte pieces. Pure, so the scripts can be checked without a device.
+ */
+object AgentdSpool {
+    /** Fits a daemon reply with the marker, `n=` line and sentinel around it. */
+    const val CHUNK = 900
+
+    /** In /data/local/tmp: the daemon writes it and reads it back; the app never opens it. */
+    fun path(marker: String) = "/data/local/tmp/pocketnuts-" + marker.filter(Char::isLetterOrDigit).takeLast(16) + ".out"
+
+    /** Runs [command] into [out], prints `n=<size>` and, up to [CHUNK] bytes, the output; keeps the command's exit code. */
+    fun run(command: String, out: String) =
+        "__o=$out; { $command\n} > \$__o 2>&1; __r=\$?; __n=\$(wc -c < \$__o); echo n=\$__n; " +
+            "if [ \$__n -le $CHUNK ]; then cat \$__o; rm -f \$__o; fi; (exit \$__r)"
+
+    /** The size and, when it was printed, the output; null when the reply is not [run]'s. */
+    fun head(output: String): Pair<Int, String?>? {
+        val first = output.substringBefore('\n')
+        val size = first.removePrefix("n=").takeIf { first.startsWith("n=") }?.trim()?.toIntOrNull() ?: return null
+        return size to if (size <= CHUNK) output.substringAfter('\n', "") else null
+    }
+
+    fun chunks(size: Int) = (size + CHUNK - 1) / CHUNK
+
+    /** Piece [i] of [out]; the trailing dot keeps a newline at its end from being trimmed with the wrapper's. */
+    fun chunk(out: String, i: Int) = "dd if=$out bs=$CHUNK skip=$i count=1 2>/dev/null; echo ."
+
+    // shortcut: pieces are joined as text, so a multi-byte character split at a piece boundary is garbled; outputs read this way are ASCII (pm, sysfs).
+    fun unchunk(output: String) = output.removeSuffix(".")
 }
