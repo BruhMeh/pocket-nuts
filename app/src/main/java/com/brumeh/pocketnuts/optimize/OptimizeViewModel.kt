@@ -32,7 +32,6 @@ data class OptimizeUiState(
     val maintenanceRunning: MaintenanceAction? = null,
     val maintenanceProgress: MaintenanceProgress? = null,
     val maintenanceResult: Pair<MaintenanceAction, MaintenanceResult>? = null,
-    val confirmMaintenance: MaintenanceAction? = null,
     val failedItem: String? = null,
     /** The app could not change this item: walk the user through doing it (item, turn on?). */
     val guide: Pair<OptimizationItem, Boolean>? = null,
@@ -179,15 +178,10 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(reapplyAtBoot = on) }
     }
 
-    fun askMaintenance(action: MaintenanceAction) = _state.update { it.copy(confirmMaintenance = action) }
-
-    fun dismissMaintenanceConfirm() = _state.update { it.copy(confirmMaintenance = null) }
-
     fun dismissMaintenanceResult() = _state.update { it.copy(maintenanceResult = null) }
 
-    fun runMaintenance() {
-        val action = _state.value.confirmMaintenance ?: return
-        _state.update { it.copy(confirmMaintenance = null, maintenanceRunning = action, maintenanceProgress = null) }
+    fun runMaintenance(action: MaintenanceAction) {
+        _state.update { it.copy(maintenanceRunning = action, maintenanceProgress = null, maintenanceResult = null) }
         maintenanceJob = viewModelScope.launch {
             val result = runCatching {
                 maintenance.run(action) { p -> _state.update { it.copy(maintenanceProgress = p) } }

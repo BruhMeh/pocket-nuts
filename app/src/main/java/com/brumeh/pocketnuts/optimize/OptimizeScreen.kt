@@ -1,6 +1,10 @@
 package com.brumeh.pocketnuts.optimize
 
 import com.brumeh.pocketnuts.ui.WarnLine
+import androidx.compose.runtime.LaunchedEffect
+import com.brumeh.pocketnuts.ui.rememberConfirm
+import com.brumeh.pocketnuts.ui.ConfirmTrigger
+import com.brumeh.pocketnuts.ui.ConfirmBlock
 import com.brumeh.pocketnuts.ui.StatusLine
 import com.brumeh.pocketnuts.ui.ButtonGroup
 import com.brumeh.pocketnuts.ui.ChoiceChips
@@ -34,7 +38,6 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -158,6 +161,7 @@ private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Bo
                                     ItemRow(item, busy = item.item.id in s.busy, failed = s.failedItem == item.item.id, enabled = !s.bulkRunning) {
                                         vm.toggle(item)
                                     }
+                                    s.guide?.takeIf { it.first == item.item }?.let { (it, turnOn) -> GuideSteps(it, turnOn, vm::dismissGuide) }
                                 }
                             }
                         }
@@ -173,54 +177,6 @@ private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Bo
     // Back from Developer options (manual fixes) or anywhere else: re-read the device.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (!s.anyRunning && s.items.isNotEmpty()) vm.load() }
 
-    s.guide?.let { (item, turnOn) ->
-        val context = LocalContext.current
-        val steps = if (turnOn) item.manualStepsOnRes else item.manualStepsOffRes
-        AlertDialog(
-            onDismissRequest = vm::dismissGuide,
-            title = { Text(stringResource(item.titleRes)) },
-            text = { steps?.let { Text(stringResource(it)) } },
-            confirmButton = {
-                Button(modifier = Modifier.control(), onClick = {
-                    vm.dismissGuide()
-                    item.manualSettingsAction?.let { action ->
-                        // No NEW_TASK: it would join an existing Settings task, and Back would walk
-                        // that task's history instead of returning here (seen on the PAM).
-                        runCatching { context.startActivity(Intent(action)) }
-                    }
-                }) { Text(stringResource(R.string.fix_open_dev_options)) }
-            },
-            dismissButton = { TextButton(onClick = vm::dismissGuide, modifier = Modifier.control()) { Text(stringResource(R.string.cancel)) } },
-        )
-    }
-
-    s.confirmMaintenance?.let { action ->
-        AlertDialog(
-            onDismissRequest = vm::dismissMaintenanceConfirm,
-            title = { Text(stringResource(action.titleRes)) },
-            text = { Text(stringResource(action.descRes)) },
-            confirmButton = { Button(modifier = Modifier.control(), onClick = vm::runMaintenance) { Text(stringResource(R.string.maint_run)) } },
-            dismissButton = { TextButton(onClick = vm::dismissMaintenanceConfirm, modifier = Modifier.control()) { Text(stringResource(R.string.cancel)) } },
-        )
-    }
-    s.maintenanceResult?.let { (action, result) ->
-        AlertDialog(
-            onDismissRequest = vm::dismissMaintenanceResult,
-            title = { Text(stringResource(action.titleRes)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        if (result.failed.isEmpty()) stringResource(R.string.result_ok, result.ok)
-                        else stringResource(R.string.result_failures, result.ok, result.failed.size),
-                    )
-                    result.failed.take(10).forEach {
-                        Text(it, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
-                    }
-                }
-            },
-            confirmButton = { Button(modifier = Modifier.control(), onClick = vm::dismissMaintenanceResult) { Text(stringResource(R.string.ok)) } },
-        )
-    }
 }
 
 @Composable
@@ -426,6 +382,29 @@ private fun DisplayCard(s: OptimizeUiState, vm: OptimizeViewModel) {
     }
 }
 
+/** How to do a fix by hand when the app cannot (Developer options), in place under its row. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun GuideSteps(item: OptimizationItem, turnOn: Boolean, onDone: () -> Unit) {
+    val context = LocalContext.current
+    val open = remember { FocusRequester() }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        (if (turnOn) item.manualStepsOnRes else item.manualStepsOffRes)?.let { WarnLine(stringResource(it)) }
+        ButtonGroup {
+            Button(modifier = Modifier.control().weight(1f).focusRequester(open), onClick = {
+                onDone()
+                item.manualSettingsAction?.let { action ->
+                    // No NEW_TASK: it would join an existing Settings task, and Back would walk
+                    // that task's history instead of returning here (seen on the PAM).
+                    runCatching { context.startActivity(Intent(action)) }
+                }
+            }) { Text(stringResource(R.string.fix_open_dev_options)) }
+            OutlinedButton(onClick = onDone, modifier = Modifier.control().weight(1f)) { Text(stringResource(R.string.cancel)) }
+        }
+    }
+    LaunchedEffect(item) { runCatching { open.requestFocus() } }
+}
+
 @Composable
 private fun MaintenanceCard(s: OptimizeUiState, vm: OptimizeViewModel) {
     SectionCard(stringResource(R.string.opt_section_maintenance)) {
@@ -448,6 +427,15 @@ private fun MaintenanceCard(s: OptimizeUiState, vm: OptimizeViewModel) {
             OutlinedButton(modifier = Modifier.control(), onClick = vm::cancelMaintenance) { Text(stringResource(R.string.cancel)) }
             return@SectionCard
         }
+        // The last run's outcome, until the section is left.
+        DisposableEffect(Unit) { onDispose { vm.dismissMaintenanceResult() } }
+        s.maintenanceResult?.let { (action, result) ->
+            val outcome = if (result.failed.isEmpty()) stringResource(R.string.result_ok, result.ok)
+            else stringResource(R.string.result_failures, result.ok, result.failed.size)
+            StatusLine(result.failed.isEmpty(), "${stringResource(action.titleRes)}: $outcome", small = true)
+            result.failed.take(10).forEach { Text(it, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace) }
+        }
+        val clear = rememberConfirm()
         MaintenanceAction.entries.forEachIndexed { i, action ->
             if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerHigh)
             Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -460,9 +448,20 @@ private fun MaintenanceCard(s: OptimizeUiState, vm: OptimizeViewModel) {
                     )
                 }
                 Spacer(Modifier.width(12.dp))
-                OutlinedButton(modifier = Modifier.control(), onClick = { vm.askMaintenance(action) }, enabled = !s.anyRunning) {
-                    Text(stringResource(R.string.maint_run))
-                }
+                // Clearing caches has no way back; the others only cost time.
+                if (action != MaintenanceAction.TRIM_CACHES) {
+                    OutlinedButton(modifier = Modifier.control(), onClick = { vm.runMaintenance(action) }, enabled = !s.anyRunning) {
+                        Text(stringResource(R.string.maint_run))
+                    }
+                } else if (!clear.open) ConfirmTrigger(clear, stringResource(R.string.maint_run), enabled = !s.anyRunning)
+            }
+            if (action == MaintenanceAction.TRIM_CACHES && clear.open) {
+                ConfirmBlock(
+                    clear,
+                    stringResource(R.string.maint_caches_ask),
+                    stringResource(R.string.maint_caches_desc),
+                    stringResource(R.string.maint_caches_action),
+                ) { vm.runMaintenance(action) }
             }
         }
     }

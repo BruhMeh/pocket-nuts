@@ -1,6 +1,9 @@
 package com.brumeh.pocketnuts.tdp
 
 import com.brumeh.pocketnuts.ui.WarnLine
+import com.brumeh.pocketnuts.ui.ConfirmBlock
+import com.brumeh.pocketnuts.ui.ConfirmTrigger
+import com.brumeh.pocketnuts.ui.rememberConfirm
 import com.brumeh.pocketnuts.ui.Gap
 import com.brumeh.pocketnuts.ui.AppChip
 import com.brumeh.pocketnuts.ui.ChoiceChips
@@ -340,7 +343,12 @@ private fun SessionsCard(s: PerformanceUiState, vm: PerformanceViewModel) {
             }
         }
         Muted(stringResource(R.string.rec_privacy))
-        TextButton(onClick = vm::deleteSessions, modifier = Modifier.control()) { Text(stringResource(R.string.rec_delete_all)) }
+        val delete = rememberConfirm()
+        if (delete.open) {
+            ConfirmBlock(delete, stringResource(R.string.rec_delete_ask), stringResource(R.string.rec_delete_detail), stringResource(R.string.rec_delete_action), vm::deleteSessions)
+        } else {
+            ConfirmTrigger(delete, stringResource(R.string.rec_delete_all), enabled = true)
+        }
     }
 }
 
