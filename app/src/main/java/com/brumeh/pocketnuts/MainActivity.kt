@@ -6,6 +6,8 @@ import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalInputModeManager
 import android.content.Context
 import android.os.Bundle
+import com.brumeh.pocketnuts.ui.HintBar
+import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -90,6 +92,9 @@ import com.brumeh.pocketnuts.ui.theme.PocketNutsTheme
 enum class Screen { HOME, DEBLOAT, OPTIMIZE, PERFORMANCE, BATTERY, DEVICE, SETUP }
 
 class MainActivity : ComponentActivity() {
+    /** Moves to the previous (-1) or next (1) open section; set while the sections are shown. */
+    private var sectionStep: ((Int) -> Unit)? = null
+
     @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -132,6 +137,15 @@ class MainActivity : ComponentActivity() {
                         Screen.PERFORMANCE -> PerformanceScreen(onBack = toHome)
                     }
                 }
+                // L1/R1 walk the open sections, as in the sibling apps; not during setup.
+                DisposableEffect(Unit) {
+                    sectionStep = { step ->
+                        val open = SECTIONS.map { it.first }.filter { hs.canOpen(it) }
+                        val i = open.indexOf(screen)
+                        if (i >= 0) screen = open[(i + step).mod(open.size)]
+                    }
+                    onDispose { sectionStep = null }
+                }
                 // Most of these handhelds are held sideways: there the sections stay one press away.
                 val cfg = LocalConfiguration.current
                 // Semantics only (invisible): exposes Modifier.testTag as a resource-id for uiautomator.
@@ -163,9 +177,12 @@ class MainActivity : ComponentActivity() {
                         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                             Row(Modifier.fillMaxSize()) {
                                 Spacer(Modifier.width(RAIL_WIDTH))
-                                Box(
-                                    Modifier.weight(1f).focusRequester(page).onFocusChanged { pageFocused = it.hasFocus }.focusGroup(),
-                                ) { CompositionLocalProvider(LocalPageStart provides pageStart, content = content) }
+                                Column(Modifier.weight(1f)) {
+                                    Box(
+                                        Modifier.weight(1f).focusRequester(page).onFocusChanged { pageFocused = it.hasFocus }.focusGroup(),
+                                    ) { CompositionLocalProvider(LocalPageStart provides pageStart, content = content) }
+                                    HintBar(stringResource(R.string.hint_bar))
+                                }
                             }
                             // The open rail draws over the page, which never reflows; the scrim says so.
                             if (railOpen) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)))
@@ -180,11 +197,25 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                     } else {
-                        content()
+                        Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                            Box(Modifier.weight(1f)) { content() }
+                            HintBar(stringResource(if (screen == Screen.SETUP) R.string.hint_bar_setup else R.string.hint_bar))
+                        }
                     }
                 }
             }
         }
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val step = when (event.keyCode) {
+            KeyEvent.KEYCODE_BUTTON_L1 -> -1
+            KeyEvent.KEYCODE_BUTTON_R1 -> 1
+            else -> return super.dispatchKeyEvent(event)
+        }
+        val walk = sectionStep ?: return super.dispatchKeyEvent(event)
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) walk(step)
+        return true
     }
 
     // Immersive, like the games around it: the 480 dp height is the scarce side on these screens,
@@ -203,6 +234,16 @@ class MainActivity : ComponentActivity() {
 }
 
 private val RAIL_WIDTH = 64.dp
+
+/** Sections without the access they need are dimmed in the rail and skipped by L1/R1. */
+private fun HomeState.canOpen(s: Screen) = when (s) {
+    Screen.DEBLOAT -> canDebloat
+    Screen.OPTIMIZE -> canOptimize
+    Screen.PERFORMANCE -> canPerformance
+    Screen.BATTERY -> canBattery
+    Screen.DEVICE -> canDevice
+    else -> true
+}
 
 /** The rail's sections, their names and icons. */
 private val SECTIONS = listOf(
@@ -251,14 +292,7 @@ private fun SideRail(current: Screen, hs: HomeState, expanded: Boolean, onSelect
     ) {
         SECTIONS.forEach { (target, label, icon) ->
             val on = target == current
-            val enabled = when (target) {
-                Screen.DEBLOAT -> hs.canDebloat
-                Screen.OPTIMIZE -> hs.canOptimize
-                Screen.PERFORMANCE -> hs.canPerformance
-                Screen.BATTERY -> hs.canBattery
-                Screen.DEVICE -> hs.canDevice
-                else -> true
-            }
+            val enabled = hs.canOpen(target)
             val tint = when {
                 on -> MaterialTheme.colorScheme.background
                 enabled -> MaterialTheme.colorScheme.onSurfaceVariant

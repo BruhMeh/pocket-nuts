@@ -411,6 +411,8 @@
     <string name="ov_bottom_right">Bottom right</string>
     <string name="ov_fan">fan</string>
     <string name="ov_left">left</string>
+    <string name="hint_bar">Ⓐ Select    Ⓑ Back    L1/R1 Sections</string>
+    <string name="hint_bar_setup">Ⓐ Select</string>
     <string name="vol_title">Volume steps</string>
     <string name="vol_desc">Splits each of the 15 media volume steps, so the wheel and the volume keys move in smaller, even steps. Needs Shizuku running; while it is not, the wheel works as usual. Pocket Nuts turns on its accessibility service for this, to get the wheel before the system, and shows its own volume bar.</string>
     <string name="vol_off">Standard</string>
