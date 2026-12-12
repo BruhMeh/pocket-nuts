@@ -75,8 +75,8 @@ class TdpRepository(
     private val probe: HardwareProbe,
     private val telemetry: Telemetry,
     private val watchdog: Watchdog,
-    /** The model's measured AYANEO Gaming mode, if known. */
-    private val gaming: PresetSpec? = null,
+    /** The model's AYANEO Gaming mode as measured in devices.json, if it was. */
+    measuredGaming: PresetSpec? = null,
     /** Pocket Air Mini, Konkr Pocket Advance: CPU caps through AYANEO Home when there is no root. */
     private val ayaMode: AyaModeClocks? = null,
 ) {
@@ -192,7 +192,7 @@ class TdpRepository(
         // The package in front (frames are read by package); the key (profile, learning, sessions).
         val fg = profile?.let { PcGames.split(it).first } ?: focused
         val key = if (fg == focused) game ?: fg else fg
-        val before = state.takeIf { it.system.isNotEmpty() } ?: ClockPlan.initialState(hw, current, gaming)
+        val before = state.takeIf { it.system.isNotEmpty() } ?: ClockPlan.initialState(hw, current, resolveGaming())
         val caps = settings.effectiveCaps(profile, plugged)
         // Shared by AutoTDP and the overlay.
         val frames = zones?.let { z ->
@@ -569,6 +569,25 @@ class TdpRepository(
             runCatching { packages.resolveActivity(android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(c), 0) }
                 .getOrNull()?.activityInfo?.packageName
         }.toSet()
+    }
+
+    /**
+     * The model's AYANEO Gaming mode, one spec for the Performance screen's preset and the boost
+     * check in [cycle]: mode 3 of this unit's mode file (its firmware's values), else devices.json;
+     * null falls back to [Preset.GAMING]'s fraction. See [resolveGaming].
+     */
+    @Volatile var gaming: PresetSpec? = measuredGaming
+        private set
+    @Volatile private var gamingRead = false
+
+    /** Reads the mode file once a shell can (see [gaming]). */
+    suspend fun resolveGaming(): PresetSpec? {
+        if (!gamingRead && shell.status.value.hasShell) {
+            gamingRead = true
+            runCatching { shell.exec(shell.readPrivilege, AyaMode.READ_NEWEST) }.getOrNull()
+                ?.takeIf { it.ok }?.let { AyaMode.gamingSpec(it.output) }?.let { gaming = it }
+        }
+        return gaming
     }
 
     /** Set while the quick panel is in front (see [cycle]). */

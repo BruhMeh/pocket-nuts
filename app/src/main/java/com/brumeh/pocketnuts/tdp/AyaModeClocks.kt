@@ -12,6 +12,8 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.longOrNull
+import com.brumeh.pocketnuts.device.PresetSpec
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -131,8 +133,30 @@ object AyaMode {
         (k.toIntOrNull() ?: return@mapNotNull null) to (v.toIntOrNull() ?: return@mapNotNull null)
     }.toMap()
 
-    private fun cpus(root: JsonObject, mode: String): Map<Int, Int> =
-        modeOf(root, mode).getValue("cpuFrequencies").jsonArray.associate { e ->
+    /** The newest of AYANEO's mode files, whatever its name on this firmware (`_v20260422.config`, `.config_v11.conf`, `_ar18.conf`). */
+    const val READ_NEWEST = "f=\$(ls -t /sdcard/.aya/aya_performance_mode* 2>/dev/null | head -1); [ -n \"\$f\" ] && cat \"\$f\""
+
+    /**
+     * AYANEO's Gaming mode: mode 3 of the file (0 power saving, 1 balanced, 4 max; 3 matched the
+     * Gaming mode measured on the DMG). The GPU limit is written in Hz, kHz or MHz depending on the
+     * model (MICRO 2: Hz, Konkr: kHz); null when the file has no mode 3.
+     */
+    fun gamingSpec(text: String): PresetSpec? = runCatching {
+        val cfg = modeOf(json.parseToJsonElement(text).jsonObject, "3")
+        val gpu = cfg["gpuFrequency"]?.jsonObject?.get("maxFrequency")?.jsonPrimitive?.longOrNull?.let { v ->
+            when {
+                v >= 10_000_000 -> v / 1_000_000
+                v >= 10_000 -> v / 1_000
+                else -> v
+            }.toInt()
+        }
+        PresetSpec(cpus(cfg), gpu)
+    }.getOrNull()
+
+    private fun cpus(root: JsonObject, mode: String): Map<Int, Int> = cpus(modeOf(root, mode))
+
+    private fun cpus(cfg: JsonObject): Map<Int, Int> =
+        cfg.getValue("cpuFrequencies").jsonArray.associate { e ->
             val o = e.jsonObject
             o.getValue("cpuId").jsonPrimitive.int to o.getValue("selectedFrequency").jsonPrimitive.int
         }
