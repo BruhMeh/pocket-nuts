@@ -57,6 +57,8 @@ class PocketNutsApp : Application() {
         )
         charge = ChargeController(shell, watchdog)
         updater = AppUpdater(this, shell)
+        // A content-triggered job does not survive a reboot or an update: set it up again.
+        com.brumeh.pocketnuts.optimize.DisplayMatrixJob.schedule(this)
         // Process restarted (crash, update) with clock control on: the service puts it back.
         // Refused when the app is in the background; BootReceiver covers the boot.
         if (tdp.settings.value.serviceNeeded) runCatching { TdpService.start(this) }

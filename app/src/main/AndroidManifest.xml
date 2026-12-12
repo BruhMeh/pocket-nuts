@@ -63,6 +63,10 @@
         </receiver>
 
         <service
+            android:name=".optimize.DisplayMatrixJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+        <service
             android:name=".tdp.TdpService"
             android:exported="false"
             android:foregroundServiceType="specialUse">
