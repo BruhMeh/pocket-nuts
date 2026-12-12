@@ -128,7 +128,7 @@ data class LiveData(
 
 /**
  * The live screen on the Pocket DS's bottom display: a touchable window that never takes focus, so
- * the controller stays on the game on the top screen (spike NUTS-043), opaque over AYANEO's
+ * the controller stays on the game on the top screen, opaque over AYANEO's
  * launcher. The service shows and hides it ([LiveScreenWindow.show], [LiveScreenWindow.hide]).
  */
 class LiveScreenWindow(
@@ -164,7 +164,7 @@ class LiveScreenWindow(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            // Touchable, never focusable: a tap leaves the pad on the game (spike: focus stayed on display 0).
+            // Touchable, never focusable: a tap leaves key focus on the game on display 0.
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.OPAQUE,

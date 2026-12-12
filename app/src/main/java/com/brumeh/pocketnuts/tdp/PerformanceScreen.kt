@@ -341,7 +341,7 @@ private fun ListTile(title: String, summary: String?, selected: Boolean, inUse: 
             .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
             .clickable {
                 onClick()
-                // A with the D-pad goes on into the pane; a tap only picks (the Bolts rule).
+                // A with the D-pad goes on into the pane; a tap only picks the item.
                 if (inputMode.inputMode == InputMode.Keyboard) scope.launch {
                     withFrameNanos { }
                     focus.moveFocus(FocusDirection.Right)
