@@ -5,6 +5,7 @@ import com.brumeh.pocketnuts.device.HardwareProbe
 import com.brumeh.pocketnuts.tdp.AutoStyle
 import com.brumeh.pocketnuts.tdp.ClockCaps
 import com.brumeh.pocketnuts.tdp.ClockPlan
+import com.brumeh.pocketnuts.tdp.FrontGrace
 import com.brumeh.pocketnuts.tdp.OverlayMode
 import com.brumeh.pocketnuts.tdp.Preset
 import com.brumeh.pocketnuts.tdp.Telemetry
@@ -189,6 +190,36 @@ class TdpTest {
         assertEquals(4, s.capsFor("org.ppsspp.ppsspp").gpuLevel)
         assertEquals(2, s.capsFor("com.ayaneo.home").gpuLevel)
         assertEquals(2, s.capsFor(null).gpuLevel)
+    }
+
+    @Test fun briefAppsOverAGameKeepItsProfile() {
+        val game = listOf("org.dolphinemu.dolphinemu")
+        val home = "com.ayaneo.home"
+        val g = FrontGrace()
+        fun at(sec: Int, vararg front: String) = g.apply(front.toList(), sec * 1000L) { it == home }
+        assertEquals(listOf(home), at(0, home))
+        // From the launcher, a game takes over right away.
+        assertEquals(game, at(2, game[0]))
+        // Share sheet then permission dialog over the game, 4 s in all: the game stays in front.
+        assertEquals(game, at(4, "com.android.intentresolver"))
+        assertEquals(game, at(6, "com.google.android.permissioncontroller"))
+        assertEquals(game, at(8, game[0]))
+        // A real switch: held under 5 s, then it goes through.
+        assertEquals(game, at(10, "com.android.chrome"))
+        assertEquals(game, at(14, "com.android.chrome"))
+        assertEquals(listOf("com.android.chrome"), at(16, "com.android.chrome"))
+        // Leaving any app for the launcher waits out the grace too.
+        assertEquals(listOf("com.android.chrome"), at(18, home))
+        assertEquals(listOf(home), at(24, home))
+    }
+
+    @Test fun aGameStillOnAnotherScreenIsNoChange() {
+        // Pocket DS: a tap on the bottom launcher moves focus, the game stays on the top screen.
+        val g = FrontGrace()
+        val launcher = "com.ayaneo.gamewindow"
+        val dolphin = "org.dolphinemu.dolphinemu"
+        g.apply(listOf(dolphin, launcher), 0) { it == launcher }
+        assertEquals(listOf(launcher, dolphin), g.apply(listOf(launcher, dolphin), 2000) { it == launcher })
     }
 
     @Test fun readsTheAppInFrontOfEveryDisplay() {

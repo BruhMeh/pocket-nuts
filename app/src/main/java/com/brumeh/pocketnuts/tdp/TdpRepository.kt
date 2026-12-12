@@ -160,8 +160,10 @@ class TdpRepository(
         if (!r.ok) return
         // One app in front per display, focused one first. On the Pocket DS the game keeps running on
         // the top screen while the bottom one has focus, so a game with a profile wins over focus.
-        // The quick panel covers the game: it keeps the game's profile, not Pocket Nuts'.
-        val inFront = if (holdProfile && lastInFront.isNotEmpty()) lastInFront else ClockPlan.inFront(r.output)
+        // The quick panel covers the game: it keeps the game's profile, not Pocket Nuts'. A dialog or
+        // menu over the game for a few seconds keeps it too (see FrontGrace).
+        val inFront = if (holdProfile && lastInFront.isNotEmpty()) lastInFront
+        else frontGrace.apply(ClockPlan.inFront(r.output), android.os.SystemClock.elapsedRealtime()) { it == ownPackage || it in homes }
         lastInFront = inFront
         val onHome = inFront.all { it == ownPackage || it in homes }
         val read = Telemetry.grepLines(r.output).toMap()
@@ -563,6 +565,7 @@ class TdpRepository(
     /** Set while the quick panel is in front (see [cycle]). */
     @Volatile var holdProfile = false
     private var lastInFront: List<String> = emptyList()
+    private val frontGrace = FrontGrace()
 
     /** Charger connected, from the service's battery broadcasts. */
     @Volatile var plugged = false
