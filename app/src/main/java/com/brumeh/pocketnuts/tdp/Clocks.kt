@@ -307,9 +307,46 @@ object ClockPlan {
         return Step(writes, ControlState(system, ours, governor ?: state.governor), overridden)
     }
 
-    /** What to write when control stops: every node we hold goes back to the system's value. */
-    fun release(state: ControlState): Map<String, String> =
-        state.ours.keys.associateWith { state.system.getValue(it) }
+    /**
+     * What to write when control stops: every node we hold goes back to the system's value, never
+     * below [floor]. With a known floor every CPU node gets it too, held or not: a write that applied
+     * but reported a failure (a timed-out call through AYANEO's root daemon) is not in [ControlState.ours].
+     */
+    fun release(state: ControlState, floor: Map<String, String> = emptyMap()): Map<String, String> {
+        val held = state.ours.keys.associateWith { atLeast(state.system.getValue(it), floor[it]) }
+        val rest = floor.filterKeys { it in state.system && it !in held }.mapValues { (path, f) -> atLeast(state.system.getValue(path), f) }
+        return held + rest
+    }
+
+    /**
+     * The lowest the system's own CPU limits can be, from a source other than what the nodes read: the
+     * current mode in AYANEO's mode file ([modeCpus], cpu → kHz), else the hardware top while the
+     * governor is AyaSettings' Gaming/Max one (`performance`). Empty when neither is known (a slower
+     * mode without a mode file: its values are only known from the nodes).
+     */
+    fun floor(hw: HardwareSnapshot, modeCpus: Map<Int, Int>?, governor: String?): Map<String, String> = hw.cpu.mapNotNull { p ->
+        val f = modeCpus?.let { m -> p.cpus.firstNotNullOfOrNull { m[it] } } ?: p.hwMax.takeIf { governor?.trim() == "performance" }
+        f?.let { cpuMaxPath(p.id) to it.toString() }
+    }.toMap()
+
+    /**
+     * [state] with every system value at least [floor]. A saved value can be one of our own caps
+     * (builds before this rule followed a node held above our cap), and nothing reads above it while
+     * the node stays there, so it would never heal. A raised node counts as held at its old value, so
+     * the next [step] writes it back up even with no cap (Max).
+     */
+    fun sanitized(state: ControlState, floor: Map<String, String>): ControlState {
+        val system = state.system.mapValues { (path, v) -> atLeast(v, floor[path]) }
+        val raised = system.filter { (path, v) -> v != state.system[path] }.keys
+        if (raised.isEmpty()) return state
+        return state.copy(system = system, ours = raised.associateWith { state.system.getValue(it) } + state.ours)
+    }
+
+    /** After a write that reported a failure: it may still have applied, so its nodes stay held. */
+    fun afterFailedWrite(before: ControlState, next: ControlState): ControlState =
+        next.copy(ours = before.ours + next.ours)
+
+    private fun atLeast(v: String, floor: String?) = if (floor != null && num(floor) > num(v)) floor else v
 
     /**
      * Caps of a preset. MAX sets nothing. BALANCED/ECONOMY put each domain at the fastest real step

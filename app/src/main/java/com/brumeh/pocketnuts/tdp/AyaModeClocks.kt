@@ -154,6 +154,12 @@ object AyaMode {
         PresetSpec(cpus(cfg), gpu)
     }.getOrNull()
 
+    /** The current mode's CPU limits, cpu → kHz; null if the file is not as expected. */
+    fun currentCpus(text: String): Map<Int, Int>? = runCatching {
+        val root = json.parseToJsonElement(text).jsonObject
+        cpus(root, root.getValue("currentMode").jsonPrimitive.int.toString())
+    }.getOrNull()
+
     private fun cpus(root: JsonObject, mode: String): Map<Int, Int> = cpus(modeOf(root, mode))
 
     private fun cpus(cfg: JsonObject): Map<Int, Int> =
