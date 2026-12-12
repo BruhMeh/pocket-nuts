@@ -396,7 +396,7 @@ private fun DeviceHero(state: HomeState, onShareReport: () -> Unit, onSaveReport
                     TextButton(onClick = onOpenIssue, enabled = !state.reportBusy, contentPadding = PaddingValues(0.dp), modifier = Modifier.control()) {
                         Text(stringResource(R.string.open_issue))
                     }
-                    TextButton(onClick = onReportBug, enabled = !state.reportBusy, contentPadding = PaddingValues(0.dp)) {
+                    TextButton(onClick = onReportBug, enabled = !state.reportBusy, contentPadding = PaddingValues(0.dp), modifier = Modifier.control()) {
                         Text(stringResource(R.string.report_bug))
                     }
                     if (state.reportBusy) CircularProgressIndicator(Modifier.align(Alignment.CenterVertically).size(20.dp), strokeWidth = 2.dp)
