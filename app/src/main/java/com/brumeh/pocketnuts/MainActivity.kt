@@ -58,6 +58,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.platform.LocalView
+import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import kotlinx.coroutines.delay
 import androidx.compose.ui.draw.clip
@@ -201,8 +202,9 @@ class MainActivity : ComponentActivity() {
                                 if (!touch && !railOpen) {
                                     focusPage()
                                     placed[0] = true
-                                    // Only if it did not take: the key that left touch mode may already have moved it on.
-                                    view.post { if (!pageHasFocus[0]) focusPage() }
+                                    // Only while no key moved it on since (one may have left touch mode). Leaving it at start
+                                    // (requestFocusFromTouch) also enters the view from a direction, which moved focus off the start.
+                                    view.post { if (placed[0] || !pageHasFocus[0]) focusPage() }
                                 }
                             }
                             val windowFocus = ViewTreeObserver.OnWindowFocusChangeListener { focused ->
@@ -288,7 +290,16 @@ class MainActivity : ComponentActivity() {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             hide(WindowInsetsCompat.Type.systemBars())
         }
+        // The first focus waits for the window to leave touch mode, where nothing takes focus. The MICRO 2
+        // stays in touch mode whatever its D-pad does, so Welcome and every page opened with nothing
+        // focused: leave it once at start, as the quick panel does; a later tap goes back to touch as usual.
+        if (hasFocus && !leftTouchAtStart) {
+            leftTouchAtStart = true
+            if (window.decorView.isInTouchMode) findViewById<ViewGroup>(android.R.id.content).getChildAt(0)?.requestFocusFromTouch()
+        }
     }
+
+    private var leftTouchAtStart = false
 
     companion object {
         private const val KEY_ONBOARDED = "onboarded"
