@@ -82,6 +82,11 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
@@ -228,6 +233,7 @@ private fun Overview(s: DebloatUiState, vm: DebloatViewModel, rows: Boolean, onO
 
 /** The one recommended action: remove the preset's apps without side effects, or restore them all once removed. */
 @Composable
+@OptIn(ExperimentalFoundationApi::class)
 private fun SafeCard(s: DebloatUiState, vm: DebloatViewModel) {
     val total = s.safe.size
     if (total == 0) return
@@ -259,30 +265,40 @@ private fun SafeCard(s: DebloatUiState, vm: DebloatViewModel) {
             if (ask.open) {
                 SideEffect { asked = true }
                 if (allRemoved) {
-                    ConfirmBlock(ask, stringResource(R.string.debloat_restore_ask, s.safeToRestore.size), stringResource(R.string.debloat_restore_detail), stringResource(R.string.debloat_restore_all), vm::restoreSafe)
+                    ConfirmBlock(ask, pluralStringResource(R.plurals.debloat_restore_ask, s.safeToRestore.size, s.safeToRestore.size), stringResource(R.string.debloat_restore_detail), stringResource(R.string.debloat_restore_all), vm::restoreSafe)
                 } else {
-                    ConfirmBlock(ask, stringResource(R.string.debloat_remove_ask, left), stringResource(R.string.debloat_remove_detail), stringResource(R.string.debloat_safe_do, left), vm::removeSafe)
+                    ConfirmBlock(ask, pluralStringResource(R.plurals.debloat_remove_ask, left, left), stringResource(R.string.debloat_remove_detail), pluralStringResource(R.plurals.debloat_safe_do, left, left), vm::removeSafe)
                 }
             } else {
                 // One button that changes its job (Remove → Restore all) and stays enabled while running: a
                 // focused control that is disabled or replaced loses the focus, which fell on the top bar.
                 val outline = MaterialTheme.colorScheme.outline
-                Button(
-                    onClick = { if (s.running == null) ask.ask() },
-                    modifier = Modifier.control().fillMaxWidth().focusRequester(start),
-                    colors = if (allRemoved) ButtonDefaults.outlinedButtonColors() else ButtonDefaults.buttonColors(),
-                    border = if (allRemoved) BorderStroke(1.dp, outline) else null,
-                ) {
-                    Text(if (allRemoved) stringResource(R.string.debloat_restore_all) else stringResource(R.string.debloat_safe_do, left))
+                val inView = remember { BringIntoViewRequester() }
+                var focused by remember { mutableStateOf(false) }
+                Column(Modifier.bringIntoViewRequester(inView), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = { if (s.running == null) ask.ask() },
+                        modifier = Modifier.control().fillMaxWidth().focusRequester(start).onFocusChanged { focused = it.isFocused },
+                        colors = if (allRemoved) ButtonDefaults.outlinedButtonColors() else ButtonDefaults.buttonColors(),
+                        border = if (allRemoved) BorderStroke(1.dp, outline) else null,
+                    ) {
+                        Text(if (allRemoved) stringResource(R.string.debloat_restore_all) else pluralStringResource(R.plurals.debloat_safe_do, left, left))
+                    }
+                    // Under the button, so the progress lines do not push it down out of view.
+                    if (s.from == DebloatFrom.CARD) Outcome(s, done = R.string.debloat_safe_done)
                 }
-                // Under the button, so the progress lines do not push it down out of view.
-                if (s.from == DebloatFrom.CARD) Outcome(s, done = R.string.debloat_safe_done)
                 // Back from the confirm (Cancel or the action): focus on the button again, not lost.
                 LaunchedEffect(Unit) {
                     if (asked) {
                         asked = false
                         runCatching { start.requestFocus() }
                     }
+                }
+                // Focus stays on the button while the card shrinks (confirm closed) and the outcome grows, but
+                // nothing scrolls it back: it sat under the hint bar on the Pocket S after a mass action.
+                LaunchedEffect(allRemoved, s.running, s.progress, s.results) {
+                    withFrameNanos { }
+                    if (focused) inView.bringIntoView()
                 }
             }
         }
@@ -505,7 +521,7 @@ private fun PickedBar(s: DebloatUiState, vm: DebloatViewModel) {
             if (ask.open) {
                 ConfirmBlock(
                     ask,
-                    stringResource(R.string.confirm_caution_ask, s.toRemove.size),
+                    pluralStringResource(R.plurals.confirm_caution_ask, s.toRemove.size, s.toRemove.size),
                     stringResource(R.string.confirm_caution_detail),
                     stringResource(R.string.remove_selected, s.toRemove.size),
                     vm::removePicked,

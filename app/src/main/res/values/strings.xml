@@ -384,14 +384,23 @@
     <string name="debloat_intro">Removes preinstalled apps this handheld doesn\'t use, like phone services and Google extras. Fewer apps run in the background. It doesn\'t raise FPS by itself.</string>
     <string name="debloat_safe_title">%1$d apps, no side effects</string>
     <string name="debloat_safe_sub">Picked for the %1$s. Each one can be restored here.</string>
-    <string name="debloat_safe_do">Remove %1$d apps</string>
+    <plurals name="debloat_safe_do">
+        <item quantity="one">Remove %1$d app</item>
+        <item quantity="other">Remove %1$d apps</item>
+    </plurals>
     <string name="debloat_safe_progress">Removing %1$d of %2$d…</string>
     <string name="debloat_restore_progress">Restoring %1$d of %2$d…</string>
     <string name="debloat_safe_done">All %1$d removed. Restore any of them in the list.</string>
     <string name="debloat_safe_all">All %1$d removed</string>
-    <string name="debloat_remove_ask">Remove %1$d apps?</string>
+    <plurals name="debloat_remove_ask">
+        <item quantity="one">Remove %1$d app?</item>
+        <item quantity="other">Remove %1$d apps?</item>
+    </plurals>
     <string name="debloat_remove_detail">They are uninstalled for you only and keep their data. Restore any of them here, one by one or all at once.</string>
-    <string name="debloat_restore_ask">Restore all %1$d apps?</string>
+    <plurals name="debloat_restore_ask">
+        <item quantity="one">Restore %1$d app?</item>
+        <item quantity="other">Restore all %1$d apps?</item>
+    </plurals>
     <string name="debloat_restore_detail">They come back as they shipped and run in the background again. You can remove them here at any time.</string>
     <string name="debloat_restore_all">Restore all</string>
     <string name="debloat_caution_title">%1$d with side effects</string>
@@ -403,7 +412,10 @@
     <string name="filter_safe">No side effects %1$d</string>
     <string name="filter_removed_count">Removed %1$d</string>
     <string name="debloat_picked">%1$d picked</string>
-    <string name="confirm_caution_ask">Remove %1$d apps with side effects?</string>
+    <plurals name="confirm_caution_ask">
+        <item quantity="one">Remove %1$d app with side effects?</item>
+        <item quantity="other">Remove %1$d apps with side effects?</item>
+    </plurals>
     <string name="confirm_caution_detail">Each one says what stops working. You can restore them here.</string>
     <string name="debloat_search">Search by name or package</string>
     <string name="debloat_search_clear">Clear search</string>
