@@ -17,22 +17,29 @@ class ShellSessionTest {
         private val toSession = PipedOutputStream()
         private val fromShell = PipedInputStream(toSession, 1 shl 16)
         @Volatile private var alive = true
-        val commands = mutableListOf<String>()
+        val commands = java.util.Collections.synchronizedList(mutableListOf<String>())
+        // Replies come from one long-lived thread: a piped stream breaks once its writer thread ends.
+        private val replies = java.util.concurrent.LinkedBlockingQueue<ByteArray>()
+        init {
+            Thread {
+                runCatching { while (true) { toSession.write(replies.take()); toSession.flush() } }
+            }.apply { isDaemon = true; start() }
+        }
 
         private val stdin = object : OutputStream() {
             val buf = ByteArrayOutputStream()
             override fun write(b: Int) {
                 buf.write(b)
                 val text = buf.toString()
-                if (!text.endsWith("\n} </dev/null\n")) return
+                if (!Regex("echo __AYA_RC_[0-9a-f]+__=\\\$__aya_rc\n$").containsMatchIn(text)) return
                 buf.reset()
-                val cmd = text.substringAfter("{ { ").substringBefore("\n} 2>&1")
+                val cmd = text.substringAfter("( ").substringBefore("\n) </dev/null")
                 val marker = Regex("echo (__AYA_RC_[0-9a-f]+__=)").find(text)!!.groupValues[1]
                 commands += cmd
                 when (val out = reply(cmd)) {
                     null -> Unit
                     "EXIT" -> destroy()
-                    else -> { toSession.write("$out\n\n${marker}0\n".toByteArray()); toSession.flush() }
+                    else -> replies.put("$out\n\n${marker}0\n".toByteArray())
                 }
             }
         }
@@ -52,7 +59,7 @@ class ShellSessionTest {
 
     @Test fun commandsShareOneProcess() {
         val shells = mutableListOf<FakeShell>()
-        val s = ShellSession { FakeShell { if (it == "id -u") "0" else "out of $it" }.also { shells += it } }
+        val s = ShellSession({ FakeShell { if (it == "id -u") "0" else "out of $it" }.also { shells += it } })
         assertEquals("0", s.exec("id -u", 1_000).output)
         val r = s.exec("cat /sys/x", 1_000)
         assertTrue(r.ok)
@@ -63,7 +70,7 @@ class ShellSessionTest {
 
     @Test fun aDeadShellIsStartedAgain() {
         val shells = mutableListOf<FakeShell>()
-        val s = ShellSession { FakeShell { if (it == "exit") "EXIT" else "ok" }.also { shells += it } }
+        val s = ShellSession({ FakeShell { if (it == "exit") "EXIT" else "ok" }.also { shells += it } })
         assertFalse(s.exec("exit", 1_000).ok)
         assertEquals("ok", s.exec("echo ok", 1_000).output)
         assertEquals(2, shells.size)
@@ -71,7 +78,7 @@ class ShellSessionTest {
 
     @Test fun aTimeoutKillsTheShellAndTheNextCommandGetsANewOne() {
         val shells = mutableListOf<FakeShell>()
-        val s = ShellSession { FakeShell { if (it == "sleep 99") null else "ok" }.also { shells += it } }
+        val s = ShellSession({ FakeShell { if (it == "sleep 99") null else "ok" }.also { shells += it } })
         val slow = s.exec("sleep 99", 200)
         assertTrue(slow.timedOut)
         assertFalse(shells[0].isAlive)
@@ -79,11 +86,50 @@ class ShellSessionTest {
         assertEquals(2, shells.size)
     }
 
-    @Test fun aDeniedSuEndsAtOnce() {
+    @Test fun aDeniedSuEndsAtOnceAndIsReportedRefused() {
         // Magisk's su prints a reason and exits without running anything.
-        val s = ShellSession { FakeShell { "EXIT" } }
+        var refused = 0
+        val s = ShellSession({ FakeShell { "EXIT" } }, { refused++ })
         val r = s.exec("id -u", 1_000)
         assertEquals(-1, r.exitCode)
         assertFalse(r.timedOut)
+        assertEquals(1, refused)
+    }
+
+    @Test fun rootRevokedAfterItWorkedIsReportedOnTheReopen() {
+        var granted = true
+        var refused = 0
+        val s = ShellSession({ FakeShell { if (!granted || it == "die") "EXIT" else "ok" } }, { refused++ })
+        assertEquals("ok", s.exec("echo ok", 1_000).output)
+        // The running shell ending is not a refusal; the new su being turned away is.
+        granted = false
+        s.exec("die", 1_000)
+        assertEquals(0, refused)
+        s.exec("echo ok", 1_000)
+        assertEquals(1, refused)
+    }
+
+    @Test fun aWriteThatBlocksIsCutAtTheTimeout() {
+        val stuck = object : Process() {
+            override fun getOutputStream() = object : OutputStream() {
+                override fun write(b: Int) = Thread.sleep(60_000)
+            }
+            override fun getInputStream(): InputStream = PipedInputStream(PipedOutputStream())
+            override fun getErrorStream(): InputStream = InputStream.nullInputStream()
+            override fun waitFor() = 0
+            override fun exitValue() = 0
+            override fun isAlive() = true
+            override fun destroy() = Unit
+        }
+        val start = System.currentTimeMillis()
+        assertTrue(ShellSession({ stuck }).exec("id -u", 200).timedOut)
+        assertTrue(System.currentTimeMillis() - start < 5_000)
+    }
+
+    @Test fun concurrentCommandsEachGetTheirOwnOutput() {
+        val s = ShellSession({ FakeShell { "out of $it" } })
+        val results = java.util.concurrent.ConcurrentHashMap<Int, String>()
+        (1..8).map { i -> Thread { results[i] = s.exec("cmd $i", 2_000).output }.apply { start() } }.forEach { it.join() }
+        (1..8).forEach { assertEquals("out of cmd $it", results[it]) }
     }
 }
