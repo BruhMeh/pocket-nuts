@@ -331,6 +331,14 @@ class ScreenGhostingFixTest {
         }
     }
 
+    @Test fun readsTheIntAServiceCallReturned() {
+        assertEquals(3339, OptimizationRepository.parcelInt("Result: Parcel(00000000 00000d0b   '........')"))
+        assertEquals(1, OptimizationRepository.parcelInt("Result: Parcel(00000000 00000001   '........')"))
+        // A refused call replies with an exception header and a message, not a value.
+        assertNull(OptimizationRepository.parcelInt("Result: Parcel(\n  0x00000000: ffffffff 00000080 00650050 006d0072 '........P.e.r.m.'"))
+        assertNull(OptimizationRepository.parcelInt(""))
+    }
+
     @Test fun readsNightLightScheduleAndColorOverrides() {
         val d = DisplayState.parse("1\n3000\n0\n1\n75600000\n21600000\n0\n1")
         assertEquals(1, d.autoMode)

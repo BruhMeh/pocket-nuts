@@ -538,6 +538,7 @@
     <string name="warm_schedule_custom">Das %1$s às %2$s</string>
     <string name="warm_open_system">Abrir Luz noturna</string>
     <string name="warm_needs_root">Precisa de root neste modelo.</string>
+    <string name="warm_intensity_needs_root">Sem root, mude a intensidade na Luz noturna.</string>
     <string name="warm_inversion">A inversão ou correção de cores está ligada: ela substitui estes ajustes enquanto estiver ligada.</string>
     <string name="tile_warm">Tom quente</string>
     <string name="charge_title">Carga</string>

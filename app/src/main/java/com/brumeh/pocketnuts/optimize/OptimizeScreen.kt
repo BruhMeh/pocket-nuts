@@ -422,6 +422,7 @@ private fun WarmTone(s: OptimizeUiState, vm: OptimizeViewModel, start: FocusRequ
         Text(stringResource(R.string.warm_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     if (usable && s.warmTone) {
+        if (!s.warmIntensitySettable) WarnLine(stringResource(R.string.warm_intensity_needs_root))
         var p by remember(s.warmIntensity) { mutableFloatStateOf(s.warmIntensity.toFloat()) }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.warm_intensity), Modifier.weight(1f))
@@ -432,7 +433,7 @@ private fun WarmTone(s: OptimizeUiState, vm: OptimizeViewModel, start: FocusRequ
             onValueChange = { p = it.roundToInt().toFloat() },
             onValueChangeFinished = { vm.setWarm(true, p.roundToInt()) },
             valueRange = 0f..100f,
-            enabled = !s.warmFading,
+            enabled = !s.warmFading && s.warmIntensitySettable,
             track = { WarmTrack() },
             modifier = Modifier.focusRing(12).dpadSlider(p, 0f..100f, 5f) {
                 p = it.roundToInt().toFloat()

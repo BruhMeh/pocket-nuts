@@ -37,6 +37,8 @@ data class OptimizeUiState(
     val warmIntensity: Int = DisplayState.DEFAULT_PERCENT,
     /** Android's 3 s Night Light fade is running: nothing is written until it ends. */
     val warmFading: Boolean = false,
+    /** False without root where Android has Night Light: it ignores a new temperature from the shell. */
+    val warmIntensitySettable: Boolean = true,
     /** Night Light's schedule and whether inversion or color correction is on, read while the card is open. */
     val display: DisplayState? = null,
     /** Sub-steps per media volume step, 0 = off; [volumeSteps]: this model offers it. */
@@ -126,6 +128,7 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
                     loadFailed = items == null,
                     items = items ?: it.items,
                     hasRoot = backends.hasRoot,
+                    warmIntensitySettable = repo.canSetWarmIntensity,
                 )
             }
         }

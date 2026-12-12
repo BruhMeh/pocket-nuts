@@ -540,6 +540,7 @@
     <string name="warm_schedule_custom">%1$s to %2$s</string>
     <string name="warm_open_system">Open Night Light</string>
     <string name="warm_needs_root">Needs root on this model.</string>
+    <string name="warm_intensity_needs_root">Without root, change the intensity in Night Light.</string>
     <string name="warm_inversion">Color inversion or correction is on: it replaces these settings while on.</string>
     <string name="tile_warm">Warm tone</string>
     <string name="charge_title">Charging</string>

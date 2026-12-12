@@ -132,15 +132,18 @@ class OptimizationRepository(
     private val ownWarm: FloatArray? get() = if (!systemNightLight && warmTone) DisplayState.tint(DisplayState.kelvinFor(warmIntensity)) else null
 
     /**
-     * Where Android has Night Light, writes its settings (Shizuku is enough) and Android fades it in
-     * over 3 s; else our own tint in the root matrix, composed with black level and contrast.
+     * Where Android has Night Light, switches it through its setting (Shizuku is enough; Android fades
+     * it over 3 s) and sets the temperature through its service with root (see [setNightLightKelvin]);
+     * else our own tint in the root matrix, composed with black level and contrast.
      */
     suspend fun setWarm(on: Boolean, intensity: Int): Boolean {
         val ok = if (systemNightLight) {
+            val k = DisplayState.kelvinFor(intensity)
+            val applied = setNightLightKelvin(k)
             runCatching {
                 shell.exec(
                     Privilege.SHELL,
-                    "settings put secure night_display_color_temperature ${DisplayState.kelvinFor(intensity)}; " +
+                    (if (applied) "" else "settings put secure night_display_color_temperature $k; ") +
                         "settings put secure night_display_activated ${if (on) 1 else 0}",
                 ).ok
             }.getOrDefault(false)
@@ -152,6 +155,20 @@ class OptimizationRepository(
         if (ok && !systemNightLight) DisplayMatrixJob.schedule(context)
         return ok
     }
+
+    /**
+     * Android only applies a temperature written to its setting when it differs from the last one set
+     * through its own API (until then, never), so the setting alone often leaves the old tint. The
+     * API call needs CONTROL_DISPLAY_COLOR_TRANSFORMS, which shell lacks: root only. Reading the
+     * temperature back checks the transaction codes on this Android version.
+     */
+    private suspend fun setNightLightKelvin(k: Int): Boolean = shell.status.value.hasRoot && runCatching {
+        val r = shell.exec(Privilege.ROOT, "service call color_display $NIGHT_SET_TEMP i32 $k >/dev/null; service call color_display $NIGHT_GET_TEMP")
+        parcelInt(r.output) == k
+    }.getOrDefault(false)
+
+    /** Android takes a new intensity from us here; without root only its own Night Light page sets it. */
+    val canSetWarmIntensity: Boolean get() = !systemNightLight || shell.status.value.hasRoot
 
     /** Keeps what Android's Night Light shows, so the backup has it. */
     fun rememberWarm(on: Boolean, intensity: Int) {
@@ -361,6 +378,15 @@ class OptimizationRepository(
         private const val KEY_REAPPLY = "reapply_at_boot"
         private const val KEY_REAPPLIED_BOOT = "reapplied_boot"
         private const val KEY_MATRIX_BOOT = "matrix_boot"
+        /** IColorDisplayManager: setNightDisplayColorTemperature, getNightDisplayColorTemperature (Android 10 to 13). */
+        private const val NIGHT_SET_TEMP = 9
+        private const val NIGHT_GET_TEMP = 8
+
+        /** The int a `service call` returned, from "Result: Parcel(00000000 00000d0b ...)"; null on an exception reply. */
+        internal fun parcelInt(output: String): Int? =
+            Regex("""Parcel\(\s*([0-9a-fA-F]{8})\s+([0-9a-fA-F]{8})""").find(output)
+                ?.takeIf { it.groupValues[1] == "00000000" }?.groupValues?.get(2)?.toLong(16)?.toInt()
+
         private const val KEY_WARM = "warm_tone"
         private const val KEY_WARM_INTENSITY = "warm_intensity"
 
