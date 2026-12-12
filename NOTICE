@@ -1,0 +1,27 @@
+Pocket Nuts
+Copyright (C) 2026 BruhMeh
+
+Pocket Nuts is free software: you can redistribute it and/or modify it under the terms of the
+GNU General Public License as published by the Free Software Foundation, version 3 (see LICENSE).
+
+This file lists third-party work included in the app.
+
+Shizuku API and provider 13.1.5
+  Copyright RikkaW
+  Apache License 2.0. https://github.com/RikkaApps/Shizuku-API
+
+AndroidX, Jetpack Compose
+  Copyright The Android Open Source Project
+  Apache License 2.0. https://developer.android.com/jetpack/androidx
+
+kotlinx.coroutines, kotlinx.serialization
+  Copyright JetBrains s.r.o. and contributors
+  Apache License 2.0. https://github.com/Kotlin
+
+Inter font
+  Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)
+  SIL Open Font License 1.1 (app/src/main/assets/licenses/Inter-OFL.txt)
+
+Chakra Petch font
+  Copyright 2018 The Chakra Petch Project Authors (https://github.com/m4rc1e/Chakra-Petch.git)
+  SIL Open Font License 1.1 (app/src/main/assets/licenses/ChakraPetch-OFL.txt)
