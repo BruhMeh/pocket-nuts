@@ -347,4 +347,14 @@ class ScreenGhostingFixTest {
             OptimizationCatalog.items.filter { !it.inApplyAll }.map { it.id },
         )
     }
+
+    @Test fun matrixComesBackOnStartAfterTheProcessWasKilled() {
+        // Written in boot 7, app killed and started again in boot 7: back, whatever the reboot setting.
+        assertTrue(OptimizationRepository.restoreOnStart(owns = true, reapplyAtBoot = false, writtenInBoot = 7, boot = 7))
+        // A new boot follows the "re-apply after reboot" choice.
+        assertTrue(OptimizationRepository.restoreOnStart(owns = true, reapplyAtBoot = true, writtenInBoot = 7, boot = 8))
+        assertFalse(OptimizationRepository.restoreOnStart(owns = true, reapplyAtBoot = false, writtenInBoot = 7, boot = 8))
+        // Stock: nothing to put back.
+        assertFalse(OptimizationRepository.restoreOnStart(owns = false, reapplyAtBoot = true, writtenInBoot = 8, boot = 8))
+    }
 }

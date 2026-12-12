@@ -100,7 +100,7 @@ class OptimizationRepository(
     /** Ours with the system's Night Light tint on top, so moving a slider does not turn the tint off. */
     private suspend fun writeMatrix(c: Float, g: Float): Boolean = runCatching {
         val warm = displayState()?.warm
-        surfaceFlingerOk(shell.exec(Privilege.ROOT, colorMatrixCmd(c, g, warm)))
+        surfaceFlingerOk(shell.exec(Privilege.ROOT, colorMatrixCmd(c, g, warm))).also { if (it) markMatrixBoot() }
     }.getOrDefault(false)
 
     private suspend fun displayState(): DisplayState? =
@@ -117,6 +117,19 @@ class OptimizationRepository(
         val state = displayState()
         if (state?.extraDim == true) return
         runCatching { shell.exec(Privilege.ROOT, colorMatrixCmd(blackLevel, contrast, state?.warm)) }
+            .getOrNull()?.takeIf { surfaceFlingerOk(it) }?.let { markMatrixBoot() }
+    }
+
+    private fun bootCount() = android.provider.Settings.Global.getInt(resolver, android.provider.Settings.Global.BOOT_COUNT, 0)
+
+    private fun markMatrixBoot() = prefs.edit { putInt(KEY_MATRIX_BOOT, bootCount()) }
+
+    /**
+     * App start: after a force-stop or an in-app update the matrix could be gone (and its job was
+     * cancelled with the process) until Tweaks was opened. Puts it back as Tweaks does; see [restoreOnStart].
+     */
+    suspend fun restoreMatrixOnStart() {
+        if (restoreOnStart(ownsMatrix, reapplyAtBoot, prefs.getInt(KEY_MATRIX_BOOT, -1), bootCount())) reapplyColorMatrix()
     }
 
     /** A black level or contrast is set: the system's matrix changes have to be watched. */
@@ -282,6 +295,15 @@ class OptimizationRepository(
             }
         private const val KEY_REAPPLY = "reapply_at_boot"
         private const val KEY_REAPPLIED_BOOT = "reapplied_boot"
+        private const val KEY_MATRIX_BOOT = "matrix_boot"
+
+        /**
+         * Whether app start puts the matrix back: when one is set and it was written during this boot
+         * (the process was killed since), or on a new boot when the user wants settings re-applied
+         * after a reboot (the boot re-apply does the same; with it off, a new boot stays stock).
+         */
+        internal fun restoreOnStart(owns: Boolean, reapplyAtBoot: Boolean, writtenInBoot: Int, boot: Int): Boolean =
+            owns && (writtenInBoot == boot || reapplyAtBoot)
 
         internal fun statusScript(tweaks: List<Tweak>, sdkInt: Int): String = buildString {
             appendLine("I=\$(pm list packages --user 0)")
