@@ -337,7 +337,8 @@ object AutoTdp {
      *
      * [systemMhz]: per domain, the lower of the system's limit and the effective one (heat).
      * [topMhz]: the hardware's top clock outside boost. A limit the profile itself sets is the
-     * user's choice, not reported.
+     * user's choice, not reported: [profileMhz] holds the profile's own caps, since the effective
+     * limit read back includes our own write (an Economy GPU cap of 550 MHz read as the mode's).
      */
     fun systemLimit(
         domains: List<Domain>,
@@ -347,6 +348,7 @@ object AutoTdp {
         targetFps: Int,
         systemMhz: Map<String, Int>,
         topMhz: Map<String, Int>,
+        profileMhz: Map<String, Int> = emptyMap(),
     ): SystemLimit? {
         if (sample == null || sample.frames < MIN_FRAMES || sample.fps >= targetFps * 0.96) return null
         val busiest = domains.maxByOrNull { util[it.path] ?: 0 } ?: return null
@@ -355,6 +357,7 @@ object AutoTdp {
         val top = topMhz[busiest.path] ?: return null
         val ceiling = busiest.steps.first().toLong() / if (busiest.isGpu) 1_000_000 else 1_000
         if (ceiling < system * 0.98) return null
+        profileMhz[busiest.path]?.let { if (system >= it * 0.97) return null }
         return SystemLimit(busiest.path, system, top).takeIf { system < top * 0.97 }
     }
 
