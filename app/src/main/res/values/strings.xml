@@ -241,12 +241,16 @@
     <string name="tool_performance_no_root">Needs AYANEO xsu or root</string>
     <string name="tdp_via_ayaneo_mode">Without root, the CPU limits go through the AYANEO mode in use. They change when you open or leave a game (not while the AYANEO launcher or its settings are in front), the AYANEO app restarts in the background for half a second, and your AyaSettings values stay as they were. AutoTDP, the fan and the refresh rate need root.</string>
     <string name="tdp_no_root">Clock limits need AYANEO\'s xsu or root: with Shizuku only, Android does not let apps change CPU or GPU clocks.</string>
+    <string name="tdp_control_off_line">Off: your profiles are kept but not applied.</string>
+    <string name="tdp_every_app">every app without its own profile</string>
+    <string name="tdp_this_game">while this game is in front</string>
+    <string name="tdp_in_use">in use</string>
+    <string name="tdp_adjust_each">Adjust each core</string>
+    <string name="tdp_on_every_game">On every game</string>
+    <string name="tdp_rec_auto">Recording and automation</string>
+    <string name="confirm_remove_profile_ask">Remove this profile?</string>
     <string name="tdp_control_title">Clock control</string>
-    <string name="tdp_control_desc">Keeps the limits below applied and switches them when the game in front changes. Turning it off puts the clocks back as they were.</string>
-    <string name="tdp_active">Active now: %1$s</string>
     <string name="tdp_default">Default</string>
-    <string name="tdp_default_hint">Used for every app without its own profile. Max leaves the clocks to the system (AyaSettings mode).</string>
-    <string name="tdp_game_hint">Used while this game is in front.</string>
     <string name="tdp_overrides">Something else raised the clocks %1$d times and Pocket Nuts put its limits back: the system\'s own power manager (common on MediaTek models) or AyaWindow\'s underclock.</string>
     <string name="tdp_aya_gpu_limit">AyaSettings\' mode (or heat) holds the GPU at %1$d MHz. Pocket Nuts only lowers clocks: use AyaSettings › Performance › Max for the full range.</string>
     <string name="tdp_live">Live</string>
@@ -277,7 +281,7 @@
     <string name="tdp_style_aggressive_desc">Cuts the deepest and accepts the odd late frame. Least battery and heat of the three.</string>
     <string name="tdp_power_limit">Power limit</string>
     <string name="tdp_power_limit_desc">On battery, while the draw is over this, AutoTDP gives no clocks back: frames can drop, the draw does not climb.</string>
-    <string name="tdp_auto_desc">Holds the FPS target with the lowest clocks it can, never above the limits above.</string>
+    <string name="tdp_auto_desc">Holds the FPS with the lowest clocks, under the limits above.</string>
     <string name="tdp_auto_status">AutoTDP · %1$s of %2$d FPS · %3$s</string>
     <string name="tdp_auto_waiting">waiting for the game (menu or loading)</string>
     <string name="tdp_auto_holding">holding</string>
@@ -360,7 +364,6 @@
     <string name="tdp_cluster_efficiency">Efficiency cores (%1$s)</string>
     <string name="tdp_cluster_performance">Performance cores (%1$s)</string>
     <string name="tdp_cluster_prime">Prime core (%1$s)</string>
-    <string name="tdp_remove_title">Remove the %1$s profile?</string>
     <string name="tdp_remove_text">Its clock limits, refresh rate and AutoTDP target are deleted. The game goes back to the default profile.</string>
     <string name="debloat_intro">Removes preinstalled apps this handheld doesn\'t use, like phone services and Google extras. Fewer apps run in the background. It doesn\'t raise FPS by itself.</string>
     <string name="debloat_safe_title">%1$d apps, no side effects</string>
@@ -523,7 +526,5 @@
     <string name="reboot_prepare">Prepare</string>
     <string name="reboot_start">Turn on Wireless debugging and open Shizuku</string>
     <string name="reboot_start_hint">Then tap Start in Shizuku. Wi-Fi must be on.</string>
-    <string name="tdp_advanced_show">Show session recording and automation</string>
-    <string name="tdp_advanced_hide">Hide session recording and automation</string>
     <string name="charge_limit_label">Limit</string>
 </resources>

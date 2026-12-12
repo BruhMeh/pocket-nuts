@@ -239,12 +239,16 @@
     <string name="tool_performance_no_root">Precisa do xsu da AYANEO ou de root</string>
     <string name="tdp_via_ayaneo_mode">Sem root, os limites de CPU passam pelo modo da AYANEO em uso. Eles mudam quando você abre ou sai de um jogo (não enquanto o launcher ou as configurações da AYANEO estão na frente), o app da AYANEO reinicia em segundo plano por meio segundo, e os seus valores do AyaSettings continuam como estavam. AutoTDP, ventoinha e taxa de atualização precisam de root.</string>
     <string name="tdp_no_root">Os limites de clock precisam do xsu da AYANEO ou de root: só com o Shizuku, o Android não deixa apps mudarem os clocks de CPU e GPU.</string>
+    <string name="tdp_control_off_line">Desligado: seus perfis ficam salvos, mas não são aplicados.</string>
+    <string name="tdp_every_app">todo app sem perfil próprio</string>
+    <string name="tdp_this_game">enquanto este jogo está na frente</string>
+    <string name="tdp_in_use">em uso</string>
+    <string name="tdp_adjust_each">Ajustar cada núcleo</string>
+    <string name="tdp_on_every_game">Em todos os jogos</string>
+    <string name="tdp_rec_auto">Gravação e automação</string>
+    <string name="confirm_remove_profile_ask">Remover este perfil?</string>
     <string name="tdp_control_title">Controle de clock</string>
-    <string name="tdp_control_desc">Mantém os limites abaixo aplicados e troca de limite quando muda o jogo em primeiro plano. Ao desligar, os clocks voltam a ser como eram.</string>
-    <string name="tdp_active">Ativo agora: %1$s</string>
     <string name="tdp_default">Padrão</string>
-    <string name="tdp_default_hint">Vale para todo app sem perfil próprio. Máximo deixa os clocks com o sistema (modo do AyaSettings).</string>
-    <string name="tdp_game_hint">Vale enquanto este jogo estiver em primeiro plano.</string>
     <string name="tdp_overrides">Algo subiu os clocks %1$d vezes e o Pocket Nuts recolocou os limites: o gerenciador de energia do próprio sistema (comum nos modelos MediaTek) ou o underclock da AyaWindow.</string>
     <string name="tdp_aya_gpu_limit">O modo do AyaSettings (ou o calor) segura a GPU em %1$d MHz. O Pocket Nuts só baixa clocks: use AyaSettings › Performance › Max para a faixa toda.</string>
     <string name="tdp_live">Ao vivo</string>
@@ -275,7 +279,7 @@
     <string name="tdp_style_aggressive_desc">Corta o máximo e aceita um quadro atrasado de vez em quando. O que menos gasta bateria e esquenta dos três.</string>
     <string name="tdp_power_limit">Limite de potência</string>
     <string name="tdp_power_limit_desc">Na bateria, enquanto o consumo passa disso, o AutoTDP não devolve clocks: o FPS pode cair, o consumo não sobe.</string>
-    <string name="tdp_auto_desc">Segura o FPS alvo com os menores clocks possíveis, nunca acima dos limites acima.</string>
+    <string name="tdp_auto_desc">Mantém o FPS com os menores clocks, abaixo dos limites acima.</string>
     <string name="tdp_auto_status">AutoTDP · %1$s de %2$d FPS · %3$s</string>
     <string name="tdp_auto_waiting">esperando o jogo (menu ou carregando)</string>
     <string name="tdp_auto_holding">mantendo</string>
@@ -358,7 +362,6 @@
     <string name="tdp_cluster_efficiency">Núcleos de eficiência (%1$s)</string>
     <string name="tdp_cluster_performance">Núcleos de desempenho (%1$s)</string>
     <string name="tdp_cluster_prime">Núcleo principal (%1$s)</string>
-    <string name="tdp_remove_title">Remover o perfil de %1$s?</string>
     <string name="tdp_remove_text">Os limites de clock, a taxa de atualização e o alvo do AutoTDP dele são apagados. O jogo volta para o perfil padrão.</string>
     <string name="debloat_intro">Remove apps de fábrica que este portátil não usa, como serviços de telefone e extras do Google. Menos apps rodam em segundo plano. Não aumenta o FPS sozinho.</string>
     <string name="debloat_safe_title">%1$d apps, sem efeitos colaterais</string>
@@ -521,7 +524,5 @@
     <string name="reboot_prepare">Preparar</string>
     <string name="reboot_start">Ligar a Depuração sem fio e abrir o Shizuku</string>
     <string name="reboot_start_hint">Depois toque em Iniciar no Shizuku. O Wi-Fi precisa estar ligado.</string>
-    <string name="tdp_advanced_show">Mostrar gravação de sessões e automação</string>
-    <string name="tdp_advanced_hide">Ocultar gravação de sessões e automação</string>
     <string name="charge_limit_label">Limite</string>
 </resources>

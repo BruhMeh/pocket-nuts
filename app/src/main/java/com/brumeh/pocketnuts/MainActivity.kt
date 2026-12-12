@@ -6,6 +6,7 @@ import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalInputModeManager
 import android.content.Context
 import android.os.Bundle
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.key
@@ -169,6 +170,7 @@ class MainActivity : ComponentActivity() {
                         val focusManager = LocalFocusManager.current
                         // The focused control in the page, from its own focus events (null outside the page).
                         val focusedInPage = remember { arrayOfNulls<LayoutCoordinates>(1) }
+                        val pageCoords = remember { arrayOfNulls<LayoutCoordinates>(1) }
                         val pageStart = remember { mutableStateOf<FocusRequester?>(null) }
                         val focusPage = { runCatching { (pageStart.value ?: page).requestFocus() } }
                         var pageFocused by remember { mutableStateOf(false) }
@@ -193,6 +195,7 @@ class MainActivity : ComponentActivity() {
                                 Column(Modifier.weight(1f)) {
                                     Box(
                                         Modifier.weight(1f).focusRequester(page).onFocusChanged { pageFocused = it.hasFocus }
+                                            .onGloballyPositioned { pageCoords[0] = it }
                                             .onFocusedBoundsChanged { focusedInPage[0] = it }
                                             // Only when no control used the key (a text field's cursor, a slider).
                                             .onKeyEvent { e ->
@@ -200,10 +203,14 @@ class MainActivity : ComponentActivity() {
                                                 val from = focusedInPage[0]?.takeIf { it.isAttached }?.boundsInRoot() ?: return@onKeyEvent false
                                                 focusManager.moveFocus(FocusDirection.Left)
                                                 // Compose weighs distance: from a link mid-page it picked a button far
-                                                // down at the page's left edge over the rail beside it (Micro Classic,
-                                                // Home). Left that leaves the row goes into the rail instead.
+                                                // down at the page's left edge, out of view, over the rail beside it
+                                                // (Micro Classic, Home). Left that leaves the row for a control off the
+                                                // visible page goes into the rail instead; a visible one (a list beside
+                                                // a detail pane) is a normal move.
                                                 val to = focusedInPage[0]?.takeIf { it.isAttached }?.boundsInRoot()
-                                                if (to != null && to != from && (to.bottom <= from.top || to.top >= from.bottom)) {
+                                                val shown = pageCoords[0]?.takeIf { it.isAttached }?.boundsInRoot()
+                                                val offPage = to != null && shown != null && (to.bottom <= shown.top || to.top >= shown.bottom)
+                                                if (to != null && to != from && offPage && (to.bottom <= from.top || to.top >= from.bottom)) {
                                                     runCatching { railItems.getValue(screen).requestFocus() }
                                                 }
                                                 true
