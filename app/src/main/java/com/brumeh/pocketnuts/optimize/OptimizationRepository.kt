@@ -32,7 +32,7 @@ data class ItemState(
 )
 
 class OptimizationRepository(
-    context: Context,
+    private val context: Context,
     private val shell: ShellManager,
     private val items: List<OptimizationItem> = OptimizationCatalog.items,
     private val hasTelephony: Boolean =
@@ -79,8 +79,9 @@ class OptimizationRepository(
 
     /** Same SurfaceFlinger permission as the saturation: root only. */
     suspend fun setBlackLevel(v: Float): Boolean {
-        val ok = runCatching { surfaceFlingerOk(shell.exec(Privilege.ROOT, colorMatrixCmd(v, contrast))) }.getOrDefault(false)
+        val ok = writeMatrix(v, contrast)
         if (ok) blackLevel = v
+        if (ok) DisplayMatrixJob.schedule(context)
         return ok
     }
 
@@ -90,18 +91,36 @@ class OptimizationRepository(
         private set(v) = prefs.edit { putFloat(KEY_CONTRAST, v) }
 
     suspend fun setContrast(v: Float): Boolean {
-        val ok = runCatching { surfaceFlingerOk(shell.exec(Privilege.ROOT, colorMatrixCmd(blackLevel, v))) }.getOrDefault(false)
+        val ok = writeMatrix(blackLevel, v)
         if (ok) contrast = v
+        if (ok) DisplayMatrixJob.schedule(context)
         return ok
     }
 
+    /** Ours with the system's Night Light tint on top, so moving a slider does not turn the tint off. */
+    private suspend fun writeMatrix(c: Float, g: Float): Boolean = runCatching {
+        val warm = displayState()?.warm
+        surfaceFlingerOk(shell.exec(Privilege.ROOT, colorMatrixCmd(c, g, warm)))
+    }.getOrDefault(false)
+
+    private suspend fun displayState(): DisplayState? =
+        runCatching { shell.exec(Privilege.ROOT, DisplayState.COMMAND) }.getOrNull()?.takeIf { it.ok }?.let { DisplayState.parse(it.output) }
+
     /**
-     * Night Light, color correction and inversion set the same SurfaceFlinger matrix, so toggling
-     * one of them wipes the black level and contrast. Puts them back; no-op at stock.
+     * Night Light, Extra dim, color correction and inversion set the same SurfaceFlinger matrix, so
+     * toggling one of them wipes the black level and contrast. Puts them back with Night Light's tint
+     * composed in; no-op at stock. While Extra dim is on, its matrix stays (it is built from vendor
+     * coefficients we do not read): ours comes back when it is turned off.
      */
     suspend fun reapplyColorMatrix() {
-        if (blackLevel != 0f || contrast != 1f) runCatching { shell.exec(Privilege.ROOT, colorMatrixCmd(blackLevel, contrast)) }
+        if (blackLevel == 0f && contrast == 1f) return
+        val state = displayState()
+        if (state?.extraDim == true) return
+        runCatching { shell.exec(Privilege.ROOT, colorMatrixCmd(blackLevel, contrast, state?.warm)) }
     }
+
+    /** A black level or contrast is set: the system's matrix changes have to be watched. */
+    val ownsMatrix: Boolean get() = blackLevel != 0f || contrast != 1f
 
     /** Anything to put back after a reboot. */
     val hasBootWork: Boolean get() = wanted.isNotEmpty() || saturation != 1f || blackLevel != 0f || contrast != 1f
@@ -232,11 +251,13 @@ class OptimizationRepository(
          * matrix Night Light, color inversion and color correction use too: the last one set wins.
          * `i32 0` puts the identity back.
          */
-        internal fun colorMatrixCmd(c: Float, g: Float = 1f): String {
-            if (c <= 0f && g == 1f) return "service call SurfaceFlinger 1015 i32 0"
+        internal fun colorMatrixCmd(c: Float, g: Float = 1f, warm: FloatArray? = null): String {
+            if (c <= 0f && g == 1f && warm == null) return "service call SurfaceFlinger 1015 i32 0"
             val k = g / (1f - c)
             val t = -c / (1f - c) * g + MID_GREY * (1f - g)
-            val m = listOf(k, 0f, 0f, 0f, 0f, k, 0f, 0f, 0f, 0f, k, 0f, t, t, t, 1f)
+            // Night Light after ours, like the system's: each channel's scale and offset times its tint.
+            val w = warm ?: floatArrayOf(1f, 1f, 1f)
+            val m = listOf(k * w[0], 0f, 0f, 0f, 0f, k * w[1], 0f, 0f, 0f, 0f, k * w[2], 0f, t * w[0], t * w[1], t * w[2], 1f)
             return "service call SurfaceFlinger 1015 i32 1 " + m.joinToString(" ") { "f $it" }
         }
         private const val KEY_INEFFECTIVE = "ineffective"
@@ -318,6 +339,45 @@ class OptimizationRepository(
                 0 -> ItemStatus.NOT_APPLIED
                 else -> ItemStatus.PARTIAL
             }
+        }
+    }
+}
+
+/**
+ * The system's own matrix features that clash with ours (SurfaceFlinger keeps one matrix, the last
+ * write wins): Night Light with its temperature, and Extra dim. Read as shell from secure settings.
+ */
+data class DisplayState(val nightLight: Boolean, val kelvin: Int, val extraDim: Boolean) {
+    /** Night Light's per-channel tint (R, G, B), or null while it is off. */
+    val warm: FloatArray? get() = if (nightLight) tint(kelvin) else null
+
+    companion object {
+        const val COMMAND = "settings get secure night_display_activated; settings get secure night_display_color_temperature; " +
+            "settings get secure reduce_bright_colors_activated"
+
+        /** AOSP's default and range (config.xml), the same on every unit read. */
+        const val DEFAULT_K = 2850
+        private const val MIN_K = 2596
+        private const val MAX_K = 4082
+
+        fun parse(output: String): DisplayState {
+            val v = output.lines().map { it.trim() }
+            return DisplayState(
+                nightLight = v.getOrNull(0) == "1",
+                kelvin = v.getOrNull(1)?.toIntOrNull() ?: DEFAULT_K,
+                extraDim = v.getOrNull(2) == "1",
+            )
+        }
+
+        /** ColorDisplayService's fit, `c0*K² + c1*K + c2` per channel; red stays 1. */
+        fun tint(kelvin: Int): FloatArray {
+            val k = kelvin.coerceIn(MIN_K, MAX_K).toDouble()
+            fun ch(c0: Double, c1: Double, c2: Double) = (c0 * k * k + c1 * k + c2).toFloat()
+            return floatArrayOf(
+                1f,
+                ch(-0.00000000962353339, 0.000153045476, 0.390782778),
+                ch(-0.0000000189359041, 0.000302412211, -0.198650895),
+            )
         }
     }
 }

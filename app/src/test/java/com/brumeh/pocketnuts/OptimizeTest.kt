@@ -13,6 +13,7 @@ import com.brumeh.pocketnuts.optimize.SettingTweak
 import com.brumeh.pocketnuts.optimize.StandbyBucketTweak
 import com.brumeh.pocketnuts.optimize.sq
 import org.junit.Assert.assertEquals
+import com.brumeh.pocketnuts.optimize.DisplayState
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -278,6 +279,33 @@ class ScreenGhostingFixTest {
         assertFalse(ok("Result: Parcel(Error: 0xffffffffffffffff \"Operation not permitted\")"))
         assertFalse(ok(""))
         assertFalse(ok("Result: Parcel(NULL)", code = 1))
+    }
+
+    @Test fun nightLightsTintComposesWithOurMatrix() {
+        // ColorDisplayService's fit at the default 2850 K; the Block measured G 0.749, B 0.510.
+        val w = DisplayState.tint(2850)
+        assertEquals(1f, w[0], 1e-6f)
+        assertEquals(0.749f, w[1], 0.002f)
+        assertEquals(0.509f, w[2], 0.002f)
+        fun matrix(warm: FloatArray?) = OptimizationRepository.colorMatrixCmd(0.05f, 1.04f, warm).substringAfter("i32 1 ").split(" ")
+            .filter { it != "f" }.map { it.toFloat() }
+        val plain = matrix(null)
+        val warm = matrix(w)
+        // Each channel's scale and offset times its tint; nothing else changes.
+        for ((i, ch) in listOf(0 to 0, 5 to 1, 10 to 2, 12 to 0, 13 to 1, 14 to 2)) assertEquals(plain[i] * w[ch], warm[i], 1e-6f)
+        assertEquals(1f, warm[15])
+        // Our matrix at stock with Night Light on still writes the tint, not the identity.
+        assertTrue(OptimizationRepository.colorMatrixCmd(0f, 1f, w).contains("i32 1 "))
+    }
+
+    @Test fun readsNightLightAndExtraDimFromSettings() {
+        assertEquals(DisplayState(nightLight = true, kelvin = 3400, extraDim = false), DisplayState.parse("1\n3400\n0"))
+        // Unset settings read "null": off, default temperature.
+        assertEquals(DisplayState(nightLight = false, kelvin = DisplayState.DEFAULT_K, extraDim = false), DisplayState.parse("null\nnull\nnull"))
+        assertTrue(DisplayState.parse("0\nnull\n1").extraDim)
+        assertNull(DisplayState.parse("0\n2850\n0").warm)
+        // Out of the system's range: clamped like the system does.
+        assertEquals(DisplayState.tint(2596)[2], DisplayState.tint(1000)[2], 1e-6f)
     }
 
     @Test fun blackLevelKeepsWhiteAndResetsToIdentity() {
