@@ -1,5 +1,6 @@
 package com.brumeh.pocketnuts.debloat
 
+import android.util.Log
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -87,7 +88,7 @@ class DebloatViewModel(app: Application) : AndroidViewModel(app) {
                 _state.update { it.copy(loading = false, entries = emptyList()) }
                 return@launch
             }
-            val entries = runCatching { repo.load(preset) }.getOrNull()
+            val entries = runCatching { repo.load(preset) }.onFailure { Log.w("PocketNutsDebloat", "load failed: ${it.message}") }.getOrNull()
             _state.update { s ->
                 s.copy(
                     loading = false,

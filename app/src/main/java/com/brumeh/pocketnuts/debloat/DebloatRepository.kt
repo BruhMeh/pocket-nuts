@@ -17,6 +17,9 @@ class DebloatRepository(
         val r = shell.exec(Privilege.SHELL, LIST_SCRIPT)
         check(r.ok) { r.output }
         val lists = parseLists(r.output)
+        // `pm list packages -u` always lists hundreds: none read means a lost or wrong reply, not a device
+        // without packages (every app showed "not on this firmware" on the MICRO 2).
+        check(lists.all.isNotEmpty()) { "no packages read: ${r.output.take(300)}" }
         val pm = context.packageManager
         return withContext(Dispatchers.Default) {
             preset.apps.map { it.packageName }

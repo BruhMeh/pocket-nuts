@@ -35,6 +35,11 @@ class AgentdShell(private val context: Context) : PrivilegedShell {
     override val kind = BackendKind.AGENTD
 
     private val lock = Mutex()
+    /**
+     * One command at a time: the daemon runs them in turn anyway, and overlapping calls through the
+     * service got each other's output (the Debloat read came back with the clock loop's).
+     */
+    private val serial = Mutex()
     @Volatile private var root: IBinder? = null
     @Volatile private var ready = false
     private var connection: ServiceConnection? = null
@@ -71,6 +76,7 @@ class AgentdShell(private val context: Context) : PrivilegedShell {
         // It also returns at most 1023 bytes of output, so the output goes to a file read back in pieces.
         // Off for good, every longer read came back cut for the rest of the process (Tweaks, the 2 s clock read).
         if (!spool && SystemClock.elapsedRealtime() - spoolOffAt > SPOOL_RETRY_MS) spool = true
+        serial.withLock {
         if (spool && !swept) {
             swept = true
             call(binder, AgentdSpool.SWEEP, 5_000)
@@ -89,6 +95,7 @@ class AgentdShell(private val context: Context) : PrivilegedShell {
             result
         } finally {
             script?.delete()
+        }
         }
     }
 
@@ -233,7 +240,7 @@ object AgentdSpool {
             // The daemon or its service failed before running anything: nothing says spooling is the cause.
             first to true
         }
-        val text = inline ?: buildString {
+        val joined = inline ?: buildString {
             for (i in 0 until chunks(size)) {
                 val piece = call(chunk(out, i), CHUNK_TIMEOUT_MS)
                 if (!piece.ok) {
@@ -243,8 +250,19 @@ object AgentdSpool {
                 append(unchunk(piece.output))
             }
             call("rm -f $out", CHUNK_TIMEOUT_MS)
-        }.removeSuffix("\n")
-        return first.copy(output = text) to true
+        }
+        // Another command's output (another app's call through the same service) is not this file's size.
+        if (!matches(joined, size)) return ShellResult(-1, "AYANEO root service: the reply was not this command's") to true
+        return first.copy(output = joined.removeSuffix("\n")) to true
+    }
+
+    /**
+     * Whether [text] read back can be the [size]-byte file: up to one final newline fewer (taken off
+     * with the wrapper's), and one byte fewer per line where CommandWrapper folded `\r\n`.
+     */
+    fun matches(text: String, size: Int): Boolean {
+        val bytes = text.toByteArray().size
+        return bytes <= size && bytes >= size - 1 - text.count { it == '\n' }
     }
 
     private const val CHUNK_TIMEOUT_MS = 10_000L

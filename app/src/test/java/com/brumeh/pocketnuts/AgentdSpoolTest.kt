@@ -82,6 +82,26 @@ class AgentdSpoolTest {
         assertEquals(2, daemon.calls.size)
     }
 
+    @Test fun anotherCommandsReplyIsRejected() {
+        // The MICRO 2's Debloat read came back with the clock loop's lines under its own exit code.
+        val loop = "fg|topResumedActivity=x\n/sys/devices/system/cpu/cpufreq/policy0/scaling_max_freq:1075200"
+        val inline = FakeDaemon { cmd -> if (cmd.startsWith("__o=")) ShellResult(0, "n=500\n$loop") else ShellResult(0, "") }
+        assertEquals(-1, AgentdSpool.exec("pm list packages", out, 5_000, spool = true, call = inline::call).first.exitCode)
+        // Pieces that add up to another size: lost too.
+        val pieces = FakeDaemon { cmd ->
+            when {
+                cmd.startsWith("__o=") -> ShellResult(0, "n=2000")
+                cmd.startsWith("dd ") -> ShellResult(0, "package:a.b\n.")
+                else -> ShellResult(0, "")
+            }
+        }
+        assertEquals(-1, AgentdSpool.exec("pm list packages", out, 5_000, spool = true, call = pieces::call).first.exitCode)
+        // The file's own text passes, with or without its final newline and with folded line ends.
+        assertTrue(AgentdSpool.matches("package:a.b", 12) && AgentdSpool.matches("package:a.b\n", 12))
+        assertTrue(AgentdSpool.matches("a\nb", 5)) // "a\r\nb" on the device
+        assertFalse(AgentdSpool.matches(loop, 500))
+    }
+
     @Test fun aDaemonFailureIsNotTakenForMissingWriteAccess() {
         val daemon = FakeDaemon { ShellResult(-1, "AYANEO root service: binder died") }
         val (r, spool) = AgentdSpool.exec("pm list packages", out, 5_000, spool = true, call = daemon::call)
