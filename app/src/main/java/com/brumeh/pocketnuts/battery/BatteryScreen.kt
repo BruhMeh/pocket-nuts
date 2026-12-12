@@ -1,5 +1,6 @@
 package com.brumeh.pocketnuts.battery
 
+import com.brumeh.pocketnuts.ui.WarnLine
 import com.brumeh.pocketnuts.ui.focusRing
 import com.brumeh.pocketnuts.ui.dpadSlider
 import android.Manifest
@@ -192,10 +193,10 @@ private fun ChargeCard(s: BatteryUiState, vm: BatteryViewModel) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (s.chargeBackend == ChargeBackend.QCOM) {
-            Text(stringResource(R.string.charge_fast_warning), style = MaterialTheme.typography.bodySmall, color = WarnColor)
+            WarnLine(stringResource(R.string.charge_fast_warning))
         }
         if (s.chargeNotHeld && s.chargeBackend != ChargeBackend.QCOM) {
-            Text(stringResource(R.string.charge_not_held, limit), style = MaterialTheme.typography.bodySmall, color = WarnColor)
+            WarnLine(stringResource(R.string.charge_not_held, limit))
         }
     }
 }

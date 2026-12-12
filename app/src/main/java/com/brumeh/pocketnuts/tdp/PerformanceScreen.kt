@@ -1,5 +1,6 @@
 package com.brumeh.pocketnuts.tdp
 
+import com.brumeh.pocketnuts.ui.WarnLine
 import com.brumeh.pocketnuts.ui.Gap
 import com.brumeh.pocketnuts.ui.AppChip
 import com.brumeh.pocketnuts.ui.ChoiceChips
@@ -181,7 +182,7 @@ private fun ControlCard(s: PerformanceUiState, vm: PerformanceViewModel) {
         ) { Text(stringResource(R.string.tdp_control_desc), style = MaterialTheme.typography.bodySmall) }
         if (s.runtime.running) {
             val name = s.runtime.activeProfile?.let { s.labels[it] ?: it } ?: stringResource(R.string.tdp_default)
-            Text(stringResource(R.string.tdp_active, name), color = MaterialTheme.colorScheme.primary)
+            Text(stringResource(R.string.tdp_active, name), style = MaterialTheme.typography.titleSmall)
             if (s.runtime.chargerFree) Muted(stringResource(R.string.tdp_charger_free_now))
             s.runtime.autoFps?.let { target ->
                 val action = stringResource(
@@ -666,4 +667,4 @@ internal fun Muted(text: String) =
 internal fun Mono(text: String) = Text(text, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
 
 @Composable
-private fun Warn(text: String) = Text(text, color = WarnColor, style = MaterialTheme.typography.bodySmall)
+private fun Warn(text: String) = WarnLine(text)

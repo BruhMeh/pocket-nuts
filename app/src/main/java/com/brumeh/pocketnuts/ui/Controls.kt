@@ -10,6 +10,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.text.TextStyle
+import com.brumeh.pocketnuts.ui.theme.WarnColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -68,6 +78,8 @@ fun <T> ChoiceChips(options: List<Pair<T, String>>, selected: T?, onSelect: (T) 
                 FilterChip(
                     selected = selected == value,
                     onClick = { onSelect(value) },
+                    // The fill alone is a colour cue: the check says "chosen" too.
+                    leadingIcon = if (selected == value) ({ Icon(Icons.Default.Check, null, Modifier.size(18.dp)) }) else null,
                     label = {
                         Text(label, Modifier.fillMaxWidth(), textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     },
@@ -76,6 +88,15 @@ fun <T> ChoiceChips(options: List<Pair<T, String>>, selected: T?, onSelect: (T) 
                 )
             }
         }
+    }
+}
+
+/** A warning: always with its icon, so it never reads as the accent's "set" or "selected". */
+@Composable
+fun WarnLine(text: String, style: TextStyle = MaterialTheme.typography.bodySmall) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Icon(Icons.Default.Warning, null, tint = WarnColor, modifier = Modifier.padding(top = 2.dp).size(16.dp))
+        Text(text, style = style, color = WarnColor)
     }
 }
 
