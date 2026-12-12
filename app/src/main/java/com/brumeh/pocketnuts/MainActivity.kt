@@ -7,7 +7,6 @@ import androidx.compose.ui.platform.LocalInputModeManager
 import android.content.Context
 import android.os.Bundle
 import androidx.compose.ui.input.key.onPreviewKeyEvent
-import com.brumeh.pocketnuts.ui.LocalRail
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.onKeyEvent
@@ -217,21 +216,16 @@ class MainActivity : ComponentActivity() {
                                                 if (e.key != Key.DirectionLeft || e.type != KeyEventType.KeyDown) return@onKeyEvent false
                                                 val from = focusedInPage[0]?.takeIf { it.isAttached }?.boundsInRoot() ?: return@onKeyEvent false
                                                 focusManager.moveFocus(FocusDirection.Left)
-                                                // Compose weighs distance: from a link mid-page it picked a button far
-                                                // down at the page's left edge, out of view, over the rail beside it
-                                                // (Micro Classic, Home). Left that leaves the row for a control off the
-                                                // visible page goes into the rail instead; a visible one (a list beside
-                                                // a detail pane) is a normal move.
+                                                // Compose weighs distance and can pick a control far off: see leftGoesToRail.
                                                 val to = focusedInPage[0]?.takeIf { it.isAttached }?.boundsInRoot()
                                                 val shown = pageCoords[0]?.takeIf { it.isAttached }?.boundsInRoot()
-                                                val offPage = to != null && shown != null && (to.bottom <= shown.top || to.top >= shown.bottom)
-                                                if (to != null && to != from && offPage && (to.bottom <= from.top || to.top >= from.bottom)) {
+                                                if (to != null && shown != null && leftGoesToRail(from, to, shown)) {
                                                     runCatching { railItems.getValue(screen).requestFocus() }
                                                 }
                                                 true
                                             }
                                             .focusGroup(),
-                                    ) { CompositionLocalProvider(LocalPageStart provides pageStart, LocalRail provides true, content = content) }
+                                    ) { CompositionLocalProvider(LocalPageStart provides pageStart, content = content) }
                                     HintBar(stringResource(R.string.hint_bar))
                                 }
                             }
@@ -386,3 +380,20 @@ private fun SideRail(
         }
     }
 }
+
+/**
+ * Whether a Left move that landed on [to] (from [from], the page shown as [shown], root coordinates)
+ * should go into the rail instead. Compose weighs distance, so from a control mid-page it can pick
+ * one far off: a button out of view at the page's left edge (Micro Classic Home), or the tile above
+ * a button at the same left edge (DS Home). A move that leaves the row for a control out of view, or
+ * for one that is not to the left at all, goes to the rail; a visible control to the left (a list
+ * beside a detail pane) is a normal move.
+ */
+internal fun leftGoesToRail(from: androidx.compose.ui.geometry.Rect, to: androidx.compose.ui.geometry.Rect, shown: androidx.compose.ui.geometry.Rect): Boolean {
+    if (to == from) return false
+    val leavesRow = to.bottom <= from.top || to.top >= from.bottom
+    val offPage = to.bottom <= shown.top || to.top >= shown.bottom
+    val notLeft = to.right > from.left
+    return leavesRow && (offPage || notLeft)
+}
+

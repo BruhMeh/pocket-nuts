@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Column
@@ -630,9 +631,17 @@ private fun ToolTiles(state: HomeState, tdp: TdpSettings, columns: Int, onOpen: 
         ),
         Tool(Icons.Default.Save, stringResource(R.string.backup_title), stringResource(R.string.backup_short), Mark.NONE, onBackup),
     )
+    // The page starts on the first tool that opens, near the top: Home opens unscrolled (DS: the hero was cut).
+    val start = remember { FocusRequester() }
+    val first = tools.firstOrNull { it.onClick != null }
+    val pageStart = LocalPageStart.current
+    DisposableEffect(start) {
+        pageStart.value = start
+        onDispose { if (pageStart.value === start) pageStart.value = null }
+    }
     Column(verticalArrangement = Arrangement.spacedBy(Gap)) {
         tools.chunked(columns).forEach { row ->
-            CardRow(row, columns) { tool, m -> ToolTile(tool, m, selected = tool.onClick == onBackup && backupOpen) }
+            CardRow(row, columns) { tool, m -> ToolTile(tool, if (tool === first) m.focusRequester(start) else m, selected = tool.onClick == onBackup && backupOpen) }
         }
     }
 }
