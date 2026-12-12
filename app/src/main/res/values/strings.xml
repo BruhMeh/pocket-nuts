@@ -415,6 +415,7 @@
     <string name="ov_out_of_reach">out of reach</string>
     <string name="ov_out_of_reach_full">Target out of reach at the profile\'s top clocks</string>
     <string name="tdp_out_of_reach">The game stays under %1$d FPS with every clock at the profile\'s top. Lower the target, or raise the profile\'s caps.</string>
+    <string name="tdp_out_of_reach_last">%1$s (%2$s): the game stayed under %3$d FPS with every clock at the profile\'s top. Lower the target, or raise the profile\'s caps.</string>
     <string name="tdp_system_limit">AutoTDP has nothing left to give: %1$s is at %2$d of %3$d MHz, the limit of AyaSettings\' mode (or heat), and the game is under its target. Set AyaSettings › Performance › Max for more FPS.</string>
     <string name="ov_waiting">waiting</string>
     <string name="ov_late">late</string>

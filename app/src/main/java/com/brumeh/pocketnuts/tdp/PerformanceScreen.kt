@@ -481,7 +481,7 @@ private fun ProfilePane(s: PerformanceUiState, vm: PerformanceViewModel, cpu: Li
     }
     if (each) CoreSliders(s, vm, cpu, gpu)
     // What clock control does with this profile now, where it acts: only for the one in use.
-    if (s.runtime.running && s.runtime.activeProfile == key) StatusLines(s)
+    if (s.runtime.running && s.runtime.activeProfile == key) StatusLines(s) else LastSeen(s, key)
     val rates = displayRates()
     if (s.clocksOnly) {
         Muted(stringResource(R.string.tdp_via_ayaneo_mode))
@@ -547,6 +547,30 @@ private fun CoreSliders(s: PerformanceUiState, vm: PerformanceViewModel, cpu: Li
         )
     }
 }
+
+/**
+ * A profile not in use: what held its game back the last time it was played (the mode's limit, a
+ * target out of reach). Opening Pocket Nuts puts Default in use, so these are the lines a player sees.
+ */
+@Composable
+private fun LastSeen(s: PerformanceUiState, key: String?) {
+    val games = s.settings.games.keys
+    s.runtime.lastLimit?.takeIf { lastSeenBelongs(key, it.key, games) }?.let { last ->
+        val cpu = s.hw?.cpu.orEmpty()
+        val i = cpu.indexOfFirst { ClockPlan.cpuMaxPath(it.id) == last.limit.path }
+        val name = if (i < 0) "GPU" else stringResource(clusterName(i, cpu.size), cores(cpu[i]))
+        val ago = android.text.format.DateUtils.getRelativeTimeSpanString(last.at).toString()
+        Warn(stringResource(R.string.tdp_system_limit_last, last.label, ago, name, last.limit.mhz, last.limit.maxMhz))
+    }
+    s.runtime.lastReach?.takeIf { lastSeenBelongs(key, it.key, games) }?.let { r ->
+        val ago = android.text.format.DateUtils.getRelativeTimeSpanString(r.at).toString()
+        Warn(stringResource(R.string.tdp_out_of_reach_last, r.label, ago, r.target))
+    }
+}
+
+/** A game's last warning shows on its own profile, or on Default when the game has none. */
+internal fun lastSeenBelongs(profile: String?, game: String?, profiles: Set<String>): Boolean =
+    game != null && (game == profile || (profile == null && game !in profiles))
 
 /** AutoTDP's state and the limits holding the profile in use, under its clock limits where they act. */
 @Composable

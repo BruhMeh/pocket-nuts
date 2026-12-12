@@ -50,6 +50,8 @@ data class TdpRuntime(
     val lastLimit: LastLimit? = null,
     /** The game stays under the target with every clock at the profile's caps, see [AutoTdp.shownOutOfReach]. */
     val outOfReach: Boolean = false,
+    /** The last time that happened, kept for the Performance screen, where the game is no longer in front. */
+    val lastReach: LastReach? = null,
     /** AyaWindow's fan is in Custom, which a fan mode needs; null = not known (not read, or no root). */
     val fanCustom: Boolean? = null,
     /** On the charger with "no limits on the charger": clocks and AutoTDP are left to the system. */
@@ -63,7 +65,10 @@ data class TdpRuntime(
 )
 
 /** The system's limit held [label] back on [limit]'s domain, at [at] (epoch ms). */
-data class LastLimit(val label: String, val limit: AutoTdp.SystemLimit, val at: Long)
+data class LastLimit(val label: String, val limit: AutoTdp.SystemLimit, val at: Long, val key: String? = null)
+
+/** [label] ([key]) stayed under its [target] with every clock at its profile's caps, at [at] (epoch ms). */
+data class LastReach(val label: String, val key: String, val target: Int, val at: Long)
 
 /**
  * Per-game clock caps. Writes need root (xsu or su): uid shell
@@ -166,8 +171,9 @@ class TdpRepository(
         // the top screen while the bottom one has focus, so a game with a profile wins over focus.
         // The quick panel covers the game: it keeps the game's profile, not Pocket Nuts'. A dialog or
         // menu over the game for a few seconds keeps it too (see FrontGrace).
+        val seen = ClockPlan.inFront(r.output)
         val inFront = if (holdProfile && lastInFront.isNotEmpty()) lastInFront
-        else frontGrace.apply(ClockPlan.inFront(r.output), android.os.SystemClock.elapsedRealtime()) { it == ownPackage || it in homes }
+        else frontGrace.apply(seen, android.os.SystemClock.elapsedRealtime()) { it == ownPackage || it in homes }
         lastInFront = inFront
         val onHome = inFront.all { it == ownPackage || it in homes }
         val read = Telemetry.grepLines(r.output).toMap()
@@ -222,7 +228,8 @@ class TdpRepository(
         // A limited game swings around its target (43–60 FPS in The Knight Witch on the ACE), so
         // consecutive misses are rare: count them over the last few cycles.
         val limit = AutoTdp.shownLimit(recentLimits.add(key, auto?.limit))
-        val reach = recentReach.add(key, auto?.outOfReach == true)
+        // While the grace holds a game that left the front, its out-of-reach is not carried onto the next one.
+        val reach = recentReach.add(key?.takeIf { focused in seen }, auto?.outOfReach == true)
         val now = System.currentTimeMillis()
         // Play time: a trip to the launcher keeps it, another game starts over; a gap (screen off) does not count.
         val tick = android.os.SystemClock.elapsedRealtime()
@@ -232,10 +239,16 @@ class TdpRepository(
         }
         lastTick = tick
         lastLimit = when {
-            limit != null && key != null -> LastLimit(PcGames.label(packages, key, _pcGames.value), limit, now)
+            limit != null && key != null -> LastLimit(PcGames.label(packages, key, _pcGames.value), limit, now, key)
             // Stale once the mode was raised (the advice was followed) or after a while.
             lastLimit?.let { l -> l.limit.path in auto?.atTop.orEmpty() || now - l.at > LAST_LIMIT_MS } == true -> null
             else -> lastLimit
+        }
+        val outOfReach = limit == null && AutoTdp.shownOutOfReach(reach)
+        lastReach = when {
+            outOfReach && key != null && caps.autoFps != null -> LastReach(PcGames.label(packages, key, _pcGames.value), key, caps.autoFps, now)
+            lastReach?.let { now - it.at > LAST_LIMIT_MS } == true -> null
+            else -> lastReach
         }
         _runtime.update {
             it.copy(
@@ -256,7 +269,8 @@ class TdpRepository(
                 systemLimit = limit,
                 lastLimit = lastLimit,
                 // The mode's limit says more: it names what holds the game back.
-                outOfReach = limit == null && AutoTdp.shownOutOfReach(reach),
+                outOfReach = outOfReach,
+                lastReach = lastReach,
                 fanCustom = fan?.ayaWindowMode?.let { m -> m == FanPlan.CUSTOM_MODE },
                 chargerFree = settings.chargerFree && plugged,
                 onHome = onHome,
@@ -359,6 +373,7 @@ class TdpRepository(
     /** The system's limit over the last cycles, see [AutoTdp.shownLimit]. */
     private val recentLimits = KeyedWindow<AutoTdp.SystemLimit?>(AutoTdp.LIMIT_WINDOW)
     private var lastLimit: LastLimit? = null
+    private var lastReach: LastReach? = null
     private val recentReach = KeyedWindow<Boolean>(AutoTdp.REACH_WINDOW)
 
     private val _pcGames = MutableStateFlow(
