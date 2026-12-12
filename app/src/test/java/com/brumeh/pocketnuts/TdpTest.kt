@@ -2,6 +2,7 @@ package com.brumeh.pocketnuts
 
 import com.brumeh.pocketnuts.device.DeviceCatalog
 import com.brumeh.pocketnuts.device.HardwareProbe
+import com.brumeh.pocketnuts.device.PresetSpec
 import com.brumeh.pocketnuts.tdp.AutoStyle
 import com.brumeh.pocketnuts.tdp.ClockCaps
 import com.brumeh.pocketnuts.tdp.ClockPlan
@@ -173,6 +174,19 @@ class TdpTest {
         val caps = ClockPlan.preset(hw, Preset.GAMING, spec)
         assertEquals(mapOf(0 to 2016000, 3 to 2803200, 7 to 1593600), caps.cpu)
         assertEquals(680_000_000L, freqs[caps.gpuLevel!!])
+    }
+
+    @Test fun theBoostCheckFollowsTheSameGamingSpec() {
+        // Pocket DS: mid cluster table top 2707200, boost 2803200 (cpuinfo_max), held at the table top now.
+        val ds = HardwareProbe.parse(
+            "cpu|id=3|cpus=3 4 5 6|gov=walt|hwmin=499200|hwmax=2803200|curmin=499200|curmax=2707200|avail=499200 1708800 2707200",
+        )
+        val p3 = ClockPlan.cpuMaxPath(3)
+        val now = mapOf(p3 to "2707200")
+        // The static spec (2707200) reads the table top as AYANEO's Gaming cap: the system keeps it.
+        assertEquals("2707200", ClockPlan.initialState(ds, now, PresetSpec(mapOf(3 to 2707200))).system[p3])
+        // The firmware's Gaming (2803200) does not: the table top is the boost limit, the system's is 2803200.
+        assertEquals("2803200", ClockPlan.initialState(ds, now, PresetSpec(mapOf(3 to 2803200))).system[p3])
     }
 
     @Test fun everyModelHasAGamingPreset() {
