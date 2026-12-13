@@ -15,7 +15,7 @@ device card on the home screen says which one it uses:
 |---|---|---|
 | **Ayaneo xsu (root)** | A root helper built into most AYANEO firmwares | Nothing. It only comes up after you unlock the device once after a reboot. |
 | **Ayaneo root daemon (root)** | AYANEO's root service on the Pocket MICRO 2 | Nothing. FPS, session recording and full device reports also need Shizuku running, with permission for Pocket Nuts: the app asks, and Home › System access can start Shizuku with root. |
-| **Root (su)** | Magisk or similar | Allow Pocket Nuts when the root prompt shows up. |
+| **Root (su)** | Magisk or similar | Allow Pocket Nuts when the root prompt shows up. All its root commands share one su session, so Magisk shows its toast once, not on every command. If you deny it, Pocket Nuts asks again only when it starts or when you tap refresh on the home screen. |
 | **Shizuku** | An app that runs commands with adb rights | See below. |
 | **Shizuku with root** | Konkr Pocket Block and Pocket Micro Classic: their firmware has a root helper that Shizuku can use | Set up Shizuku (below). The device card then shows root. |
 
@@ -53,8 +53,10 @@ to have it start by itself.
 
 ## 2. Home screen
 
-Every screen works with the controller: the D-pad moves between controls (the focused one is tinted
-orange), **A** selects, **B** goes back, and left/right move a slider one step at a time.
+Every screen works with the controller: the D-pad moves between controls (the focused one has an
+orange ring), **A** selects, **B** goes back, **L1**/**R1** move between sections, and left/right
+move a slider one step at a time. The bar at the bottom shows these buttons, and the first D-pad
+press on a page lands on its main button. Confirmations open in place, on the button you pressed.
 
 - **Your device:** the model Pocket Nuts found, on top. **Recognized** means it has a debloat list
   and fixes made for it; the other labels say which system access it uses and the chip. If your
@@ -67,8 +69,10 @@ orange), **A** selects, **B** goes back, and left/right move a slider one step a
   Android's "Install unknown apps" screen. It only
   installs a newer version signed like the one you have. **What's new** opens the release notes.
   The app looks for updates at most every 6 hours; the refresh button looks right away.
-- **Tools:** Debloat, System optimization, Performance and Device fixes, each with what it has done
-  so far. With the device held sideways they also stay in a bar on the left on every screen.
+- **Tools:** one tile per tool (Debloat, System optimization, Performance, Battery, Tweaks and
+  Settings backup), each with what it has done so far. With the device held sideways they also stay
+  in a bar on the left on every screen.
+- **Help:** **Report a bug** and **Send device report** (see section 8).
 - **CPU and GPU:** the clocks and the limits in place right now. A warning shows when something
   holds them below the maximum (AyaSettings' mode, AyaWindow's underclock or Pocket Nuts itself).
 - **Standby:** how the battery did with the screen off since the last charge, from Android's own
@@ -92,17 +96,19 @@ orange), **A** selects, **B** goes back, and left/right move a slider one step a
 
 ## 3. Debloat
 
-Removes system apps your handheld does not need, from a list made for your model.
+Removes preinstalled apps your handheld does not use, such as phone services and Google extras,
+from a list made for your model. Fewer apps run in the background; it does not raise FPS by itself.
 
-1. Open **Debloat**. Each package shows its state: **Installed**, **Removed** or not on this device.
-2. Select packages one by one, or use **Select all installed**. Filter with **All**, **Installed**
-   and **Removed**.
-3. Packages marked with **⚠** have a side effect (for example captive portal login, contacts,
-   printing). Read the line under the name before removing them.
-4. Tap **Remove**. A reboot afterwards is recommended.
+1. Open **Debloat**. The first card has the apps with **no side effects**: **Remove N apps** removes
+   all of them at once, after a confirm in place.
+2. **With side effects** lists the others. Each one says what stops working (for example captive
+   portal login, contacts, printing), so remove only the ones you do not need.
+3. **All N apps** has the whole list, to pick apps one by one, restore them or search by name or
+   package. Each app shows its state: **Installed**, **Removed** or not on this device.
+4. A reboot afterwards is recommended.
 
-Nothing is deleted from the system partition: packages are uninstalled for your user only and keep
-their data. To bring one back, select it under **Removed** and tap **Restore**. Packages the system
+Nothing is deleted from the system partition: apps are uninstalled for your user only and keep
+their data. Bring one back from the list, or all of them with **Restore all**. Packages the system
 needs are protected and cannot be selected.
 
 ## 4. System optimization
@@ -130,19 +136,25 @@ other wake keys stop working. Works with Shizuku.
 everything off. Undo returns each
 setting to the value it had before Pocket Nuts changed it, or to the stock value.
 
-**Display** (on the Device tab, with xsu or root), all re-applied after a reboot; **Back to
-stock** undoes each:
+**Display** (in **Tweaks**). Saturation, black level and contrast need xsu or root and are
+re-applied after a reboot; **Back to stock** undoes each:
 
+- **Warm tone:** less blue light, easier on the eyes at night: one switch and an **Intensity**
+  slider. Where Android has Night Light, it drives Night Light, so its schedule and its Quick
+  Settings tile keep working, and **Open Night Light** goes to Android's own page; without root,
+  set the intensity there. On the Pocket DMG and Pocket S, which have no Night Light, Pocket Nuts
+  draws the tint itself (needs root) and adds a **Warm tone** Quick Settings tile; it has no
+  schedule there yet.
 - **Color saturation** from 0.50 to 1.50 (1.00 is stock): softer colors below 1, stronger above,
   mostly useful on IPS screens.
 - **Black level** from 0 to 10%: turns near-black tones into black, for deeper shadows on IPS
   screens. True black on the panel does not get darker, and high values hide detail in dark scenes;
-  2 to 5% is a good start. Night Light, color inversion and color correction replace it while they
-  are on; set it again afterwards.
+  2 to 5% is a good start. It comes back by itself after Night Light or Extra dim change; color
+  inversion and color correction replace it while they are on.
 - **Contrast** from 0.90 to 1.10 (1.00 is stock): stretches the tones around mid-grey. Above 1,
   shadows get darker and highlights brighter; small steps go a long way, so 1.02 to 1.05 is a good
   start, and higher values hide detail in dark scenes. Below 1 softens the image. It works together
-  with the black level and is replaced by Night Light the same way.
+  with the black level and behaves the same way with Night Light and color inversion.
 
 **Maintenance** (bottom of the screen):
 
@@ -153,7 +165,7 @@ stock** undoes each:
 
 ## 5. Device fixes
 
-Only shows fixes for your model:
+In **Tweaks**, only the fixes for your model:
 
 - **Hide the navigation bar** (Pocket MICRO 2): switches to gesture navigation, which draws no bar.
 - **Reduce screen ghosting** (Pocket Air Mini): turns on "Disable HW overlays". The Air Mini does not let
@@ -172,6 +184,8 @@ Only shows fixes for your model:
   instead of under 1% (measured on the Micro Classic). The 10 minutes can run a few minutes over,
   because the device only checks the time when it wakes up briefly. It only acts while GamePad Mode
   (quick settings) is on, and starts again after a reboot when "Re-apply after reboot" is on.
+- **Two screens** (Pocket DS): an app opens on the screen it was started from. **Tweaks** explains
+  how to bring an app that opened on the bottom screen to the top one.
 - **Volume steps** (Konkr Pocket Advance): its wheel moves the volume in 15 big steps. Pick 30, 45
   or 60 steps and each click moves a smaller, even step, with Pocket Nuts' own volume bar at the top
   of the screen. It needs Shizuku running: Pocket Nuts turns on its accessibility service ("Pocket
@@ -209,19 +223,21 @@ within a few seconds.
 ### Setting it up
 
 1. Turn on **Clock control**. A notification stays while it runs; allow notifications when asked.
-2. Under **Limits**, the **Default** profile applies to every app without its own profile.
+2. The profiles are listed beside the one you edit. The **Default** profile applies to every app
+   without its own profile.
 3. Tap **Add game** and pick a game or emulator to give it its own profile. PC games in GameNative,
    DroidDeck or Winlator are listed on their own at the top, such as **The Knight Witch
    (DroidDeck)**, once they have run with Clock control, the overlay or session recording on.
    Each one gets its own profile instead of sharing the emulator's.
 4. For each profile, choose a preset or move the sliders:
    - **Max:** no limit from Pocket Nuts; the clocks follow AyaSettings.
-   - **Gaming:** the same clocks as AYANEO's own Gaming mode (only on models where it was
-     measured: DMG, DS, ACE).
+   - **Gaming:** the same clocks as AYANEO's own Gaming mode, read from the firmware on models
+     that have one; elsewhere about 90% of each cluster and of the GPU.
    - **Balanced:** about 80% of each cluster and of the GPU.
    - **Economy:** about 60%.
    - **Sliders:** one per CPU cluster and one for the GPU, on the chip's real frequency steps. The
-     rightmost step is **No limit**.
+     rightmost step is **No limit**. They fold away under the presets; AutoTDP is on the same
+     screen.
 5. **Screen refresh rate** (only on screens with more than one rate, such as the Pocket DS top
    screen): pin the screen to a rate while this profile is active. A game at 30 or 60 FPS does not
    need 120 Hz, and a lower rate saves battery. **Default** keeps your system setting, which comes
@@ -297,16 +313,22 @@ AYANEO Gaming".
 | **undid the last cut** | The last cut caused hitches: it went back and will not cut that deep again for now. |
 | **raised clocks for a heavier scene** | FPS dropped: it gave clocks back to the part holding the frames back (half of its cut at once on a big drop). |
 
+If the game stays under the target with every clock already at the profile's top, the overlay
+shows **out of reach**: lower the target, or raise the profile's limits.
+
 If the game stays under the target while the part holding it back is already at the limit of
 **AyaSettings' mode** (or of heat), AutoTDP has nothing left to give. The overlay shows **mode
 limit**, and the Performance screen says which game, which part and at what clock, for 30 minutes
-or until the mode is raised. After a reboot AyaSettings may
+or until the mode is raised. The last of these warnings also stays on the game's profile. A limit
+the profile set itself is not reported as a mode limit. After a reboot AyaSettings may
 come back in Gaming mode, which on the Pocket ACE holds the prime core at 1593 of 2956 MHz: set
 **AyaSettings › Performance › Max** for more FPS.
 
 What to expect:
 
 - It goes down one step at a time, so the first minute or two of a game run at higher clocks.
+- It keeps the clocks in cutscenes, menus and games capped below the target, and a share sheet,
+  dialog or quick menu over the game does not switch its profile or split the recorded session.
 - It remembers what it learned per game, also after a reboot, and next time starts one step above
   it. PC games inside GameNative, DroidDeck or Winlator are remembered one by one, not per emulator. Changing the FPS target starts fresh; removing the profile forgets it.
 - After a heavy scene it keeps clocks higher for a while, then tries lower again every ~20 seconds
@@ -317,12 +339,15 @@ What to expect:
 
 ### Overlay
 
-To see AutoTDP at work over the game, pick a mode in the **Overlay** card on the Performance screen:
+To see AutoTDP at work over the game, pick a level in the **Overlay** card on the Performance
+screen:
 
+- **Mini:** the FPS only.
 - **Compact:** one line with FPS and target, what AutoTDP is doing, battery draw, battery time left
   and the hottest temperature.
-- **Full:** for tuning by hand: FPS, 1% low and late frames, the profile in use, every CPU cluster's
-  clock, cap and load, the GPU, temperatures, fan speed, battery draw and time left.
+- **Full:** for tuning by hand: FPS, 1% low and late frames, a chart of the frame times of the last
+  2 seconds, the profile in use, every CPU cluster's clock, cap and load, the GPU, temperatures, fan
+  speed, battery draw and time left.
 
 Battery draw and time left show only on battery: while charging the reading is the charger's. FPS
 is the average of the last 2 seconds, so it takes a moment to follow a menu or a scene change.
@@ -330,28 +355,42 @@ is the average of the last 2 seconds, so it takes a moment to follow a menu or a
 It hides on the launcher and inside Pocket Nuts, and comes back over the next game. **Full** also
 shows how long the game in front has been played (screen-on time; a trip to the launcher keeps it).
 
-Choose the corner it sits in. It never takes touches, so the game keeps every input. It works with
-**Clock control** off too (then nothing is limited, it only shows). With root or Shizuku the
-"Display over other apps" permission is granted by itself; otherwise **Open settings** and allow it.
+**Position** picks a corner or the middle of an edge. **Move overlay** (in the Performance screen
+or the quick panel) lets you drag it, or move it with the D-pad: **A** keeps the new spot, **B**
+cancels and **Y** puts it back in its corner. It snaps to the corners and edges, and the spot is
+kept apart for landscape and portrait. Taps under it reach the game. It works with **Clock
+control** off too (then nothing is limited, it only shows). With root or Shizuku the "Display over
+other apps" permission is granted by itself; otherwise **Open settings** and allow it.
 
 Each game profile has its own **Overlay** row: **Default** follows the Overlay card, or pick
-**Off**, **Compact** or **Full** for that game only, for example the overlay on in one game and
-hidden everywhere else.
+**Off**, **Mini**, **Compact** or **Full** for that game only, for example the overlay on in one
+game and hidden everywhere else.
+
+### Pocket DS live screen
+
+On the Pocket DS, **Live screen while playing** (Performance › **Bottom screen**, or the quick
+panel) fills the bottom screen while a game
+runs on the top one, as long as AYANEO's launcher is on the bottom screen: **Live** shows FPS, the
+FPS of the last 2 minutes, clocks, temperatures and battery; **Controls** changes the game's
+AutoTDP target and mode, fan and overlay by touch, saved to its profile. **Hide** puts it away.
+Games that use the bottom screen keep it.
 
 ### Quick Settings tiles
 
-Two tiles change things without leaving the game. Add them by editing the Quick Settings panel
+These tiles change things without leaving the game. Add them by editing the Quick Settings panel
 (the pencil icon):
 
-- **Overlay:** shows or hides the overlay in the game in front, and says which game. In a game with
-  a profile only that game changes; showing it again goes back to the Overlay card's setting. With
-  no profile in front (or on the lock screen) it switches the overlay for all games.
+- **Overlay:** steps the overlay in the game in front through Off, Mini, Compact and Full, and says
+  which game. In a game with a profile only that game changes. With no profile in front (or on the
+  lock screen) it changes the overlay for all games.
 - **AutoTDP:** switches the mode of the game in front: Smooth, Balanced, Aggressive. It is greyed
   out until that profile (or the default one) has an FPS target and Clock control is on.
 - **Quick panel:** opens a small window over the game with its AutoTDP target and mode, fan and
   overlay. A game without a profile gets one, from the default profile, on its first change. It
-  works with the D-pad, **L1** and **R1** jump between its sections and **B** closes it. The same panel opens from **Quick panel** in Pocket
-  Nuts' notification.
+  works with the D-pad, **L1** and **R1** jump between its sections and **B** closes it. It also
+  has **Move overlay**. The same panel opens from **Quick panel** in Pocket Nuts' notification.
+- **Warm tone** (Pocket DMG and Pocket S): turns Pocket Nuts' warm tone on and off (see section 4).
+  On other models use Android's Night Light tile.
 
 ### Automation
 
@@ -367,7 +406,7 @@ Send a broadcast to `com.brumeh.pocketnuts` (or start an activity) with the acti
 |---|---|
 | `token` | the token (required) |
 | `control` | `true` / `false`: Clock control on or off |
-| `overlay` | `off` / `compact` / `full` |
+| `overlay` | `off` / `mini` / `compact` / `full` |
 | `profile` | a package name, such as `org.ppsspp.ppsspp`; without it, the Default profile. A profile that does not exist yet starts from Default |
 | `fps` | AutoTDP target for the profile; `0` turns AutoTDP off |
 | `mode` | `smooth` / `balanced` / `aggressive` |
@@ -397,9 +436,10 @@ personal data (no serial number, accounts, Wi-Fi networks or installed apps). Wi
 root it also has Pocket Nuts' own recent crashes and warnings, without the commands and output
 that could name a game.
 
-- In the app: **Device › Open on GitHub** opens the form already filled in. **Report a bug** opens
-  the bug form with the model, version and report filled in: describe what happened and submit.
-  **Share device report** and **Save as a file** give you the file instead.
+- In the app, the **Help** card on the home screen: **Send device report › Open on GitHub** opens
+  the form already filled in, and **Share device report** or **Save as a file** give you the file
+  instead. **Report a bug** opens the bug form with the model, version and report filled in:
+  describe what happened and submit.
 - Without the app: see [device-report/README.md](../device-report/README.md).
 
 Open an issue on GitHub with the **Device report** form and attach the file.
@@ -411,7 +451,8 @@ Open an issue on GitHub with the **Device report** form and attach the file.
 | **Performance** is greyed out | Needs xsu or root. With xsu, unlock the device once after a reboot and tap refresh. |
 | GPU never goes above a certain clock | AyaSettings' **GPU Limit** for the current mode. Set AyaSettings to Max. |
 | **Another tool raised the clocks N times** | AyaWindow's underclock or an AyaSettings mode change is writing the same clocks. Turn off the underclock for that game. |
-| After switching AyaSettings from Max to Gaming, clocks stay higher | That switch is not detected (both use the same governor). Turn **Clock control** off and on. |
+| After switching AyaSettings from Max to Gaming while a profile limits the clocks, they stay higher | Pocket Nuts does not learn that switch while it holds a limit (both modes use the same governor). Turn **Clock control** off and on. |
+| **Root (su)** stays unavailable after you denied Magisk | Allow Pocket Nuts in Magisk's Superuser list, then tap refresh on the home screen. |
 | Shizuku stopped working | It stops on every reboot; start it again from the home screen. |
 | The launcher still shows the old app icon after an update | The AYANEO launcher keeps icons until it restarts: reboot the device. |
 | An optimization shows **Partially applied** after a while | Android moved some apps back to their usual background state. Tap it again, or leave **Re-apply after reboot** on. |
