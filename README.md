@@ -19,6 +19,8 @@ be undone from the app.
 
 **New here? Read the [user guide](docs/GUIDE.md).**
 
+<p align="center"><img src="docs/screenshots/home-pocket-s.png" width="100%" alt="Home on a Pocket S: the device card says Recognized and Root, all features, with one tile per tool and what each has done"></p>
+
 > **Unofficial.** This is a community tool. It is not affiliated with or endorsed by AYANEO or
 > Konkr. It changes system settings and uninstalls system packages for your user: use it at your
 > own risk.
@@ -83,6 +85,16 @@ be undone from the app.
   (Shizuku step by step, each step detected by itself) and suggests the first steps.
 - **Shizuku setup:** installs the official Shizuku release (signature checked) and starts it
   with root when available.
+
+<p align="center">
+  <img src="docs/screenshots/debloat-pocket-s.png" width="49%" alt="Debloat on a Pocket S: the first card removes the 90 apps with no side effects in one press; the list beside it says what each app does">
+  <img src="docs/screenshots/performance-pocket-s.png" width="49%" alt="Performance on a Pocket S: profiles for PPSSPP and RetroArch beside the one being edited, RetroArch on Balanced with AutoTDP holding 60 FPS">
+</p>
+<p align="center"><img src="docs/media/move-overlay.gif" width="640" alt="Move overlay: the quick panel opens over a homebrew game, Move overlay is pressed, the D-pad slides the overlay down onto the black bar and it snaps to the edge"></p>
+
+On the Pocket DS, the bottom screen shows the game's FPS, clocks and quick controls while it runs on top:
+
+<p align="center"><img src="docs/media/ds-live-pocket-ds.png" width="480" alt="Pocket DS with a homebrew game on the top screen and the live screen on the bottom one: 63 FPS, 1% low and late frames, the FPS of the last 2 minutes, each CPU cluster and the GPU with clock and load, temperatures, fan and battery"></p>
 
 ## Supported devices
 

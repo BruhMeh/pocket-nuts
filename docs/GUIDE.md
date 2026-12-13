@@ -8,6 +8,8 @@ app shows on screen. The app is in English or Portuguese, following your system 
 The first time you open it, Pocket Nuts shows which device it found and what it can do there, sets
 up system access with you, and suggests the first steps. You can skip any of it and come back later.
 
+<p align="center"><img src="media/welcome-pocket-s.png" width="640" alt="First start on a Pocket S: We found your device, Recognized, and what Pocket Nuts can do on it: remove bloatware, optimize the system, CPU and GPU limits per game"></p>
+
 Pocket Nuts changes system settings, so it needs one of three ways to run privileged commands. The
 device card on the home screen says which one it uses:
 
@@ -39,6 +41,8 @@ so you just follow the screen:
    Shizuku keeps searching, turn Wireless debugging off and on again.
 5. **Allow Pocket Nuts** in the window that opens.
 
+<p align="center"><img src="media/access-shizuku-kpa.png" width="480" alt="Give Pocket Nuts system access on a Konkr Pocket Advance: step 3 of 5, Turn on Wireless debugging, with Open Developer options and Checking automatically"></p>
+
 Shizuku stops when the device reboots: open Shizuku and tap Start again. Until then the home screen
 shows a **System access** card with **Set up access step by step**. With a PC, you can also start
 it with the adb command that card shows.
@@ -58,10 +62,15 @@ orange ring), **A** selects, **B** goes back, **L1**/**R1** move between section
 move a slider one step at a time. The bar at the bottom shows these buttons, and the first D-pad
 press on a page lands on its main button. Confirmations open in place, on the button you pressed.
 
+<p align="center">
+  <img src="screenshots/home-pocket-s.png" height="320" alt="Home on a Pocket S: the device card says Recognized and Root, all features, with one tile per tool and what each has done">
+  <img src="media/home-pocket-dmg.png" height="320" alt="The same Home on the near-square Pocket DMG: the tiles go in two columns beside the icon rail; Clock control on with 3 game profiles">
+</p>
+
 - **Your device:** the model Pocket Nuts found, on top. **Recognized** means it has a debloat list
   and fixes made for it; the other labels say which system access it uses and the chip. If your
   model is not registered, the app uses a generic profile; please send a report with **Share
-  device report** (see section 8).
+  device report** (see section 9).
 - **Update:** when a newer Pocket Nuts is on GitHub, a card says so. **Update** downloads it and
   installs it over this one, keeping your settings; the app closes and opens again by itself. The
   first time Android asks to confirm; later updates install without asking (Android 12+). With
@@ -72,7 +81,7 @@ press on a page lands on its main button. Confirmations open in place, on the bu
 - **Tools:** one tile per tool (Debloat, System optimization, Performance, Battery, Tweaks and
   Settings backup), each with what it has done so far. With the device held sideways they also stay
   in a bar on the left on every screen.
-- **Help:** **Report a bug** and **Send device report** (see section 8).
+- **Help:** **Report a bug** and **Send device report** (see section 9).
 - **CPU and GPU:** the clocks and the limits in place right now. A warning shows when something
   holds them below the maximum (AyaSettings' mode, AyaWindow's underclock or Pocket Nuts itself).
 - **Standby:** how the battery did with the screen off since the last charge, from Android's own
@@ -98,6 +107,11 @@ press on a page lands on its main button. Confirmations open in place, on the bu
 
 Removes preinstalled apps your handheld does not use, such as phone services and Google extras,
 from a list made for your model. Fewer apps run in the background; it does not raise FPS by itself.
+
+<p align="center">
+  <img src="screenshots/debloat-pocket-s.png" height="320" alt="Debloat on a Pocket S: the first card removes the 90 apps with no side effects in one press; the list beside it says what each app does">
+  <img src="media/debloat-pocket-dmg.png" height="320" alt="Debloat on the near-square Pocket DMG: 6 apps left with no side effects and Remove 6 apps, then 20 with side effects and All 111 apps below">
+</p>
 
 1. Open **Debloat**. The first card has the apps with **no side effects**: **Remove N apps** removes
    all of them at once, after a confirm in place.
@@ -131,6 +145,8 @@ sleep managers during long sessions or standby. Undo turns it back on.
 of memory while the device sleeps and does not turn them back on, so less RAM is free for games
 until a reboot (3 of 16 GB on a Pocket S). This switch turns that power saver off; restart afterwards.
 
+<p align="center"><img src="media/keep-ram-pocket-s.png" width="800" alt="System optimization on a Pocket S: Keep all RAM after sleep is on, with the Needs reboot label"></p>
+
 **No wake on the charger:** plugging in or unplugging a charger no longer turns the screen on, which
 helps with a cover over the screen. The power button and the fingerprint still wake the device.
 It uses Android's theater mode, so alarms and calls no longer turn the screen on by themselves, and
@@ -142,6 +158,9 @@ setting to the value it had before Pocket Nuts changed it, or to the stock value
 
 **Display** (in **Tweaks**). Saturation, black level and contrast need xsu or root and are
 re-applied after a reboot; **Back to stock** undoes each:
+
+<p align="center"><img src="media/warm-tone-pocket-s.png" width="800" alt="Tweaks, Display on a Pocket S: Warm tone on at 83% intensity; Android has no Night Light on this model, so Pocket Nuts draws it. Color saturation and black level below"></p>
+
 
 - **Warm tone:** less blue light, easier on the eyes at night: one switch and an **Intensity**
   slider. Where Android has Night Light, it drives Night Light, so its schedule and its Quick
@@ -188,8 +207,8 @@ In **Tweaks**, only the fixes for your model:
   instead of under 1% (measured on the Micro Classic). The 10 minutes can run a few minutes over,
   because the device only checks the time when it wakes up briefly. It only acts while GamePad Mode
   (quick settings) is on, and starts again after a reboot when "Re-apply after reboot" is on.
-- **Two screens** (Pocket DS): an app opens on the screen it was started from. **Tweaks** explains
-  how to bring an app that opened on the bottom screen to the top one.
+- **Two screens** (Pocket DS): why an app can open on the wrong screen, and how to bring it to the
+  top one (see section 8).
 - **Volume steps** (Konkr Pocket Advance): its wheel moves the volume in 15 big steps. Pick 30, 45
   or 60 steps and each click moves a smaller, even step, with Pocket Nuts' own volume bar at the top
   of the screen. It needs Shizuku running: Pocket Nuts turns on its accessibility service ("Pocket
@@ -225,6 +244,8 @@ root or Shizuku process it leaves behind puts the clocks, fan curve, refresh rat
 within a few seconds.
 
 ### Setting it up
+
+<p align="center"><img src="screenshots/performance-pocket-s.png" width="800" alt="Performance on a Pocket S: profiles for PPSSPP and RetroArch beside the one being edited, RetroArch on Balanced with AutoTDP holding 60 FPS"></p>
 
 1. Turn on **Clock control**. A notification stays while it runs; allow notifications when asked.
 2. The profiles are listed beside the one you edit. The **Default** profile applies to every app
@@ -353,6 +374,12 @@ screen:
   2 seconds, the profile in use, every CPU cluster's clock, cap and load, the GPU, temperatures, fan
   speed, battery draw and time left.
 
+<p align="center">
+  <img src="media/overlay-mini.png" width="49%" alt="Mini overlay over a homebrew game: only the FPS, in the top-left corner">
+  <img src="media/overlay-compact.png" width="49%" alt="Compact overlay over a homebrew game: FPS against the target, AutoTDP state, battery draw and temperature on one line">
+</p>
+<p align="center"><img src="media/overlay-full.png" width="800" alt="Full overlay over a homebrew game: FPS, 1% low, the frame-time chart, the profile and what AutoTDP does, then each CPU cluster and the GPU with clock, cap and load, temperatures, battery draw, time left and fan speed"></p>
+
 Battery draw and time left show only on battery: while charging the reading is the charger's. FPS
 is the average of the last 2 seconds, so it takes a moment to follow a menu or a scene change.
 
@@ -366,18 +393,16 @@ kept apart for landscape and portrait. Taps under it reach the game. It works wi
 control** off too (then nothing is limited, it only shows). With root or Shizuku the "Display over
 other apps" permission is granted by itself; otherwise **Open settings** and allow it.
 
+<p align="center"><img src="media/move-overlay.gif" width="640" alt="Move overlay: the quick panel opens over a homebrew game, Move overlay is pressed, the D-pad slides the overlay down onto the black bar and it snaps to the edge"></p>
+
 Each game profile has its own **Overlay** row: **Default** follows the Overlay card, or pick
 **Off**, **Mini**, **Compact** or **Full** for that game only, for example the overlay on in one
 game and hidden everywhere else.
 
 ### Pocket DS live screen
 
-On the Pocket DS, **Live screen while playing** (Performance › **Bottom screen**, or the quick
-panel) fills the bottom screen while a game
-runs on the top one, as long as AYANEO's launcher is on the bottom screen: **Live** shows FPS, the
-FPS of the last 2 minutes, clocks, temperatures and battery; **Controls** changes the game's
-AutoTDP target and mode, fan and overlay by touch, saved to its profile. **Hide** puts it away.
-Games that use the bottom screen keep it.
+On the Pocket DS the bottom screen can show FPS, clocks and quick controls while you play: see
+section 8.
 
 ### Quick Settings tiles
 
@@ -395,6 +420,8 @@ These tiles change things without leaving the game. Add them by editing the Quic
   has **Move overlay**. The same panel opens from **Quick panel** in Pocket Nuts' notification.
 - **Warm tone** (Pocket DMG and Pocket S): turns Pocket Nuts' warm tone on and off (see section 4).
   On other models use Android's Night Light tile.
+
+<p align="center"><img src="media/quick-panel.png" width="640" alt="The quick panel over a homebrew game in RetroArch: AutoTDP on with the 60 FPS target and the Balanced mode, then the fan modes"></p>
 
 ### Automation
 
@@ -433,7 +460,45 @@ session holds the model, its Android build and the game's package name; nothing 
 on the device until you share it. Battery draw is only recorded off the charger, so play unplugged
 if you can. The 30 most recent sessions are kept.
 
-## 8. Help add your device
+## 8. Two screens (Pocket DS)
+
+The Pocket DS has a large top screen and a small touch screen below it. Pocket Nuts can use the
+bottom one while you play on the top one.
+
+### Live screen while playing
+
+Turn on **Live screen while playing** in Performance › **Overlay** (the **Bottom screen** card),
+or in the quick panel. While a game runs on the top screen and AYANEO's launcher is on the bottom
+one, the bottom screen shows two tabs:
+
+- **Live:** the game's FPS with its 1% low and late frames, the FPS of the last 2 minutes (▼ where
+  AutoTDP lowered a clock, ▲ where it raised one), each CPU cluster and the GPU with clock and
+  load, temperatures and fan speed, and the battery.
+- **Controls:** the game's AutoTDP target and mode, fan and overlay, by touch. Changes are saved to
+  the game's profile. With **Clock control** off, only the overlay is there.
+
+**Hide** puts it away. Games that use the bottom screen themselves keep it: the live screen steps
+aside for them. The overlay on the top screen (section 7) works at the same time, if you want both.
+
+<p align="center"><img src="media/ds-screens-setting.png" width="800" alt="Performance on the Pocket DS, Overlay: Top screen picks the overlay level over the game, Bottom screen has the Live screen while playing switch"></p>
+<p align="center">
+  <img src="media/ds-live-pocket-ds.png" width="49%" alt="Pocket DS with a homebrew game on the top screen and the live screen on the bottom one: 63 FPS, 1% low and late frames, the FPS of the last 2 minutes, each CPU cluster and the GPU with clock and load, temperatures, fan and battery">
+  <img src="media/ds-controls-pocket-ds.png" width="49%" alt="Pocket DS with the Controls tab on the bottom screen: AutoTDP switch, fan modes and overlay levels for the game on top">
+</p>
+<p align="center"><img src="media/ds-live-screen.gif" width="560" alt="Pocket DS: the bottom screen switches from Live to Controls (AutoTDP, fan and overlay buttons) and back, by touch, while the game keeps running on top"></p>
+
+### An app opened on the wrong screen
+
+An app opens on the screen it was started from. Started from AYANEO's bottom launcher, it stays on
+the bottom screen until you close it (recent apps) and start it again from the top screen.
+**Tweaks** › **Two screens** says the same on the device.
+
+### Refresh rate
+
+The top screen runs at up to 165 Hz. A game at 30 or 60 FPS does not need that: a game profile can
+pin the top screen to a lower rate while it plays (section 6, **Screen refresh rate**).
+
+## 9. Help add your device
 
 If your model shows the generic profile, or to report a bug, send a device report. It contains no
 personal data (no serial number, accounts, Wi-Fi networks or installed apps). With Shizuku, xsu or
@@ -448,7 +513,7 @@ that could name a game.
 
 Open an issue on GitHub with the **Device report** form and attach the file.
 
-## 9. Troubleshooting
+## 10. Troubleshooting
 
 | Problem | What to do |
 |---|---|

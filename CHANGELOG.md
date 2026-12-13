@@ -2,6 +2,11 @@
 
 ## 0.9.6
 
+<p align="center">
+  <img src="docs/screenshots/home-pocket-s.png" width="49%" alt="The new Home on a Pocket S: one tile per tool with its state">
+  <img src="docs/media/overlay-compact.png" width="49%" alt="The redrawn overlay at the Compact level over a homebrew game: FPS against the target, AutoTDP state, battery draw and temperature">
+</p>
+
 - Pocket MICRO 2 without Shizuku: Debloat, Tweaks and the clock loop work through AYANEO's root
   service, and clock changes apply within about a second.
 - With Magisk, root commands share one su session, so Magisk no longer shows a "granted" or "denied"
