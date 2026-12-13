@@ -134,6 +134,21 @@ class OptimizationRepositoryTest {
         assertEquals(ItemStatus.UNAVAILABLE, OptimizationRepository.statusOf(item, mapOf(key to ABSENT)))
     }
 
+    @Test fun whoWantedDisableUnneededAppsKeepsTheMemoryPowerSaverOff() {
+        assertEquals(setOf("disable_apps", "telemetry", "keep_ram"), OptimizationRepository.migrateWanted(setOf("disable_apps", "telemetry")))
+        assertEquals(setOf("telemetry"), OptimizationRepository.migrateWanted(setOf("telemetry")))
+        assertEquals(setOf("disable_apps", "keep_ram"), OptimizationRepository.migrateWanted(setOf("disable_apps", "keep_ram")))
+        assertTrue(OptimizationCatalog.byId("keep_ram") != null && OptimizationCatalog.byId("disable_apps") != null)
+    }
+
+    @Test fun aWantedTelephonyItemIsReappliedWithTheUninstallTweak() {
+        // Applied with the older disable-user: the persistent apps read installed (1), so the item is
+        // partial and the boot re-apply (which re-applies wanted items not fully applied) runs it again.
+        val item = OptimizationCatalog.byId("telephony_services")!!
+        val values = item.tweaks.associate { it.key to when (it) { is SettingTweak -> "0"; is UninstallAppTweak -> "1"; else -> "1" } }
+        assertEquals(ItemStatus.PARTIAL, OptimizationRepository.statusOf(item, values, DeviceCaps(hasTelephony = false)))
+    }
+
     @Test fun persistentVendorAppsAreUninstalledForTheUserAndTheRestDisabled() {
         val tweaks = OptimizationCatalog.items.flatMap { it.tweaks }
         val uninstalled = tweaks.filterIsInstance<UninstallAppTweak>().map { it.app }.toSet()

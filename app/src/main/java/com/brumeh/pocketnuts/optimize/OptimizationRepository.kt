@@ -49,6 +49,16 @@ class OptimizationRepository(
         get() = prefs.getStringSet(KEY_WANTED, emptySet()).orEmpty()
         private set(v) = prefs.edit { putStringSet(KEY_WANTED, v) }
 
+    init {
+        // Once: what an older item covered keeps being applied by the item that took it over.
+        if (!prefs.getBoolean(KEY_WANTED_MIGRATED, false)) {
+            prefs.edit {
+                putStringSet(KEY_WANTED, migrateWanted(wanted))
+                putBoolean(KEY_WANTED_MIGRATED, true)
+            }
+        }
+    }
+
     /**
      * Tweaks this device ignored right after being applied (e.g. `set-standby-bucket` on a
      * priv-app of the Konkr Pocket Advance): left out of the status so the item can read as applied.
@@ -322,6 +332,14 @@ class OptimizationRepository(
 
     companion object {
         private const val KEY_WANTED = "wanted"
+        private const val KEY_WANTED_MIGRATED = "wanted_migrated_keep_ram"
+
+        /**
+         * "Disable unneeded apps" used to turn off Qualcomm's memory power saver too; it is now "Keep all
+         * RAM after sleep", wanted wherever the older item was, so the next re-apply turns it on.
+         */
+        internal fun migrateWanted(wanted: Set<String>): Set<String> =
+            if ("disable_apps" in wanted) wanted + "keep_ram" else wanted
         private const val KEY_SATURATION = "saturation"
 
         /** Transaction 1022 = setSaturation; `toString` keeps the '.' whatever the locale. */
