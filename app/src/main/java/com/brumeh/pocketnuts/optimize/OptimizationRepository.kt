@@ -408,6 +408,7 @@ class OptimizationRepository(
 
         internal fun statusScript(tweaks: List<Tweak>, sdkInt: Int): String = buildString {
             appendLine("I=\$(pm list packages --user 0)")
+            appendLine("U=\$(pm list packages -u --user 0)")
             appendLine("D=\$(pm list packages -d --user 0)")
             // cgroup v2 freezer: kernel 5.x has it (DMG, Vert), the KPA's 4.14 does not.
             appendLine("[ -e /sys/fs/cgroup/uid_0/cgroup.freeze ] && echo $FREEZER_KEY'|1' || echo $FREEZER_KEY'|0'")

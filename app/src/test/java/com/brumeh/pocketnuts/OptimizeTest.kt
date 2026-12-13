@@ -4,6 +4,7 @@ import com.brumeh.pocketnuts.optimize.ABSENT
 import com.brumeh.pocketnuts.optimize.AppOpTweak
 import com.brumeh.pocketnuts.optimize.DeviceCaps
 import com.brumeh.pocketnuts.optimize.DisableAppTweak
+import com.brumeh.pocketnuts.optimize.UninstallAppTweak
 import com.brumeh.pocketnuts.optimize.ItemStatus
 import com.brumeh.pocketnuts.optimize.OptimizationCatalog
 import com.brumeh.pocketnuts.optimize.OptimizationRepository
@@ -87,7 +88,7 @@ class OptimizationRepositoryTest {
 
     @Test fun statusScriptGatesPackageTweaks() {
         val script = OptimizationRepository.statusScript(gmsItem.tweaks, 34)
-        assertTrue(script.startsWith("I=\$(pm list packages --user 0)\nD="))
+        assertTrue(script.startsWith("I=\$(pm list packages --user 0)\nU=\$(pm list packages -u --user 0)\nD="))
         assertTrue(script.contains("grep -qx package:com.ayaneo.update; then"))
         assertTrue(script.contains("echo \"1|$ABSENT\""))
     }
@@ -121,21 +122,43 @@ class OptimizationRepositoryTest {
         assertEquals(keys.groupBy { it }.filter { it.value.size > 1 }.keys, emptySet<String>())
     }
 
-    @Test fun qualcommsMemoryPowerSaverHasItsOwnItemAndShowsAppliedWhereItIsOff() {
-        val key = "disable:${OptimizationCatalog.PASR}"
+    @Test fun qualcommsMemoryPowerSaverHasItsOwnItemAndIsUninstalledForTheUser() {
+        val key = "uninstall:${OptimizationCatalog.PASR}"
         val owners = OptimizationCatalog.items.filter { item -> item.tweaks.any { it.key == key } }.map { it.id }
         assertEquals(listOf("keep_ram"), owners)
         val item = OptimizationCatalog.byId("keep_ram")!!
-        // Turned off by the older "Disable unneeded apps": the package reads disabled, so the item is on.
-        assertEquals(ItemStatus.APPLIED, OptimizationRepository.statusOf(item, mapOf(key to "1")))
-        assertEquals(ItemStatus.NOT_APPLIED, OptimizationRepository.statusOf(item, mapOf(key to "0")))
-        // Not on this model: the item is left out.
+        // Read against the packages of user 0: 0 = uninstalled for the user (on), 1 = installed (off).
+        assertEquals(ItemStatus.APPLIED, OptimizationRepository.statusOf(item, mapOf(key to "0")))
+        assertEquals(ItemStatus.NOT_APPLIED, OptimizationRepository.statusOf(item, mapOf(key to "1")))
+        // Not on this model at all: the item is left out.
         assertEquals(ItemStatus.UNAVAILABLE, OptimizationRepository.statusOf(item, mapOf(key to ABSENT)))
+    }
+
+    @Test fun persistentVendorAppsAreUninstalledForTheUserAndTheRestDisabled() {
+        val tweaks = OptimizationCatalog.items.flatMap { it.tweaks }
+        val uninstalled = tweaks.filterIsInstance<UninstallAppTweak>().map { it.app }.toSet()
+        assertEquals(OptimizationCatalog.persistentApps, uninstalled)
+        assertTrue(tweaks.filterIsInstance<DisableAppTweak>().none { it.pkg in OptimizationCatalog.persistentApps })
+    }
+
+    @Test fun uninstallTweakUndoesOnlyWhatItRemoved() {
+        val t = UninstallAppTweak("com.qti.pasrservice")
+        assertEquals("pm uninstall --user 0 com.qti.pasrservice", t.applyCmd())
+        // Installed before the first apply: put back and enabled.
+        assertEquals("cmd package install-existing com.qti.pasrservice >/dev/null; pm enable --user 0 com.qti.pasrservice", t.undoCmd("1"))
+        // Already uninstalled (Debloat, or by hand): undo leaves it so.
+        assertEquals("true", t.undoCmd(null))
+        assertEquals("true", t.undoCmd("0"))
+        // Present on the device even once uninstalled for the user, so the item stays listed.
+        assertTrue("\$U" in t.readCmd() && ABSENT in t.readCmd())
+        assertTrue("U=\$(pm list packages -u --user 0)" in OptimizationRepository.statusScript(listOf(t), 34))
+        assertEquals(null, t.pkg)
     }
 
     @Test fun telephonyItemsOnlyOnWifiOnlyDevices() {
         val item = OptimizationCatalog.byId("telephony_services")!!
-        val values = item.tweaks.associate { it.key to if (it is SettingTweak) "1" else "0" }
+        // Nothing turned off yet: setting at its stock value, apps enabled and installed.
+        val values = item.tweaks.associate { it.key to when (it) { is SettingTweak -> "1"; is UninstallAppTweak -> "1"; else -> "0" } }
         assertEquals(ItemStatus.NOT_APPLIED, OptimizationRepository.statusOf(item, values, DeviceCaps(hasTelephony = false)))
         assertEquals(ItemStatus.UNAVAILABLE, OptimizationRepository.statusOf(item, values, DeviceCaps(hasTelephony = true)))
     }
