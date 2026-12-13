@@ -99,7 +99,7 @@ object OptimizationCatalog {
 
     /**
      * Qualcomm's DDR power saver (PasrManager) on kalama (Pocket ACE, Pocket S): it takes memory blocks
-     * offline in sleep and does not bring them back, so the RAM in use grew from ~2 to ~5 GB until a reboot.
+     * offline in sleep and does not bring them back, so less RAM stays free until a reboot (3 of 16 GB on a Pocket S).
      */
     const val PASR = "com.qti.pasrservice"
 

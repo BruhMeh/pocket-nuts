@@ -128,7 +128,7 @@
     <string name="opt_disable_apps_more">Feedback, Wellbeing, Google app, Photos, print services, SIM toolkit and others (only the ones present on this device).</string>
     <string name="opt_keep_ram_title">Keep all RAM after sleep</string>
     <string name="opt_keep_ram_desc">Sleep no longer takes RAM away until a reboot.</string>
-    <string name="opt_keep_ram_more">Qualcomm\'s memory power saver (PasrManager) turns off blocks of memory while the device sleeps and does not turn them back on, so the RAM in use climbs from about 2 to 5 GB until a reboot. Turning it off keeps all the RAM. Restart afterwards.</string>
+    <string name="opt_keep_ram_more">Qualcomm\'s memory power saver (PasrManager) turns off blocks of memory while the device sleeps and does not turn them back on, so less RAM is free for games until a reboot (3 of 16 GB on a Pocket S). Turning it off keeps all the RAM. Restart afterwards.</string>
     <string name="opt_jobs_title">Limit background jobs</string>
     <string name="opt_jobs_desc">Fewer background jobs and wake-ups.</string>
     <string name="opt_jobs_more">No account sync in battery saver, at most 3 background jobs, and fewer idle alarm wake-ups.</string>
