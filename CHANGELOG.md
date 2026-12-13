@@ -1,7 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.9.6
 
+- Pocket MICRO 2 without Shizuku: Debloat, Tweaks and the clock loop work through AYANEO's root
+  service, and clock changes apply within about a second.
+- With Magisk, root commands share one su session, so Magisk no longer shows a "granted" or "denied"
+  toast every few seconds; after a denial Pocket Nuts asks again only when it starts or on Refresh.
 - **New look, made for the controller.** Every screen has a hint bar (A, B, L1/R1), L1/R1 move
   between sections, and the first press of the D-pad lands on the main button of the page.
   Buttons and chips are 48 dp, landscape uses an icon rail, the app runs full screen, and
@@ -22,21 +26,23 @@
 - **Pocket DS:** an optional live screen on the bottom display (FPS, clocks, temperatures and quick
   controls) while a game runs on top; it steps aside for games that use the bottom screen. Tweaks
   explains why an app can open on the wrong screen.
-- AutoTDP keeps the clocks in cutscenes, menus and capped games, and a share sheet, dialog or quick
-  menu over a game no longer switches its profile or splits the recorded session.
 - **Warm tone** in Tweaks › Display: one switch and intensity for less blue light. Where Android has
   Night Light it drives it (its schedule and tile keep working; without root the intensity is set
   in Android's Night Light page); on the Pocket DMG and Pocket S Pocket Nuts draws the tint itself
   (root) and adds a Quick Settings tile. The Display card now shows with Shizuku too.
+- **Keep all RAM after sleep** (System optimization): Qualcomm's memory power saver turned off
+  blocks of RAM on screen-off and never gave them back until a reboot (3 of 16 GB on a Pocket S).
+  It is now its own item, and it removes the saver for your user so it no longer starts.
+- Settings backup format v2 (overlay level and position); v1 files still import.
 - Black level and contrast come back after Night Light or Extra dim change, and after the app is
   restarted or updated.
 - After a reboot on models whose firmware allows root only a few seconds after unlock (Pocket DMG),
   display and system settings are re-applied again, and Refresh finds root without restarting the app.
-- With Magisk, root commands share one su session, so Magisk no longer shows a "granted" or "denied"
-  toast every few seconds; after a denial Pocket Nuts asks again only when it starts or on Refresh.
-- Pocket MICRO 2 without Shizuku: Debloat, Tweaks and the clock loop work through AYANEO's root
-  service, and clock changes apply within about a second.
-- Settings backup format v2 (overlay level and position); v1 files still import.
+- AutoTDP keeps the clocks in cutscenes, menus and capped games, and a share sheet, dialog or quick
+  menu over a game no longer switches its profile or splits the recorded session.
+- Always-running Qualcomm services that the optimizations turn off (memory power saver, phone and
+  data services) are now removed for your user, since a disabled one still started at boot.
+  Optimizations you had on carry over.
 
 ## 0.9.5
 
