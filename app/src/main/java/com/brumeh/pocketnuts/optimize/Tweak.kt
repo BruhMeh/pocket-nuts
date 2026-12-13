@@ -5,8 +5,8 @@ package com.brumeh.pocketnuts.optimize
  * that value means "applied", how to apply it, and how to undo it back to the value it had before
  * the first apply (the snapshot). Without a snapshot, undo falls back to the stock default.
  *
- * Read commands may use `$I` (packages installed for user 0) and `$D` (disabled packages), which
- * the status script defines once.
+ * Read commands may use `$I` (packages installed for user 0), `$U` (also those uninstalled for the
+ * user) and `$D` (disabled packages), which the status script defines once.
  */
 sealed interface Tweak {
     /** Unique and stable: used as the snapshot key. */
@@ -283,6 +283,23 @@ object ControllerSleepTweak : Tweak {
 }
 
 /** `pm disable-user`; undo re-enables. */
+/**
+ * Uninstalls a package for user 0, for the vendor apps marked persistent: Android starts their process
+ * at boot even when they are disabled (Pocket S: uceShimService as `.dataservices`, PasrManager as
+ * `.pasr`), while one uninstalled for the user does not start at all. Read against `$U` (packages on the
+ * device, also those uninstalled for the user), so the item stays listed once applied. Undo puts back
+ * only what was installed before the first apply, so it never brings back an app Debloat removed.
+ */
+data class UninstallAppTweak(val app: String) : Tweak {
+    override val key = "uninstall:$app"
+    override fun readCmd() =
+        "if echo \"\$U\" | grep -qx package:$app; then echo \"\$I\" | grep -cx package:$app; else echo $ABSENT; fi"
+    override fun isApplied(value: String) = value.trim() == "0"
+    override fun applyCmd() = "pm uninstall --user 0 $app"
+    override fun undoCmd(snapshot: String?) =
+        if (snapshot?.trim() == "1") "cmd package install-existing $app >/dev/null; pm enable --user 0 $app" else "true"
+}
+
 data class DisableAppTweak(override val pkg: String) : Tweak {
     override val key = "disable:$pkg"
     override fun readCmd() = "echo \"\$D\" | grep -cx package:$pkg"

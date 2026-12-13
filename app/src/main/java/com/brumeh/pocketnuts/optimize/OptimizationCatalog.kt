@@ -104,6 +104,21 @@ object OptimizationCatalog {
     const val PASR = "com.qti.pasrservice"
 
     /**
+     * Vendor apps marked persistent: Android starts them at boot even when disabled, so they are
+     * uninstalled for the user instead (see [UninstallAppTweak]).
+     */
+    val persistentApps = setOf(
+        PASR,
+        "com.qualcomm.qti.uceShimService",
+        "vendor.qti.imsrcs",
+        "com.qti.dpmserviceapp",
+        "com.qualcomm.qti.cne",
+    )
+
+    /** Disables [pkg], or uninstalls it for the user when it is a persistent vendor app. */
+    private fun turnOff(pkg: String): Tweak = if (pkg in persistentApps) UninstallAppTweak(pkg) else DisableAppTweak(pkg)
+
+    /**
      * Phone, SMS, IMS and SIM apps that do nothing on a handheld without a modem. Only the ones
      * installed on the device are touched. `com.android.phone` and the telephony/contacts providers
      * are left alone: other parts of Android query them.
@@ -203,7 +218,7 @@ object OptimizationCatalog {
             descRes = R.string.opt_telephony_desc,
             moreRes = R.string.opt_telephony_more,
             tweaks = listOf(SettingTweak("global", "mobile_data_always_on", "0")) +
-                telephonyApps.map(::DisableAppTweak),
+                telephonyApps.map(::turnOff),
             // Persistent processes (uceShimService…) only go away after a reboot.
             needsReboot = true,
             requirement = Requirement.NO_TELEPHONY,
@@ -215,7 +230,7 @@ object OptimizationCatalog {
             titleRes = R.string.opt_cne_title,
             descRes = R.string.opt_cne_desc,
             moreRes = R.string.opt_cne_more,
-            tweaks = listOf(DisableAppTweak("com.qualcomm.qti.cne")),
+            tweaks = listOf(turnOff("com.qualcomm.qti.cne")),
             needsReboot = true,
             requirement = Requirement.NO_TELEPHONY,
             extra = true,
@@ -236,7 +251,7 @@ object OptimizationCatalog {
             titleRes = R.string.opt_disable_apps_title,
             descRes = R.string.opt_disable_apps_desc,
             moreRes = R.string.opt_disable_apps_more,
-            tweaks = disabledApps.map(::DisableAppTweak),
+            tweaks = disabledApps.map(::turnOff),
         ),
         OptimizationItem(
             id = "keep_ram",
@@ -244,7 +259,7 @@ object OptimizationCatalog {
             titleRes = R.string.opt_keep_ram_title,
             descRes = R.string.opt_keep_ram_desc,
             moreRes = R.string.opt_keep_ram_more,
-            tweaks = listOf(DisableAppTweak(PASR)),
+            tweaks = listOf(turnOff(PASR)),
             needsReboot = true,
         ),
         OptimizationItem(
