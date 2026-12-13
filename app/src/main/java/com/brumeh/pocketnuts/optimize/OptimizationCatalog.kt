@@ -95,8 +95,13 @@ object OptimizationCatalog {
         "com.android.dreams.phototable",
         "com.android.managedprovisioning",
         "com.android.stk",
-        "com.qti.pasrservice",
     )
+
+    /**
+     * Qualcomm's DDR power saver (PasrManager) on kalama (Pocket ACE, Pocket S): it takes memory blocks
+     * offline in sleep and does not bring them back, so the RAM in use grew from ~2 to ~5 GB until a reboot.
+     */
+    const val PASR = "com.qti.pasrservice"
 
     /**
      * Phone, SMS, IMS and SIM apps that do nothing on a handheld without a modem. Only the ones
@@ -232,6 +237,15 @@ object OptimizationCatalog {
             descRes = R.string.opt_disable_apps_desc,
             moreRes = R.string.opt_disable_apps_more,
             tweaks = disabledApps.map(::DisableAppTweak),
+        ),
+        OptimizationItem(
+            id = "keep_ram",
+            section = OptSection.SYSTEM,
+            titleRes = R.string.opt_keep_ram_title,
+            descRes = R.string.opt_keep_ram_desc,
+            moreRes = R.string.opt_keep_ram_more,
+            tweaks = listOf(DisableAppTweak(PASR)),
+            needsReboot = true,
         ),
         OptimizationItem(
             id = "background_jobs",
