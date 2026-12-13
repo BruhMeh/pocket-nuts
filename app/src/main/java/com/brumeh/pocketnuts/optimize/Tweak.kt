@@ -282,7 +282,6 @@ object ControllerSleepTweak : Tweak {
     override fun undoCmd(snapshot: String?) = "$RUNNING && kill -- -\$p; rm -f $SCRIPT $PID; $RESTORE"
 }
 
-/** `pm disable-user`; undo re-enables. */
 /**
  * Uninstalls a package for user 0, for the vendor apps marked persistent: Android starts their process
  * at boot even when they are disabled (Pocket S: uceShimService as `.dataservices`, PasrManager as
@@ -295,11 +294,13 @@ data class UninstallAppTweak(val app: String) : Tweak {
     override fun readCmd() =
         "if echo \"\$U\" | grep -qx package:$app; then echo \"\$I\" | grep -cx package:$app; else echo $ABSENT; fi"
     override fun isApplied(value: String) = value.trim() == "0"
-    override fun applyCmd() = "pm uninstall --user 0 $app"
+    // -k keeps the app's data, as Debloat does.
+    override fun applyCmd() = "pm uninstall -k --user 0 $app"
     override fun undoCmd(snapshot: String?) =
         if (snapshot?.trim() == "1") "cmd package install-existing $app >/dev/null; pm enable --user 0 $app" else "true"
 }
 
+/** `pm disable-user`; undo re-enables. */
 data class DisableAppTweak(override val pkg: String) : Tweak {
     override val key = "disable:$pkg"
     override fun readCmd() = "echo \"\$D\" | grep -cx package:$pkg"
