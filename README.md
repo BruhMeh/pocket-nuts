@@ -92,6 +92,10 @@ be undone from the app.
 </p>
 <p align="center"><img src="docs/media/move-overlay.gif" width="640" alt="Move overlay: the quick panel opens over a homebrew game, Move overlay is pressed, the D-pad slides the overlay down onto the black bar and it snaps to the edge"></p>
 
+On the Pocket DS, the bottom screen shows the game's FPS, clocks and quick controls while it runs on top:
+
+<p align="center"><img src="docs/media/ds-live-pocket-ds.png" width="480" alt="Pocket DS with a homebrew game on the top screen and the live screen on the bottom one: 63 FPS, 1% low and late frames, the FPS of the last 2 minutes, each CPU cluster and the GPU with clock and load, temperatures, fan and battery"></p>
+
 ## Supported devices
 
 | Device | Debloat preset | Performance | Fixes |
