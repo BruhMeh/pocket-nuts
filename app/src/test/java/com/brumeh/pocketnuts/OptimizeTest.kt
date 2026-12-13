@@ -158,7 +158,7 @@ class OptimizationRepositoryTest {
 
     @Test fun uninstallTweakUndoesOnlyWhatItRemoved() {
         val t = UninstallAppTweak("com.qti.pasrservice")
-        assertEquals("pm uninstall --user 0 com.qti.pasrservice", t.applyCmd())
+        assertEquals("pm uninstall -k --user 0 com.qti.pasrservice", t.applyCmd())
         // Installed before the first apply: put back and enabled.
         assertEquals("cmd package install-existing com.qti.pasrservice >/dev/null; pm enable --user 0 com.qti.pasrservice", t.undoCmd("1"))
         // Already uninstalled (Debloat, or by hand): undo leaves it so.

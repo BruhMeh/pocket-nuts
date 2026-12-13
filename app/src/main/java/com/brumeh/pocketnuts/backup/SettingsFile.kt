@@ -103,7 +103,8 @@ object SettingsBackup {
             ),
             pcGames = file.pcGames.filter { (k, title) -> isValidKey(k) && title.none(Char::isISOControl) },
             optimizations = file.optimizations.copy(
-                wanted = file.optimizations.wanted intersect knownOptimizations,
+                // A file from before an item was split keeps what the older item covered.
+                wanted = com.brumeh.pocketnuts.optimize.OptimizationRepository.migrateWanted(file.optimizations.wanted) intersect knownOptimizations,
                 saturation = file.optimizations.saturation.coerceIn(0.5f, 1.5f),
                 blackLevel = file.optimizations.blackLevel.coerceIn(0f, BLACK_LEVEL_MAX),
                 contrast = file.optimizations.contrast.coerceIn(CONTRAST_MIN, CONTRAST_MAX),

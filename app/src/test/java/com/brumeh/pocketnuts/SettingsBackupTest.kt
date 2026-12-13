@@ -113,4 +113,12 @@ class SettingsBackupTest {
         assertTrue(SettingsBackup.isValidKey(witch))
         assertFalse(SettingsBackup.isValidKey("com.game/a/b.exe"))
     }
+
+    @Test fun anOlderFileWithDisableUnneededAppsTurnsOnKeepAllRam() {
+        val old = file.copy(optimizations = file.optimizations.copy(wanted = setOf("disable_apps", "animations")))
+        val known = setOf("disable_apps", "keep_ram", "animations")
+        assertEquals(setOf("disable_apps", "keep_ram", "animations"), SettingsBackup.sanitize(old, "PocketACE", known).optimizations.wanted)
+        // A model without the item: it is not in the known ids and stays out.
+        assertEquals(setOf("disable_apps", "animations"), SettingsBackup.sanitize(old, "PocketACE", known - "keep_ram").optimizations.wanted)
+    }
 }
