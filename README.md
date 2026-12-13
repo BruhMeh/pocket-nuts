@@ -29,7 +29,7 @@ be undone from the app.
   the ones with side effects are their own list, each saying what stops working; plus search and
   per-app restore. Packages are removed with `pm uninstall --user 0` and can be restored at any
   time. Packages the system needs are protected.
-- **System optimization:** 17 items, each with its own on/off switch:
+- **System optimization:** 18 items, each with its own on/off switch:
   - background restrictions for Google apps;
   - telemetry and error reports off;
   - phone and SMS services off on Wi-Fi-only devices;
@@ -38,6 +38,7 @@ be undone from the app.
   - UI thread priority and no child process limit;
   - full AOT compilation for new apps;
   - DuraSpeed off on MediaTek models;
+  - Qualcomm's memory power saver off on the Pocket ACE and Pocket S, so sleep does not take RAM away;
   - no screen wake when a charger is plugged in or unplugged.
 
   Plus, in Tweaks: **Warm tone** (Android's Night Light where it has one, or Pocket Nuts' own tint

@@ -125,6 +125,9 @@
     <string name="opt_disable_apps_title">Desativar apps desnecessários</string>
     <string name="opt_disable_apps_desc">Desativa Feedback, Bem-estar, Fotos, impressão e afins.</string>
     <string name="opt_disable_apps_more">Feedback, Bem-estar digital, app Google, Fotos, serviços de impressão, kit do SIM e outros (só os que existem neste aparelho).</string>
+    <string name="opt_keep_ram_title">Manter toda a RAM depois de dormir</string>
+    <string name="opt_keep_ram_desc">Dormir não tira mais RAM até reiniciar.</string>
+    <string name="opt_keep_ram_more">A economia de memória da Qualcomm (PasrManager) desliga blocos de memória enquanto o aparelho dorme e não os religa, então a RAM em uso sobe de cerca de 2 para 5 GB até reiniciar. Desligar mantém toda a RAM. Reinicie depois.</string>
     <string name="opt_jobs_title">Limitar tarefas em segundo plano</string>
     <string name="opt_jobs_desc">Menos tarefas e despertares em segundo plano.</string>
     <string name="opt_jobs_more">Sem sincronização de contas na economia de bateria, no máximo 3 tarefas em segundo plano e menos alarmes acordando o aparelho.</string>

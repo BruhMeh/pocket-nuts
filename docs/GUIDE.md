@@ -127,6 +127,10 @@ Each item is a switch you can turn on and off. The labels under each item tell y
 DuraSpeed stops background apps to speed up the app in front, and can also stop sync apps and
 sleep managers during long sessions or standby. Undo turns it back on.
 
+**Keep all RAM after sleep** (Pocket ACE, Pocket S): Qualcomm's memory power saver turns off blocks
+of memory while the device sleeps and does not turn them back on, so the RAM in use climbs from
+about 2 to 5 GB until a reboot. This switch turns that power saver off; restart afterwards.
+
 **No wake on the charger:** plugging in or unplugging a charger no longer turns the screen on, which
 helps with a cover over the screen. The power button and the fingerprint still wake the device.
 It uses Android's theater mode, so alarms and calls no longer turn the screen on by themselves, and

@@ -121,6 +121,18 @@ class OptimizationRepositoryTest {
         assertEquals(keys.groupBy { it }.filter { it.value.size > 1 }.keys, emptySet<String>())
     }
 
+    @Test fun qualcommsMemoryPowerSaverHasItsOwnItemAndShowsAppliedWhereItIsOff() {
+        val key = "disable:${OptimizationCatalog.PASR}"
+        val owners = OptimizationCatalog.items.filter { item -> item.tweaks.any { it.key == key } }.map { it.id }
+        assertEquals(listOf("keep_ram"), owners)
+        val item = OptimizationCatalog.byId("keep_ram")!!
+        // Turned off by the older "Disable unneeded apps": the package reads disabled, so the item is on.
+        assertEquals(ItemStatus.APPLIED, OptimizationRepository.statusOf(item, mapOf(key to "1")))
+        assertEquals(ItemStatus.NOT_APPLIED, OptimizationRepository.statusOf(item, mapOf(key to "0")))
+        // Not on this model: the item is left out.
+        assertEquals(ItemStatus.UNAVAILABLE, OptimizationRepository.statusOf(item, mapOf(key to ABSENT)))
+    }
+
     @Test fun telephonyItemsOnlyOnWifiOnlyDevices() {
         val item = OptimizationCatalog.byId("telephony_services")!!
         val values = item.tweaks.associate { it.key to if (it is SettingTweak) "1" else "0" }
