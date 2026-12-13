@@ -25,9 +25,10 @@ be undone from the app.
 
 ## Features
 
-- **Debloat:** a preset per model (Canta format), with search, filters and per-package warnings
-  for the ones that have side effects. Packages are removed with `pm uninstall --user 0` and can
-  be restored at any time. Packages the system needs are protected.
+- **Debloat:** a preset per model (Canta format). The apps without side effects go in one press;
+  the ones with side effects are their own list, each saying what stops working; plus search and
+  per-app restore. Packages are removed with `pm uninstall --user 0` and can be restored at any
+  time. Packages the system needs are protected.
 - **System optimization:** 17 items, each with its own on/off switch:
   - background restrictions for Google apps;
   - telemetry and error reports off;
@@ -39,25 +40,30 @@ be undone from the app.
   - DuraSpeed off on MediaTek models;
   - no screen wake when a charger is plugged in or unplugged.
 
-  Plus color saturation, black level and contrast sliders (root) for IPS screens.
+  Plus, in Tweaks: **Warm tone** (Android's Night Light where it has one, or Pocket Nuts' own tint
+  with a Quick Settings tile on the Pocket DMG and Pocket S), and color saturation, black level and
+  contrast sliders (root) for IPS screens.
 
   Items that Android resets on reboot are re-applied: after the device is unlocked with xsu or
   root, or the first time you open the app after starting Shizuku.
 - **Maintenance:** compile all apps (speed), trim storage, clear app caches.
-- **Device fixes:** Vsync fix for emulators that freeze at 0 FPS (Pocket S2 Pro, Vert, Konkr Pocket
+- **Device fixes** (in Tweaks): Vsync fix for emulators that freeze at 0 FPS (Pocket S2 Pro, Vert, Konkr Pocket
   FIT), hide the navigation bar (Pocket MICRO 2), reduce screen ghosting (Pocket Air Mini), finer
   volume steps for the wheel (Konkr Pocket Advance, with Shizuku).
 - **Performance (xsu, AYANEO's root daemon on the Pocket MICRO 2, Shizuku on the Konkr Pocket Block and Pocket Micro Classic, or root):** CPU and GPU limits per
   game, switched automatically when the game in front changes:
-  - presets Max, Gaming (AYANEO's own Gaming mode, measured per model), Balanced and Economy, or one
-    slider per CPU cluster and for the GPU;
+  - presets Max, Gaming (AYANEO's own Gaming mode, read from the firmware where it has one),
+    Balanced and Economy, or one slider per CPU cluster and for the GPU;
   - **AutoTDP:** holds an FPS target (30 up to the screen's refresh rate) with the lowest clocks it can, under the profile's
     limits, and gives clocks back on heavier scenes;
   - screen refresh rate per profile on high-refresh screens;
   - AutoTDP remembers what it learned per game, so the next session starts close to it;
   - fan per profile on models with AYANEO's game panel: Quiet, Balanced, Cool or Auto;
-  - in-game overlay, compact (one line) or full (every clock, load and temperature, fan speed,
-    1% low, battery time left, play time), per game; with Shizuku it shows FPS and temperatures;
+  - in-game overlay, mini (FPS), compact (one line) or full (every clock, load and temperature,
+    frame-time chart, fan speed, 1% low, battery time left, play time), per game, placed anywhere
+    with the D-pad or a drag; with Shizuku it shows FPS and temperatures;
+  - "out of reach" and "mode limit" warnings when a game stays under its target;
+  - Pocket DS: a live screen on the bottom display while a game runs on top;
   - quick panel over the game and Quick Settings tiles, usable with the D-pad;
   - live clocks, load, temperatures and battery draw;
   - follows AyaSettings mode changes instead of fighting them, and puts the clocks back when turned
@@ -151,8 +157,8 @@ the way you want, you can skip it.
 If your model shows "Model not registered yet", send a device report. It has no personal data: no
 serial number, accounts, Wi-Fi networks or installed apps. There are three ways to make one:
 
-- **In the app:** Device › **Open on GitHub** (the form comes filled in), **Share device report** or
-  **Save as a file**.
+- **In the app:** Home › Help › **Send device report**, then **Open on GitHub** (the form comes
+  filled in), **Share device report** or **Save as a file**.
 - **On the handheld:** run [`device-report/collect_device_report.sh`](device-report) with
   AyaSettings › Device › Root Script.
 - **From a PC over adb:** use the scripts in [`device-report/`](device-report).
