@@ -62,7 +62,10 @@ orange ring), **A** selects, **B** goes back, **L1**/**R1** move between section
 move a slider one step at a time. The bar at the bottom shows these buttons, and the first D-pad
 press on a page lands on its main button. Confirmations open in place, on the button you pressed.
 
-<p align="center"><img src="screenshots/home-pocket-s.png" width="800" alt="Home on a Pocket S: the device card says Recognized and Root, all features, with one tile per tool and what each has done"></p>
+<p align="center">
+  <img src="screenshots/home-pocket-s.png" height="320" alt="Home on a Pocket S: the device card says Recognized and Root, all features, with one tile per tool and what each has done">
+  <img src="media/home-pocket-dmg.png" height="320" alt="The same Home on the near-square Pocket DMG: the tiles go in two columns beside the icon rail; Clock control on with 3 game profiles">
+</p>
 
 - **Your device:** the model Pocket Nuts found, on top. **Recognized** means it has a debloat list
   and fixes made for it; the other labels say which system access it uses and the chip. If your
@@ -105,7 +108,10 @@ press on a page lands on its main button. Confirmations open in place, on the bu
 Removes preinstalled apps your handheld does not use, such as phone services and Google extras,
 from a list made for your model. Fewer apps run in the background; it does not raise FPS by itself.
 
-<p align="center"><img src="screenshots/debloat-pocket-s.png" width="800" alt="Debloat on a Pocket S: the first card removes the 90 apps with no side effects in one press; the list beside it says what each app does"></p>
+<p align="center">
+  <img src="screenshots/debloat-pocket-s.png" height="320" alt="Debloat on a Pocket S: the first card removes the 90 apps with no side effects in one press; the list beside it says what each app does">
+  <img src="media/debloat-pocket-dmg.png" height="320" alt="Debloat on the near-square Pocket DMG: 6 apps left with no side effects and Remove 6 apps, then 20 with side effects and All 111 apps below">
+</p>
 
 1. Open **Debloat**. The first card has the apps with **no side effects**: **Remove N apps** removes
    all of them at once, after a confirm in place.
