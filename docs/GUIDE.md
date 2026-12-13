@@ -8,6 +8,8 @@ app shows on screen. The app is in English or Portuguese, following your system 
 The first time you open it, Pocket Nuts shows which device it found and what it can do there, sets
 up system access with you, and suggests the first steps. You can skip any of it and come back later.
 
+<p align="center"><img src="media/welcome-pocket-s.png" width="640" alt="First start on a Pocket S: We found your device, Recognized, and what Pocket Nuts can do on it: remove bloatware, optimize the system, CPU and GPU limits per game"></p>
+
 Pocket Nuts changes system settings, so it needs one of three ways to run privileged commands. The
 device card on the home screen says which one it uses:
 
@@ -39,6 +41,8 @@ so you just follow the screen:
    Shizuku keeps searching, turn Wireless debugging off and on again.
 5. **Allow Pocket Nuts** in the window that opens.
 
+<p align="center"><img src="media/access-shizuku-kpa.png" width="480" alt="Give Pocket Nuts system access on a Konkr Pocket Advance: step 3 of 5, Turn on Wireless debugging, with Open Developer options and Checking automatically"></p>
+
 Shizuku stops when the device reboots: open Shizuku and tap Start again. Until then the home screen
 shows a **System access** card with **Set up access step by step**. With a PC, you can also start
 it with the adb command that card shows.
@@ -57,6 +61,8 @@ Every screen works with the controller: the D-pad moves between controls (the fo
 orange ring), **A** selects, **B** goes back, **L1**/**R1** move between sections, and left/right
 move a slider one step at a time. The bar at the bottom shows these buttons, and the first D-pad
 press on a page lands on its main button. Confirmations open in place, on the button you pressed.
+
+<p align="center"><img src="screenshots/home-pocket-s.png" width="800" alt="Home on a Pocket S: the device card says Recognized and Root, all features, with one tile per tool and what each has done"></p>
 
 - **Your device:** the model Pocket Nuts found, on top. **Recognized** means it has a debloat list
   and fixes made for it; the other labels say which system access it uses and the chip. If your
@@ -99,6 +105,8 @@ press on a page lands on its main button. Confirmations open in place, on the bu
 Removes preinstalled apps your handheld does not use, such as phone services and Google extras,
 from a list made for your model. Fewer apps run in the background; it does not raise FPS by itself.
 
+<p align="center"><img src="screenshots/debloat-pocket-s.png" width="800" alt="Debloat on a Pocket S: the first card removes the 90 apps with no side effects in one press; the list beside it says what each app does"></p>
+
 1. Open **Debloat**. The first card has the apps with **no side effects**: **Remove N apps** removes
    all of them at once, after a confirm in place.
 2. **With side effects** lists the others. Each one says what stops working (for example captive
@@ -131,6 +139,8 @@ sleep managers during long sessions or standby. Undo turns it back on.
 of memory while the device sleeps and does not turn them back on, so less RAM is free for games
 until a reboot (3 of 16 GB on a Pocket S). This switch turns that power saver off; restart afterwards.
 
+<p align="center"><img src="media/keep-ram-pocket-s.png" width="800" alt="System optimization on a Pocket S: Keep all RAM after sleep is on, with the Needs reboot label"></p>
+
 **No wake on the charger:** plugging in or unplugging a charger no longer turns the screen on, which
 helps with a cover over the screen. The power button and the fingerprint still wake the device.
 It uses Android's theater mode, so alarms and calls no longer turn the screen on by themselves, and
@@ -142,6 +152,9 @@ setting to the value it had before Pocket Nuts changed it, or to the stock value
 
 **Display** (in **Tweaks**). Saturation, black level and contrast need xsu or root and are
 re-applied after a reboot; **Back to stock** undoes each:
+
+<p align="center"><img src="media/warm-tone-pocket-s.png" width="800" alt="Tweaks, Display on a Pocket S: Warm tone on at 83% intensity; Android has no Night Light on this model, so Pocket Nuts draws it. Color saturation and black level below"></p>
+
 
 - **Warm tone:** less blue light, easier on the eyes at night: one switch and an **Intensity**
   slider. Where Android has Night Light, it drives Night Light, so its schedule and its Quick
@@ -225,6 +238,8 @@ root or Shizuku process it leaves behind puts the clocks, fan curve, refresh rat
 within a few seconds.
 
 ### Setting it up
+
+<p align="center"><img src="screenshots/performance-pocket-s.png" width="800" alt="Performance on a Pocket S: profiles for PPSSPP and RetroArch beside the one being edited, RetroArch on Balanced with AutoTDP holding 60 FPS"></p>
 
 1. Turn on **Clock control**. A notification stays while it runs; allow notifications when asked.
 2. The profiles are listed beside the one you edit. The **Default** profile applies to every app
@@ -353,6 +368,12 @@ screen:
   2 seconds, the profile in use, every CPU cluster's clock, cap and load, the GPU, temperatures, fan
   speed, battery draw and time left.
 
+<p align="center">
+  <img src="media/overlay-mini.png" width="49%" alt="Mini overlay over a homebrew game: only the FPS, in the top-left corner">
+  <img src="media/overlay-compact.png" width="49%" alt="Compact overlay over a homebrew game: FPS against the target, AutoTDP state, battery draw and temperature on one line">
+</p>
+<p align="center"><img src="media/overlay-full.png" width="800" alt="Full overlay over a homebrew game: FPS, 1% low, the frame-time chart, the profile and what AutoTDP does, then each CPU cluster and the GPU with clock, cap and load, temperatures, battery draw, time left and fan speed"></p>
+
 Battery draw and time left show only on battery: while charging the reading is the charger's. FPS
 is the average of the last 2 seconds, so it takes a moment to follow a menu or a scene change.
 
@@ -365,6 +386,8 @@ cancels and **Y** puts it back in its corner. It snaps to the corners and edges,
 kept apart for landscape and portrait. Taps under it reach the game. It works with **Clock
 control** off too (then nothing is limited, it only shows). With root or Shizuku the "Display over
 other apps" permission is granted by itself; otherwise **Open settings** and allow it.
+
+<p align="center"><img src="media/move-overlay.gif" width="640" alt="Move overlay: the quick panel opens over a homebrew game, Move overlay is pressed, the D-pad slides the overlay down onto the black bar and it snaps to the edge"></p>
 
 Each game profile has its own **Overlay** row: **Default** follows the Overlay card, or pick
 **Off**, **Mini**, **Compact** or **Full** for that game only, for example the overlay on in one
@@ -395,6 +418,8 @@ These tiles change things without leaving the game. Add them by editing the Quic
   has **Move overlay**. The same panel opens from **Quick panel** in Pocket Nuts' notification.
 - **Warm tone** (Pocket DMG and Pocket S): turns Pocket Nuts' warm tone on and off (see section 4).
   On other models use Android's Night Light tile.
+
+<p align="center"><img src="media/quick-panel.png" width="640" alt="The quick panel over a homebrew game in RetroArch: AutoTDP on with the 60 FPS target and the Balanced mode, then the fan modes"></p>
 
 ### Automation
 
