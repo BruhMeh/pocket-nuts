@@ -128,8 +128,8 @@ DuraSpeed stops background apps to speed up the app in front, and can also stop 
 sleep managers during long sessions or standby. Undo turns it back on.
 
 **Keep all RAM after sleep** (Pocket ACE, Pocket S): Qualcomm's memory power saver turns off blocks
-of memory while the device sleeps and does not turn them back on, so the RAM in use climbs from
-about 2 to 5 GB until a reboot. This switch turns that power saver off; restart afterwards.
+of memory while the device sleeps and does not turn them back on, so less RAM is free for games
+until a reboot (3 of 16 GB on a Pocket S). This switch turns that power saver off; restart afterwards.
 
 **No wake on the charger:** plugging in or unplugging a charger no longer turns the screen on, which
 helps with a cover over the screen. The power button and the fingerprint still wake the device.
