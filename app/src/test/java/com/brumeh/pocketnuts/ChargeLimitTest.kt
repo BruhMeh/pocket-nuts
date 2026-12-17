@@ -8,6 +8,7 @@ import com.brumeh.pocketnuts.tdp.ChargeHold
 import com.brumeh.pocketnuts.tdp.ChargeIssue
 import com.brumeh.pocketnuts.tdp.ChargeLimit
 import com.brumeh.pocketnuts.tdp.ChargeSettings
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -92,20 +93,42 @@ class ChargeLimitTest {
         }
     }
 
-    @Test fun ayaneoStopIsMarkedAsOursFirstAndTheMarkClearedLast() {
-        // Cut short anywhere, a stop or a release can still be released: the release only acts on the mark.
+    @Test fun ayaneoStopWritesItsThreeSettingsAndNeedsAyaWindow() {
         val stop = ChargeLimit.command(ChargeBackend.AYANEO, stop = true, limit = 80)
         val release = ChargeLimit.command(ChargeBackend.AYANEO, stop = false, limit = 80)
-        assertTrue(stop, stop.startsWith("settings put system ayaneo/share/bypass_power_supply_status 1 && "))
-        // The limit set in AyaSettings (status 0) must survive the service stopping.
-        assertTrue(release, release.startsWith("if [ \"\$(settings get system ayaneo/share/bypass_power_supply_status)\" = 1 ]; then"))
-        assertTrue(release, release.endsWith("&& settings put system ayaneo/share/bypass_power_supply_status 0; fi"))
         // AyaWindow applies both: it is started, and they fail if it cannot be.
         val service = "am startservice -n com.ayaneo.gamewindow/.service.NotificationService >/dev/null 2>&1; sleep 1; pidof com.ayaneo.gamewindow"
         assertTrue(stop, service in stop)
         assertTrue(release, service in release)
         // Written again, the mode has to change or AyaWindow does not see it.
         assertEquals("settings put system ayaneo/share/bypass_power_supply_mode 0; sleep 1; $stop", ChargeLimit.again(ChargeBackend.AYANEO, 80))
+    }
+
+    @Test fun ayaneoReleaseLeavesWhatWasSetInAyaSettingsSince() {
+        val sh = runCatching { ProcessBuilder("sh", "-c", "true").start().waitFor() == 0 }.getOrDefault(false)
+        org.junit.Assume.assumeTrue("needs sh", sh)
+        /** Runs the release of a stop at 60 against these values; returns them after it, as battery/mode/status. */
+        fun release(battery: Int, mode: Int, status: Int): String {
+            val f = java.io.File.createTempFile("charge", ".sh").apply {
+                writeText(
+                    "battery=$battery; mode=$mode; status=$status; pm() { return 1; }\n" +
+                        "settings() { k=\${3##*_}; if [ \$1 = get ]; then eval echo \\\$\$k; else eval \$k=\$4; fi; }\n" +
+                        ChargeLimit.command(ChargeBackend.AYANEO, stop = false, limit = 60) + "\necho \$?:\$battery/\$mode/\$status\n",
+                )
+            }
+            val out = ProcessBuilder("sh", f.path).redirectErrorStream(true).start().inputStream.bufferedReader().readText().trim()
+            f.delete()
+            return out
+        }
+        assertEquals("0:100/0/0", release(60, 1, 1))
+        // AyaWindow sets status by itself: a stop of ours is released whatever it says.
+        assertEquals("0:100/0/0", release(60, 1, 0))
+        // Cut short halfway, either way round.
+        assertEquals("0:100/0/0", release(100, 1, 1))
+        assertEquals("0:100/0/0", release(60, 0, 1))
+        // A limit the user set in AyaSettings since, holding (status 1) or not.
+        assertEquals("0:50/0/1", release(50, 0, 1))
+        assertEquals("0:85/0/0", release(85, 0, 0))
     }
 }
 
@@ -128,24 +151,32 @@ class ChargeControllerTest {
     private val stops get() = ran.count { it == "stop" }
     private val releases get() = ran.count { it == "release" }
 
-    private val c = ChargeController(
+    /** The limit kept on disk for a stop of ours. */
+    private var kept = 0
+    private var onStop: suspend () -> Unit = {}
+
+    private fun controller() = ChargeController(
         exec = { p, cmd ->
             if (!access) throw NoBackendException(p)
             when {
                 ChargeLimit.DETECT in cmd -> ShellResult(if (detectOk) 0 else 1, if (detectOk) backend else "")
                 cmd == "true" -> ShellResult(0, "")
                 isRelease(cmd) -> { ran += "release"; ShellResult(if (releaseOk) 0 else 1, "") }
-                else -> { ran += "stop"; ShellResult(if (stopOk) 0 else 1, "") }
+                else -> { ran += "stop"; assertTrue("kept before stopping", kept != 0); onStop(); ShellResult(if (stopOk) 0 else 1, "") }
             }
         },
         guard = { _, cmd -> if (cmd == null) guarded = null else if (watchdogOk) guarded = cmd; cmd == null || watchdogOk },
         supports = { access },
+        held = kept,
+        save = { kept = it },
         now = { time },
-        log = {},
+        log = { said += it },
     )
+    private val said = mutableListOf<String>()
+    private val c by lazy { controller() }
 
     private fun run(block: suspend (Int) -> Unit) = kotlinx.coroutines.runBlocking {
-        block(c.open().also { c.update(it, 50, plugged = true, on) }.also { ran.clear() })
+        block(c.open())
     }
 
     @Test fun stopsAtTheLimitAndReleasesOnUnplug() = run { me ->
@@ -222,9 +253,83 @@ class ChargeControllerTest {
         releaseOk = true
         c.update(me, 85, true, on)
         assertEquals(1, stops)
-        // The next one starts by releasing what was left.
-        c.update(c.open(), 50, true, on)
+        // The next one starts by releasing what was left, also in another process.
+        assertEquals(80, kept)
+        controller().let { it.update(it.open(), 50, true, on) }
         assertEquals(3, releases)
+        assertEquals(0, kept)
+    }
+
+    @Test fun aStopThatIsNotOursIsLeftAlone() = run { me ->
+        // Charging held by the limit set in AyaSettings, say: nothing kept, so nothing released.
+        c.update(me, 50, true, on)
+        c.update(me, 50, false, on)
+        c.update(me, 50, true, ChargeSettings())
+        c.release(me)
+        assertEquals(emptyList<String>(), ran)
+    }
+
+    @Test fun aHalfwayStopIsStillReleasedAfterTheLastTry() = run { me ->
+        stopOk = false
+        releaseOk = false
+        repeat(3) { c.update(me, 80, true, on) }
+        assertEquals(3, stops)
+        assertEquals(3, releases)
+        // Plugged in all along: no more stops, and the release again, but not at every broadcast.
+        repeat(20) { time += 10_000; c.update(me, 80, true, on) }
+        assertEquals(3, stops)
+        assertEquals(6, releases)
+        releaseOk = true
+        repeat(20) { time += 10_000; c.update(me, 80, true, on) }
+        assertEquals(7, releases)
+        assertEquals(0, kept)
+        assertNull(guarded)
+    }
+
+    @Test fun aStopWrittenAgainThatFailsIsReleased() = run { me ->
+        c.update(me, 80, true, on)
+        stopOk = false
+        releaseOk = false
+        c.update(me, 81, true, on)
+        releaseOk = true
+        repeat(4) { time += 60_000; c.update(me, 81, true, on) }
+        assertEquals(0, kept)
+        assertEquals("release", ran.last())
+    }
+
+    @Test fun movingTheLimitWhileStoppedWritesNothingAndKeepsTheCount() = run { me ->
+        c.update(me, 80, true, on)
+        for (level in 81..83) c.update(me, level, true, on)
+        assertEquals(4, stops)
+        for (limit in listOf(75, 70, 65, 60, 65, 70, 75, 80)) c.update(me, 83, true, on.copy(limit = limit))
+        assertEquals(4, stops)
+        assertEquals(0, releases)
+        // Still one hold: two tries left of the five, not five more.
+        for (level in 84..95) c.update(me, level, true, on.copy(limit = 70))
+        assertEquals(1 + ChargeHold.MAX_REWRITES, stops)
+        // Over the level it charges again.
+        c.update(me, 80, true, on.copy(limit = 85))
+        assertEquals(1, releases)
+    }
+
+    @Test fun shutdownDoesNotWaitForAWriteThatHangs() = run { me ->
+        val hangs = kotlinx.coroutines.CompletableDeferred<Unit>()
+        onStop = { hangs.await() }
+        kotlinx.coroutines.coroutineScope {
+            val write = launch { c.update(me, 80, true, on) }
+            kotlinx.coroutines.yield()
+            val queued = launch { c.update(me, 80, true, on) }
+            kotlinx.coroutines.yield()
+            kotlinx.coroutines.withTimeout(5_000) { c.release(me, shutdown = true) }
+            assertEquals(listOf("stop", "release"), ran)
+            // The write ends after all: it finds the service gone and is released once more; the queued one gives up.
+            hangs.complete(Unit)
+            write.join()
+            queued.join()
+        }
+        assertEquals(1, stops)
+        assertEquals("release", ran.last())
+        assertEquals(0, kept)
     }
 
     @Test fun anOldServiceDoesNotReleaseForTheNewOne() = run { me ->
@@ -279,6 +384,7 @@ class ChargeControllerTest {
         access = false
         c.update(me, 80, true, on)
         assertEquals(ChargeIssue.NO_ACCESS, c.issue())
+        assertEquals(emptyList<String>(), said)
         access = true
         assertNull(c.issue())
         c.update(me, 80, true, on)
@@ -291,7 +397,7 @@ class ChargeControllerTest {
         assertEquals(ChargeIssue.NO_ACCESS, c.issue())
         detectOk = true
         assertEquals(ChargeBackend.TS, c.backend())
-        val none = ChargeController({ _, _ -> ShellResult(0, "") }, { _, _ -> true }, { true }, { 0 }, {})
+        val none = ChargeController({ _, _ -> ShellResult(0, "") }, { _, _ -> true }, { true }, 0, {}, { 0 }, {})
         assertEquals(ChargeIssue.UNSUPPORTED, none.issue())
     }
 }

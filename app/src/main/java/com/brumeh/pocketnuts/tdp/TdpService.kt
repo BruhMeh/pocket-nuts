@@ -22,16 +22,15 @@ import com.brumeh.pocketnuts.MainActivity
 import com.brumeh.pocketnuts.PocketNutsApp
 import com.brumeh.pocketnuts.R
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Keeps the clock caps in place and follows the game in front, every [PERIOD_MS]. */
 class TdpService : Service() {
@@ -47,14 +46,16 @@ class TdpService : Service() {
     private var warned = false
 
     /** This service's turn at the charge limit, see [ChargeController.open]. */
-    private lateinit var charging: Deferred<Int>
+    private var chargeTurn = 0
 
     private val batteryReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action == Intent.ACTION_SHUTDOWN) {
                 // AYANEO's setting survives the reboot, and with Shizuku nothing could release it until it is started.
                 val done = goAsync()
-                scope.launch { runCatching { app.charge.release(charging.await()) }; done.finish() }
+                val release = scope.launch { runCatching { app.charge.release(chargeTurn, shutdown = true) } }
+                // Android waits 10 s for a receiver; a command that hangs takes longer.
+                scope.launch { withTimeoutOrNull(8_000) { release.join() }; done.finish() }
                 return
             }
             battery = intent
@@ -64,7 +65,7 @@ class TdpService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        charging = scope.async { app.charge.open() }
+        chargeTurn = app.charge.open()
         // Sticky: delivers the current level right away.
         registerReceiver(batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED).apply { addAction(Intent.ACTION_SHUTDOWN) })
         // Slider or switch moved: apply now, not at the next level change.
@@ -82,7 +83,7 @@ class TdpService : Service() {
         val s = repo.settings.value.charge
         val charging = i.getIntExtra(BatteryManager.EXTRA_STATUS, -1) == BatteryManager.BATTERY_STATUS_CHARGING &&
             getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW) > ChargeHold.MIN_CURRENT
-        app.charge.update(this.charging.await(), level, plugged, s, charging)
+        if (!app.charge.update(chargeTurn, level, plugged, s, charging)) return
         val failing = plugged && s.enabled && level >= s.limit && app.charge.notHeld
         if (failing && !warned) warnFastCharger(s.limit, fastCharger = app.charge.backend() == ChargeBackend.QCOM)
         if (!failing) {
@@ -255,7 +256,7 @@ class TdpService : Service() {
         scope.launch {
             running?.cancelAndJoin()
             repo.restore()
-            app.charge.release(charging.await())
+            if (app.charge.release(chargeTurn)) app.getSystemService(NotificationManager::class.java).cancel(WARN_ID)
         }
         super.onDestroy()
     }
