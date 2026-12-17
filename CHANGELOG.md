@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Overlay size**: a Size setting (70 to 130 %) for every level, under the preview in Performance ›
+  Overlay; L1 and R1 change it in Move overlay. Where Full would not fit (portrait), it draws at the
+  largest size that fits and Performance says so.
 - **Move overlay** ends when the screen turns off and keeps the spot it is in. Before, it stayed
   through the wake and covered the game for up to 30 seconds.
 

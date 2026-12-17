@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.TypedValue
 import android.view.Gravity
@@ -209,6 +210,31 @@ object ReadoutModel {
     }
 }
 
+/** The overlay's Size setting, in percent: one value for every level. Pure, like [OverlayText]. */
+object OverlaySize {
+    const val MIN = 70
+    const val MAX = 130
+    const val STEP = 10
+    const val DEFAULT = 100
+    /** Grey labels (11 sp at 100 %) never go under this: at 70 % they would be about 1 mm tall. */
+    const val MIN_UNIT_SP = 9f
+
+    /** A stored or imported value: inside the range, on the nearest step. */
+    fun clamp(percent: Int) = (percent.coerceIn(MIN, MAX) - MIN + STEP / 2) / STEP * STEP + MIN
+
+    /** One step smaller ([by] -1) or larger (+1). */
+    fun step(percent: Int, by: Int) = clamp(clamp(percent) + by * STEP)
+
+    fun unitSp(scale: Float) = maxOf(11f * scale, MIN_UNIT_SP)
+
+    /**
+     * The scale to draw at: [asked], or the largest under it at which the overlay, [w]×[h] px at [asked],
+     * fits [screenW]×[screenH] inside [margin] on every side. Not rounded to a step.
+     */
+    fun fit(asked: Float, w: Int, h: Int, screenW: Int, screenH: Int, margin: Int): Float =
+        asked * minOf(1f, (screenW - 2 * margin).toFloat() / w.coerceAtLeast(1), (screenH - 2 * margin).toFloat() / h.coerceAtLeast(1))
+}
+
 /**
  * Draws a [Readout]: Inter with tabular digits so numbers don't jitter, the FPS big, units small
  * and grey, on a solid dark panel without a border (state is never in the accent colour).
@@ -222,7 +248,18 @@ class ReadoutView(context: Context) : View(context) {
             invalidate()
         }
 
-    private val dp = resources.displayMetrics.density
+    /** Size, 1 = 100 %: every dp and sp value is multiplied by it. */
+    var scale = 1f
+        set(v) {
+            if (v == field) return
+            field = v
+            restyle()
+            requestLayout()
+            invalidate()
+        }
+
+    private val density = resources.displayMetrics.density
+    private val dp get() = density * scale
     private val inter = ResourcesCompat.getFont(context, R.font.inter) ?: Typeface.DEFAULT
     private fun paint(sp: Float, weight: Int, color: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, resources.displayMetrics)
@@ -238,6 +275,29 @@ class ReadoutView(context: Context) : View(context) {
     private val rule = Paint().apply { color = 0x33FFFFFF; strokeWidth = dp }
     private val bar = Paint(Paint.ANTI_ALIAS_FLAG)
     private val panel = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = PANEL }
+
+    private fun sp(v: Float) = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, v, resources.displayMetrics)
+
+    private fun restyle() {
+        value.textSize = sp(13f * scale)
+        unit.textSize = sp(OverlaySize.unitSp(scale))
+        bigMini.textSize = sp(20f * scale)
+        bigCompact.textSize = sp(17f * scale)
+        bigFull.textSize = sp(18f * scale)
+        rule.strokeWidth = dp
+    }
+
+    /** Sets [scale] to [asked], or to the largest that fits the screen ([OverlaySize.fit]), and measures; returns it. */
+    fun fitTo(asked: Float, screenW: Int, screenH: Int, margin: Int): Float {
+        scale = asked
+        // Twice: the grey labels' floor makes the size not quite proportional to the scale.
+        repeat(2) {
+            measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
+            scale = OverlaySize.fit(scale, measuredWidth, measuredHeight, screenW, screenH, margin)
+        }
+        measure(MeasureSpec.UNSPECIFIED, MeasureSpec.UNSPECIFIED)
+        return scale
+    }
 
     private fun big() = when (readout.level) {
         OverlayMode.FULL -> bigFull
@@ -397,8 +457,8 @@ class OverlayWindow(private val context: Context) {
         }
         v.readout = readout
         v.contentDescription = description
-        v.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED)
         val screen = wm.currentWindowMetrics.bounds
+        v.fitTo(settings.overlayScale / 100f, screen.width(), screen.height(), margin(context))
         val landscape = screen.width() > screen.height()
         val (x, y) = OverlayPlace.topLeft(
             settings.overlayPosition(landscape), screen.width(), screen.height(), v.measuredWidth, v.measuredHeight, margin(context),
@@ -423,15 +483,17 @@ class OverlayWindow(private val context: Context) {
 /**
  * Move mode: a full-screen window that, unlike the overlay, takes touches and keys. It dims the
  * screen, shows the anchors and the overlay with a ring; drag or D-pad moves it (8 dp a press,
- * 24 dp held), released within 24 dp of an anchor it snaps there. A, 30 s without input or [end] saves,
- * B puts it back, Y goes to the top-left corner. [onDone] gets the new spot, or null for none.
+ * 24 dp held), released within 24 dp of an anchor it snaps there; L1/R1 make it a size step smaller or
+ * larger. A, 30 s without input or [end] saves the spot and size, B drops both, Y goes to the top-left
+ * corner (the size stays). [onDone] gets the new spot and size, or nulls for none.
  */
 @SuppressLint("ViewConstructor")
 class MoveView(
     context: Context,
     readout: Readout,
     private val start: OverlayPosition,
-    private val onDone: (OverlayPosition?) -> Unit,
+    startSize: Int,
+    private val onDone: (OverlayPosition?, Int?) -> Unit,
 ) : FrameLayout(context) {
     private val dp = resources.displayMetrics.density
     private val margin = OverlayWindow.margin(context)
@@ -442,6 +504,9 @@ class MoveView(
     private var placed = false
     private var done = false
     private val hint = context.getString(R.string.ov_move_hint)
+    private var size = OverlaySize.clamp(startSize)
+    /** Until when the size chip shows (uptime ms). */
+    private var chipUntil = 0L
 
     private val scrim = Paint().apply { color = 0x73000000 }
     private val guide = Paint().apply { color = 0x4DFFFFFF; strokeWidth = dp; pathEffect = DashPathEffect(floatArrayOf(4 * dp, 4 * dp), 0f) }
@@ -487,8 +552,8 @@ class MoveView(
     }
 
     private fun moveTo(x: Int, y: Int) {
-        x0 = x.coerceIn(0, (width - item.measuredWidth).coerceAtLeast(0))
-        y0 = y.coerceIn(0, (height - item.measuredHeight).coerceAtLeast(0))
+        x0 = OverlayPlace.inside(x, width, item.measuredWidth, margin)
+        y0 = OverlayPlace.inside(y, height, item.measuredHeight, margin)
         item.x = x0.toFloat()
         item.y = y0.toFloat()
         invalidate()
@@ -498,6 +563,7 @@ class MoveView(
         super.onLayout(changed, left, top, right, bottom)
         if (!placed && width > 0) {
             placed = true
+            item.fitTo(size / 100f, width, height, margin)
             moveTo(start)
         }
     }
@@ -532,8 +598,21 @@ class MoveView(
             KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> finish(spot())
             KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE -> finish(null)
             KeyEvent.KEYCODE_BUTTON_Y -> moveTo(OverlayPosition())
+            KeyEvent.KEYCODE_BUTTON_L1 -> resize(-1)
+            KeyEvent.KEYCODE_BUTTON_R1 -> resize(1)
         }
         return true
+    }
+
+    /** One size step, in place: the spot (anchor and offset) stays, so a corner stays a corner. */
+    private fun resize(by: Int) {
+        if (!placed) return
+        val p = spot()
+        size = OverlaySize.step(size, by)
+        item.fitTo(size / 100f, width, height, margin)
+        moveTo(p)
+        chipUntil = SystemClock.uptimeMillis() + CHIP_MS
+        postDelayed(::invalidate, CHIP_MS)
     }
 
     /** Ends it as the timeout does; before the first layout there is no spot of its own to save. */
@@ -542,7 +621,7 @@ class MoveView(
     private fun finish(p: OverlayPosition?) {
         if (done) return
         done = true
-        onDone(p)
+        onDone(p, p?.let { size })
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -561,21 +640,51 @@ class MoveView(
             val cy = ay + a.y * ih
             if (a == nearest) canvas.drawCircle(cx, cy, 5 * dp, near) else canvas.drawCircle(cx, cy, 4 * dp, anchor)
         }
-        val tw = hintText.measureText(hint)
-        val ph = 36 * dp
+        // Wraps between its parts rather than being cut on a narrow (portrait) screen.
+        val lines = wrap(hint.split(GAP), w - 64 * dp)
+        val tw = lines.maxOf { hintText.measureText(it) }
+        val lh = hintText.fontSpacing
+        val ph = 36 * dp - lh + lh * lines.size
         val box = RectF(w / 2 - tw / 2 - 16 * dp, h - ph - 16 * dp, w / 2 + tw / 2 + 16 * dp, h - 16 * dp)
-        canvas.drawRoundRect(box, ph / 2, ph / 2, pill)
-        canvas.drawText(hint, w / 2 - tw / 2, box.centerY() - (hintText.descent() + hintText.ascent()) / 2, hintText)
+        canvas.drawRoundRect(box, minOf(ph / 2, 18 * dp), minOf(ph / 2, 18 * dp), pill)
+        val top = box.centerY() - lh * lines.size / 2
+        lines.forEachIndexed { i, l ->
+            canvas.drawText(l, w / 2 - tw / 2, top + lh * i + lh / 2 - (hintText.descent() + hintText.ascent()) / 2, hintText)
+        }
+    }
+
+    private fun wrap(parts: List<String>, max: Float): List<String> {
+        val out = mutableListOf<String>()
+        for (part in parts) {
+            val joined = out.lastOrNull()?.let { it + GAP + part }
+            if (joined != null && hintText.measureText(joined) <= max) out[out.lastIndex] = joined else out += part
+        }
+        return out
     }
 
     override fun dispatchDraw(canvas: Canvas) {
         super.dispatchDraw(canvas)
         val r = RectF(x0 - 3 * dp, y0 - 3 * dp, x0 + item.measuredWidth + 3 * dp, y0 + item.measuredHeight + 3 * dp)
         canvas.drawRoundRect(r, 13 * dp, 13 * dp, ring)
+        if (SystemClock.uptimeMillis() < chipUntil) {
+            val text = context.getString(R.string.ov_size_value, size)
+            val cw = hintText.measureText(text) + 20 * dp
+            val ch = 28 * dp
+            // Under the overlay, or over it when there is no room below.
+            val below = r.bottom + 8 * dp + ch <= height
+            val cy = if (below) r.bottom + 8 * dp else r.top - 8 * dp - ch
+            val cx = (r.centerX() - cw / 2).coerceIn(0f, (width - cw).coerceAtLeast(0f))
+            val chip = RectF(cx, cy, cx + cw, cy + ch)
+            canvas.drawRoundRect(chip, ch / 2, ch / 2, pill)
+            canvas.drawText(text, cx + 10 * dp, chip.centerY() - (hintText.descent() + hintText.ascent()) / 2, hintText)
+        }
     }
 
     companion object {
         private const val TIMEOUT_MS = 30_000L
+        private const val CHIP_MS = 1_000L
+        /** What separates the hint's parts in the string resource. */
+        private const val GAP = "    "
 
         fun params() = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,

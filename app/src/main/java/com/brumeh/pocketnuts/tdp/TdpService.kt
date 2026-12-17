@@ -245,10 +245,10 @@ class TdpService : Service() {
         val landscape = wm.currentWindowMetrics.bounds.let { it.width() > it.height() }
         val mode = s.overlayFor(repo.runtime.value.activeProfile).takeIf { it != OverlayMode.OFF } ?: OverlayMode.COMPACT
         overlay.hide()
-        val view = MoveView(this, readout(mode).first, s.overlayPosition(landscape)) { spot ->
+        val view = MoveView(this, readout(mode).first, s.overlayPosition(landscape), s.overlayScale) { spot, size ->
             moving?.let { runCatching { wm.removeView(it) } }
             moving = null
-            if (spot != null) repo.update { it.withOverlayPosition(landscape, spot) }
+            if (spot != null) repo.update { it.withOverlayPosition(landscape, spot).copy(overlayScale = size ?: it.overlayScale) }
             stopIfIdle()
         }
         moving = view
