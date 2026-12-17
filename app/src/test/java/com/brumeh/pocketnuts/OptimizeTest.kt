@@ -460,6 +460,18 @@ class ScreenGhostingFixTest {
         )
     }
 
+    @Test fun theaterModeIsTurnedOnAgainOnlyWhileWantedAndOff() {
+        val wanted = setOf("no_charger_wake", "telemetry")
+        // The power button woke the device and Android turned it off.
+        assertTrue(OptimizationRepository.needsRearm(wanted, on = false))
+        // Our own write wakes the job once more: nothing to do, so it does not loop.
+        assertFalse(OptimizationRepository.needsRearm(wanted, on = true))
+        // Undone, or never turned on: Android's own value is left alone.
+        assertFalse(OptimizationRepository.needsRearm(setOf("telemetry"), on = false))
+        // The watched setting is the one the item writes.
+        assertEquals(listOf("settings put global ${OptimizationRepository.THEATER_MODE} '1'"), OptimizationCatalog.byId("no_charger_wake")!!.tweaks.map { it.applyCmd() })
+    }
+
     @Test fun matrixComesBackOnStartAfterTheProcessWasKilled() {
         // Written in boot 7, app killed and started again in boot 7: back, whatever the reboot setting.
         assertTrue(OptimizationRepository.restoreOnStart(owns = true, reapplyAtBoot = false, writtenInBoot = 7, boot = 7))

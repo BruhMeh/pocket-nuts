@@ -65,6 +65,7 @@ class PocketNutsApp : Application() {
         }
         // A content-triggered job does not survive a reboot or an update: set it up again.
         com.brumeh.pocketnuts.optimize.DisplayMatrixJob.schedule(this)
+        com.brumeh.pocketnuts.optimize.ChargerWakeJob.onAppStart(this)
         // Nor does the matrix always survive the process being killed (force-stop, update).
         if (optimizations.ownsMatrix) {
             kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
