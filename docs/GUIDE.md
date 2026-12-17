@@ -207,10 +207,11 @@ In **Tweaks**, only the fixes for your model:
   instead of under 1% (measured on the Micro Classic). The 10 minutes can run a few minutes over,
   because the device only checks the time when it wakes up briefly. It only acts while GamePad Mode
   (quick settings) is on, and starts again after a reboot when "Re-apply after reboot" is on.
-- **Keep AYANEO's equalizer after a restart** (Pocket ACE, Pocket S): AYANEO's app resets your equalizer and
-  turns its effect on about 20 seconds after every restart. With this on, it keeps the switch and the bands
-  you set there. It works with Shizuku and only shows with the AyaWindow version it was tested on (1.5.66);
-  once on, it stays listed so you can turn it off.
+- **Keep AYANEO's equalizer after a restart** (Pocket ACE, Pocket S, Pocket Micro, Pocket Micro Classic):
+  AYANEO's app resets your equalizer and turns its effect on about 20 seconds after every restart. With this
+  on, it keeps the switch and the bands you set there. It works with Shizuku and only shows with the AyaWindow
+  versions that do it (1.5.58 to 1.5.66); once on, it stays listed so you can turn it off. Not tested on a
+  Pocket Micro yet.
 - **Send button settings to the controller again** (Konkr Pocket FIT): for when the Start/Select or
   Home/Turbo swap set in AyaSettings stops working, for example after charging or sleep. It asks
   AYANEO's own service for what is saved and has it sent to the controller again; no setting changes.

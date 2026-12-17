@@ -248,7 +248,8 @@
       },
       "debloatPreset": "debloat/mt8781.json",
       "fixes": [
-        "controller_sleep"
+        "controller_sleep",
+        "aya_equalizer"
       ],
       "form": "square"
     },
@@ -265,7 +266,8 @@
       },
       "debloatPreset": "debloat/mt8781.json",
       "fixes": [
-        "controller_sleep"
+        "controller_sleep",
+        "aya_equalizer"
       ],
       "form": "square"
     },
