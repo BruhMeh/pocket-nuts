@@ -16,6 +16,9 @@
   device.
 - **Keep AYANEO's equalizer after a restart** (Tweaks, Pocket ACE and Pocket S): AYANEO's app reset
   it about 20 seconds after every restart.
+- **Keep the controller on in short sleeps** (Tweaks) also on the Pocket S2 Pro and Konkr Pocket FIT,
+  with xsu or root: the controller stays connected for the first 10 minutes of sleep. Not tested on a
+  Pocket FIT yet.
 - **Send button settings to the controller again** (Tweaks, Konkr Pocket FIT): for when the
   Start/Select or Home/Turbo swap stops working after charging or sleep. Not confirmed on a
   Pocket FIT yet.

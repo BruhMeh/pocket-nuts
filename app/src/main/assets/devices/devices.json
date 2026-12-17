@@ -108,7 +108,8 @@
       },
       "debloatPreset": "debloat/sm8650.json",
       "fixes": [
-        "vsync_fix"
+        "vsync_fix",
+        "controller_sleep"
       ],
       "presets": {
         "gaming": {
@@ -283,7 +284,8 @@
       "debloatPreset": "debloat/sm8650.json",
       "resendButtons": true,
       "fixes": [
-        "vsync_fix"
+        "vsync_fix",
+        "controller_sleep"
       ],
       "presets": {
         "gaming": {

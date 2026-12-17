@@ -424,9 +424,10 @@ object OptimizationCatalog {
             titleRes = R.string.fix_controller_sleep_title,
             descRes = R.string.fix_controller_sleep_desc,
             moreRes = R.string.fix_controller_sleep_more,
-            tweaks = listOf(ControllerSleepTweak),
+            // Each is left out where its switch is missing; the pin also without root.
+            tweaks = listOf(ControllerSleepTweak, ControllerPinTweak),
             volatile = true,
-            // About 4-5% of battery per hour while the controller is kept.
+            // Costs battery while the controller is kept: 4-5% per hour on the Micro Classic.
             inApplyAll = false,
             deviceFix = true,
         ),

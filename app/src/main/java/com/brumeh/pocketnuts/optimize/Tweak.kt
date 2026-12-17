@@ -237,70 +237,211 @@ object VsyncKickTweak : Tweak {
 }
 
 /**
- * Keeps the built-in controller connected for the first minutes of sleep (Pocket Micro / Micro
- * Classic). The ODM PhoneWindowManager cuts the USB host at screen off when the "Gamepad mode"
- * setting `yt_usb_switch_status` is 1, and the controller re-enumerates about 1.5 s after wake.
- * Writing the setting 0 then 1 makes its observer turn the host back on while the screen stays
- * off. Asleep with the controller kept, the Micro Classic drew about 128 mA instead of about 20,
- * so after [KEEP_S] the loop writes 0 (host off), and on wake writes 1 again.
+ * Keeps the built-in controller connected for the first [KEEP_S] of sleep, so a short pause does not
+ * end with it reconnecting. After that it goes off as usual: kept on, sleep drains several times more.
  *
- * The loop waits on `screen_toggled` in the events log, so it costs nothing while idle. It only
- * acts when the setting is 1 at screen off (0 is the user's USB-C mode), and a marker file records
- * its own 0 so that undo and a restart give the controller back.
+ * A background loop waits on `screen_toggled` in the events log, so it costs nothing while idle. What
+ * cuts the controller differs per model: each subclass gives the shell functions the loop calls.
  */
-object ControllerSleepTweak : Tweak {
-    private const val SCRIPT = "/data/local/tmp/pocketnuts_ctrl.sh"
-    private const val PID = "/data/local/tmp/pocketnuts_ctrl.pid"
-    private const val DROPPED = "/data/local/tmp/pocketnuts_ctrl.dropped"
-    private const val KEY = "yt_usb_switch_status"
+sealed class ControllerSleepLoop(final override val key: String, name: String) : Tweak {
+    protected val script = "/data/local/tmp/$name.sh"
+    protected val pid = "/data/local/tmp/$name.pid"
+    private val running = "p=\$(cat $pid 2>/dev/null); [ -n \"\$p\" ] && grep -qF $script /proc/\$p/cmdline 2>/dev/null"
 
-    // shortcut: read -t and sleep stop while suspended, so the drop lands up to a few minutes late
-    // (the device wakes every 2-4 min); an AlarmManager wake-up in the app would make it exact.
-    const val KEEP_S = 600
+    /** Seconds between looks at the clock while the controller is kept; counts only time awake. */
+    protected abstract val tickS: String
 
-    private const val RESTORE = "[ -e $DROPPED ] && settings put system $KEY 1; rm -f $DROPPED"
+    /**
+     * Defines `slept` (keep the controller, set `kept` and `since`), `tick`, `drop` (time is up) and
+     * `woke`. Runs before the loop.
+     */
+    protected abstract val functions: String
 
-    private val loop = """
-        echo ${'$'}${'$'} > $PID
-        $RESTORE
+    /** Leaves everything as the system had it. Also runs without the script, after a dead loop. */
+    protected abstract val restore: String
+
+    /** Prints `na` or nothing. */
+    protected abstract val notApplicable: String
+
+    protected open val start get() = "setsid nohup sh $script >/dev/null 2>&1 </dev/null &"
+
+    private val loop by lazy {
+        """
+        $restore
         kept=0; since=0
         logcat -b events -v brief -T 1 -s screen_toggled:I 2>/dev/null | while :; do
-          read -t 60 -r line; rc=${'$'}?
+          if [ ${'$'}kept = 1 ]; then t=$tickS; else t=60; fi
+          read -t ${'$'}t -r line; rc=${'$'}?
           if [ ${'$'}rc = 0 ]; then
             case "${'$'}line" in
-              *': 0')
-                sleep 1
-                if dumpsys power | grep -qE 'mWakefulness=(Asleep|Dozing)' && [ "${'$'}(settings get system $KEY)" = 1 ]; then
-                  settings put system $KEY 0; sleep 1; settings put system $KEY 1
-                  kept=1; since=${'$'}(date +%s)
-                fi ;;
-              *': 1') kept=0; $RESTORE ;;
+              *': 0') slept ;;
+              *': 1') kept=0; woke ;;
             esac
           elif [ ${'$'}rc -le 128 ]; then
-            $RESTORE; exit
+            $restore; exit
           fi
-          if [ ${'$'}kept = 1 ] && [ ${'$'}((${'$'}(date +%s) - since)) -ge $KEEP_S ]; then
-            touch $DROPPED; settings put system $KEY 0; kept=0
-          fi
+          [ ${'$'}kept = 1 ] || continue
+          tick
+          if [ ${'$'}((${'$'}{EPOCHREALTIME%.*} - since)) -ge $KEEP_S ]; then drop; kept=0; fi
         done
-    """.trimIndent()
+        """.trimIndent()
+    }
 
-    override val key = "controller_sleep"
-
-    private const val RUNNING = "p=\$(cat $PID 2>/dev/null); [ -n \"\$p\" ] && grep -q pocketnuts_ctrl /proc/\$p/cmdline 2>/dev/null"
-
-    /** `na` when the firmware has no Gamepad mode setting. */
-    override fun readCmd() =
-        "if [ \"\$(settings get system $KEY)\" = null ]; then echo na; elif $RUNNING; then echo 1; else echo 0; fi"
-
+    override fun readCmd() = "n=\$($notApplicable); if [ -n \"\$n\" ]; then echo na; elif $running; then echo 1; else echo 0; fi"
     override fun isApplied(value: String) = value.trim() == "1"
     override fun isNotApplicable(value: String) = value.trim() == "na"
 
     /** setsid: the loop leads its own process group, so undo stops logcat and the reader too. */
-    override fun applyCmd() =
-        "${undoCmd(null)}\ncat > $SCRIPT <<'EOF'\n$loop\nEOF\nsetsid nohup sh $SCRIPT >/dev/null 2>&1 </dev/null &"
+    override fun applyCmd() = "${undoCmd(null)}\ncat > $script <<'EOF'\necho \$\$ > $pid\n$functions\n$loop\nEOF\n$start"
 
-    override fun undoCmd(snapshot: String?) = "$RUNNING && kill -- -\$p; rm -f $SCRIPT $PID; $RESTORE"
+    override fun undoCmd(snapshot: String?) = "$running && kill -- -\$p; rm -f $script $pid; $restore"
+
+    companion object {
+        // shortcut: read -t and sleep stop while suspended, so the drop waits for the device to wake on
+        // its own, up to about 10 minutes late; an AlarmManager wake-up in the app would make it exact.
+        const val KEEP_S = 600
+    }
+}
+
+/**
+ * Pocket Micro / Micro Classic. The ODM PhoneWindowManager cuts the USB host at screen off when the
+ * "Gamepad mode" setting `yt_usb_switch_status` is 1, and the controller re-enumerates about 1.5 s
+ * after wake. Writing the setting 0 then 1 makes its observer turn the host back on while the screen
+ * stays off. Asleep with the controller kept, the Micro Classic drew about 128 mA instead of about 20.
+ *
+ * It only acts when the setting is 1 at screen off (0 is the user's USB-C mode), and a marker file
+ * records its own 0 so that undo and a restart give the controller back.
+ */
+object ControllerSleepTweak : ControllerSleepLoop("controller_sleep", "pocketnuts_ctrl") {
+    private const val DROPPED = "/data/local/tmp/pocketnuts_ctrl.dropped"
+    private const val KEY = "yt_usb_switch_status"
+
+    override val tickS = "60"
+    override val restore = "[ -e $DROPPED ] && settings put system $KEY 1; rm -f $DROPPED"
+
+    /** The firmware has no Gamepad mode setting. */
+    override val notApplicable = "[ \"\$(settings get system $KEY)\" != null ] || echo na"
+
+    override val functions = """
+        slept() {
+          sleep 1
+          if dumpsys power | grep -qE 'mWakefulness=(Asleep|Dozing)' && [ "${'$'}(settings get system $KEY)" = 1 ]; then
+            settings put system $KEY 0; sleep 1; settings put system $KEY 1
+            kept=1; since=${'$'}{EPOCHREALTIME%.*}
+          fi
+        }
+        tick() { :; }
+        drop() { touch $DROPPED; settings put system $KEY 0; }
+        woke() { $restore; }
+    """.trimIndent()
+}
+
+/**
+ * Pocket S2 Pro / Konkr Pocket FIT. The kernel's battery charger driver lowers the controller's 5 V pin
+ * (`usb-handle-en5v`) when the panel goes off and raises it when the panel comes back, and has no
+ * switch for it. Root can raise the pin again through sysfs; the driver keeps writing it, so once the
+ * pin is given back (unexported) everything is stock again.
+ *
+ * A wrong pin could feed something else, so no number is written here: [resolve] finds it in the device
+ * tree and accepts it only when every part agrees. It must also read 1 with the screen on, and it is
+ * raised only after the driver itself lowered it.
+ */
+object ControllerPinTweak : ControllerSleepLoop("controller_sleep_pin", "pocketnuts_ctrl5v") {
+    private const val DT = "/sys/firmware/devicetree/base"
+    private const val GPIO = "/sys/class/gpio"
+
+    /** "pin boot_id", plus "raised" once we wrote to it. A pin from another boot is not ours. */
+    private const val HELD = "/data/local/tmp/pocketnuts_ctrl5v.held"
+    private const val BOOT = "\$(cat /proc/sys/kernel/random/boot_id)"
+    private const val ASLEEP = "dumpsys power | grep -qE 'mWakefulness=(Asleep|Dozing)'"
+
+    /**
+     * Defines `pin`, which prints the sysfs number or fails. The battery charger node's "default" and
+     * "sleep" states must each list one `handle-en5v` node, high in the first and low in the second, for
+     * the same single pin; its controller must be exactly one gpiochip (same device tree node).
+     */
+    internal fun resolve(dt: String = DT, gpio: String = GPIO) = """
+        pin() (
+          words() { od -An -v -tx4 "${'$'}1" | tr -s ' \n' ' '; }
+          pins() { set -- "${'$'}1"/*/"${'$'}2"; [ ${'$'}# = 1 ] && [ -e "${'$'}1" ] && tr '\0' ' ' < "${'$'}{1%/*}/pins"; }
+          b=${'$'}(find $dt/soc -maxdepth 2 -type d -name 'qcom,battery_charger')
+          [ -d "${'$'}b" ] && [ "${'$'}(tr '\0' ' ' < "${'$'}b/pinctrl-names")" = 'default sleep ' ] || exit 1
+          on=; off=
+          for d in $dt/soc/pinctrl@*/*handle-en5v*; do
+            h=${'$'}(words "${'$'}d/phandle"); [ -n "${'$'}h" ] || exit 1
+            case "${'$'}(words "${'$'}b/pinctrl-0")" in (*"${'$'}h"*) [ -z "${'$'}on" ] || exit 1; on=${'$'}d ;; esac
+            case "${'$'}(words "${'$'}b/pinctrl-1")" in (*"${'$'}h"*) [ -z "${'$'}off" ] || exit 1; off=${'$'}d ;; esac
+          done
+          [ -n "${'$'}on" ] && [ -n "${'$'}off" ] && [ "${'$'}{on%/*}" = "${'$'}{off%/*}" ] || exit 1
+          n=${'$'}(pins "${'$'}on" output-high)
+          [ "${'$'}n" = "${'$'}(pins "${'$'}off" output-low)" ] || exit 1
+          case "${'$'}n" in (gpio*' ') n=${'$'}{n#gpio}; n=${'$'}{n% } ;; (*) exit 1 ;; esac
+          case "${'$'}n" in (''|*[!0-9]*) exit 1 ;; esac
+          h=${'$'}(words "${'$'}{on%/*}/phandle"); [ -n "${'$'}h" ] || exit 1
+          c=
+          for g in $gpio/gpiochip*; do
+            [ "${'$'}(words "${'$'}g/device/of_node/phandle")" = "${'$'}h" ] || continue
+            [ -z "${'$'}c" ] || exit 1; c=${'$'}g
+          done
+          [ -n "${'$'}c" ] || exit 1
+          base=${'$'}(cat "${'$'}c/base")
+          [ "${'$'}c" = "$gpio/gpiochip${'$'}base" ] && [ "${'$'}n" -lt "${'$'}(cat "${'$'}c/ngpio")" ] || exit 1
+          echo ${'$'}((base + n))
+        ) 2>/dev/null
+    """.trimIndent()
+
+    // Asleep, the S2 Pro wakes about every 10 minutes for half a second: a look has to fit in that. The
+    // loop uses only shell builtins between looks, so this costs next to nothing.
+    override val tickS = "0.2"
+
+    /**
+     * Writes only if we did before: low while asleep, high while awake, as the driver has it. Awake is
+     * read again after the low, so a wake-up in between cannot leave the controller off.
+     */
+    override val restore = "n=; read -r n b w 2>/dev/null < $HELD; if [ -n \"\$n\" ] && [ \"\$b\" = \"$BOOT\" ] && [ -e $GPIO/gpio\$n ]; then " +
+        "if [ -n \"\$w\" ]; then $ASLEEP && echo 0 > $GPIO/gpio\$n/value; $ASLEEP || echo 1 > $GPIO/gpio\$n/value; fi; " +
+        "echo \$n > $GPIO/unexport; fi; rm -f $HELD"
+
+    /** Not root, no pin that passes every check, or somebody else holds it. */
+    override val notApplicable = resolve() + "\nn=\$(pin); " +
+        "[ \"\$(id -u)\" = 0 ] && [ -n \"\$n\" ] && { [ ! -e $GPIO/gpio\$n ] || [ -e $HELD ]; } || echo na"
+
+    /** A pin that does not read as expected starts nothing, and the switch says it failed. */
+    override val start get() = "if sh $script check; then ${super.start} else rm -f $script $pid; false; fi"
+
+    override val functions = resolve() + "\n" + """
+        N=${'$'}(pin) || exit 1
+        V=$GPIO/gpio${'$'}N/value
+        give() { $restore; }
+        reads() { v=; read -r v < ${'$'}V; [ "${'$'}v" = ${'$'}1 ]; }
+        take() {
+          [ ! -e $GPIO/gpio${'$'}N ] || return 1
+          echo "${'$'}N $BOOT" > $HELD
+          echo ${'$'}N > $GPIO/export
+          [ "${'$'}(cat $GPIO/gpio${'$'}N/direction)" = out ] || { give; return 1; }
+        }
+        # The pin must be high with the screen on. Just after a wake the driver may still be raising it.
+        check() {
+          take || return 1
+          i=0; until reads 1 || [ ${'$'}i = 30 ]; do sleep 0.1; i=${'$'}((i+1)); done
+          reads 1; r=${'$'}?
+          give; return ${'$'}r
+        }
+        slept() {
+          [ ${'$'}ok = 1 ] && take || return
+          i=0; until reads 0 || [ ${'$'}i = 100 ]; do sleep 0.05; i=${'$'}((i+1)); done
+          kept=1; raised=0; since=${'$'}{EPOCHREALTIME%.*}
+        }
+        # Again on every look: the panel lighting up for a notification makes the driver cut it once more.
+        tick() { if reads 0; then echo "${'$'}N $BOOT raised" > $HELD; echo 1 > ${'$'}V; raised=1; fi; }
+        # Still held after this, so that a wake-up at the same moment is put right by woke. A pin the
+        # driver never cut (always-on display) is left alone.
+        drop() { if [ ${'$'}raised = 1 ] && $ASLEEP; then echo 0 > ${'$'}V; fi; }
+        woke() { give; [ ${'$'}ok = 1 ] || { check && ok=1 || kill -- -${'$'}${'$'}; }; }
+        if [ "${'$'}1" = check ]; then $ASLEEP || check; exit; fi
+        give
+        ok=0; $ASLEEP || { check || exit; ok=1; }
+    """.trimIndent()
 }
 
 /**
