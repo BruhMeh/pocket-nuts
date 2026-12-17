@@ -261,6 +261,24 @@ class OptimizationRepositoryTest {
         )
     }
 
+    @Test fun anIneffectiveMarkNeverHidesTheItemAndGoesOnceTheTweakTook() {
+        // A check that could not see the loop left this mark; the loop itself may be running or not.
+        val item = OptimizationCatalog.byId("controller_sleep")!!
+        val (setting, pin) = item.tweaks.map { it.key }
+        val mark = setOf(setting)
+        fun status(v: String) = OptimizationRepository.statusOf(item, mapOf(setting to v, pin to "na"), ineffective = mark)
+        // Listed either way, so it can be turned off or on.
+        assertEquals(ItemStatus.APPLIED, status("1"))
+        assertEquals(ItemStatus.NOT_APPLIED, status("0"))
+        assertEquals(setting, OptimizationRepository.applicableTweaks(item, mapOf(setting to "1", pin to "na"), mark).single().key)
+        // What the model does not have stays out.
+        assertEquals(ItemStatus.UNAVAILABLE, status("na"))
+        // The mark goes when the tweak reads as applied, and only then.
+        assertEquals(mark, OptimizationRepository.tookAfterAll(item.tweaks, mapOf(setting to "1", pin to "na"), mark))
+        assertEquals(emptySet<String>(), OptimizationRepository.tookAfterAll(item.tweaks, mapOf(setting to "0", pin to "na"), mark))
+        assertEquals(emptySet<String>(), OptimizationRepository.tookAfterAll(item.tweaks, mapOf(setting to "1", pin to "na"), emptySet()))
+    }
+
     @Test fun freezerNeedsKernelSupport() {
         val freezer = OptimizationCatalog.byId("app_freezer")!!
         val values = mapOf(freezer.tweaks.single().key to "null")
@@ -361,6 +379,36 @@ class ScreenGhostingFixTest {
     private fun sh(script: String): String {
         val f = java.io.File.createTempFile("nuts", ".sh").apply { writeText(script) }
         return ProcessBuilder("sh", f.path).redirectErrorStream(true).start().inputStream.bufferedReader().readText().trim().also { f.delete() }
+    }
+
+    @Test fun aLoopIsFoundByItsOwnScriptInACommandLineWithNuls() {
+        assumeTrue("needs sh", runCatching { sh("echo 1") == "1" }.getOrDefault(false))
+        val dir = java.nio.file.Files.createTempDirectory("proc").toFile()
+        val d = dir.path.replace('\\', '/')
+        val ctrl = "/data/local/tmp/pocketnuts_ctrl.sh"
+        val pin = "/data/local/tmp/pocketnuts_ctrl5v.sh"
+        fun runs(script: String, vararg args: String): Boolean {
+            java.io.File(dir, "42").mkdirs()
+            java.io.File(dir, "42/cmdline").writeText(args.joinToString("") { it + "\u0000" })
+            java.io.File(dir, "pid").writeText("42\n")
+            return sh("if ${com.brumeh.pocketnuts.optimize.loopRuns(script, "$d/pid", d)}; then echo yes \$p; fi") == "yes 42"
+        }
+        assertTrue(runs(ctrl, "sh", ctrl))
+        assertTrue(runs(pin, "sh", pin))
+        // The two controller loops are not each other, and a reused pid is not ours.
+        assertFalse(runs(ctrl, "sh", pin))
+        assertFalse(runs(pin, "sh", ctrl))
+        assertFalse(runs(ctrl, "com.android.systemui"))
+        // No such process, or no pid file: quiet, not running.
+        java.io.File(dir, "42").deleteRecursively()
+        assertEquals("no", sh("if ${com.brumeh.pocketnuts.optimize.loopRuns(ctrl, "$d/pid", d)}; then echo yes; else echo no; fi"))
+        java.io.File(dir, "pid").delete()
+        assertEquals("no", sh("if ${com.brumeh.pocketnuts.optimize.loopRuns(ctrl, "$d/pid", d)}; then echo yes; else echo no; fi"))
+        dir.deleteRecursively()
+        // The PC's grep reads past NULs, toybox's does not: no tweak may give cmdline straight to grep.
+        val cmds = OptimizationCatalog.items.flatMap { it.tweaks }.flatMap { listOf(it.readCmd(), it.applyCmd(), it.undoCmd(null)) }
+        assertTrue(cmds.any { "cmdline" in it })
+        assertEquals(emptyList<String>(), cmds.filter { Regex("grep[^|;&]*cmdline").containsMatchIn(it) })
     }
 
     @Test fun controllerPinIsFoundOnlyWhenEveryPartAgrees() {

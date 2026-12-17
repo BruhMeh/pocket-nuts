@@ -3,7 +3,7 @@
 #
 # Collects what is needed to add a handheld to Pocket Nuts: model identity, Android/kernel,
 # root helpers, system packages, navigation overlays, display modes, CPU/GPU frequencies, memory
-# and charging state.
+# and charging state, and how the built-in controller gets its power.
 # It does NOT collect the serial number, accounts, Wi-Fi networks or the list of apps you installed.
 #
 # How to run (any one):
@@ -51,6 +51,12 @@ echo "aya_bypass: status=$(settings get system ayaneo/share/bypass_power_supply_
 for p in /sys/class/seevision/bypass/bypass_enable /sys/class/power_supply/battery/online /sys/class/power_supply/ts_charger/online /sys/class/qcom-battery/restrict_chg /sys/class/qcom-battery/restrict_cur; do echo "$p exists=$([ -e $p ] && echo yes || echo no) value=$(cat $p 2>/dev/null)"; done >> /sdcard/Download/pocketnuts_device_report.txt
 echo "battery: $(dumpsys battery 2>/dev/null | grep -E '^ *((AC|USB|Wireless|Dock) powered|status|level|voltage|temperature):' | tr -s ' ' | tr '\n' ';')" >> /sdcard/Download/pocketnuts_device_report.txt
 echo "current_now=$(cat /sys/class/power_supply/battery/current_now 2>/dev/null) usb_type=$(cat /sys/class/power_supply/usb/type 2>/dev/null) usb_real_type=$(cat /sys/class/power_supply/usb/real_type 2>/dev/null) usb_types=$(cat /sys/class/power_supply/usb/usb_type 2>/dev/null)" >> /sdcard/Download/pocketnuts_device_report.txt
+echo "== controller ==" >> /sdcard/Download/pocketnuts_device_report.txt
+# What keeps the built-in controller powered in sleep. Read only: no pin is ever exported. Device tree lines only where the nodes exist.
+echo "yt_usb_switch_status=$(settings get system yt_usb_switch_status 2>/dev/null) peripheral_power=$([ -e /sys/devices/platform/soc/soc:peripheral_power ] && echo yes || echo no)" >> /sdcard/Download/pocketnuts_device_report.txt
+for n in $(find /sys/firmware/devicetree/base -maxdepth 5 -type d -name 'qcom,battery_charger' 2>/dev/null); do echo "charger ${n#/sys/firmware/devicetree/base} names=$(cat $n/pinctrl-names 2>/dev/null | tr '\0' ' ') pinctrl-0=$(od -An -v -tx4 $n/pinctrl-0 2>/dev/null | tr -s ' \n' ' ') pinctrl-1=$(od -An -v -tx4 $n/pinctrl-1 2>/dev/null | tr -s ' \n' ' ')"; done >> /sdcard/Download/pocketnuts_device_report.txt
+for n in $(find /sys/firmware/devicetree/base -maxdepth 5 -type d 2>/dev/null | grep -E '/[^/]*(en5v|pwr5v)[^/]*$'); do echo "pin ${n#/sys/firmware/devicetree/base} phandle=$(od -An -v -tx4 $n/phandle 2>/dev/null | tr -d ' \n') pins=$(cat $n/*/pins 2>/dev/null | tr '\0' ' ') level=$(ls $n/* 2>/dev/null | grep '^output-' | tr '\n' ' ')"; done >> /sdcard/Download/pocketnuts_device_report.txt
+for c in $(ls -d /sys/class/gpio/gpiochip* 2>/dev/null); do echo "${c##*/} label=$(cat $c/label 2>/dev/null) base=$(cat $c/base 2>/dev/null) ngpio=$(cat $c/ngpio 2>/dev/null) phandle=$(od -An -v -tx4 $c/device/of_node/phandle 2>/dev/null | tr -d ' \n')"; done >> /sdcard/Download/pocketnuts_device_report.txt
 echo "== apps ==" >> /sdcard/Download/pocketnuts_device_report.txt
 echo "shizuku=$(dumpsys package moe.shizuku.privileged.api 2>/dev/null | grep -m1 -o 'versionName=[^ ]*')" >> /sdcard/Download/pocketnuts_device_report.txt
 for p in com.ayaneo.home com.ayaneo.gamewindow com.ayaneo.settings com.aya.gsset com.ayaneo.update; do echo "$p $(dumpsys package $p 2>/dev/null | grep -m1 -o 'versionName=[^ ]*')"; done >> /sdcard/Download/pocketnuts_device_report.txt

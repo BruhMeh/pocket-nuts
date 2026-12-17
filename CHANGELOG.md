@@ -23,7 +23,8 @@
   Start/Select or Home/Turbo swap stops working after charging or sleep. Not confirmed on a
   Pocket FIT yet.
 - The device report includes the memory state (RAM blocks offline, free RAM and swap) and the charging
-  state: how the model stops charging, the battery and the charger, and what the charge limit did.
+  state: how the model stops charging, the battery and the charger, and what the charge limit did. It
+  also says what powers the built-in controller, to find out why its sleep fix is not listed on a model.
 - The app's report no longer carries the output of commands that failed, which could name the app in front.
 
 ## 0.9.6

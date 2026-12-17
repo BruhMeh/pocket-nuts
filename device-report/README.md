@@ -2,7 +2,8 @@
 
 Helps add your handheld to Pocket Nuts. It creates one text file with the model, Android and
 kernel versions, root helpers, display modes, CPU/GPU frequencies, memory and charging state
-(AYANEO's charge setting, charge switches, battery and charger) and the list of **system** packages.
+(AYANEO's charge setting, charge switches, battery and charger), what powers the built-in controller
+(read from the firmware's device tree, nothing is switched) and the list of **system** packages.
 
 It does **not** collect your serial number, accounts, Wi-Fi networks or the apps you installed.
 

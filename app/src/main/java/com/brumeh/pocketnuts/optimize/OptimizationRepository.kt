@@ -65,6 +65,7 @@ class OptimizationRepository(
     /**
      * Tweaks this device ignored right after being applied (e.g. `set-standby-bucket` on a
      * priv-app of the Konkr Pocket Advance): left out of the status so the item can read as applied.
+     * A mark goes once its tweak reads as applied, and never hides a whole item, see [applicableTweaks].
      */
     private var ineffective: Set<String>
         get() = prefs.getStringSet(KEY_INEFFECTIVE, emptySet()).orEmpty()
@@ -236,6 +237,8 @@ class OptimizationRepository(
         val r = shell.exec(Privilege.SHELL, statusScript(tweaks, sdkInt), timeoutMs = 60_000)
         check(r.ok) { r.output }
         val values = parseStatus(r.output, tweaks)
+        val took = tookAfterAll(tweaks, values, ineffective)
+        if (took.isNotEmpty()) ineffective = ineffective - took
         val caps = DeviceCaps(
             hasTelephony = hasTelephony,
             hasRoot = shell.status.value.hasRoot,
@@ -260,10 +263,16 @@ class OptimizationRepository(
         val ok = shell.exec(Privilege.SHELL, applicable.joinToString("\n") { it.applyCmd() }).ok
         if (ok) {
             // Only what really applied is re-applied at boot.
-            wanted = wanted + item.id
+            val before = wanted
+            wanted = before + item.id
             // Remember what the device silently ignored so it does not keep the item "partial".
             val after = status(listOf(item)).single().values
             val ignored = applicable.filter { !it.isApplied(after[it.key].orEmpty()) }.map { it.key }
+            // Nothing took: failed, and no boot turns on by surprise what the user saw fail.
+            if (ignored.size == applicable.size) {
+                if (item.id !in before) wanted = wanted - item.id
+                return false
+            }
             if (ignored.isNotEmpty()) ineffective = ineffective + ignored
         }
         return ok
@@ -406,15 +415,25 @@ class OptimizationRepository(
             .filter { it.key !in existing && !it.isApplied(values[it.key].orEmpty()) }
             .associate { it.key to values[it.key].orEmpty() }
 
+        /**
+         * [ineffective] only leaves tweaks out next to others that work. With all of them marked the marks
+         * do not count: the item stays listed, so it can be tried again or turned off.
+         */
         internal fun applicableTweaks(
             item: OptimizationItem,
             values: Map<String, String>,
             ineffective: Set<String> = emptySet(),
-        ): List<Tweak> =
-            item.tweaks.filter { t ->
+        ): List<Tweak> {
+            val usable = item.tweaks.filter { t ->
                 val v = values[t.key]
-                v != ABSENT && t.key !in ineffective && !(v != null && t.isNotApplicable(v))
+                v != ABSENT && !(v != null && t.isNotApplicable(v))
             }
+            return usable.filter { it.key !in ineffective }.ifEmpty { usable }
+        }
+
+        /** Marked [ineffective], but read as applied now. */
+        internal fun tookAfterAll(tweaks: List<Tweak>, values: Map<String, String>, ineffective: Set<String>): Set<String> =
+            tweaks.filter { it.key in ineffective && it.isApplied(values[it.key].orEmpty()) }.map { it.key }.toSet()
         private const val KEY_REAPPLY = "reapply_at_boot"
         private const val KEY_REAPPLIED_BOOT = "reapplied_boot"
         private const val KEY_MATRIX_BOOT = "matrix_boot"
