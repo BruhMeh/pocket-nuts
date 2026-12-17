@@ -430,6 +430,15 @@ object OptimizationCatalog {
             inApplyAll = false,
             deviceFix = true,
         ),
+        OptimizationItem(
+            id = "aya_equalizer",
+            section = OptSection.DEVICE_FIX,
+            titleRes = R.string.fix_aya_eq_title,
+            descRes = R.string.fix_aya_eq_desc,
+            moreRes = R.string.fix_aya_eq_more,
+            tweaks = listOf(AyaEqualizerTweak),
+            deviceFix = true,
+        ),
     )
 
     val items: List<OptimizationItem> = baseItems + deviceFixes

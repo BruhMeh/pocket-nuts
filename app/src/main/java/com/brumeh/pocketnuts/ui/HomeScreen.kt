@@ -588,7 +588,7 @@ internal fun mark(done: Int?, total: Int?) = when {
 private fun ToolTiles(state: HomeState, tdp: TdpSettings, columns: Int, onOpen: (Screen) -> Unit, backupOpen: Boolean, onStartFocused: () -> Unit, onBackup: () -> Unit) {
     val t = state.tools
     val charge = tdp.charge
-    val fixes = state.profile?.fixes.orEmpty()
+    val fixes = t.fixesTotal ?: state.profile?.fixes.orEmpty().size
     val tools = listOf(
         Tool(
             Icons.Default.DeleteSweep,
@@ -635,13 +635,13 @@ private fun ToolTiles(state: HomeState, tdp: TdpSettings, columns: Int, onOpen: 
             Icons.Default.Build,
             stringResource(R.string.tool_device),
             when {
-                fixes.isEmpty() && state.backends.hasRoot -> stringResource(R.string.tool_device_display)
-                fixes.isEmpty() && state.profile?.volumeSteps == true -> stringResource(R.string.tool_device_volume)
-                fixes.isEmpty() -> stringResource(R.string.tool_fixes_none)
-                t.fixesApplied != null -> stringResource(R.string.tool_fixes_status, t.fixesApplied, fixes.size)
-                else -> stringResource(R.string.tool_fixes_count, fixes.size)
+                fixes == 0 && state.backends.hasRoot -> stringResource(R.string.tool_device_display)
+                fixes == 0 && state.profile?.volumeSteps == true -> stringResource(R.string.tool_device_volume)
+                fixes == 0 -> stringResource(R.string.tool_fixes_none)
+                t.fixesApplied != null -> stringResource(R.string.tool_fixes_status, t.fixesApplied, fixes)
+                else -> stringResource(R.string.tool_fixes_count, fixes)
             },
-            mark(t.fixesApplied, fixes.size),
+            mark(t.fixesApplied, fixes),
             if (state.canDevice) ({ onOpen(Screen.DEVICE) }) else null,
         ),
         Tool(Icons.Default.Save, stringResource(R.string.backup_title), stringResource(R.string.backup_short), Mark.NONE, onBackup),

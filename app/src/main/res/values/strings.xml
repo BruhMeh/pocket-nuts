@@ -223,6 +223,9 @@
     <string name="fix_controller_sleep_title">Keep the controller on in short sleeps</string>
     <string name="fix_controller_sleep_desc">Controller ready at once after a short sleep; costs about 4 % battery an hour.</string>
     <string name="fix_controller_sleep_more">The system turns the built-in controller off when the screen goes off, so it reconnects a few seconds after you wake the device. This keeps it connected for the first 10 minutes of sleep, so a quick break picks up right away; after that it turns off as usual. While it stays on, sleep drains about 4–5% of battery per hour instead of under 1%. Only while GamePad Mode (quick settings) is on.</string>
+    <string name="fix_aya_eq_title">Keep AYANEO\'s equalizer after a restart</string>
+    <string name="fix_aya_eq_desc">Your equalizer stays as you set it in AYANEO\'s app.</string>
+    <string name="fix_aya_eq_more">On this firmware, AYANEO\'s app resets your equalizer and turns its effect on about 20 seconds after every restart. This adds the one setting it looks for, so it keeps your switch and bands. Pocket Nuts does not change the equalizer itself: if it was already reset, set it again in AYANEO\'s app.</string>
     <string name="fix_open_dev_options">Open Developer options</string>
     <!-- Debloat side effects -->
     <string name="caution_captive">Without it you cannot sign in to Wi-Fi networks with a login page (hotels, airports).</string>
