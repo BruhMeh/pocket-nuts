@@ -362,17 +362,53 @@ class ScreenGhostingFixTest {
 
     @Test fun controllerSleepLoopIsLiteralAndUndoGivesTheControllerBack() {
         val t = com.brumeh.pocketnuts.optimize.ControllerSleepTweak
-        val apply = t.applyCmd()
+        val apply = inner(t.applyCmd())
+        val undo = inner(t.undoCmd(null))
         assertTrue(apply.contains("<<'EOF'\necho \$\$ > /data/local/tmp/pocketnuts_ctrl.pid\n"))
         assertTrue(apply.contains("-s screen_toggled:I"))
         assertTrue(apply.contains("-ge 600 ]"))
         // Its own process group, so undo also stops logcat and the reader.
         assertTrue(apply.endsWith("\nEOF\nsetsid nohup sh /data/local/tmp/pocketnuts_ctrl.sh >/dev/null 2>&1 </dev/null &"))
-        assertTrue(apply.startsWith(t.undoCmd(null)))
-        assertTrue(t.undoCmd(null).contains("kill -- -\$p"))
-        assertTrue(t.undoCmd(null).endsWith("[ -e /data/local/tmp/pocketnuts_ctrl.dropped ] && settings put system yt_usb_switch_status 1; rm -f /data/local/tmp/pocketnuts_ctrl.dropped"))
+        assertTrue(apply.startsWith(undo))
+        assertTrue(undo.contains("kill -- -\$p"))
+        assertTrue(undo.endsWith("[ -e /data/local/tmp/pocketnuts_ctrl.dropped ] && settings put system yt_usb_switch_status 1; rm -f /data/local/tmp/pocketnuts_ctrl.dropped"))
         assertTrue(t.isNotApplicable("na"))
         assertTrue(t.isApplied("1"))
+    }
+
+    /** The commands inside `sh -c '...'`, unquoted. */
+    private fun inner(cmd: String): String {
+        assertTrue(cmd, cmd.startsWith("sh -c '") && cmd.endsWith("'"))
+        return cmd.removePrefix("sh -c '").removeSuffix("'").replace("'\\''", "'")
+    }
+
+    @Test fun controllerSleepApplyWritesItsScriptThroughTheInnerShell() {
+        assumeTrue("needs sh", runCatching { sh("echo 1") == "1" }.getOrDefault(false))
+        val t = com.brumeh.pocketnuts.optimize.ControllerSleepTweak
+        val dir = java.nio.file.Files.createTempDirectory("ctrl").toFile()
+        val d = dir.path.replace('\\', '/')
+        fun stub(name: String, body: String) = java.io.File(dir, "bin/$name").apply { parentFile!!.mkdirs(); writeText("#!/bin/sh\n$body\n"); setExecutable(true) }
+        stub("settings", "echo \"\$@\" >> '$d/settings.log'")
+        // Not started for real: only what it would start.
+        stub("setsid", "echo \"\$@\" > '$d/started'")
+        fun run(cmd: String) = sh("cd '$d'; PATH=\"\$PWD/bin:\$PATH\"; export PATH\n${cmd.replace("/data/local/tmp", d)}\necho rc=\$?\nwait; sleep 0.5")
+
+        assertEquals("rc=0", run(t.applyCmd()))
+        val script = java.io.File(dir, "pocketnuts_ctrl.sh").readText()
+        // Byte for byte what the heredoc holds: no quote lost or added by the wrapping.
+        assertEquals(inner(t.applyCmd()).substringAfter("<<'EOF'\n").substringBefore("\nEOF\n").replace("/data/local/tmp", d) + "\n", script)
+        assertTrue("'mWakefulness=(Asleep|Dozing)'" in script)
+        assertEquals("", sh("set -n\n$script"))
+        assertEquals("nohup sh $d/pocketnuts_ctrl.sh", java.io.File(dir, "started").readText().trim())
+
+        // Undo gives the controller back when the loop had turned it off, and leaves no file.
+        java.io.File(dir, "pocketnuts_ctrl.dropped").writeText("")
+        assertEquals("rc=0", run(t.undoCmd(null)))
+        assertEquals("put system yt_usb_switch_status 1", java.io.File(dir, "settings.log").readText().trim())
+        assertEquals(emptyList<String>(), dir.list()!!.filter { it.startsWith("pocketnuts") })
+        dir.deleteRecursively()
+        // The pin variant needs real root all along: not wrapped.
+        assertFalse(ControllerPinTweak.applyCmd().startsWith("sh -c") || ControllerPinTweak.undoCmd(null).startsWith("sh -c"))
     }
 
     /** Runs [script] with sh; from a file, as on Windows the JVM breaks the quotes of a `sh -c` argument. */
@@ -491,7 +527,7 @@ class ScreenGhostingFixTest {
         assertEquals(ItemStatus.UNAVAILABLE, status("na", "na"))
 
         assumeTrue("needs sh", runCatching { sh("echo 1") == "1" }.getOrDefault(false))
-        for (cmd in listOf(apply, t.readCmd(), com.brumeh.pocketnuts.optimize.ControllerSleepTweak.applyCmd(), com.brumeh.pocketnuts.optimize.ControllerSleepTweak.readCmd())) {
+        for (cmd in listOf(apply, t.readCmd(), com.brumeh.pocketnuts.optimize.ControllerSleepTweak.applyCmd(), inner(com.brumeh.pocketnuts.optimize.ControllerSleepTweak.applyCmd()), com.brumeh.pocketnuts.optimize.ControllerSleepTweak.readCmd())) {
             assertEquals("", sh("set -n\n$cmd"))
             // The script inside the heredoc too.
             if ("<<'EOF'\n" in cmd) assertEquals("", sh("set -n\n" + cmd.substringAfter("<<'EOF'\n").substringBefore("\nEOF\n")))

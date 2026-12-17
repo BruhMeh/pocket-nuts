@@ -19,6 +19,8 @@
 - **Keep the controller on in short sleeps** (Tweaks) also on the Pocket S2 Pro and Konkr Pocket FIT,
   with xsu or root: the controller stays connected for the first 10 minutes of sleep. Not tested on a
   Pocket FIT yet.
+- **Keep the controller on in short sleeps** could not be turned on on a Pocket Micro or Micro Classic
+  with Shizuku, unless it had been on before.
 - **Send button settings to the controller again** (Tweaks, Konkr Pocket FIT): for when the
   Start/Select or Home/Turbo swap stops working after charging or sleep. Not confirmed on a
   Pocket FIT yet.

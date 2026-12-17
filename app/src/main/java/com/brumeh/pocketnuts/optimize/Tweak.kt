@@ -303,9 +303,14 @@ sealed class ControllerSleepLoop(final override val key: String, name: String) :
     override fun isNotApplicable(value: String) = value.trim() == "na"
 
     /** setsid: the loop leads its own process group, so undo stops logcat and the reader too. */
-    override fun applyCmd() = "${undoCmd(null)}\ncat > $script <<'EOF'\necho \$\$ > $pid\n$functions\n$loop\nEOF\n$start"
+    override fun applyCmd() = launch("$undo\ncat > $script <<'EOF'\necho \$\$ > $pid\n$functions\n$loop\nEOF\n$start")
 
-    override fun undoCmd(snapshot: String?) = "$running && kill -- -\$p; rm -f $script $pid; $restore"
+    override fun undoCmd(snapshot: String?) = launch(undo)
+
+    private val undo get() = "$running && kill -- -\$p; rm -f $script $pid; $restore"
+
+    /** How apply and undo reach the shell. */
+    protected open fun launch(commands: String) = commands
 
     companion object {
         // shortcut: read -t and sleep stop while suspended, so the drop waits for the device to wake on
@@ -326,6 +331,9 @@ sealed class ControllerSleepLoop(final override val key: String, name: String) :
 object ControllerSleepTweak : ControllerSleepLoop("controller_sleep", "pocketnuts_ctrl") {
     private const val DROPPED = "/data/local/tmp/pocketnuts_ctrl.dropped"
     private const val KEY = "yt_usb_switch_status"
+
+    // ytsu gives euid 0 without capabilities, which cannot create or delete files in /data/local/tmp; a plain sh goes back to uid shell, which can.
+    override fun launch(commands: String) = "sh -c ${sq(commands)}"
 
     override val tickS = "60"
     override val restore = "[ -e $DROPPED ] && settings put system $KEY 1; rm -f $DROPPED"
