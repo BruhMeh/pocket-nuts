@@ -102,17 +102,17 @@ On the Pocket DS, the bottom screen shows the game's FPS, clocks and quick contr
 |---|---|---|---|
 | AYANEO Pocket DMG | ✅ | ✅ | |
 | AYANEO Pocket VERT | ✅ | ✅ | Vsync fix |
-| AYANEO Pocket ACE | ✅ | ✅ | |
+| AYANEO Pocket ACE | ✅ | ✅ | AYANEO's equalizer after a restart |
 | AYANEO Pocket DS | ✅ | ✅ | |
-| AYANEO Pocket S | ✅ | ✅ | |
+| AYANEO Pocket S | ✅ | ✅ | AYANEO's equalizer after a restart |
 | AYANEO Pocket S mini | ✅ | ✅ | |
 | AYANEO Pocket S2 Pro | ✅ | ✅ | Vsync fix, controller in short sleeps |
 | AYANEO Pocket EVO | ✅ | ✅ | |
-| Konkr Pocket FIT | ✅ | ✅ | Vsync fix, controller in short sleeps (not tested on a unit yet) |
+| Konkr Pocket FIT | ✅ | ✅ | Vsync fix, controller in short sleeps and sending the button settings again (both not tested on a unit yet) |
 | Konkr Pocket FIT Elite | ✅ | ✅ | |
 | AYANEO Pocket MICRO 2 | ✅ | ✅ | Hide navigation bar |
-| AYANEO Pocket Micro | ✅ (not yet tested on a unit) | Not tested yet | Controller in short sleeps |
-| AYANEO Pocket Micro Classic | ✅ | ✅ with Shizuku | Controller in short sleeps |
+| AYANEO Pocket Micro | ✅ (not yet tested on a unit) | Not tested yet | Controller in short sleeps, AYANEO's equalizer after a restart |
+| AYANEO Pocket Micro Classic | ✅ | ✅ with Shizuku | Controller in short sleeps, AYANEO's equalizer after a restart |
 | AYANEO Pocket AIR | ✅ (not yet tested on a unit) | Not tested yet | |
 | AYANEO Pocket Air Mini | ✅ | CPU limits with Shizuku | Screen ghosting |
 | Konkr Pocket Advance | ✅ | CPU limits with Shizuku | |

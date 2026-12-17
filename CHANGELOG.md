@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.7
 
 - **Charge limit** holds on more models and chargers:
   - Pocket ACE, Pocket DS and other G3x Gen 2 models went on charging from a plain 5 V source, such
