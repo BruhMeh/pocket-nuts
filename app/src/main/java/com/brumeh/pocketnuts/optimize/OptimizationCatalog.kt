@@ -427,7 +427,7 @@ object OptimizationCatalog {
             // Each is left out where its switch is missing; the pin also without root.
             tweaks = listOf(ControllerSleepTweak, ControllerPinTweak),
             volatile = true,
-            // Costs battery while the controller is kept: 4-5% per hour on the Micro Classic.
+            // Costs battery while the controller is kept: about 2% per hour on the S2 Pro, 4-5% on the Micro Classic.
             inApplyAll = false,
             deviceFix = true,
         ),

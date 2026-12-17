@@ -204,14 +204,14 @@ In **Tweaks**, only the fixes for your model:
   seconds to come back, and games and frontends see it disconnect and reconnect. With this on, the
   controller restarts once just after the screen goes off, then stays connected for the first 10 minutes
   of sleep; after that it turns off as usual and comes back when you wake the device. While it stays
-  on, sleep drains several times more: about 4–5% of battery per hour instead of under 1% on the Micro
-  Classic, not measured on the other models. The 10 minutes can run over, by up to about 10 more,
-  because the device only checks the time when it wakes up briefly. It starts again after a reboot
+  on, sleep drains several times more: about 2% of battery per hour on the S2 Pro and 4–5% on the Micro
+  Classic, instead of under 1%; not measured on the other models. The 10 minutes can run over, by up to
+  about 10 more, because the device only checks the time when it wakes up briefly. It starts again after a reboot
   when "Re-apply after reboot" is on.
   - Pocket Micro, Micro Classic: it only acts while GamePad Mode (quick settings) is on.
   - Pocket S2 Pro, Konkr Pocket FIT: needs xsu or root; without it, the fix is not listed. Pocket Nuts
     looks up the controller's power pin in the firmware and only lists the fix when every check
-    matches. Tested on the S2 Pro with the USB cable in; not tested on a Pocket FIT yet.
+    matches. Not tested on a Pocket FIT yet.
 - **Keep AYANEO's equalizer after a restart** (Pocket ACE, Pocket S, Pocket Micro, Pocket Micro Classic):
   AYANEO's app resets your equalizer and turns its effect on about 20 seconds after every restart. With this
   on, it keeps the switch and the bands you set there. It works with Shizuku and only shows with the AyaWindow
