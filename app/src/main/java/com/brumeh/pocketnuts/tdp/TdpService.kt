@@ -43,8 +43,6 @@ class TdpService : Service() {
     private val app get() = application as PocketNutsApp
     private var battery: Intent? = null
     private var warned = false
-    /** Level when charging was stopped, to see whether it keeps rising anyway. */
-    private var stopLevel: Int? = null
 
     private val batteryReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -70,16 +68,12 @@ class TdpService : Service() {
         val plugged = i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
         repo.plugged = plugged
         val s = repo.settings.value.charge
-        app.charge.update(level, plugged, s)
-        // The level keeps rising with charging stopped: a fast (PD) charger ignores it. The status is
-        // no help (the ACE says "Charging" at 0 mA) and the sign of the current differs per vendor.
-        val held = plugged && app.charge.stopped == true
-        stopLevel = if (held) stopLevel ?: level else null
-        if (held && level >= stopLevel!! + 2) {
-            app.charge.notHeld = true
-            if (!warned) warnFastCharger(s.limit, fastCharger = app.charge.backend() == ChargeBackend.QCOM)
-        }
-        if (!held) {
+        val charging = i.getIntExtra(BatteryManager.EXTRA_STATUS, -1) == BatteryManager.BATTERY_STATUS_CHARGING &&
+            kotlin.math.abs(getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW).toLong()) > ChargeHold.MIN_CURRENT
+        app.charge.update(level, plugged, s, charging)
+        val failing = plugged && s.enabled && level >= s.limit && app.charge.notHeld
+        if (failing && !warned) warnFastCharger(s.limit, fastCharger = app.charge.backend() == ChargeBackend.QCOM)
+        if (!failing) {
             warned = false
             getSystemService(NotificationManager::class.java).cancel(WARN_ID)
         }
