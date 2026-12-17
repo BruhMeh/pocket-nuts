@@ -56,6 +56,14 @@ class CollectorScriptTest {
             .forEach { assertEquals(out, it) }
     }
 
+    @Test fun memoryIsReadWithoutAProcessPerBlock() {
+        val section = lines.dropWhile { "== memory ==" !in it }.drop(1).takeWhile { "== " !in it }
+        assertEquals(3, section.size)
+        // 128 blocks on the ACE: no loop over them, and a missing node only counts 0.
+        section.forEach { assertFalse("loop: $it", Regex("""\b(for|while)\b""").containsMatchIn(it)) }
+        Regex("""cat /\S+( 2>/dev/null)?""").findAll(section.joinToString("\n")).forEach { assertTrue(it.value, it.value.endsWith("2>/dev/null")) }
+    }
+
     @Test fun collectsNothingPersonal() {
         val text = lines.joinToString("\n")
         listOf("ro.serialno", "getprop ro.boot.serialno", "dumpsys account", "list-networks", "list packages -3")

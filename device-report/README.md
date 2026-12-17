@@ -1,7 +1,8 @@
 # Pocket Nuts — device report
 
 Helps add your handheld to Pocket Nuts. It creates one text file with the model, Android and
-kernel versions, root helpers, display modes, CPU/GPU frequencies and the list of **system** packages.
+kernel versions, root helpers, display modes, CPU/GPU frequencies, memory state and the list of
+**system** packages.
 
 It does **not** collect your serial number, accounts, Wi-Fi networks or the apps you installed.
 

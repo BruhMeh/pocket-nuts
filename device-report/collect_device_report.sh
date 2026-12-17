@@ -2,7 +2,7 @@
 # Pocket Nuts - device report (v1)
 #
 # Collects what is needed to add a handheld to Pocket Nuts: model identity, Android/kernel,
-# root helpers, system packages, navigation overlays, display modes and CPU/GPU frequencies.
+# root helpers, system packages, navigation overlays, display modes, CPU/GPU frequencies and memory state.
 # It does NOT collect the serial number, accounts, Wi-Fi networks or the list of apps you installed.
 #
 # How to run (any one):
@@ -39,6 +39,11 @@ for p in /sys/devices/system/cpu/cpufreq/policy*; do echo "${p##*/} cpus=$(cat $
 echo "== gpu ==" >> /sdcard/Download/pocketnuts_device_report.txt
 echo "kgsl_model=$(cat /sys/class/kgsl/kgsl-3d0/gpu_model 2>/dev/null) kgsl_freqs=$(cat /sys/class/kgsl/kgsl-3d0/gpu_available_frequencies 2>/dev/null) kgsl_max=$(cat /sys/class/kgsl/kgsl-3d0/max_gpuclk 2>/dev/null)" >> /sdcard/Download/pocketnuts_device_report.txt
 echo "mali=$(ls -d /proc/gpufreq* /proc/mali /sys/kernel/ged 2>/dev/null | tr '\n' ' ') devfreq=$(ls /sys/class/devfreq 2>/dev/null | tr '\n' ' ')" >> /sdcard/Download/pocketnuts_device_report.txt
+echo "== memory ==" >> /sdcard/Download/pocketnuts_device_report.txt
+# Memory blocks the firmware can take offline in sleep and not give back (Qualcomm PASR); 0 blocks: no such nodes, or not readable.
+echo "blocks=$(cat /sys/devices/system/memory/memory*/online 2>/dev/null | grep -c .) offline=$(cat /sys/devices/system/memory/memory*/online 2>/dev/null | grep -c '^0') movable=$(cat /sys/devices/system/memory/memory*/valid_zones 2>/dev/null | grep -c '^Movable') block_size_hex=$(cat /sys/devices/system/memory/block_size_bytes 2>/dev/null)" >> /sdcard/Download/pocketnuts_device_report.txt
+echo "$(grep -E '^(MemTotal|MemAvailable|SwapFree):' /proc/meminfo 2>/dev/null | tr -s ' ' | tr '\n' ' ')uptime_s=$(cut -d. -f1 /proc/uptime 2>/dev/null)" >> /sdcard/Download/pocketnuts_device_report.txt
+echo "pasr_enabled=$(getprop vendor.pasr.enabled) pasr_hal=$(getprop init.svc.pasr-hal) pasr_app: on_device=$(pm list packages -u --user 0 2>/dev/null | grep -c ':com.qti.pasrservice$') installed=$(pm list packages --user 0 2>/dev/null | grep -c ':com.qti.pasrservice$') disabled=$(pm list packages -d --user 0 2>/dev/null | grep -c ':com.qti.pasrservice$')" >> /sdcard/Download/pocketnuts_device_report.txt
 echo "== apps ==" >> /sdcard/Download/pocketnuts_device_report.txt
 echo "shizuku=$(dumpsys package moe.shizuku.privileged.api 2>/dev/null | grep -m1 -o 'versionName=[^ ]*')" >> /sdcard/Download/pocketnuts_device_report.txt
 for p in com.ayaneo.home com.ayaneo.gamewindow com.ayaneo.settings com.aya.gsset com.ayaneo.update; do echo "$p $(dumpsys package $p 2>/dev/null | grep -m1 -o 'versionName=[^ ]*')"; done >> /sdcard/Download/pocketnuts_device_report.txt
