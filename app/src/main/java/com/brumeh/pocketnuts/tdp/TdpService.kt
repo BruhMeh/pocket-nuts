@@ -43,7 +43,7 @@ class TdpService : Service() {
 
     private val app get() = application as PocketNutsApp
     private var battery: Intent? = null
-    private var warned = false
+    private var warned: ChargeIssue? = null
 
     /** This service's turn at the charge limit, see [ChargeController.open]. */
     private var chargeTurn = 0
@@ -81,22 +81,35 @@ class TdpService : Service() {
         val plugged = i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
         repo.plugged = plugged
         val s = repo.settings.value.charge
-        val charging = i.getIntExtra(BatteryManager.EXTRA_STATUS, -1) == BatteryManager.BATTERY_STATUS_CHARGING &&
+        val status = i.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
+        val charging = status == BatteryManager.BATTERY_STATUS_CHARGING &&
             getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW) > ChargeHold.MIN_CURRENT
-        if (!app.charge.update(chargeTurn, level, plugged, s, charging)) return
-        val failing = plugged && s.enabled && level >= s.limit && app.charge.notHeld
-        if (failing && !warned) warnFastCharger(s.limit, fastCharger = app.charge.backend() == ChargeBackend.QCOM)
-        if (!failing) {
-            warned = false
-            getSystemService(NotificationManager::class.java).cancel(WARN_ID)
+        if (!app.charge.update(chargeTurn, level, plugged, s, charging, idle = status == BatteryManager.BATTERY_STATUS_NOT_CHARGING)) return
+        val issue = when {
+            app.charge.notResumed -> ChargeIssue.NOT_RESUMED
+            plugged && s.enabled && level >= s.limit && app.charge.notHeld -> ChargeIssue.NOT_HELD
+            else -> null
+        }
+        if (issue == null) getSystemService(NotificationManager::class.java).cancel(WARN_ID)
+        else if (issue != warned) warn(issue, s.limit)
+        warned = issue
+        // Broadcasts come with changes, and a device that does not charge again may have none.
+        if (app.charge.checking && recheck?.isActive != true) recheck = scope.launch {
+            delay(RECHECK_MS)
+            recheck = null
+            applyCharge()
         }
     }
 
-    /** Only the QCOM switch is known to be ignored by PD chargers; elsewhere the write did not take. */
-    private fun warnFastCharger(limit: Int, fastCharger: Boolean) {
-        val title = getString(if (fastCharger) R.string.charge_fast_title else R.string.charge_not_held_title)
-        val text = if (fastCharger) getString(R.string.charge_fast_text, limit) else getString(R.string.charge_not_held, limit)
-        warned = true
+    @Volatile private var recheck: Job? = null
+
+    private suspend fun warn(issue: ChargeIssue, limit: Int) {
+        val (title, text) = when {
+            issue == ChargeIssue.NOT_RESUMED -> getString(R.string.charge_not_resumed_title) to getString(R.string.charge_not_resumed)
+            // Only the QCOM switch is known to be ignored by PD chargers; elsewhere the write did not take.
+            app.charge.backend() == ChargeBackend.QCOM -> getString(R.string.charge_fast_title) to getString(R.string.charge_fast_text, limit)
+            else -> getString(R.string.charge_not_held_title) to getString(R.string.charge_not_held, limit)
+        }
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(WARN_CHANNEL, getString(R.string.charge_channel), NotificationManager.IMPORTANCE_DEFAULT))
         nm.notify(
@@ -250,13 +263,15 @@ class TdpService : Service() {
         moving = null
         runCatching { unregisterReceiver(batteryReceiver) }
         settingsJob?.cancel()
+        recheck?.cancel()
         val running = loop
         loop = null
         // Outlives the service: stop the loop first, so it cannot write again after the restore.
         scope.launch {
             running?.cancelAndJoin()
             repo.restore()
-            if (app.charge.release(chargeTurn)) app.getSystemService(NotificationManager::class.java).cancel(WARN_ID)
+            // A release that did not bring charging back is still to be read.
+            if (app.charge.release(chargeTurn) && !app.charge.notResumed) app.getSystemService(NotificationManager::class.java).cancel(WARN_ID)
         }
         super.onDestroy()
     }
@@ -284,6 +299,7 @@ class TdpService : Service() {
         private const val NOTIFICATION_ID = 1
         private const val WARN_ID = 2
         private const val WARN_CHANNEL = "charge"
+        private const val RECHECK_MS = 60_000L
         const val PERIOD_MS = 2_000L
 
         /** Lives as long as the process; the restore after a stop runs here. */
@@ -292,7 +308,20 @@ class TdpService : Service() {
         fun start(context: Context) =
             ContextCompat.startForegroundService(context, Intent(context, TdpService::class.java))
 
-        fun stop(context: Context) = context.stopService(Intent(context, TdpService::class.java))
+        /** Once the charge limit is released and seen to charge again; everything else is handed back now. */
+        fun stop(context: Context) {
+            val app = context.applicationContext as PocketNutsApp
+            val stop = { app.stopService(Intent(app, TdpService::class.java)) }
+            if (!app.charge.pending) {
+                stop()
+                return
+            }
+            scope.launch {
+                runCatching { app.tdp.restore() }
+                withTimeoutOrNull(ChargeController.CHECK_MS) { while (app.charge.pending) delay(PERIOD_MS) }
+                if (!app.tdp.settings.value.serviceNeeded) stop()
+            }
+        }
 
         private const val ACTION_MOVE = "com.brumeh.pocketnuts.MOVE_OVERLAY"
 

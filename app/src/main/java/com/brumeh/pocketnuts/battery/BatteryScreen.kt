@@ -10,7 +10,10 @@ import com.brumeh.pocketnuts.ui.rememberDpadScroll
 import com.brumeh.pocketnuts.ui.dpadSlider
 import android.Manifest
 import android.app.Application
+import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.os.BatteryManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -79,6 +82,8 @@ data class BatteryUiState(
     val chargeBackend: ChargeBackend? = null,
     /** See [com.brumeh.pocketnuts.tdp.ChargeController.notHeld]. */
     val chargeNotHeld: Boolean = false,
+    /** See [com.brumeh.pocketnuts.tdp.ChargeController.notResumed]. */
+    val chargeNotResumed: Boolean = false,
     val standby: StandbyStats? = null,
     val health: HealthStats? = null,
 )
@@ -102,9 +107,13 @@ class BatteryViewModel(app: Application) : AndroidViewModel(app) {
             val health = if (backends.hasShell) {
                 runCatching { HealthStats.parse(deps.shell.exec(Privilege.SHELL, HealthStats.COMMAND).output) }.getOrNull()
             } else null
-            _state.update { it.copy(loading = false, hasShell = backends.hasShell, chargeBackend = charge, chargeNotHeld = deps.charge.notHeld, standby = standby, health = health) }
+            _state.update { it.copy(loading = false, hasShell = backends.hasShell, chargeBackend = charge, chargeNotHeld = deps.charge.notHeld, chargeNotResumed = deps.charge.notResumed && idle(), standby = standby, health = health) }
         }
     }
+
+    /** With the limit off nothing follows the charger any more, so what was found then is checked again. */
+    private fun idle() = getApplication<Application>().registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        ?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) == BatteryManager.BATTERY_STATUS_NOT_CHARGING
 
     fun setChargeLimit(on: Boolean) {
         deps.tdp.update { it.copy(charge = it.charge.copy(enabled = on, bypass = it.charge.bypass && on)) }
@@ -203,7 +212,8 @@ private fun ChargeCard(s: BatteryUiState, vm: BatteryViewModel) {
         if (s.chargeBackend == ChargeBackend.QCOM) {
             WarnLine(stringResource(R.string.charge_fast_warning))
         }
-        if (s.chargeNotHeld && s.chargeBackend != ChargeBackend.QCOM) {
+        if (s.chargeNotResumed) WarnLine(stringResource(R.string.charge_not_resumed))
+        else if (s.chargeNotHeld && s.chargeBackend != ChargeBackend.QCOM) {
             WarnLine(stringResource(R.string.charge_not_held, limit))
         }
     }

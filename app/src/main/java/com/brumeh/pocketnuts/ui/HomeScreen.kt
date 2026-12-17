@@ -635,6 +635,7 @@ private fun ToolTiles(state: HomeState, tdp: TdpSettings, columns: Int, onOpen: 
                 !charge.enabled -> stringResource(R.string.tool_battery_off)
                 state.chargeIssue == ChargeIssue.NO_ACCESS -> stringResource(R.string.tool_battery_no_access)
                 state.chargeIssue == ChargeIssue.UNSUPPORTED -> stringResource(R.string.tool_battery_unsupported)
+                state.chargeIssue == ChargeIssue.NOT_RESUMED -> stringResource(R.string.charge_not_resumed_title)
                 state.chargeIssue == ChargeIssue.NOT_HELD -> stringResource(R.string.charge_not_held_title)
                 charge.bypass -> stringResource(R.string.tool_battery_bypass, charge.limit)
                 else -> stringResource(R.string.tool_battery_on, charge.limit)
