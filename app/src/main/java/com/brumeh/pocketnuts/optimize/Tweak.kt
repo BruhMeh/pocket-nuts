@@ -32,6 +32,14 @@ const val ABSENT = "__ABSENT__"
 /** Shell single-quoting. */
 fun sq(s: String): String = "'" + s.replace("'", "'\\''") + "'"
 
+/**
+ * Shell test: the loop [script] runs, as its pid file [pidFile] says (a stale pid may belong to another
+ * process). Leaves the pid in `$p`. cmdline separates the arguments with NULs, and toybox 0.8.6
+ * (Android 13) `grep -F` stops at the first one, so each argument goes on its own line first.
+ */
+internal fun loopRuns(script: String, pidFile: String, proc: String = "/proc") =
+    "p=\$(cat $pidFile 2>/dev/null); [ -n \"\$p\" ] && tr '\\0' '\\n' 2>/dev/null <$proc/\$p/cmdline | grep -qxF $script"
+
 /** `settings get` prints the literal `null` for a missing key. */
 data class SettingTweak(
     val namespace: String,
@@ -229,15 +237,14 @@ object VsyncKickTweak : Tweak {
 
     override val key = "vsync_kick"
 
-    /** Running = the pid file points at our script (a stale pid may belong to another process). */
-    private const val RUNNING = "p=\$(cat $PID 2>/dev/null); [ -n \"\$p\" ] && grep -q pocketnuts_vsync /proc/\$p/cmdline 2>/dev/null"
+    private val running = loopRuns(SCRIPT, PID)
 
-    override fun readCmd() = "$RUNNING && echo 1 || echo 0"
+    override fun readCmd() = "$running && echo 1 || echo 0"
     override fun isApplied(value: String) = value.trim() == "1"
     override fun applyCmd() =
         "${undoCmd(null)}\ncat > $SCRIPT <<'EOF'\n$loop\nEOF\nnohup sh $SCRIPT >/dev/null 2>&1 &"
 
-    override fun undoCmd(snapshot: String?) = "$RUNNING && kill \$p; rm -f $SCRIPT $PID"
+    override fun undoCmd(snapshot: String?) = "$running && kill \$p; rm -f $SCRIPT $PID"
 }
 
 /**
@@ -250,7 +257,7 @@ object VsyncKickTweak : Tweak {
 sealed class ControllerSleepLoop(final override val key: String, name: String) : Tweak {
     protected val script = "/data/local/tmp/$name.sh"
     protected val pid = "/data/local/tmp/$name.pid"
-    private val running = "p=\$(cat $pid 2>/dev/null); [ -n \"\$p\" ] && grep -qF $script /proc/\$p/cmdline 2>/dev/null"
+    private val running = loopRuns(script, pid)
 
     /** Seconds between looks at the clock while the controller is kept; counts only time awake. */
     protected abstract val tickS: String
