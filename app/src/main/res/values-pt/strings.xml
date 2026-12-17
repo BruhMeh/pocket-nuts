@@ -222,6 +222,9 @@
     <string name="fix_controller_sleep_title">Manter o controle ligado em pausas curtas</string>
     <string name="fix_controller_sleep_desc">Controle pronto na hora após uma pausa curta; gasta uns 4 % de bateria por hora.</string>
     <string name="fix_controller_sleep_more">O sistema desliga o controle embutido quando a tela apaga, então ele reconecta alguns segundos depois que você acorda o aparelho. Isto mantém o controle conectado nos primeiros 10 minutos de sono, para uma pausa rápida voltar na hora; depois ele desliga como de costume. Enquanto fica ligado, o sono gasta cerca de 4–5% de bateria por hora em vez de menos de 1%. Só com o GamePad Mode (configurações rápidas) ligado.</string>
+    <string name="fix_aya_eq_title">Manter o equalizador da AYANEO ao reiniciar</string>
+    <string name="fix_aya_eq_desc">Seu equalizador fica como você deixou no app da AYANEO.</string>
+    <string name="fix_aya_eq_more">Neste firmware, o app da AYANEO zera o equalizador e liga o efeito uns 20 segundos depois de cada reinício. Isto cria a única configuração que ele procura, e aí ele mantém sua chave e suas bandas. O Pocket Nuts não mexe no equalizador: se ele já foi zerado, ajuste de novo no app da AYANEO.</string>
     <string name="fix_open_dev_options">Abrir Opções do desenvolvedor</string>
     <!-- Efeitos colaterais do debloat -->
     <string name="caution_captive">Sem ele não dá para fazer login em redes Wi-Fi com página de acesso (hotéis, aeroportos).</string>

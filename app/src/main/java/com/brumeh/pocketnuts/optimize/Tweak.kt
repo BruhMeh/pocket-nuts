@@ -53,6 +53,27 @@ data class SettingTweak(
     }
 }
 
+/**
+ * AyaWindow looks for this setting about 20 s after every boot. While it is missing, as it is stock, it
+ * resets the user's equalizer (switch and bands) and starts the effect; with it there, at 0, it keeps both
+ * (Pocket ACE). The equalizer's own settings are never written here.
+ */
+object AyaEqualizerTweak : Tweak {
+    /** AyaWindow versions seen doing that; others are not offered the fix until tested. */
+    val TESTED = listOf("1.5.66")
+
+    private val setting = SettingTweak("system", "ayaneo/setting/equalizer_enabled", "0")
+    override val key = setting.key
+
+    /** Absent, so not listed, only with the setting missing too: once on, an AyaWindow update cannot hide its undo. */
+    override fun readCmd() = "v=\$(${setting.readCmd()}); if [ \"\$v\" != null ] || " +
+        "dumpsys package com.ayaneo.gamewindow | grep -qxE ' *versionName=(${TESTED.joinToString("|") { it.replace(".", "\\.") }})'; " +
+        "then echo \"\$v\"; else echo $ABSENT; fi"
+    override fun isApplied(value: String) = setting.isApplied(value)
+    override fun applyCmd() = setting.applyCmd()
+    override fun undoCmd(snapshot: String?) = setting.undoCmd(snapshot)
+}
+
 /** `device_config get` prints `null` for a missing flag. */
 data class DeviceConfigTweak(
     val namespace: String,

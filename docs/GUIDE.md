@@ -207,6 +207,10 @@ In **Tweaks**, only the fixes for your model:
   instead of under 1% (measured on the Micro Classic). The 10 minutes can run a few minutes over,
   because the device only checks the time when it wakes up briefly. It only acts while GamePad Mode
   (quick settings) is on, and starts again after a reboot when "Re-apply after reboot" is on.
+- **Keep AYANEO's equalizer after a restart** (Pocket ACE, Pocket S): AYANEO's app resets your equalizer and
+  turns its effect on about 20 seconds after every restart. With this on, it keeps the switch and the bands
+  you set there. It works with Shizuku and only shows with the AyaWindow version it was tested on (1.5.66);
+  once on, it stays listed so you can turn it off.
 - **Two screens** (Pocket DS): why an app can open on the wrong screen, and how to bring it to the
   top one (see section 8).
 - **Volume steps** (Konkr Pocket Advance): its wheel moves the volume in 15 big steps. Pick 30, 45

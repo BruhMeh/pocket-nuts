@@ -83,6 +83,8 @@ data class ToolStatus(
     val optApplied: Int? = null,
     val optTotal: Int? = null,
     val fixesApplied: Int? = null,
+    /** This model's fixes that can be used here: one can be off with a firmware it was not tested on. */
+    val fixesTotal: Int? = null,
 )
 
 class HomeViewModel(app: Application) : AndroidViewModel(app) {
@@ -158,6 +160,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             optApplied = opts?.count { it.status == ItemStatus.APPLIED },
             optTotal = opts?.size,
             fixesApplied = fixes?.count { it.status == ItemStatus.APPLIED },
+            fixesTotal = fixes?.size,
         )
     }
 

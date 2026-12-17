@@ -55,7 +55,9 @@
         ]
       },
       "debloatPreset": "debloat/sg8275.json",
-      "fixes": [],
+      "fixes": [
+        "aya_equalizer"
+      ],
       "presets": {
         "gaming": {
           "cpu": {
@@ -203,7 +205,9 @@
         ]
       },
       "debloatPreset": "debloat/sg8275.json",
-      "fixes": [],
+      "fixes": [
+        "aya_equalizer"
+      ],
       "presets": {
         "gaming": {
           "cpu": {

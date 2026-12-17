@@ -3,6 +3,7 @@ package com.brumeh.pocketnuts
 import com.brumeh.pocketnuts.optimize.ABSENT
 import com.brumeh.pocketnuts.optimize.AppOpTweak
 import com.brumeh.pocketnuts.optimize.DeviceCaps
+import com.brumeh.pocketnuts.optimize.AyaEqualizerTweak
 import com.brumeh.pocketnuts.optimize.DisableAppTweak
 import com.brumeh.pocketnuts.optimize.UninstallAppTweak
 import com.brumeh.pocketnuts.optimize.ItemStatus
@@ -168,6 +169,30 @@ class OptimizationRepositoryTest {
         assertTrue("\$U" in t.readCmd() && ABSENT in t.readCmd())
         assertTrue("U=\$(pm list packages -u --user 0)" in OptimizationRepository.statusScript(listOf(t), 34))
         assertEquals(null, t.pkg)
+    }
+
+    @Test fun theEqualizerFixShowsOnTestedVersionsAndStaysListedOnceOn() {
+        val sh = runCatching { ProcessBuilder("sh", "-c", "true").start().waitFor() == 0 }.getOrDefault(false)
+        org.junit.Assume.assumeTrue("needs sh", sh)
+        fun read(setting: String, version: String): String {
+            // From a file: on Windows the JVM breaks the quotes of a `sh -c` argument.
+            val f = java.io.File.createTempFile("ayaeq", ".sh").apply {
+                writeText("settings() { echo '$setting'; }\ndumpsys() { printf '    versionCode=1\\n    versionName=$version\\n'; }\n${AyaEqualizerTweak.readCmd()}\n")
+            }
+            return ProcessBuilder("sh", f.path).redirectErrorStream(true).start().inputStream.bufferedReader().readText().trim().also { f.delete() }
+        }
+        val item = OptimizationCatalog.byId("aya_equalizer")!!
+        fun status(setting: String, version: String) = OptimizationRepository.statusOf(item, mapOf(AyaEqualizerTweak.key to read(setting, version)))
+        assertEquals(ItemStatus.NOT_APPLIED, status("null", "1.5.66"))
+        assertEquals(ItemStatus.APPLIED, status("0", "1.5.66"))
+        // Not tested: not offered. A dot is a dot, and 1.5.660 is another version.
+        assertEquals(ItemStatus.UNAVAILABLE, status("null", "1.5.99"))
+        assertEquals(ItemStatus.UNAVAILABLE, status("null", "1.5.660"))
+        // AyaWindow updated with the fix on: still listed, so it can be undone.
+        assertEquals(ItemStatus.APPLIED, status("0", "1.5.110"))
+        // Undo removes the row it created; only that setting is ever written.
+        assertEquals("settings delete system ayaneo/setting/equalizer_enabled", AyaEqualizerTweak.undoCmd("null"))
+        assertEquals("settings put system ayaneo/setting/equalizer_enabled '0'", AyaEqualizerTweak.applyCmd())
     }
 
     @Test fun telephonyItemsOnlyOnWifiOnlyDevices() {
