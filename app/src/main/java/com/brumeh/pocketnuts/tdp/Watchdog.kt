@@ -31,6 +31,15 @@ class Watchdog(private val shell: ShellManager, private val pid: Int = android.o
         if (ok) running = want
     }
 
+    /** Whether one is really there: its start reports nothing, and something else can have stopped it. */
+    suspend fun alive(): Boolean = lock.withLock {
+        val priv = running?.first ?: return@withLock false
+        val ok = runCatching { shell.exec(priv, "sleep 0.2; n=${NAME.dropLast(3)}; pgrep -f \${n}dog >/dev/null").ok }.getOrDefault(false)
+        // The next set starts it again, even with the same script.
+        if (!ok) running = null
+        ok
+    }
+
     companion object {
         /** The watchdog's last argument, which pkill finds it by. */
         const val NAME = "pocketnuts_watchdog"

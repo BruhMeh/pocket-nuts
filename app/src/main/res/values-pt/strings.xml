@@ -562,6 +562,7 @@
     <string name="nav_device">Ajustes finos</string>
     <string name="tool_battery_off">Limite de carga desligado · standby</string>
     <string name="tool_battery_on">Limite de carga em %d%%</string>
+    <string name="tool_battery_unsupported">Sem limite de carga neste modelo</string>
     <string name="tool_battery_no_access">Limite de carga sem efeito: sem acesso</string>
     <string name="tool_battery_bypass">Bypass em %d%%</string>
     <string name="tool_device_display">Tela</string>
