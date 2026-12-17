@@ -143,6 +143,8 @@ class TdpService : Service() {
                     // Screen off: let go of the fan and stop reading until it is back on. The charge
                     // limit keeps working, on battery broadcasts.
                     if (!power.isInteractive) {
+                        // Its full-screen window would stay over the game through the wake.
+                        runCatching { withContext(Dispatchers.Main) { moving?.cancel() } }
                         if (!asleep) {
                             asleep = true
                             runCatching { withContext(Dispatchers.Main) { live?.hide() } }
