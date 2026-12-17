@@ -402,7 +402,7 @@ shows how long the game in front has been played (screen-on time; a trip to the 
 
 **Position** picks a corner or the middle of an edge. **Move overlay** (in the Performance screen
 or the quick panel) lets you drag it, or move it with the D-pad: **A** keeps the new spot, **B**
-cancels and **Y** puts it back in its corner. Turning the screen off cancels too. It snaps to the corners and edges, and the spot is
+cancels and **Y** puts it back in its corner. Turning the screen off keeps the spot it is in, as when it is left alone for 30 seconds. It snaps to the corners and edges, and the spot is
 kept apart for landscape and portrait. Taps under it reach the game. It works with **Clock
 control** off too (then nothing is limited, it only shows). With root or Shizuku the "Display over
 other apps" permission is granted by itself; otherwise **Open settings** and allow it.

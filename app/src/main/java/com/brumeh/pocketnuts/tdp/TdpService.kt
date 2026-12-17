@@ -144,7 +144,7 @@ class TdpService : Service() {
                     // limit keeps working, on battery broadcasts.
                     if (!power.isInteractive) {
                         // Its full-screen window would stay over the game through the wake.
-                        runCatching { withContext(Dispatchers.Main) { moving?.cancel() } }
+                        runCatching { withContext(Dispatchers.Main) { moving?.end() } }
                         if (!asleep) {
                             asleep = true
                             runCatching { withContext(Dispatchers.Main) { live?.hide() } }
