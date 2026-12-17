@@ -21,9 +21,12 @@ data class ChargeSettings(
 )
 
 /** How this model stops charging while the charger keeps powering it. */
-enum class ChargeBackend(val privilege: Privilege) {
-    /** Qualcomm `qcom-battery` restrict (ACE, Pocket S, S mini). Ignored while the hl7139 charge pump runs (ACE on PD/PPS). */
-    QCOM(Privilege.ROOT),
+enum class ChargeBackend(val privilege: Privilege, val trickles: Boolean = false) {
+    /**
+     * Qualcomm `qcom-battery` restrict. Ignored while the hl7139 charge pump runs (ACE on PD/PPS). It lets a
+     * little current through, see [ChargeLimit.STOP_CURRENT].
+     */
+    QCOM(Privilege.ROOT, trickles = true),
 
     /** The battery's `online` switch (Vert): stops fast charging too. */
     ONLINE(Privilege.ROOT),
@@ -35,7 +38,7 @@ enum class ChargeBackend(val privilege: Privilege) {
      * on charging past it (DS: +87 mA stopped or not), and there the [QCOM] restrict works: both are written.
      * Other chips with the node (the Vert) are not assumed.
      */
-    TS(Privilege.ROOT),
+    TS(Privilege.ROOT, trickles = true),
 
     /** AYANEO's own bypass setting, applied by its firmware (Pocket MICRO 2, S2 Pro). */
     AYANEO(Privilege.SHELL),
@@ -45,6 +48,12 @@ object ChargeLimit {
     const val RESUME_GAP = 5
     const val MIN = 50
     const val MAX = 90
+
+    /**
+     * µA the restrict still lets into the battery. With 0 the ACE (89 %, 5 V) stopped, but did not charge again
+     * after the release until a reboot; with this it gained 32 mA and went back to 380 mA when released.
+     */
+    const val STOP_CURRENT = 100_000
 
     private const val Q = "/sys/class/qcom-battery"
     private const val AYA = "ayaneo/share/bypass_power_supply"
@@ -84,9 +93,9 @@ object ChargeLimit {
     private fun each(vararg writes: String) = writes.joinToString("; ", "cr=0; ", "; [ \$cr = 0 ]") { "{ $it; } || cr=1" }
 
     fun command(b: ChargeBackend, stop: Boolean, limit: Int): String = when (b) {
-        // restrict_cur 0 stops charging; 1 A is the stock value on every model measured.
+        // Neither switch stops it alone (ACE); 1 A is the stock value on every model measured.
         ChargeBackend.QCOM ->
-            if (stop) each("echo 0 > $Q/restrict_cur", "echo 1 > $Q/restrict_chg")
+            if (stop) each("echo $STOP_CURRENT > $Q/restrict_cur", "echo 1 > $Q/restrict_chg")
             else each("echo 0 > $Q/restrict_chg", "echo 1000000 > $Q/restrict_cur")
         ChargeBackend.ONLINE -> "echo ${if (stop) 0 else 1} > $ONLINE"
         ChargeBackend.TS -> each(
@@ -115,15 +124,26 @@ object ChargeLimit {
  * Charging stopped at level [from]: whether the stop has to be written again. The firmware can undo it (a
  * charger renegotiating, for one) with no event to see, only the battery charging on. Both counts are for the
  * whole hold: a device that ignores the stop, or goes back and forth, is not written to for ever.
+ * [lowAt]: when the level got to [low].
  */
-data class ChargeHold(val from: Int, val low: Int = from, val rewrites: Int = 0, val statusRewrites: Int = 0) {
-    /** The battery can drain while held, so a rise counts from the lowest level since the last write. */
-    fun at(level: Int) = if (level < low) copy(low = level) else this
+data class ChargeHold(val from: Int, val lowAt: Long, val low: Int = from, val rewrites: Int = 0, val statusRewrites: Int = 0) {
+    /**
+     * The battery can drain while held, so a rise counts from the lowest level since the last write. Where the
+     * stop [trickles], a slow rise is the stop working: neither undone nor failed. A stop undone after a long
+     * hold passes for one as well, for its first 1 %.
+     */
+    fun at(level: Int, now: Long, trickles: Boolean): ChargeHold = when {
+        level < low -> copy(low = level, lowAt = now)
+        trickles && level > low && now - lowAt >= SLOW_MS * (level - low) ->
+            copy(from = maxOf(from, minOf(level, from + level - low)), low = level, lowAt = now)
+        else -> this
+    }
 
     fun undone(level: Int) = rewrites < MAX_REWRITES && level > low
 
     /** [level]: what made it rise, or null when the battery status did. */
-    fun rewritten(level: Int?) = if (level != null) copy(low = level, rewrites = rewrites + 1) else copy(statusRewrites = statusRewrites + 1)
+    fun rewritten(level: Int?, now: Long) =
+        if (level != null) copy(low = level, lowAt = now, rewrites = rewrites + 1) else copy(statusRewrites = statusRewrites + 1)
 
     /** Still [charging] once the last write had time to take. Only for AYANEO's setting, where the status follows it (S2 Pro). */
     fun stillCharging(charging: Boolean, sinceMs: Long) = charging && sinceMs >= SETTLE_MS
@@ -135,6 +155,11 @@ data class ChargeHold(val from: Int, val low: Int = from, val rewrites: Int = 0,
     companion object {
         const val MAX_REWRITES = 5
         const val MAX_STATUS_REWRITES = 3
+        /**
+         * A rise of 1 % in this time or more is the trickle: 180 mA into 6000 mAh. [ChargeLimit.STOP_CURRENT] takes
+         * 36 min or more, a 5 V port charging freely about 10 (ACE, screen off).
+         */
+        const val SLOW_MS = 20 * 60_000L
         /** The status can lag a write by most of a minute (S2 Pro, screen on), and AyaWindow may have to start. */
         const val SETTLE_MS = 60_000L
         /**
@@ -146,7 +171,12 @@ data class ChargeHold(val from: Int, val low: Int = from, val rewrites: Int = 0,
 }
 
 /** Why the charge limit the user turned on is not protecting the battery. */
-enum class ChargeIssue { NO_ACCESS, UNSUPPORTED, NOT_HELD }
+enum class ChargeIssue {
+    NO_ACCESS, UNSUPPORTED, NOT_HELD,
+
+    /** Released, and the device does not charge again: no more stops until the charger is unplugged. */
+    NOT_RESUMED,
+}
 
 /**
  * Applies [ChargeSettings] as the battery level changes; driven by [TdpService]. In doubt, the device
@@ -200,6 +230,19 @@ class ChargeController(
     /** Stops that failed since the charger was plugged in: after a few it charges on, instead of going back and forth. */
     private var failures = 0
 
+    /** When charging was last released with the charger in, until it is seen to charge again; null = nothing to check. */
+    @Volatile private var releasedAt: Long? = null
+    /** Since when Android has said "not charging" after that release. */
+    private var idleSince = 0L
+
+    /** The last release did not bring charging back, see [ChargeIssue.NOT_RESUMED]. */
+    @Volatile var notResumed = false
+        private set
+
+    /** A stop to release, or a release to check: the service has to stay for it. */
+    val pending: Boolean get() = ours != 0 || checking
+    val checking: Boolean get() = releasedAt != null
+
     /** The service in charge; one that is gone cannot stop charging after its own release. */
     private val owner = AtomicInteger()
 
@@ -216,6 +259,7 @@ class ChargeController(
         return when {
             b == null && detected -> ChargeIssue.UNSUPPORTED
             b == null || !supports(b.privilege) -> ChargeIssue.NO_ACCESS
+            notResumed -> ChargeIssue.NOT_RESUMED
             notHeld -> ChargeIssue.NOT_HELD
             else -> null
         }
@@ -232,14 +276,22 @@ class ChargeController(
     }
 
     /** A service takes over; its number goes with every [update] and its [release]. */
-    fun open(): Int = owner.incrementAndGet()
+    fun open(): Int {
+        releasedAt = null
+        notResumed = false
+        return owner.incrementAndGet()
+    }
 
     /**
      * [charging]: Android says so and current flows into the battery, see [ChargeHold.stillCharging].
-     * False when the service [by] is no longer in charge.
+     * [idle]: Android says "not charging", which is neither full nor draining. False when the service [by] is no longer in charge.
      */
-    suspend fun update(by: Int, level: Int, plugged: Boolean, s: ChargeSettings, charging: Boolean = false): Boolean = lock.withLock {
-        if (owner.get() == by) apply(by, level, plugged, s, charging)
+    suspend fun update(by: Int, level: Int, plugged: Boolean, s: ChargeSettings, charging: Boolean = false, idle: Boolean = false): Boolean = lock.withLock {
+        if (owner.get() == by) {
+            if (!plugged) notResumed = false
+            apply(by, level, plugged, s, charging)
+            checkRelease(level, plugged, charging, idle)
+        }
         owner.get() == by
     }
 
@@ -250,7 +302,7 @@ class ChargeController(
             if (ours == 0 || writeRelease(b)) notHeld = false
             return
         }
-        hold = hold?.at(level)
+        hold = hold?.at(level, now(), b.trickles)
         val byLevel = hold?.undone(level) == true
         val still = b == ChargeBackend.AYANEO && hold?.stillCharging(charging, now() - wroteAt) == true
         val byStatus = still && hold?.statusTriesLeft == true
@@ -258,7 +310,7 @@ class ChargeController(
         val again = stopped && (byLevel || byStatus)
         // A limit moved while stopped, and still stopped by it, has nothing to write: no switch depends on it.
         if (stopped && !again) return
-        if (!again && failures >= MAX_FAILURES) {
+        if (!again && (failures >= MAX_FAILURES || notResumed)) {
             // No more stops, but one that was cut short and not released yet still has to be.
             if (ours != 0 && now() - releaseTriedAt >= RELEASE_AGAIN_MS) writeRelease(b)
             return
@@ -291,8 +343,29 @@ class ChargeController(
         wroteAt = now()
         if (again) log("still charging at $level % (by ${if (byLevel) "level" else "status"}): stop written again")
         else notHeld = false
-        hold = if (again) hold?.rewritten(level.takeIf { byLevel }) else hold ?: ChargeHold(level)
+        hold = if (again) hold?.rewritten(level.takeIf { byLevel }, now()) else hold ?: ChargeHold(level, now())
         stopped = true
+        releasedAt = null
+    }
+
+    /**
+     * A release that was written is not one that worked: the ACE stayed "not charging" until a reboot. Given up
+     * after [CHECK_MS], when the status says neither (a weak charger under load, say).
+     */
+    private fun checkRelease(level: Int, plugged: Boolean, charging: Boolean, idle: Boolean) {
+        val since = releasedAt ?: return
+        val t = now()
+        if (!idle) idleSince = t
+        when {
+            // Right after the write both still tell of the stop, which lets a little through.
+            !plugged || level >= NEARLY_FULL || (charging && t - since >= ChargeHold.SETTLE_MS) -> releasedAt = null
+            t - idleSince >= IDLE_MS -> {
+                log("charging released at $level %, but it did not start again")
+                notResumed = true
+                releasedAt = null
+            }
+            t - since >= CHECK_MS -> releasedAt = null
+        }
     }
 
     /** False: tried again at a later battery broadcast, and the process outside the app stays to do it. */
@@ -305,6 +378,9 @@ class ChargeController(
             return false
         }
         stopped = false
+        // Before `ours`: [pending] has no gap between the two.
+        idleSince = now()
+        releasedAt = now()
         ours = 0
         hold = null
         runCatching { guard(b.privilege, null) }
@@ -322,12 +398,15 @@ class ChargeController(
         try {
             if (owner.get() != by + 1) return false
             notHeld = false
+            releasedAt = null
             if (ours == 0) return true
             val b = backend() ?: return true
             if (!writeRelease(b)) {
                 delay(RETRY_MS)
                 writeRelease(b)
             }
+            // Nobody is left to check it.
+            releasedAt = null
             return true
         } finally {
             if (locked) lock.unlock()
@@ -342,10 +421,15 @@ class ChargeController(
         return false
     }
 
-    private companion object {
-        const val MAX_FAILURES = 3
-        const val RETRY_MS = 1_000L
-        const val RELEASE_AGAIN_MS = 60_000L
-        const val LOCK_WAIT_MS = 2_000L
+    companion object {
+        private const val MAX_FAILURES = 3
+        private const val RETRY_MS = 1_000L
+        private const val RELEASE_AGAIN_MS = 60_000L
+        private const val LOCK_WAIT_MS = 2_000L
+        /** From here up the charger may stop by itself. */
+        private const val NEARLY_FULL = 95
+        private const val IDLE_MS = 3 * 60_000L
+        /** How long a release is checked at most. */
+        const val CHECK_MS = 10 * 60_000L
     }
 }

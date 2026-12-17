@@ -59,6 +59,16 @@ class ChargeLimitTest {
         }
     }
 
+    @Test fun theRestrictNeverStopsWithNoCurrentAtAll() {
+        // 0 left the ACE without charging after the release, until a reboot.
+        for (b in listOf(ChargeBackend.QCOM, ChargeBackend.TS)) {
+            val c = ChargeLimit.command(b, stop = true, limit = 80)
+            assertTrue(c, "echo ${ChargeLimit.STOP_CURRENT} > /sys/class/qcom-battery/restrict_cur" in c)
+            assertTrue(c, "echo 1 > /sys/class/qcom-battery/restrict_chg" in c)
+        }
+        assertTrue(ChargeLimit.STOP_CURRENT in 1..999_999)
+    }
+
     @Test fun oneSwitchFailingDoesNotKeepTheOtherAndIsReported() {
         val sh = runCatching { ProcessBuilder("sh", "-c", "true").start().waitFor() == 0 }.getOrDefault(false)
         org.junit.Assume.assumeTrue("needs sh", sh)
@@ -343,6 +353,98 @@ class ChargeControllerTest {
         for (level in 80..100) repeat(3) { c.update(me, level, true, on) }
         assertEquals(1 + ChargeHold.MAX_REWRITES, stops)
         assertEquals(ChargeIssue.NOT_HELD, c.issue())
+    }
+
+    @Test fun theTrickleOfTheRestrictIsNotAStopUndone() = run { me ->
+        // Stopped in the middle of 80 %: the first step comes early and costs one write.
+        c.update(me, 80, true, on)
+        time += 5 * 60_000; c.update(me, 81, true, on)
+        assertEquals(2, stops)
+        for (level in 82..94) {
+            repeat(40) { time += 60_000; c.update(me, level - 1, true, on) }
+            c.update(me, level, true, on)
+        }
+        assertEquals(2, stops)
+        assertNull(c.issue())
+        // Undone after all: 10 min a step, as a 5 V port charges.
+        for (level in 95..97) { time += 10 * 60_000; c.update(me, level, true, on) }
+        assertEquals(5, stops)
+        assertEquals(ChargeIssue.NOT_HELD, c.issue())
+    }
+
+    @Test fun aSwitchThatStopsForGoodHasNoTrickle() {
+        backend = "online"
+        run { me ->
+            c.update(me, 80, true, on)
+            for (level in 81..82) { time += 40 * 60_000; c.update(me, level, true, on) }
+            assertEquals(3, stops)
+            assertEquals(ChargeIssue.NOT_HELD, c.issue())
+        }
+    }
+
+    /** Stopped at 80 and released at 79. */
+    private suspend fun released(me: Int) {
+        c.update(me, 80, true, on)
+        c.update(me, 79, true, on, idle = true)
+        assertEquals(listOf("stop", "release"), ran)
+        assertTrue(c.pending)
+    }
+
+    @Test fun aReleaseThatDoesNotBringChargingBackIsReported() = run { me ->
+        released(me)
+        repeat(2) { time += 60_000; c.update(me, 79, true, on, idle = true) }
+        assertNull(c.issue())
+        time += 60_000; c.update(me, 79, true, on, idle = true)
+        assertEquals(ChargeIssue.NOT_RESUMED, c.issue())
+        assertFalse(c.pending)
+        // No more stops with this charger in, also if it charges after all.
+        for (level in 80..85) { time += 60_000; c.update(me, level, true, on, charging = true) }
+        assertEquals(1, stops)
+        assertEquals(ChargeIssue.NOT_RESUMED, c.issue())
+        c.update(me, 85, false, on)
+        assertNull(c.issue())
+        c.update(me, 85, true, on)
+        assertEquals(2, stops)
+    }
+
+    @Test fun aReleaseIsCheckedWithTheLimitTurnedOffToo() = run { me ->
+        c.update(me, 80, true, on)
+        assertTrue(c.pending)
+        repeat(4) { c.update(me, 80, true, ChargeSettings(), idle = true); time += 60_000 }
+        assertTrue(c.notResumed)
+        assertFalse(c.pending)
+        // The service ends: the warning stays.
+        c.release(me)
+        assertTrue(c.notResumed)
+    }
+
+    @Test fun aReleaseThatWorksEndsTheCheck() = run { me ->
+        released(me)
+        // Right after the release the reading is still the stop's.
+        time += 10_000; c.update(me, 79, true, on, charging = true)
+        assertTrue(c.pending)
+        time += 60_000; c.update(me, 79, true, on, charging = true)
+        assertFalse(c.pending)
+        // Not charging later on is none of our doing.
+        repeat(10) { time += 60_000; c.update(me, 79, true, on, idle = true) }
+        assertNull(c.issue())
+    }
+
+    @Test fun aReleaseCheckGivesUpOrEndsOnUnplugAndWhenNearlyFull() = run { me ->
+        released(me)
+        // Neither charging nor "not charging": a weak charger under load. No warning, and not for ever.
+        repeat(9) { time += 60_000; c.update(me, 79, true, on, idle = it % 3 == 0) }
+        assertTrue(c.pending)
+        time += 60_000; c.update(me, 79, true, on)
+        assertFalse(c.pending)
+        assertNull(c.issue())
+        for ((level, plugged) in listOf(79 to false, 95 to true)) {
+            c.update(me, 80, true, on)
+            c.update(me, 79, true, on, idle = true)
+            assertTrue(c.pending)
+            c.update(me, level, plugged, ChargeSettings(), idle = true)
+            assertFalse(c.pending)
+        }
     }
 
     @Test fun aLevelGoingBackAndForthDoesNotWriteForEver() = run { me ->
