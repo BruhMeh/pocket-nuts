@@ -85,6 +85,11 @@ class TdpService : Service() {
         val charging = status == BatteryManager.BATTERY_STATUS_CHARGING &&
             getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW) > ChargeHold.MIN_CURRENT
         if (!app.charge.update(chargeTurn, level, plugged, s, charging, idle = status == BatteryManager.BATTERY_STATUS_NOT_CHARGING)) return
+        app.chargeHistory.add(
+            level,
+            "plugged=$plugged status=$status limit=${if (s.enabled) s.limit else "off"} bypass=${s.bypass} " +
+                "stopped_at=${app.charge.stoppedAt} not_held=${app.charge.notHeld} not_resumed=${app.charge.notResumed}",
+        )
         val issue = when {
             app.charge.notResumed -> ChargeIssue.NOT_RESUMED
             plugged && s.enabled && level >= s.limit && app.charge.notHeld -> ChargeIssue.NOT_HELD

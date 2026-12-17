@@ -10,6 +10,7 @@ import com.brumeh.pocketnuts.optimize.OptimizationRepository
 import com.brumeh.pocketnuts.shell.ShellManager
 import com.brumeh.pocketnuts.shell.ShizukuInstaller
 import com.brumeh.pocketnuts.tdp.ChargeController
+import com.brumeh.pocketnuts.tdp.ChargeHistory
 import com.brumeh.pocketnuts.tdp.Watchdog
 import com.brumeh.pocketnuts.tdp.TdpRepository
 import com.brumeh.pocketnuts.tdp.TdpService
@@ -38,6 +39,7 @@ class PocketNutsApp : Application() {
         private set
     lateinit var charge: ChargeController
         private set
+    val chargeHistory = ChargeHistory()
     lateinit var updater: AppUpdater
         private set
 
@@ -49,7 +51,9 @@ class PocketNutsApp : Application() {
         optimizations = OptimizationRepository(this, shell)
         maintenance = MaintenanceRepository(shell)
         shizukuInstaller = ShizukuInstaller(this, shell)
-        deviceReport = DeviceReport(this, shell, devices)
+        deviceReport = DeviceReport(this, shell, devices) {
+            DeviceReport.chargeState(charge.backend(), tdp.settings.value.charge, charge.stoppedAt, charge.notHeld, charge.notResumed, chargeHistory.text())
+        }
         telemetry = Telemetry(shell)
         val watchdog = Watchdog(shell)
         tdp = TdpRepository(
