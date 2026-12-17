@@ -2,6 +2,7 @@ package com.brumeh.pocketnuts
 
 import com.brumeh.pocketnuts.optimize.ABSENT
 import com.brumeh.pocketnuts.optimize.AppOpTweak
+import com.brumeh.pocketnuts.optimize.ControllerPinTweak
 import com.brumeh.pocketnuts.optimize.DeviceCaps
 import com.brumeh.pocketnuts.optimize.AyaEqualizerTweak
 import com.brumeh.pocketnuts.optimize.DisableAppTweak
@@ -19,6 +20,7 @@ import com.brumeh.pocketnuts.optimize.DisplayState
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 class TweakTest {
@@ -353,6 +355,101 @@ class ScreenGhostingFixTest {
         assertTrue(t.undoCmd(null).endsWith("[ -e /data/local/tmp/pocketnuts_ctrl.dropped ] && settings put system yt_usb_switch_status 1; rm -f /data/local/tmp/pocketnuts_ctrl.dropped"))
         assertTrue(t.isNotApplicable("na"))
         assertTrue(t.isApplied("1"))
+    }
+
+    /** Runs [script] with sh; from a file, as on Windows the JVM breaks the quotes of a `sh -c` argument. */
+    private fun sh(script: String): String {
+        val f = java.io.File.createTempFile("nuts", ".sh").apply { writeText(script) }
+        return ProcessBuilder("sh", f.path).redirectErrorStream(true).start().inputStream.bufferedReader().readText().trim().also { f.delete() }
+    }
+
+    @Test fun controllerPinIsFoundOnlyWhenEveryPartAgrees() {
+        assumeTrue("needs sh", runCatching { sh("echo 1") == "1" }.getOrDefault(false))
+        // The Pocket S2 Pro's device tree, cut down: three pins on the charger, only one is the controller's.
+        fun pin(change: java.io.File.() -> Unit): String {
+            val root = java.nio.file.Files.createTempDirectory("dt").toFile()
+            fun java.io.File.put(name: String, text: String) = resolve(name).apply { parentFile!!.mkdirs(); writeText(text, Charsets.ISO_8859_1) }
+            fun h(vararg v: Int) = v.joinToString("") { "\u0000\u0000\u0005" + it.toChar() }
+            root.put("soc/qcom,pmic_glink/qcom,battery_charger/pinctrl-names", "default\u0000sleep\u0000")
+            root.put("soc/qcom,pmic_glink/qcom,battery_charger/pinctrl-0", h(0x92, 0x93, 0x94))
+            root.put("soc/qcom,pmic_glink/qcom,battery_charger/pinctrl-1", h(0x95, 0x96, 0x97))
+            val tlmm = "soc/pinctrl@f000000"
+            fun state(name: String, phandle: Int, gpio: Int, level: String) {
+                root.put("$tlmm/$name/phandle", h(phandle))
+                root.put("$tlmm/$name/mux/pins", "gpio$gpio\u0000")
+                root.put("$tlmm/$name/config/pins", "gpio$gpio\u0000")
+                root.put("$tlmm/$name/config/$level", "")
+            }
+            root.put("$tlmm/phandle", h(0xc5))
+            state("usb-typec-pwr5v0-gpio-default", 0x92, 108, "output-high")
+            state("usb-typec-vbus-en5v-gpio-default", 0x93, 109, "output-high")
+            state("usb-handle-en5v-gpio-default", 0x94, 28, "output-high")
+            state("usb-typec-pwr5v0-gpio-sleep", 0x95, 108, "output-low")
+            state("usb-typec-vbus-en5v-gpio-sleep", 0x96, 109, "output-low")
+            state("usb-handle-en5v-gpio-sleep", 0x97, 28, "output-low")
+            for ((base, ngpio, phandle) in listOf(Triple(289, 12, 0xc4), Triple(301, 211, 0xc5))) {
+                root.put("gpio/gpiochip$base/base", "$base\n")
+                root.put("gpio/gpiochip$base/ngpio", "$ngpio\n")
+                root.put("gpio/gpiochip$base/device/of_node/phandle", h(phandle))
+            }
+            root.change()
+            val p = root.path.replace('\\', '/')
+            return sh(ControllerPinTweak.resolve(p, "$p/gpio") + "\npin").also { root.deleteRecursively() }
+        }
+        val tlmm = "soc/pinctrl@f000000"
+        val on = "$tlmm/usb-handle-en5v-gpio-default"
+        val off = "$tlmm/usb-handle-en5v-gpio-sleep"
+        assertEquals("329", pin { })
+        // Another chip base, as another kernel may give: the number follows.
+        assertEquals("540", pin { resolve("gpio/gpiochip301").renameTo(resolve("gpio/gpiochip512")); resolve("gpio/gpiochip512/base").writeText("512\n") })
+        // Missing parts.
+        assertEquals("", pin { resolve("soc/qcom,pmic_glink").deleteRecursively() })
+        assertEquals("", pin { resolve(on).deleteRecursively() })
+        assertEquals("", pin { resolve(off).deleteRecursively() })
+        assertEquals("", pin { resolve("gpio/gpiochip301").deleteRecursively() })
+        // Ambiguous: two chargers, two chips for the same node, two nodes in one state, two pins in a node.
+        assertEquals("", pin { resolve("soc/qcom,pmic_glink").copyRecursively(resolve("soc/other")) })
+        assertEquals("", pin { resolve("gpio/gpiochip301").copyRecursively(resolve("gpio/gpiochip900")); resolve("gpio/gpiochip900/base").writeText("900\n") })
+        assertEquals("", pin { resolve(on).copyRecursively(resolve("$tlmm/usb-handle-en5v-2")) })
+        assertEquals("", pin { for (d in listOf(on, off)) resolve("$d/config/pins").writeText("gpio28\u0000gpio29\u0000") })
+        // Base or size that does not match the chip, states that disagree, a node the charger does not use.
+        assertEquals("", pin { resolve("gpio/gpiochip301/base").writeText("289\n") })
+        assertEquals("", pin { resolve("gpio/gpiochip301/base").delete() })
+        assertEquals("", pin { resolve("gpio/gpiochip301/ngpio").writeText("28\n") })
+        assertEquals("", pin { resolve("$off/config/pins").writeText("gpio29\u0000") })
+        assertEquals("", pin { resolve("$on/config/output-high").renameTo(resolve("$on/config/output-low")) })
+        assertEquals("", pin { resolve("$on/phandle").writeText("\u0000\u0000\u0005\u0011") })
+        assertEquals("", pin { resolve("soc/qcom,pmic_glink/qcom,battery_charger/pinctrl-names").writeText("sleep\u0000default\u0000") })
+    }
+
+    @Test fun controllerPinLoopWritesOnlyWhatTheDriverLoweredAndGivesItBack() {
+        val t = ControllerPinTweak
+        val apply = t.applyCmd()
+        assertTrue(apply.startsWith(t.undoCmd(null)))
+        // Checked before the loop starts; a refusal is a failed apply, not a fix that is on.
+        assertTrue(apply.endsWith("\nEOF\nif sh /data/local/tmp/pocketnuts_ctrl5v.sh check; then setsid nohup sh /data/local/tmp/pocketnuts_ctrl5v.sh >/dev/null 2>&1 </dev/null & else rm -f /data/local/tmp/pocketnuts_ctrl5v.sh /data/local/tmp/pocketnuts_ctrl5v.pid; false; fi"))
+        assertTrue("-ge 600 ]" in apply)
+        // No pin number anywhere, and never the direction.
+        assertFalse(Regex("gpio\\d").containsMatchIn(apply + t.readCmd()))
+        assertFalse("> /sys/class/gpio/gpio\$N/direction" in apply)
+        assertTrue(t.undoCmd(null).endsWith("rm -f /data/local/tmp/pocketnuts_ctrl5v.held"))
+        // Same item as the Pocket Micro's: each model uses the one that exists there.
+        val item = OptimizationCatalog.byId("controller_sleep")!!
+        val (setting, pin) = item.tweaks.map { it.key }
+        fun status(s: String, p: String) = OptimizationRepository.statusOf(item, mapOf(setting to s, pin to p))
+        assertEquals(ItemStatus.NOT_APPLIED, status("na", "0"))
+        assertEquals(ItemStatus.APPLIED, status("na", "1"))
+        assertEquals(ItemStatus.APPLIED, status("1", "na"))
+        assertEquals(ItemStatus.UNAVAILABLE, status("na", "na"))
+
+        assumeTrue("needs sh", runCatching { sh("echo 1") == "1" }.getOrDefault(false))
+        for (cmd in listOf(apply, t.readCmd(), com.brumeh.pocketnuts.optimize.ControllerSleepTweak.applyCmd(), com.brumeh.pocketnuts.optimize.ControllerSleepTweak.readCmd())) {
+            assertEquals("", sh("set -n\n$cmd"))
+            // The script inside the heredoc too.
+            if ("<<'EOF'\n" in cmd) assertEquals("", sh("set -n\n" + cmd.substringAfter("<<'EOF'\n").substringBefore("\nEOF\n")))
+        }
+        // Nothing of ours held: putting things back touches nothing, whatever the pin reads.
+        assertEquals("", sh(t.undoCmd(null).substringAfter("ctrl5v.pid; ")))
     }
 
     @Test fun saturationKeepsTheDotInAnyLocale() {
