@@ -108,6 +108,9 @@ class DeviceReport(
             return "$base&report=${q("```\n${report.trimEnd()}\n```")}".takeIf { it.length <= MAX_ISSUE_URL } ?: base
         }
 
+        /** Output of more than one line comes as lines of its own, with the tag but no `cmd=`: those go whole. */
+        const val LOG_FILTER = "sed -E '/PocketNutsShell/{/ cmd=|output spool off/!d;};s/ cmd=.*//'"
+
         /**
          * Pocket Nuts' own crashes and warnings, to find a bug. Shell warnings lose their command and
          * output: those can name the game in front. [log_since] is the oldest line still there: empty, the log
@@ -117,7 +120,7 @@ class DeviceReport(
             echo "== app_log =="
             echo "log_since=${'$'}(logcat -d -b main -v time 2>/dev/null | grep -m1 -o '^[0-9][0-9]-[0-9][0-9] [0-9:]*')"
             logcat -d -b crash 2>/dev/null | grep -B1 -A40 'Process: $pkg' | tail -n 200
-            logcat -d -v time -s PocketNutsTdp:W PocketNutsAuto:W PocketNutsBoot:W PocketNutsOpt:W PocketNutsShell:W PocketNutsDebloat:W PocketNutsButtons:W PocketNutsVolume:W PocketNutsCharge:I 2>/dev/null | sed 's/ cmd=.*//' | tail -n 100
+            logcat -d -v time -s PocketNutsTdp:W PocketNutsAuto:W PocketNutsBoot:W PocketNutsOpt:W PocketNutsShell:W PocketNutsDebloat:W PocketNutsButtons:W PocketNutsVolume:W PocketNutsCharge:I 2>/dev/null | $LOG_FILTER | tail -n 100
         """.trimIndent()
 
         /** The app's side of the charge limit; [history] from [com.brumeh.pocketnuts.tdp.ChargeHistory]. */

@@ -117,6 +117,31 @@ class ChargeReportTest {
         assertTrue(h.text().endsWith("n=99"))
     }
 
+    @Test fun aFailedCommandLeavesNoOutputInTheReport() {
+        val sh = runCatching { ProcessBuilder("sh", "-c", "true").start().waitFor() == 0 }.getOrDefault(false)
+        org.junit.Assume.assumeTrue("needs sh", sh)
+        assertTrue(DeviceReport.LOG_FILTER in DeviceReport.appLog("x"))
+        val log = File.createTempFile("applog", ".txt").apply {
+            writeText(
+                "01-02 03:04:05.678 W/PocketNutsShell( 12): ROOT rc=1 timedOut=false cmd=dumpsys x out=first com.game.one\n" +
+                    "01-02 03:04:05.678 W/PocketNutsShell( 12): topResumedActivity com.game.two\n" +
+                    "01-02 03:04:06.000 W/PocketNutsShell( 12): output spool off: the daemon could not write /x\n" +
+                    "01-02 03:04:07.000 I/PocketNutsCharge( 12): stop at 80\n",
+            )
+        }
+        val f = File.createTempFile("applog", ".sh").apply { writeText("${DeviceReport.LOG_FILTER} < '${log.path.replace('\\', '/')}'\n") }
+        val out = ProcessBuilder("sh", f.path).redirectErrorStream(true).start().inputStream.bufferedReader().readText().trim()
+        log.delete(); f.delete()
+        assertEquals(
+            """
+            01-02 03:04:05.678 W/PocketNutsShell( 12): ROOT rc=1 timedOut=false
+            01-02 03:04:06.000 W/PocketNutsShell( 12): output spool off: the daemon could not write /x
+            01-02 03:04:07.000 I/PocketNutsCharge( 12): stop at 80
+            """.trimIndent(),
+            out,
+        )
+    }
+
     @Test fun appLogHasTheChargeLimitsLines() = assertTrue("PocketNutsCharge:I" in DeviceReport.appLog("x"))
 }
 

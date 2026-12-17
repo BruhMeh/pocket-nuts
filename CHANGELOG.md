@@ -21,6 +21,7 @@
   Pocket FIT yet.
 - The device report includes the memory state (RAM blocks offline, free RAM and swap) and the charging
   state: how the model stops charging, the battery and the charger, and what the charge limit did.
+- The app's report no longer carries the output of commands that failed, which could name the app in front.
 
 ## 0.9.6
 
