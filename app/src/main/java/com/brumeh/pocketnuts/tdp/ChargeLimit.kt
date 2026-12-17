@@ -9,6 +9,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
+import java.util.concurrent.atomic.AtomicInteger
 
 @Serializable
 data class ChargeSettings(
@@ -94,14 +95,15 @@ object ChargeLimit {
             "[ ! -e $Q/restrict_chg ] || ( ${command(ChargeBackend.QCOM, stop, limit)} )",
         )
         ChargeBackend.AYANEO ->
-            // AYANEO's service follows mode and battery, not status: mode 1 runs from the charger now;
-            // mode 0 charges up to `battery` (S2 Pro), so releasing also lifts the limit to 100. Status 1 marks the
-            // stop as ours: release only then, or the limit set in AyaSettings is wiped each time the service stops.
-            // It is the first written and the last cleared, so a stop or release cut short can still be released.
+            // AyaWindow follows mode and battery: mode 1 runs from the charger now; mode 0 charges up to `battery`
+            // (S2 Pro), so releasing also lifts the limit to 100. Status says nothing about whose stop it is:
+            // AyaWindow sets it to 1 for a limit set in AyaSettings too, and back to 0. The controller keeps that;
+            // here a release only checks that neither value was changed by someone else since.
             if (stop) "settings put system ${AYA}_status 1 && settings put system ${AYA}_battery $limit && " +
                 "settings put system ${AYA}_mode 1 && { $AYA_SERVICE; }"
-            else "if [ \"\$(settings get system ${AYA}_status)\" = 1 ]; then settings put system ${AYA}_battery 100; " +
-                "settings put system ${AYA}_mode 0; { $AYA_SERVICE; } && settings put system ${AYA}_status 0; fi"
+            else "if [ \"\$(settings get system ${AYA}_mode)\" = 1 ] || [ \"\$(settings get system ${AYA}_battery)\" = $limit ]; then " +
+                each("settings put system ${AYA}_battery 100", "settings put system ${AYA}_mode 0", "settings put system ${AYA}_status 0") +
+                "; fi && { $AYA_SERVICE; }"
     }
 
     /** The stop once more. AyaWindow only reacts to a setting that changes, so its mode goes through 0. */
@@ -151,16 +153,19 @@ enum class ChargeIssue { NO_ACCESS, UNSUPPORTED, NOT_HELD }
  * charges: after any try at a stop, whatever it reported, charging is released again until a release works.
  *
  * [exec] runs a command ([NoBackendException] without access). [guard] sets what a process outside the app
- * runs if the app dies (null: nothing) and says whether it is in place.
+ * runs if the app dies (null: nothing) and says whether it is in place. [held] is what [save] last kept: the
+ * limit of a stop of ours not known to be released, 0 for none. Any other stop found is someone else's.
  */
 class ChargeController(
     private val exec: suspend (Privilege, String) -> ShellResult,
     private val guard: suspend (Privilege, String?) -> Boolean,
     private val supports: (Privilege) -> Boolean,
+    held: Int,
+    private val save: (Int) -> Unit,
     private val now: () -> Long = android.os.SystemClock::elapsedRealtime,
     private val log: (String) -> Unit = { Log.i("PocketNutsCharge", it) },
 ) {
-    constructor(shell: ShellManager, watchdog: Watchdog) : this(
+    constructor(shell: ShellManager, watchdog: Watchdog, held: Int, save: (Int) -> Unit) : this(
         exec = { p, c -> shell.exec(p, c) },
         guard = { p, c ->
             watchdog.set("charge", p, c)
@@ -173,6 +178,8 @@ class ChargeController(
             there
         },
         supports = { shell.status.value.supports(it) },
+        held = held,
+        save = save,
     )
 
     private val lock = Mutex()
@@ -181,16 +188,20 @@ class ChargeController(
 
     /** Charging is stopped, as far as the last write that worked says. */
     private var stopped = false
-    /** A stop was tried, or a process before this one could have left one: release before calling it charging. */
-    private var mayBeStopped = true
-    private var writtenLimit = 0
+    /** The limit of the last stop tried, until a release works: charging may be stopped, by us. 0 = not by us. */
+    @Volatile private var ours = held
+        set(v) {
+            if (v != field) save(v)
+            field = v
+        }
     private var hold: ChargeHold? = null
     private var wroteAt = 0L
+    private var releaseTriedAt = 0L
     /** Stops that failed since the charger was plugged in: after a few it charges on, instead of going back and forth. */
     private var failures = 0
 
     /** The service in charge; one that is gone cannot stop charging after its own release. */
-    private var owner = 0
+    private val owner = AtomicInteger()
 
     /**
      * The limit did not take on this device: a stop failed, or the battery went on charging with it
@@ -221,16 +232,23 @@ class ChargeController(
     }
 
     /** A service takes over; its number goes with every [update] and its [release]. */
-    suspend fun open(): Int = lock.withLock { ++owner }
+    fun open(): Int = owner.incrementAndGet()
 
-    /** [charging]: Android says so and current flows into the battery, see [ChargeHold.stillCharging]. */
-    suspend fun update(by: Int, level: Int, plugged: Boolean, s: ChargeSettings, charging: Boolean = false) = lock.withLock {
-        if (by != owner) return@withLock
-        val b = backend() ?: return@withLock
-        if (!plugged || s.limit != writtenLimit) failures = 0
+    /**
+     * [charging]: Android says so and current flows into the battery, see [ChargeHold.stillCharging].
+     * False when the service [by] is no longer in charge.
+     */
+    suspend fun update(by: Int, level: Int, plugged: Boolean, s: ChargeSettings, charging: Boolean = false): Boolean = lock.withLock {
+        if (owner.get() == by) apply(by, level, plugged, s, charging)
+        owner.get() == by
+    }
+
+    private suspend fun apply(by: Int, level: Int, plugged: Boolean, s: ChargeSettings, charging: Boolean) {
+        val b = backend() ?: return
+        if (!plugged || !s.enabled) failures = 0
         if (!plugged || !ChargeLimit.shouldStop(level, s, stopped)) {
-            if (!mayBeStopped || writeRelease(b)) notHeld = false
-            return@withLock
+            if (ours == 0 || writeRelease(b)) notHeld = false
+            return
         }
         hold = hold?.at(level)
         val byLevel = hold?.undone(level) == true
@@ -238,62 +256,96 @@ class ChargeController(
         val byStatus = still && hold?.statusTriesLeft == true
         if (hold?.failed(level) == true || (still && !byStatus)) notHeld = true
         val again = stopped && (byLevel || byStatus)
-        if (stopped && !again && s.limit == writtenLimit) return@withLock
-        if (!again && failures >= MAX_FAILURES) return@withLock
-        writeStop(b, s.limit, again, level, byLevel)
+        // A limit moved while stopped, and still stopped by it, has nothing to write: no switch depends on it.
+        if (stopped && !again) return
+        if (!again && failures >= MAX_FAILURES) {
+            // No more stops, but one that was cut short and not released yet still has to be.
+            if (ours != 0 && now() - releaseTriedAt >= RELEASE_AGAIN_MS) writeRelease(b)
+            return
+        }
+        writeStop(by, b, s.limit, again, level, byLevel)
     }
 
-    private suspend fun writeStop(b: ChargeBackend, limit: Int, again: Boolean, level: Int, byLevel: Boolean) {
+    private suspend fun writeStop(by: Int, b: ChargeBackend, limit: Int, again: Boolean, level: Int, byLevel: Boolean) {
         // No access (right after boot, Shizuku not started) is not a stop that failed: tried at the next broadcast.
         if (runCatching { exec(b.privilege, "true") }.exceptionOrNull() is NoBackendException) return
         // Before the stop: killed with charging stopped, the device would not charge until a reboot. It also
         // replaces the one a killed process left, which would undo a stop written first.
         val guarded = runCatching { guard(b.privilege, ChargeLimit.command(b, stop = false, limit)) }.getOrDefault(false)
+        if (guarded) ours = limit
+        // Released meanwhile (shutdown does not wait for long): nothing more is stopped. Read after `ours` is set,
+        // which a release reads after taking over, so one of the two always sees the other.
+        if (owner.get() != by) return
         val ok = guarded && runCatching {
-            mayBeStopped = true
             exec(b.privilege, if (again) ChargeLimit.again(b, limit) else ChargeLimit.command(b, stop = true, limit)).ok
         }.getOrDefault(false)
-        writtenLimit = limit
-        if (!ok) {
-            failures++
-            notHeld = true
-            if (mayBeStopped) writeRelease(b)
+        if (!ok || owner.get() != by) {
+            if (!ok) {
+                failures++
+                notHeld = true
+            }
+            stopped = false
+            if (ours != 0) writeRelease(b)
             return
         }
         wroteAt = now()
         if (again) log("still charging at $level % (by ${if (byLevel) "level" else "status"}): stop written again")
         else notHeld = false
-        hold = if (again) hold?.rewritten(level.takeIf { byLevel }) else ChargeHold(level)
+        hold = if (again) hold?.rewritten(level.takeIf { byLevel }) else hold ?: ChargeHold(level)
         stopped = true
     }
 
-    /** False: tried again at the next battery broadcast, and the process outside the app stays to do it. */
+    /** False: tried again at a later battery broadcast, and the process outside the app stays to do it. */
     private suspend fun writeRelease(b: ChargeBackend): Boolean {
-        val ok = runCatching { exec(b.privilege, ChargeLimit.command(b, stop = false, writtenLimit)).ok }.getOrDefault(false)
-        if (!ok) {
-            log("charging not released, will try again")
+        releaseTriedAt = now()
+        val r = runCatching { exec(b.privilege, ChargeLimit.command(b, stop = false, ours)).ok }
+        if (r.getOrNull() != true) {
+            // Without access there is nothing to say at every broadcast.
+            if (r.exceptionOrNull() !is NoBackendException) log("charging not released, will try again")
             return false
         }
         stopped = false
-        mayBeStopped = false
+        ours = 0
         hold = null
         runCatching { guard(b.privilege, null) }
         return true
     }
 
-    /** Charging back to normal: the service is going away, or the device is shutting down. */
-    suspend fun release(by: Int) = lock.withLock {
-        if (by != owner) return@withLock
-        owner++
-        val b = backend() ?: return@withLock
-        if (mayBeStopped && !writeRelease(b)) {
-            delay(RETRY_MS)
-            writeRelease(b)
+    /**
+     * Charging back to normal: the service is going away, or the device is ([shutdown]), where a write under
+     * way is not waited for long. False when another service is in charge by now, so nothing was done.
+     */
+    suspend fun release(by: Int, shutdown: Boolean = false): Boolean {
+        // First: a write waiting its turn gives up when it sees this.
+        if (!owner.compareAndSet(by, by + 1)) return false
+        val locked = if (shutdown) lockSoon() else { lock.lock(); true }
+        try {
+            if (owner.get() != by + 1) return false
+            notHeld = false
+            if (ours == 0) return true
+            val b = backend() ?: return true
+            if (!writeRelease(b)) {
+                delay(RETRY_MS)
+                writeRelease(b)
+            }
+            return true
+        } finally {
+            if (locked) lock.unlock()
         }
+    }
+
+    private suspend fun lockSoon(): Boolean {
+        repeat(20) {
+            if (lock.tryLock()) return true
+            delay(LOCK_WAIT_MS / 20)
+        }
+        return false
     }
 
     private companion object {
         const val MAX_FAILURES = 3
         const val RETRY_MS = 1_000L
+        const val RELEASE_AGAIN_MS = 60_000L
+        const val LOCK_WAIT_MS = 2_000L
     }
 }

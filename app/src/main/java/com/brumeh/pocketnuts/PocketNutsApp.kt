@@ -56,7 +56,11 @@ class PocketNutsApp : Application() {
             this, shell, hardware, telemetry, watchdog, devices.profile?.presets?.get("gaming"),
             devices.profile?.takeIf { it.clocksViaAyaneoMode }?.let { com.brumeh.pocketnuts.tdp.AyaModeClocks(this, shell) },
         )
-        charge = ChargeController(shell, watchdog)
+        val held = getSharedPreferences("charge", MODE_PRIVATE)
+        // Versions before this did not keep it: with the limit on, a stop found could be one of theirs.
+        if (!held.contains("stopped_at")) held.edit().putInt("stopped_at", tdp.settings.value.charge.run { if (enabled) limit else 0 }).commit()
+        // commit: it has to be on disk before charging stops.
+        charge = ChargeController(shell, watchdog, held.getInt("stopped_at", 0)) { held.edit().putInt("stopped_at", it).commit() }
         updater = AppUpdater(this, shell)
         // Our Warm tone tile only where Android has no Night Light tile of its own.
         val warmTile = android.content.ComponentName(this, com.brumeh.pocketnuts.optimize.WarmToneTile::class.java)
