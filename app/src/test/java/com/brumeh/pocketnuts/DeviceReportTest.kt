@@ -82,6 +82,54 @@ class CollectorScriptTest {
             .forEach { assertTrue("not in the report: $it", it in text) }
     }
 
+    private val controller get() = lines.dropWhile { "== controller ==" !in it }.drop(1).takeWhile { "== " !in it }
+
+    @Test fun controllerIsOnlyReadAndQuietWhenANodeIsMissing() {
+        assertEquals(4, controller.size)
+        val text = controller.joinToString("\n")
+        listOf("settings put", "echo 0 >", "echo 1 >", "export", "/value", "/direction").forEach { assertFalse("touches a pin: $it", it in text) }
+        Regex("""(cat|od|ls|find|settings get) [^|)]+""").findAll(text).forEach { assertTrue(it.value, it.value.trim().endsWith("2>/dev/null")) }
+    }
+
+    @Test fun controllerSaysWhichPinsTheChargerDrives() {
+        val sh = runCatching { ProcessBuilder("sh", "-c", "true").start().waitFor() == 0 }.getOrDefault(false)
+        org.junit.Assume.assumeTrue("needs sh", sh)
+        val root = java.nio.file.Files.createTempDirectory("ctrl").toFile()
+        val r = root.path.replace('\\', '/')
+        // As the app runs it: without the report file, and here on a tree of our own.
+        fun run(): List<String> {
+            val f = File.createTempFile("ctrl", ".sh").apply {
+                writeText("settings() { echo null; }\n" + controller.joinToString("\n") {
+                    it.substringBeforeLast(" >> ").replace("/sys/firmware/devicetree/base", "$r/dt").replace("/sys/class/gpio", "$r/gpio")
+                } + "\n")
+            }
+            return ProcessBuilder("sh", f.path).redirectErrorStream(true).start().inputStream.bufferedReader().readLines().map { it.trim() }.also { f.delete() }
+        }
+        // A model with none of it: one line, no errors.
+        assertEquals(listOf("yt_usb_switch_status=null peripheral_power=no"), run())
+
+        fun put(name: String, text: String) = File(root, name).apply { parentFile!!.mkdirs(); writeText(text, Charsets.ISO_8859_1) }
+        fun h(v: Int) = "\u0000\u0000\u0005" + v.toChar()
+        put("dt/soc/qcom,pmic_glink/qcom,battery_charger/pinctrl-names", "default\u0000sleep\u0000")
+        put("dt/soc/qcom,pmic_glink/qcom,battery_charger/pinctrl-0", h(0x93) + h(0x94))
+        put("dt/soc/qcom,pmic_glink/qcom,battery_charger/pinctrl-1", h(0x97))
+        val pin = "dt/soc/pinctrl@f000000/usb-handle-en5v-gpio-default"
+        put("$pin/phandle", h(0x94)); put("$pin/mux/pins", "gpio28\u0000"); put("$pin/config/pins", "gpio28\u0000"); put("$pin/config/output-high", "")
+        put("dt/soc/pinctrl@f000000/unrelated/phandle", h(0x11))
+        put("gpio/gpiochip301/label", "f000000.pinctrl\n"); put("gpio/gpiochip301/base", "301\n"); put("gpio/gpiochip301/ngpio", "211\n")
+        put("gpio/gpiochip301/device/of_node/phandle", h(0xc5))
+        assertEquals(
+            listOf(
+                "yt_usb_switch_status=null peripheral_power=no",
+                "charger /soc/qcom,pmic_glink/qcom,battery_charger names=default sleep  pinctrl-0= 93050000 94050000  pinctrl-1= 97050000",
+                "pin /soc/pinctrl@f000000/usb-handle-en5v-gpio-default phandle=94050000 pins=gpio28 gpio28  level=output-high",
+                "gpiochip301 label=f000000.pinctrl base=301 ngpio=211 phandle=c5050000",
+            ),
+            run(),
+        )
+        root.deleteRecursively()
+    }
+
     @Test fun collectsNothingPersonal() {
         val text = lines.joinToString("\n")
         listOf("ro.serialno", "getprop ro.boot.serialno", "dumpsys account", "list-networks", "list packages -3")
