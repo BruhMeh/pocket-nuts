@@ -19,7 +19,8 @@
 - **Send button settings to the controller again** (Tweaks, Konkr Pocket FIT): for when the
   Start/Select or Home/Turbo swap stops working after charging or sleep. Not confirmed on a
   Pocket FIT yet.
-- The device report includes the memory state: RAM blocks offline, free RAM and swap.
+- The device report includes the memory state (RAM blocks offline, free RAM and swap) and the charging
+  state: how the model stops charging, the battery and the charger, and what the charge limit did.
 
 ## 0.9.6
 

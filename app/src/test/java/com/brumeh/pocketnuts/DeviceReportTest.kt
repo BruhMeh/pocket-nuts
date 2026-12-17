@@ -2,11 +2,17 @@ package com.brumeh.pocketnuts
 
 import com.brumeh.pocketnuts.debloat.DebloatRules
 import com.brumeh.pocketnuts.device.CantaPreset
+import com.brumeh.pocketnuts.device.DeviceReport
+import com.brumeh.pocketnuts.tdp.ChargeBackend
+import com.brumeh.pocketnuts.tdp.ChargeHistory
+import com.brumeh.pocketnuts.tdp.ChargeLimit
+import com.brumeh.pocketnuts.tdp.ChargeSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import java.time.LocalDateTime
 
 class GenericProfileTest {
     private val generic = CantaPreset.parse(File("src/main/assets/debloat/generic.json").readText())
@@ -64,11 +70,54 @@ class CollectorScriptTest {
         Regex("""cat /\S+( 2>/dev/null)?""").findAll(section.joinToString("\n")).forEach { assertTrue(it.value, it.value.endsWith("2>/dev/null")) }
     }
 
+    @Test fun chargeIsOnlyReadAndQuietWhenANodeIsMissing() {
+        val section = lines.dropWhile { "== charge ==" !in it }.drop(1).takeWhile { "== " !in it }
+        assertEquals(4, section.size)
+        val text = section.joinToString("\n")
+        listOf("settings put", "echo 0 >", "echo 1 >", "am start").forEach { assertFalse("writes: $it", it in text) }
+        Regex("""(cat|settings get|dumpsys) [^|)]+""").findAll(text).forEach { assertTrue(it.value, it.value.trim().endsWith("2>/dev/null")) }
+        // Every setting and node the app detects or uses, so a new one is not left out of the report.
+        val used = ChargeBackend.entries.flatMap { b -> listOf(true, false).map { ChargeLimit.command(b, it, 80) } } + ChargeLimit.DETECT
+        Regex("""/sys/class/[\w/-]+|ayaneo/share/\w+""").findAll(used.joinToString("\n")).map { it.value }.toSet()
+            .forEach { assertTrue("not in the report: $it", it in text) }
+    }
+
     @Test fun collectsNothingPersonal() {
         val text = lines.joinToString("\n")
         listOf("ro.serialno", "getprop ro.boot.serialno", "dumpsys account", "list-networks", "list packages -3")
             .forEach { assertFalse("collects $it", text.contains(it)) }
     }
+}
+
+class ChargeReportTest {
+    @Test fun saysWhatTheLimitUsesAndDid() {
+        var t = LocalDateTime.of(2026, 1, 2, 3, 4, 5)
+        val h = ChargeHistory { t }
+        h.add(79, "stopped_at=0")
+        t = t.plusMinutes(1)
+        h.add(80, "stopped_at=0") // Nothing changed but the level.
+        h.add(80, "stopped_at=80")
+        val s = DeviceReport.chargeState(ChargeBackend.AYANEO, ChargeSettings(enabled = true, limit = 80), 80, notHeld = true, notResumed = false, history = h.text())
+        assertEquals(
+            """
+            == app_charge ==
+            backend=AYANEO limit=on at=80 bypass=false stopped_at=80 not_held=true not_resumed=false
+            01-02 03:04:05 level=79 stopped_at=0
+            01-02 03:05:05 level=80 stopped_at=80
+            """.trimIndent(),
+            s,
+        )
+        assertEquals(2, DeviceReport.chargeState(null, ChargeSettings(), 0, false, false, "").lines().size)
+    }
+
+    @Test fun historyKeepsTheLastChanges() {
+        val h = ChargeHistory()
+        repeat(100) { h.add(50, "n=$it") }
+        assertEquals(ChargeHistory.MAX, h.text().lines().size)
+        assertTrue(h.text().endsWith("n=99"))
+    }
+
+    @Test fun appLogHasTheChargeLimitsLines() = assertTrue("PocketNutsCharge:I" in DeviceReport.appLog("x"))
 }
 
 class IssueUrlTest {

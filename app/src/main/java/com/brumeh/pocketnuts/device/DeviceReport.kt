@@ -8,6 +8,8 @@ import androidx.core.content.FileProvider
 import com.brumeh.pocketnuts.BuildConfig
 import com.brumeh.pocketnuts.shell.Privilege
 import com.brumeh.pocketnuts.shell.ShellManager
+import com.brumeh.pocketnuts.tdp.ChargeBackend
+import com.brumeh.pocketnuts.tdp.ChargeSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -22,17 +24,20 @@ class DeviceReport(
     private val context: Context,
     private val shell: ShellManager,
     private val devices: DeviceRepository,
+    /** [chargeState] as it is now. */
+    private val charge: suspend () -> String,
 ) {
     suspend fun generate(): String {
         // The status may predate a Shizuku start or permission grant.
         if (!shell.status.value.hasShell) shell.refresh()
         val full = runCatching { viaShell() }
-        full.getOrNull()?.let { return it }
+        val state = runCatching { charge() }.getOrElse { "$CHARGE_HEADER\nnot read: ${it.message}" }
+        full.getOrNull()?.let { return "${it.trimEnd()}\n$state\n" }
         // Says why, so a limited report from a device that has Shizuku can be told apart.
         val s = shell.status.value
         val why = if (!s.hasShell) "no Shizuku or root; Shizuku ${s.shizuku.name.lowercase()}"
         else "shell report failed: ${full.exceptionOrNull()?.message}"
-        return withContext(Dispatchers.Default) { limited(why) }
+        return withContext(Dispatchers.Default) { limited(why) } + "$state\n"
     }
 
     /** The full report, through Shizuku or root. */
@@ -105,14 +110,23 @@ class DeviceReport(
 
         /**
          * Pocket Nuts' own crashes and warnings, to find a bug. Shell warnings lose their command and
-         * output: those can name the game in front.
+         * output: those can name the game in front. [log_since] is the oldest line still there: empty, the log
+         * could not be read; with a time and nothing after it, there was nothing to say since.
          */
         fun appLog(pkg: String) = """
             echo "== app_log =="
+            echo "log_since=${'$'}(logcat -d -b main -v time 2>/dev/null | grep -m1 -o '^[0-9][0-9]-[0-9][0-9] [0-9:]*')"
             logcat -d -b crash 2>/dev/null | grep -B1 -A40 'Process: $pkg' | tail -n 200
-            logcat -d -v time -s PocketNutsTdp:W PocketNutsAuto:W PocketNutsBoot:W PocketNutsOpt:W PocketNutsShell:W 2>/dev/null | sed 's/ cmd=.*//' | tail -n 100
+            logcat -d -v time -s PocketNutsTdp:W PocketNutsAuto:W PocketNutsBoot:W PocketNutsOpt:W PocketNutsShell:W PocketNutsDebloat:W PocketNutsButtons:W PocketNutsVolume:W PocketNutsCharge:I 2>/dev/null | sed 's/ cmd=.*//' | tail -n 100
         """.trimIndent()
 
+        /** The app's side of the charge limit; [history] from [com.brumeh.pocketnuts.tdp.ChargeHistory]. */
+        fun chargeState(backend: ChargeBackend?, s: ChargeSettings, stoppedAt: Int, notHeld: Boolean, notResumed: Boolean, history: String) = """
+            $CHARGE_HEADER
+            backend=${backend?.name ?: "none found, or no access"} limit=${if (s.enabled) "on" else "off"} at=${s.limit} bypass=${s.bypass} stopped_at=$stoppedAt not_held=$notHeld not_resumed=$notResumed
+        """.trimIndent() + if (history.isEmpty()) "" else "\n$history"
+
+        private const val CHARGE_HEADER = "== app_charge =="
         private const val SCRIPT_ASSET = "collect_device_report.sh"
         private const val SDCARD_OUT = "/sdcard/Download/pocketnuts_device_report.txt"
         private const val HEADER = "# Pocket Nuts device report v1"

@@ -239,6 +239,9 @@ class ChargeController(
     @Volatile var notResumed = false
         private set
 
+    /** The limit of a stop of ours not known to be released, 0 = none. */
+    val stoppedAt: Int get() = ours
+
     /** A stop to release, or a release to check: the service has to stay for it. */
     val pending: Boolean get() = ours != 0 || checking
     val checking: Boolean get() = releasedAt != null

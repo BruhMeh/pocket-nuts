@@ -2,7 +2,8 @@
 # Pocket Nuts - device report (v1)
 #
 # Collects what is needed to add a handheld to Pocket Nuts: model identity, Android/kernel,
-# root helpers, system packages, navigation overlays, display modes, CPU/GPU frequencies and memory state.
+# root helpers, system packages, navigation overlays, display modes, CPU/GPU frequencies, memory
+# and charging state.
 # It does NOT collect the serial number, accounts, Wi-Fi networks or the list of apps you installed.
 #
 # How to run (any one):
@@ -44,6 +45,12 @@ echo "== memory ==" >> /sdcard/Download/pocketnuts_device_report.txt
 echo "blocks=$(cat /sys/devices/system/memory/memory*/online 2>/dev/null | grep -c .) offline=$(cat /sys/devices/system/memory/memory*/online 2>/dev/null | grep -c '^0') movable=$(cat /sys/devices/system/memory/memory*/valid_zones 2>/dev/null | grep -c '^Movable') block_size_hex=$(cat /sys/devices/system/memory/block_size_bytes 2>/dev/null)" >> /sdcard/Download/pocketnuts_device_report.txt
 echo "$(grep -E '^(MemTotal|MemAvailable|SwapFree):' /proc/meminfo 2>/dev/null | tr -s ' ' | tr '\n' ' ')uptime_s=$(cut -d. -f1 /proc/uptime 2>/dev/null)" >> /sdcard/Download/pocketnuts_device_report.txt
 echo "pasr_enabled=$(getprop vendor.pasr.enabled) pasr_hal=$(getprop init.svc.pasr-hal) pasr_app: on_device=$(pm list packages -u --user 0 2>/dev/null | grep -c ':com.qti.pasrservice$') installed=$(pm list packages --user 0 2>/dev/null | grep -c ':com.qti.pasrservice$') disabled=$(pm list packages -d --user 0 2>/dev/null | grep -c ':com.qti.pasrservice$')" >> /sdcard/Download/pocketnuts_device_report.txt
+echo "== charge ==" >> /sdcard/Download/pocketnuts_device_report.txt
+# Read only. "null", "no" or an empty value: this model does not have it, or it is not readable here.
+echo "aya_bypass: status=$(settings get system ayaneo/share/bypass_power_supply_status 2>/dev/null) mode=$(settings get system ayaneo/share/bypass_power_supply_mode 2>/dev/null) battery=$(settings get system ayaneo/share/bypass_power_supply_battery 2>/dev/null) ayawindow_running=$(pidof com.ayaneo.gamewindow >/dev/null 2>&1 && echo yes || echo no)" >> /sdcard/Download/pocketnuts_device_report.txt
+for p in /sys/class/seevision/bypass/bypass_enable /sys/class/power_supply/battery/online /sys/class/power_supply/ts_charger/online /sys/class/qcom-battery/restrict_chg /sys/class/qcom-battery/restrict_cur; do echo "$p exists=$([ -e $p ] && echo yes || echo no) value=$(cat $p 2>/dev/null)"; done >> /sdcard/Download/pocketnuts_device_report.txt
+echo "battery: $(dumpsys battery 2>/dev/null | grep -E '^ *((AC|USB|Wireless|Dock) powered|status|level|voltage|temperature):' | tr -s ' ' | tr '\n' ';')" >> /sdcard/Download/pocketnuts_device_report.txt
+echo "current_now=$(cat /sys/class/power_supply/battery/current_now 2>/dev/null) usb_type=$(cat /sys/class/power_supply/usb/type 2>/dev/null) usb_real_type=$(cat /sys/class/power_supply/usb/real_type 2>/dev/null) usb_types=$(cat /sys/class/power_supply/usb/usb_type 2>/dev/null)" >> /sdcard/Download/pocketnuts_device_report.txt
 echo "== apps ==" >> /sdcard/Download/pocketnuts_device_report.txt
 echo "shizuku=$(dumpsys package moe.shizuku.privileged.api 2>/dev/null | grep -m1 -o 'versionName=[^ ]*')" >> /sdcard/Download/pocketnuts_device_report.txt
 for p in com.ayaneo.home com.ayaneo.gamewindow com.ayaneo.settings com.aya.gsset com.ayaneo.update; do echo "$p $(dumpsys package $p 2>/dev/null | grep -m1 -o 'versionName=[^ ]*')"; done >> /sdcard/Download/pocketnuts_device_report.txt

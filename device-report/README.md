@@ -1,8 +1,8 @@
 # Pocket Nuts — device report
 
 Helps add your handheld to Pocket Nuts. It creates one text file with the model, Android and
-kernel versions, root helpers, display modes, CPU/GPU frequencies, memory state and the list of
-**system** packages.
+kernel versions, root helpers, display modes, CPU/GPU frequencies, memory and charging state
+(AYANEO's charge setting, charge switches, battery and charger) and the list of **system** packages.
 
 It does **not** collect your serial number, accounts, Wi-Fi networks or the apps you installed.
 
@@ -22,3 +22,5 @@ It does **not** collect your serial number, accounts, Wi-Fi networks or the apps
 ## Option 3 — from the app
 
 With Shizuku or root active, open Pocket Nuts › **Device** › **Share device report**.
+This one also has Pocket Nuts' own crashes and warnings, its charge limit setting and what the limit
+did since the app started.
