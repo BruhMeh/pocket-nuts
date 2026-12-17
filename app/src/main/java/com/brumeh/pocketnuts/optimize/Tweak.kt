@@ -333,7 +333,8 @@ object ControllerSleepTweak : ControllerSleepLoop("controller_sleep", "pocketnut
     private const val KEY = "yt_usb_switch_status"
 
     // ytsu gives euid 0 without capabilities, which cannot create or delete files in /data/local/tmp; a plain sh goes back to uid shell, which can.
-    override fun launch(commands: String) = "sh -c ${sq(commands)}"
+    // TMPDIR, set inside it: a heredoc needs a temporary file, and there it would go to /data/local, closed to shell.
+    override fun launch(commands: String) = "sh -c ${sq("TMPDIR=/data/local/tmp\n$commands")}"
 
     override val tickS = "60"
     override val restore = "[ -e $DROPPED ] && settings put system $KEY 1; rm -f $DROPPED"

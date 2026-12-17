@@ -370,6 +370,8 @@ class ScreenGhostingFixTest {
         // Its own process group, so undo also stops logcat and the reader.
         assertTrue(apply.endsWith("\nEOF\nsetsid nohup sh /data/local/tmp/pocketnuts_ctrl.sh >/dev/null 2>&1 </dev/null &"))
         assertTrue(apply.startsWith(undo))
+        // A heredoc with ytsu: the temporary folder has to be set inside the plain shell.
+        assertTrue(undo.startsWith("TMPDIR=/data/local/tmp\n"))
         assertTrue(undo.contains("kill -- -\$p"))
         assertTrue(undo.endsWith("[ -e /data/local/tmp/pocketnuts_ctrl.dropped ] && settings put system yt_usb_switch_status 1; rm -f /data/local/tmp/pocketnuts_ctrl.dropped"))
         assertTrue(t.isNotApplicable("na"))
