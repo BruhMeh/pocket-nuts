@@ -566,7 +566,7 @@
     <string name="charge_not_held_title">Charge limit not held</string>
     <string name="charge_not_held">Charging went on past %d%% after Pocket Nuts stopped it: the system did not take the command on this device. Please send a bug report (Home › Report a bug).</string>
     <string name="charge_not_resumed_title">Charging did not start again</string>
-    <string name="charge_not_resumed">Charging did not start again after the limit. Unplug and plug the charger again; if it still does not charge, restart the device. The limit stays off until you unplug.</string>
+    <string name="charge_not_resumed">Charging did not start again after the limit. Unplug and plug the charger again; if it still does not charge, restart the device. The limit may stay off until you unplug.</string>
     <string name="charge_fast_text">This charger keeps charging past %d%%. Unplug it, or use a regular 5 V charger to keep the limit.</string>
     <string name="tool_battery">Battery</string>
     <string name="tool_device">Tweaks</string>

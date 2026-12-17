@@ -584,8 +584,9 @@ internal fun mark(done: Int?, total: Int?) = when {
     else -> Mark.OFF
 }
 
-/** On is only "done" while the limit works. */
+/** On is only "done" while the limit works. Charging that did not come back matters with the limit off too. */
 internal fun chargeMark(enabled: Boolean, issue: ChargeIssue?) = when {
+    issue == ChargeIssue.NOT_RESUMED -> Mark.PARTLY
     !enabled || issue == ChargeIssue.NO_ACCESS || issue == ChargeIssue.UNSUPPORTED -> Mark.OFF
     issue != null -> Mark.PARTLY
     else -> Mark.DONE
@@ -632,10 +633,10 @@ private fun ToolTiles(state: HomeState, tdp: TdpSettings, columns: Int, onOpen: 
             Icons.Default.BatteryChargingFull,
             stringResource(R.string.tool_battery),
             when {
+                state.chargeIssue == ChargeIssue.NOT_RESUMED -> stringResource(R.string.charge_not_resumed_title)
                 !charge.enabled -> stringResource(R.string.tool_battery_off)
                 state.chargeIssue == ChargeIssue.NO_ACCESS -> stringResource(R.string.tool_battery_no_access)
                 state.chargeIssue == ChargeIssue.UNSUPPORTED -> stringResource(R.string.tool_battery_unsupported)
-                state.chargeIssue == ChargeIssue.NOT_RESUMED -> stringResource(R.string.charge_not_resumed_title)
                 state.chargeIssue == ChargeIssue.NOT_HELD -> stringResource(R.string.charge_not_held_title)
                 charge.bypass -> stringResource(R.string.tool_battery_bypass, charge.limit)
                 else -> stringResource(R.string.tool_battery_on, charge.limit)

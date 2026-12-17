@@ -5,6 +5,7 @@ import android.content.Intent
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.brumeh.pocketnuts.PocketNutsApp
+import com.brumeh.pocketnuts.battery.notCharging
 import com.brumeh.pocketnuts.device.DeviceInfo
 import com.brumeh.pocketnuts.device.DeviceProfile
 import com.brumeh.pocketnuts.shell.RootStarter
@@ -127,7 +128,9 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { it.copy(loading = true) }
             val backends = deps.shell.refresh(askRoot = force)
             _state.update { it.copy(backends = backends, loading = false) }
-            if (deps.tdp.settings.value.charge.enabled) deps.charge.issue().let { issue -> _state.update { it.copy(chargeIssue = issue) } }
+            val issue = if (deps.tdp.settings.value.charge.enabled) deps.charge.issue()
+            else ChargeIssue.NOT_RESUMED.takeIf { deps.charge.notResumed && deps.notCharging() }
+            _state.update { it.copy(chargeIssue = issue) }
             // Pocket MICRO 2: ask once per launch; Shizuku stops asking after "deny and don't ask again".
             if (backends.agentd && backends.shizuku == ShizukuState.NO_PERMISSION && !askedShizuku) {
                 askedShizuku = true
