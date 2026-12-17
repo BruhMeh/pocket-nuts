@@ -10,6 +10,7 @@ import com.brumeh.pocketnuts.ui.rememberDpadScroll
 import com.brumeh.pocketnuts.ui.dpadSlider
 import android.Manifest
 import android.app.Application
+import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
@@ -88,6 +89,10 @@ data class BatteryUiState(
     val health: HealthStats? = null,
 )
 
+/** With the limit off nothing follows the charger any more, so what was found then is checked again with this. */
+internal fun Context.notCharging() = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+    ?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) == BatteryManager.BATTERY_STATUS_NOT_CHARGING
+
 class BatteryViewModel(app: Application) : AndroidViewModel(app) {
     private val deps = app as PocketNutsApp
     private val _state = MutableStateFlow(BatteryUiState())
@@ -107,13 +112,9 @@ class BatteryViewModel(app: Application) : AndroidViewModel(app) {
             val health = if (backends.hasShell) {
                 runCatching { HealthStats.parse(deps.shell.exec(Privilege.SHELL, HealthStats.COMMAND).output) }.getOrNull()
             } else null
-            _state.update { it.copy(loading = false, hasShell = backends.hasShell, chargeBackend = charge, chargeNotHeld = deps.charge.notHeld, chargeNotResumed = deps.charge.notResumed && idle(), standby = standby, health = health) }
+            _state.update { it.copy(loading = false, hasShell = backends.hasShell, chargeBackend = charge, chargeNotHeld = deps.charge.notHeld, chargeNotResumed = deps.charge.notResumed && deps.notCharging(), standby = standby, health = health) }
         }
     }
-
-    /** With the limit off nothing follows the charger any more, so what was found then is checked again. */
-    private fun idle() = getApplication<Application>().registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-        ?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) == BatteryManager.BATTERY_STATUS_NOT_CHARGING
 
     fun setChargeLimit(on: Boolean) {
         deps.tdp.update { it.copy(charge = it.charge.copy(enabled = on, bypass = it.charge.bypass && on)) }

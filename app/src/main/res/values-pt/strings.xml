@@ -564,7 +564,7 @@
     <string name="charge_not_held_title">Limite de carga não mantido</string>
     <string name="charge_not_held">A carga continuou acima de %d%% depois que o Pocket Nuts a parou: o sistema não aceitou o comando neste aparelho. Envie um bug report (Início › Relatar um bug).</string>
     <string name="charge_not_resumed_title">A carga não voltou</string>
-    <string name="charge_not_resumed">A carga não voltou depois do limite. Desconecte e conecte o carregador; se ainda não carregar, reinicie o aparelho. O limite fica desligado até você desconectar.</string>
+    <string name="charge_not_resumed">A carga não voltou depois do limite. Desconecte e conecte o carregador; se ainda não carregar, reinicie o aparelho. O limite fica desligado até você desconectar ou ligar o limite de novo.</string>
     <string name="charge_fast_text">Este carregador continua carregando acima de %d%%. Desconecte, ou use um carregador comum de 5 V para manter o limite.</string>
     <string name="tool_battery">Bateria</string>
     <string name="tool_device">Ajustes finos</string>
