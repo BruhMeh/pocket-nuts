@@ -47,7 +47,10 @@ class OptimizationRepository(
     /** Items the user turned on: what "reapply at boot" re-applies. */
     var wanted: Set<String>
         get() = prefs.getStringSet(KEY_WANTED, emptySet()).orEmpty()
-        private set(v) = prefs.edit { putStringSet(KEY_WANTED, v) }
+        private set(v) {
+            prefs.edit { putStringSet(KEY_WANTED, v) }
+            ChargerWakeJob.schedule(context)
+        }
 
     init {
         // Once: what an older item covered keeps being applied by the item that took it over.
@@ -321,6 +324,18 @@ class OptimizationRepository(
         return failed
     }
 
+    val wantsTheaterMode: Boolean get() = THEATER_ITEM in wanted
+
+    /** Android turns theater mode off when the power button wakes the device: on again while the user wants it. */
+    suspend fun rearmTheaterMode() {
+        val on = android.provider.Settings.Global.getInt(resolver, THEATER_MODE, 0) == 1
+        if (!needsRearm(wanted, on) || !shell.refresh().hasShell) return
+        val item = items.first { it.id == THEATER_ITEM }
+        shell.exec(Privilege.SHELL, item.tweaks.joinToString("\n") { it.applyCmd() })
+        // Turned off in the app while the command ran: its undo must win.
+        if (!wantsTheaterMode) undo(item)
+    }
+
     /** Re-applies what the user turned on, skipping what is still applied. */
     suspend fun reapplyWanted(): Int {
         val targets = items.filter { it.id in wanted }
@@ -332,6 +347,11 @@ class OptimizationRepository(
 
     companion object {
         private const val KEY_WANTED = "wanted"
+        private const val THEATER_ITEM = "no_charger_wake"
+        internal const val THEATER_MODE = "theater_mode_on"
+
+        /** False once the setting is back on, so the job's own write does not make it write again. */
+        internal fun needsRearm(wanted: Set<String>, on: Boolean) = THEATER_ITEM in wanted && !on
         private const val KEY_WANTED_MIGRATED = "wanted_migrated_keep_ram"
 
         /**
