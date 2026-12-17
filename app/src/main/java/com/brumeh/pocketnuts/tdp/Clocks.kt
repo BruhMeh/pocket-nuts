@@ -45,6 +45,8 @@ data class TdpSettings(
     /** Where the overlay sits, set in move mode, one per orientation; null = [overlayCorner]. */
     val overlayLandscape: OverlayPosition? = null,
     val overlayPortrait: OverlayPosition? = null,
+    /** The overlay's size for every level, percent ([OverlaySize]). */
+    val overlayScale: Int = OverlaySize.DEFAULT,
     val charge: ChargeSettings = ChargeSettings(),
     /** Session recording: every cycle with a game in front goes to a file, for tuning AutoTDP. */
     val record: Boolean = false,
@@ -138,7 +140,13 @@ object OverlayPlace {
     fun topLeft(p: OverlayPosition, screenW: Int, screenH: Int, w: Int, h: Int, margin: Int): Pair<Int, Int> {
         val x = margin + p.anchor.x * (screenW - w - 2 * margin) + p.dx * screenW
         val y = margin + p.anchor.y * (screenH - h - 2 * margin) + p.dy * screenH
-        return x.roundToInt().coerceIn(0, (screenW - w).coerceAtLeast(0)) to y.roundToInt().coerceIn(0, (screenH - h).coerceAtLeast(0))
+        return inside(x.roundToInt(), screenW, w, margin) to inside(y.roundToInt(), screenH, h, margin)
+    }
+
+    /** [v] kept inside the margins, so a custom spot stays there when the overlay grows; on the screen when it cannot. */
+    fun inside(v: Int, screen: Int, size: Int, margin: Int): Int {
+        val m = margin.coerceAtMost(((screen - size) / 2).coerceAtLeast(0))
+        return v.coerceIn(m, (screen - size - m).coerceAtLeast(m))
     }
 
     /** The spot for a top-left corner at [x], [y]: the nearest anchor, and exactly on it within [snap] px. */

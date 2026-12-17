@@ -97,6 +97,7 @@ object SettingsBackup {
                 fineVolume = p.fineVolume.coerceIn(0, 4),
                 overlayLandscape = p.overlayLandscape?.clamped(),
                 overlayPortrait = p.overlayPortrait?.clamped(),
+                overlayScale = com.brumeh.pocketnuts.tdp.OverlaySize.clamp(p.overlayScale),
                 default = caps(p.default),
                 games = p.games.filterKeys(::isValidKey).mapValues { (_, c) -> caps(c) },
                 charge = p.charge.copy(limit = p.charge.limit.coerceIn(ChargeLimit.MIN, ChargeLimit.MAX)),

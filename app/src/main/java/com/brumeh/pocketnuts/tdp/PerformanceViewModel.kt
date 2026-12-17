@@ -103,6 +103,8 @@ class PerformanceViewModel(app: Application) : AndroidViewModel(app) {
         overlayChanged()
     }
 
+    fun setOverlayScale(percent: Int) = repo.update { it.copy(overlayScale = OverlaySize.clamp(percent)) }
+
     /** The edited game's own overlay; null follows the global one. */
     fun setProfileOverlay(mode: OverlayMode?) {
         editCaps { it.copy(overlay = mode) }

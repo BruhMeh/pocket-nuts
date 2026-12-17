@@ -302,9 +302,10 @@ private fun MasterList(
         val landscape = LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }
         val spot = s.settings.overlayPosition(landscape)
         val where = if (spot.dx != 0f || spot.dy != 0f) stringResource(R.string.ov_custom_spot) else stringResource(anchorName(spot.anchor))
+        val size = s.settings.overlayScale.takeIf { it != OverlaySize.DEFAULT }?.let { " · " + stringResource(R.string.ov_size_value, it) } ?: ""
         ListTile(
             stringResource(R.string.ov_title),
-            stringResource(overlayLabel(s.settings.overlay)) + if (s.settings.overlay != OverlayMode.OFF) " · $where" else "",
+            stringResource(overlayLabel(s.settings.overlay)) + if (s.settings.overlay != OverlayMode.OFF) " · $where$size" else "",
             picked == PerfItem.Overlay.code(), false, tile(PerfItem.Overlay.code()),
         ) { onPick(PerfItem.Overlay.code()) }
         ListTile(
@@ -690,7 +691,12 @@ private fun OverlayCard(s: PerformanceUiState, vm: PerformanceViewModel) {
             val readout = ReadoutModel.build(s.runtime, s.settings.overlay, s.hw?.cpu.orEmpty(), profile, context::getString)
             Box(
                 Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.shapes.small).padding(12.dp),
-            ) { AndroidView({ ReadoutView(it) }, update = { it.readout = readout }) }
+            ) {
+                AndroidView({ ReadoutView(it) }, update = {
+                    it.readout = readout
+                    it.scale = s.settings.overlayScale / 100f
+                })
+            }
             if (s.settings.overlay == OverlayMode.COMPACT) Muted(stringResource(R.string.ov_legend))
         }
         // A game of its own may show it with the global one off: the permission and position still apply.
@@ -703,6 +709,28 @@ private fun OverlayCard(s: PerformanceUiState, vm: PerformanceViewModel) {
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 )
             }, modifier = Modifier.control()) { Text(stringResource(R.string.ov_permission_open)) }
+        }
+        val size = s.settings.overlayScale
+        StepSlider(
+            key = "overlayScale$size",
+            label = stringResource(R.string.ov_size),
+            count = (OverlaySize.MAX - OverlaySize.MIN) / OverlaySize.STEP + 1,
+            position = (OverlaySize.clamp(size) - OverlaySize.MIN) / OverlaySize.STEP,
+            text = { i -> stringResource(R.string.ov_size_value, OverlaySize.MIN + i * OverlaySize.STEP) },
+            onSet = { i -> vm.setOverlayScale(OverlaySize.MIN + i * OverlaySize.STEP) },
+            enabled = s.overlayAllowed,
+            limitAtEnd = false,
+        )
+        // Only Full outgrows a screen (portrait); the slider keeps the chosen value.
+        if (s.settings.overlay == OverlayMode.FULL) {
+            val config = LocalConfiguration.current
+            val readout = ReadoutModel.build(s.runtime, OverlayMode.FULL, s.hw?.cpu.orEmpty(), stringResource(R.string.tdp_default), context::getString)
+            val shown = remember(readout, size, config.orientation) {
+                val screen = context.getSystemService(android.view.WindowManager::class.java).maximumWindowMetrics.bounds
+                val view = ReadoutView(context).apply { this.readout = readout }
+                (view.fitTo(size / 100f, screen.width(), screen.height(), OverlayWindow.margin(context)) * 100).roundToInt()
+            }
+            if (shown < size) Muted(stringResource(R.string.ov_size_fit, shown))
         }
         val landscape = LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }
         val spot = s.settings.overlayPosition(landscape)
@@ -954,6 +982,9 @@ private fun StepSlider(
     position: Int,
     text: @Composable (Int) -> String,
     onSet: (Int) -> Unit,
+    enabled: Boolean = true,
+    /** The last step is "No limit": the track goes neutral there. */
+    limitAtEnd: Boolean = true,
 ) {
     var pos by remember(key) { mutableFloatStateOf(position.toFloat()) }
     Column {
@@ -964,13 +995,14 @@ private fun StepSlider(
         val range = 0f..(count - 1).coerceAtLeast(1).toFloat()
         // Five full orange bars with a dot per frequency step drowned the screen: the track is
         // neutral at "No limit" and orange only when a limit is set, and the dots are gone.
-        val unlimited = pos.roundToInt() == count - 1
+        val unlimited = limitAtEnd && pos.roundToInt() == count - 1
         val scheme = MaterialTheme.colorScheme
         Slider(
             value = pos,
             onValueChange = { pos = it },
             onValueChangeFinished = { onSet(pos.roundToInt()) },
             valueRange = range,
+            enabled = enabled,
             steps = (count - 2).coerceAtLeast(0),
             colors = SliderDefaults.colors(
                 activeTrackColor = if (unlimited) scheme.outlineVariant else scheme.primary,

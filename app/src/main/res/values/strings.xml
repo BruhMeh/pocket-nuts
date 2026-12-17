@@ -487,7 +487,10 @@
     <string name="ov_position_land">%1$s, in landscape</string>
     <string name="ov_position_port">%1$s, in portrait</string>
     <string name="ov_move">Move overlay</string>
-    <string name="ov_move_hint">D-pad or drag: move    Ⓐ Done    Ⓑ Cancel    Ⓨ Back to the corner</string>
+    <string name="ov_move_hint">D-pad or drag: move    L1/R1: size    Ⓐ Done    Ⓑ Cancel    Ⓨ Back to the corner</string>
+    <string name="ov_size">Size</string>
+    <string name="ov_size_value">%1$d %%</string>
+    <string name="ov_size_fit">Full shows at %1$d %% on this screen</string>
     <string name="ov_legend">= holding · ▼ lowered a clock · ▲ raised · ↺ undid a cut · ‖ waiting for the game</string>
     <string name="ov_hist">frame times, 2 s</string>
     <string name="ov_fan">fan</string>

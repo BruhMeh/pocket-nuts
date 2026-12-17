@@ -16,6 +16,7 @@ import com.brumeh.pocketnuts.tdp.code
 import com.brumeh.pocketnuts.tdp.perfItem
 import com.brumeh.pocketnuts.tdp.OverlayAnchor
 import com.brumeh.pocketnuts.tdp.OverlayPlace
+import com.brumeh.pocketnuts.tdp.OverlaySize
 import com.brumeh.pocketnuts.tdp.OverlayPosition
 import com.brumeh.pocketnuts.tdp.Preset
 import com.brumeh.pocketnuts.tdp.Telemetry
@@ -25,6 +26,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 class TdpTest {
@@ -575,13 +577,49 @@ class TdpTest {
         // Full at the top right grows left and down; the right edge stays.
         assertEquals(658 to 12, at(OverlayPosition(OverlayAnchor.TOP_END), 330, 150))
         assertEquals(415 to 458, at(OverlayPosition(OverlayAnchor.BOTTOM_MIDDLE)))
-        // Never off the screen.
-        assertEquals(830 to 0, at(OverlayPosition(OverlayAnchor.TOP_END, dx = 0.5f, dy = -0.5f)))
+        // Never off the screen, nor into the margins.
+        assertEquals(818 to 12, at(OverlayPosition(OverlayAnchor.TOP_END, dx = 0.5f, dy = -0.5f)))
+        // A free spot near the right edge: grown, it is pulled back inside the margin.
+        assertEquals(500 to 100, at(OverlayPosition(dx = 0.488f, dy = 0.176f)))
+        assertEquals(658 to 100, at(OverlayPosition(dx = 0.65f, dy = 0.176f), 330, 150))
+        // Wider than the screen inside the margins: still on the screen.
+        assertEquals(0 to 0, at(OverlayPosition(OverlayAnchor.BOTTOM_END), 1000, 500))
         // Released 20 px from the top right corner: snapped; 100 px away: a free spot from that anchor.
         assertEquals(OverlayPosition(OverlayAnchor.TOP_END), OverlayPlace.position(800, 24, 1000, 500, 170, 30, 12, 24))
         val free = OverlayPlace.position(718, 112, 1000, 500, 170, 30, 12, 24)
         assertEquals(OverlayAnchor.TOP_END, free.anchor)
         assertEquals(718 to 112, at(free))
+    }
+
+    @Test
+    fun overlaySizeStepsBetween70And130() {
+        assertEquals(100, TdpSettings().overlayScale)
+        assertEquals(listOf(70, 70, 80, 80, 130, 130), listOf(10, 74, 75, 84, 129, 400).map(OverlaySize::clamp))
+        assertEquals(110, OverlaySize.step(100, 1))
+        assertEquals(90, OverlaySize.step(100, -1))
+        assertEquals(130, OverlaySize.step(130, 1))
+        assertEquals(70, OverlaySize.step(70, -1))
+        // Off-step stored value: back on a step first.
+        assertEquals(90, OverlaySize.step(83, 1))
+    }
+
+    @Test
+    fun overlayGreyLabelsNeverUnder9Sp() {
+        assertEquals(11f, OverlaySize.unitSp(1f), 0.001f)
+        assertEquals(14.3f, OverlaySize.unitSp(1.3f), 0.001f)
+        assertEquals(9f, OverlaySize.unitSp(0.8f), 0.001f)
+        assertEquals(9f, OverlaySize.unitSp(0.7f), 0.001f)
+    }
+
+    @Test
+    fun overlayDrawsAtTheLargestSizeThatFits() {
+        // Full is 356×122 dp at 100 %: 463×159 at 130 %. Portrait 427×640 dp, 12 dp margins.
+        val portrait = OverlaySize.fit(1.3f, 463, 159, 427, 640, 12)
+        assertEquals(113, (portrait * 100).roundToInt())
+        // Landscape 640×427 (Micro Classic) fits as asked.
+        assertEquals(1.3f, OverlaySize.fit(1.3f, 463, 159, 640, 427, 12), 0f)
+        // Too tall: the height decides.
+        assertEquals(0.5f, OverlaySize.fit(1f, 100, 452, 640, 250, 12), 0.001f)
     }
 
     @Test

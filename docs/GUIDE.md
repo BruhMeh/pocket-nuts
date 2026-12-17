@@ -399,6 +399,8 @@ is the average of the last 2 seconds, so it takes a moment to follow a menu or a
 
 It hides on the launcher and inside Pocket Nuts, and comes back over the next game. **Full** also
 shows how long the game in front has been played (screen-on time; a trip to the launcher keeps it).
+**Size** (70 to 130 %) makes every level smaller or larger; in **Move overlay**, L1 and R1 change
+it over the game. On a screen too small for the chosen size, Full draws at the largest size that fits.
 
 **Position** picks a corner or the middle of an edge. **Move overlay** (in the Performance screen
 or the quick panel) lets you drag it, or move it with the D-pad: **A** keeps the new spot, **B**

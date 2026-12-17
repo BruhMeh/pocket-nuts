@@ -57,6 +57,8 @@ class SettingsBackupTest {
             "performance": {"overlay": "COMPACT", "overlayCorner": "BOTTOM_END"}}"""
         val p = (SettingsBackup.decode(v1) as SettingsBackup.Read.Ok).file.performance
         assertEquals(OverlayMode.COMPACT, p.overlay)
+        // No size in the file: 100 %.
+        assertEquals(100, p.overlayScale)
         assertEquals(OverlayPosition(OverlayAnchor.BOTTOM_END), p.overlayPosition(landscape = true))
         assertEquals(OverlayPosition(OverlayAnchor.BOTTOM_END), p.overlayPosition(landscape = false))
         // No warm tone in older files: nothing to import, so the current one is left alone.
@@ -74,6 +76,11 @@ class SettingsBackupTest {
         assertEquals(OverlayMode.MINI, back.overlay)
         assertEquals(spot, back.overlayPosition(landscape = true))
         assertEquals(OverlayPosition(OverlayAnchor.TOP_START), back.overlayPosition(landscape = false))
+        // A file's size lands inside the range, on a step.
+        val sized = { n: Int -> SettingsBackup.sanitize(v2.copy(performance = v2.performance.copy(overlayScale = n)), "PocketACE", known).performance.overlayScale }
+        assertEquals(listOf(70, 110, 130), listOf(5, 106, 999).map(sized))
+        val roundTrip = SettingsBackup.decode(SettingsBackup.encode(v2.copy(performance = v2.performance.copy(overlayScale = 120)))) as SettingsBackup.Read.Ok
+        assertEquals(120, roundTrip.file.performance.overlayScale)
         // A file cannot put the overlay off the screen.
         val far = v2.copy(performance = v2.performance.copy(overlayPortrait = OverlayPosition(dx = 40f, dy = -9f)))
         assertEquals(OverlayPosition(dx = 1f, dy = -1f), SettingsBackup.sanitize(far, "PocketACE", known).performance.overlayPortrait)
