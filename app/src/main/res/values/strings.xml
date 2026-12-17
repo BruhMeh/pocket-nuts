@@ -567,6 +567,8 @@
     <string name="nav_device">Tweaks</string>
     <string name="tool_battery_off">Charge limit off · standby</string>
     <string name="tool_battery_on">Charge limit at %d%%</string>
+    <string name="tool_battery_unsupported">No charge limit on this model</string>
+    <string name="tool_battery_no_access">Charge limit not working: no access</string>
     <string name="tool_battery_bypass">Bypass at %d%%</string>
     <string name="tool_device_display">Display</string>
     <string name="charge_unsupported">This model, or this access, cannot limit charging.</string>

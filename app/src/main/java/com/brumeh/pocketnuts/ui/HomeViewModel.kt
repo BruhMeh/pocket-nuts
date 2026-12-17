@@ -33,6 +33,7 @@ import com.brumeh.pocketnuts.backup.OptimizationSettings
 import com.brumeh.pocketnuts.backup.SettingsBackup
 import com.brumeh.pocketnuts.backup.SettingsFile
 import com.brumeh.pocketnuts.optimize.OptimizationCatalog
+import com.brumeh.pocketnuts.tdp.ChargeIssue
 import com.brumeh.pocketnuts.tdp.TdpService
 
 data class HomeState(
@@ -49,6 +50,8 @@ data class HomeState(
     /** GitHub issue form to open, consumed by the screen. */
     val issueUrl: String? = null,
     val tools: ToolStatus = ToolStatus(),
+    /** Why the charge limit, when on, is not working; null = nothing known. */
+    val chargeIssue: ChargeIssue? = null,
     /** Where the "start Shizuku as root" script was saved, shown after the user taps save. */
     val rootStarterPath: String? = null,
     /** Pocket Nuts can turn Wireless debugging on after a reboot (see HomeViewModel.prepareForReboots). */
@@ -124,6 +127,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { it.copy(loading = true) }
             val backends = deps.shell.refresh(askRoot = force)
             _state.update { it.copy(backends = backends, loading = false) }
+            if (deps.tdp.settings.value.charge.enabled) deps.charge.issue().let { issue -> _state.update { it.copy(chargeIssue = issue) } }
             // Pocket MICRO 2: ask once per launch; Shizuku stops asking after "deny and don't ask again".
             if (backends.agentd && backends.shizuku == ShizukuState.NO_PERMISSION && !askedShizuku) {
                 askedShizuku = true

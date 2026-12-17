@@ -272,6 +272,13 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        // Android can refuse the start in Application.onCreate, when the process comes up before its window is on top.
+        val app = application as PocketNutsApp
+        if (app.tdp.settings.value.serviceNeeded) runCatching { com.brumeh.pocketnuts.tdp.TdpService.start(this) }
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val step = when (event.keyCode) {
             KeyEvent.KEYCODE_BUTTON_L1 -> -1

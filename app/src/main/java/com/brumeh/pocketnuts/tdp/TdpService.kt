@@ -22,9 +22,11 @@ import com.brumeh.pocketnuts.MainActivity
 import com.brumeh.pocketnuts.PocketNutsApp
 import com.brumeh.pocketnuts.R
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -43,11 +45,18 @@ class TdpService : Service() {
     private val app get() = application as PocketNutsApp
     private var battery: Intent? = null
     private var warned = false
-    /** Level when charging was stopped, to see whether it keeps rising anyway. */
-    private var stopLevel: Int? = null
+
+    /** This service's turn at the charge limit, see [ChargeController.open]. */
+    private lateinit var charging: Deferred<Int>
 
     private val batteryReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
+            if (intent.action == Intent.ACTION_SHUTDOWN) {
+                // AYANEO's setting survives the reboot, and with Shizuku nothing could release it until it is started.
+                val done = goAsync()
+                scope.launch { runCatching { app.charge.release(charging.await()) }; done.finish() }
+                return
+            }
             battery = intent
             scope.launch { applyCharge() }
         }
@@ -55,8 +64,9 @@ class TdpService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        charging = scope.async { app.charge.open() }
         // Sticky: delivers the current level right away.
-        registerReceiver(batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        registerReceiver(batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED).apply { addAction(Intent.ACTION_SHUTDOWN) })
         // Slider or switch moved: apply now, not at the next level change.
         settingsJob = scope.launch { repo.settings.collect { applyCharge() } }
     }
@@ -70,16 +80,12 @@ class TdpService : Service() {
         val plugged = i.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
         repo.plugged = plugged
         val s = repo.settings.value.charge
-        app.charge.update(level, plugged, s)
-        // The level keeps rising with charging stopped: a fast (PD) charger ignores it. The status is
-        // no help (the ACE says "Charging" at 0 mA) and the sign of the current differs per vendor.
-        val held = plugged && app.charge.stopped == true
-        stopLevel = if (held) stopLevel ?: level else null
-        if (held && level >= stopLevel!! + 2) {
-            app.charge.notHeld = true
-            if (!warned) warnFastCharger(s.limit, fastCharger = app.charge.backend() == ChargeBackend.QCOM)
-        }
-        if (!held) {
+        val charging = i.getIntExtra(BatteryManager.EXTRA_STATUS, -1) == BatteryManager.BATTERY_STATUS_CHARGING &&
+            getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW) > ChargeHold.MIN_CURRENT
+        app.charge.update(this.charging.await(), level, plugged, s, charging)
+        val failing = plugged && s.enabled && level >= s.limit && app.charge.notHeld
+        if (failing && !warned) warnFastCharger(s.limit, fastCharger = app.charge.backend() == ChargeBackend.QCOM)
+        if (!failing) {
             warned = false
             getSystemService(NotificationManager::class.java).cancel(WARN_ID)
         }
@@ -249,7 +255,7 @@ class TdpService : Service() {
         scope.launch {
             running?.cancelAndJoin()
             repo.restore()
-            app.charge.release()
+            app.charge.release(charging.await())
         }
         super.onDestroy()
     }

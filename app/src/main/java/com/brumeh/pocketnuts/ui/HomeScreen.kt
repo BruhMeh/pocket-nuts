@@ -99,6 +99,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.brumeh.pocketnuts.R
+import com.brumeh.pocketnuts.tdp.ChargeIssue
 import com.brumeh.pocketnuts.tdp.TdpSettings
 import com.brumeh.pocketnuts.Screen
 import com.brumeh.pocketnuts.device.CpuPolicy
@@ -583,6 +584,13 @@ internal fun mark(done: Int?, total: Int?) = when {
     else -> Mark.OFF
 }
 
+/** On is only "done" while the limit works. */
+internal fun chargeMark(enabled: Boolean, issue: ChargeIssue?) = when {
+    !enabled || issue == ChargeIssue.NO_ACCESS || issue == ChargeIssue.UNSUPPORTED -> Mark.OFF
+    issue != null -> Mark.PARTLY
+    else -> Mark.DONE
+}
+
 /** The tools as equal-height tiles: name, state line, state icon. A tool without access is disabled with its reason. */
 @Composable
 private fun ToolTiles(state: HomeState, tdp: TdpSettings, columns: Int, onOpen: (Screen) -> Unit, backupOpen: Boolean, onStartFocused: () -> Unit, onBackup: () -> Unit) {
@@ -625,10 +633,13 @@ private fun ToolTiles(state: HomeState, tdp: TdpSettings, columns: Int, onOpen: 
             stringResource(R.string.tool_battery),
             when {
                 !charge.enabled -> stringResource(R.string.tool_battery_off)
+                state.chargeIssue == ChargeIssue.NO_ACCESS -> stringResource(R.string.tool_battery_no_access)
+                state.chargeIssue == ChargeIssue.UNSUPPORTED -> stringResource(R.string.tool_battery_unsupported)
+                state.chargeIssue == ChargeIssue.NOT_HELD -> stringResource(R.string.charge_not_held_title)
                 charge.bypass -> stringResource(R.string.tool_battery_bypass, charge.limit)
                 else -> stringResource(R.string.tool_battery_on, charge.limit)
             },
-            if (charge.enabled) Mark.DONE else Mark.OFF,
+            chargeMark(charge.enabled, state.chargeIssue),
             if (state.canBattery) ({ onOpen(Screen.BATTERY) }) else null,
         ),
         Tool(
