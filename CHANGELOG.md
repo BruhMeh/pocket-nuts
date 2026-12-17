@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased
+
+- **Charge limit** holds on more models and chargers:
+  - Pocket ACE, Pocket DS and other G3x Gen 2 models went on charging from a plain 5 V source, such
+    as a PC port. Charging now drops to a trickle that keeps the level about where it is.
+  - Where the limit goes through AYANEO's own setting (Pocket S2 Pro), it works again when
+    AYANEO's background app was not running, and a limit set in AyaSettings is no longer cleared
+    when Pocket Nuts opens.
+  - If the battery goes on charging, the limit is applied again. Home, the Battery screen and a
+    notification say when it does not hold, or when charging did not start again afterwards.
+  - The limit and the clock control start when the app is opened, also when Android had refused
+    them in the background.
+- **No wake on the charger** stays on: Android turned it off each time the power button woke the
+  device.
+- **Keep AYANEO's equalizer after a restart** (Tweaks, Pocket ACE and Pocket S): AYANEO's app reset
+  it about 20 seconds after every restart.
+- **Send button settings to the controller again** (Tweaks, Konkr Pocket FIT): for when the
+  Start/Select or Home/Turbo swap stops working after charging or sleep. Not confirmed on a
+  Pocket FIT yet.
+- The device report includes the memory state: RAM blocks offline, free RAM and swap.
+
 ## 0.9.6
 
 <p align="center">
