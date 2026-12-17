@@ -207,6 +207,10 @@ In **Tweaks**, only the fixes for your model:
   instead of under 1% (measured on the Micro Classic). The 10 minutes can run a few minutes over,
   because the device only checks the time when it wakes up briefly. It only acts while GamePad Mode
   (quick settings) is on, and starts again after a reboot when "Re-apply after reboot" is on.
+- **Send button settings to the controller again** (Konkr Pocket FIT): for when the Start/Select or
+  Home/Turbo swap set in AyaSettings stops working, for example after charging or sleep. It asks
+  AYANEO's own service for what is saved and has it sent to the controller again; no setting changes.
+  If the service does not answer as expected, nothing is sent and the screen says so.
 - **Two screens** (Pocket DS): why an app can open on the wrong screen, and how to bring it to the
   top one (see section 8).
 - **Volume steps** (Konkr Pocket Advance): its wheel moves the volume in 15 big steps. Pick 30, 45

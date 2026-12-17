@@ -4,6 +4,7 @@ import com.brumeh.pocketnuts.device.DeviceForm
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.brumeh.pocketnuts.BuildConfig
 import com.brumeh.pocketnuts.PocketNutsApp
 import android.database.ContentObserver
 import android.os.Handler
@@ -44,6 +45,10 @@ data class OptimizeUiState(
     /** Sub-steps per media volume step, 0 = off; [volumeSteps]: this model offers it. */
     val fineVolume: Int = 0,
     val volumeSteps: Boolean = false,
+    /** This model offers "send button settings again"; [buttonsSent]: how the last one went. */
+    val resendButtons: Boolean = false,
+    val buttonsSending: Boolean = false,
+    val buttonsSent: Boolean? = null,
     /** Two screens (Pocket DS): the Device tab says which screen an app opens on. */
     val dualScreen: Boolean = false,
     val reapplyAtBoot: Boolean = true,
@@ -90,6 +95,9 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
         load()
         val profile = deps.devices.profile
         _state.update { it.copy(volumeSteps = profile?.volumeSteps == true, dualScreen = profile?.form == DeviceForm.DUAL) }
+        // Debug builds: also on the S2 Pro, which has the same service.
+        val resend = profile?.resendButtons == true || (BuildConfig.DEBUG && profile?.id == "pocket_s2_pro")
+        _state.update { it.copy(resendButtons = resend) }
         viewModelScope.launch { deps.tdp.settings.collect { s -> _state.update { it.copy(fineVolume = s.fineVolume) } } }
     }
 
@@ -106,6 +114,15 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
                     "settings put secure enabled_accessibility_services '$list'" + if (n > 1) "; settings put secure accessibility_enabled 1" else "",
                 )
             }
+        }
+    }
+
+    fun resendButtons() {
+        if (_state.value.buttonsSending) return
+        _state.update { it.copy(buttonsSending = true, buttonsSent = null) }
+        viewModelScope.launch {
+            val ok = ButtonSettings.resend(getApplication())
+            _state.update { it.copy(buttonsSending = false, buttonsSent = ok) }
         }
     }
 

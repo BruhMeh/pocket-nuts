@@ -511,6 +511,11 @@
     <string name="ds_screens_desc">An app opens on the screen it was started from. Started from the bottom launcher, it stays below until you close it (recent apps) and start it again from the top screen.</string>
     <string name="hint_bar">Ⓐ Select    Ⓑ Back    L1/R1 Sections</string>
     <string name="hint_bar_setup">Ⓐ Select</string>
+    <string name="btn_title">Send button settings to the controller again</string>
+    <string name="btn_desc">For when the Start/Select or Home/Turbo swap stops working, for example after charging or sleep. Sends what AyaSettings has saved; changes no setting.</string>
+    <string name="btn_send">Send again</string>
+    <string name="btn_sent">Sent. Try the buttons now.</string>
+    <string name="btn_failed">Not sent: AYANEO\'s button service did not answer as expected.</string>
     <string name="vol_title">Volume steps</string>
     <string name="vol_desc">Splits each of the 15 media volume steps, so the wheel and the volume keys move in smaller, even steps. Needs Shizuku running; while it is not, the wheel works as usual. Pocket Nuts turns on its accessibility service for this, to get the wheel before the system, and shows its own volume bar.</string>
     <string name="vol_off">Standard</string>

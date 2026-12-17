@@ -44,6 +44,8 @@ data class DeviceProfile(
     val clocksViaAyaneoMode: Boolean = false,
     /** Volume steps (wheel or keys) split with Shizuku: see FineVolume. */
     val volumeSteps: Boolean = false,
+    /** The controller can lose the button swaps set in AyaSettings: see ButtonSettings. */
+    val resendButtons: Boolean = false,
 )
 
 @Serializable
