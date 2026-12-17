@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Move overlay** ends when the screen turns off and keeps the spot it is in. Before, it stayed
+  through the wake and covered the game for up to 30 seconds.
+
 ## 0.9.7
 
 - **Charge limit** holds on more models and chargers:

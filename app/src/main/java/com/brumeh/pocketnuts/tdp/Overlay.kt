@@ -423,7 +423,7 @@ class OverlayWindow(private val context: Context) {
 /**
  * Move mode: a full-screen window that, unlike the overlay, takes touches and keys. It dims the
  * screen, shows the anchors and the overlay with a ring; drag or D-pad moves it (8 dp a press,
- * 24 dp held), released within 24 dp of an anchor it snaps there. A or 30 s without input saves,
+ * 24 dp held), released within 24 dp of an anchor it snaps there. A, 30 s without input or [end] saves,
  * B puts it back, Y goes to the top-left corner. [onDone] gets the new spot, or null for none.
  */
 @SuppressLint("ViewConstructor")
@@ -454,7 +454,7 @@ class MoveView(
         textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 13f, resources.displayMetrics)
         typeface = ResourcesCompat.getFont(context, R.font.inter)
     }
-    private val timeout = Runnable { finish(spot()) }
+    private val timeout = Runnable { end() }
 
     init {
         setWillNotDraw(false)
@@ -535,6 +535,9 @@ class MoveView(
         }
         return true
     }
+
+    /** Ends it as the timeout does; before the first layout there is no spot of its own to save. */
+    fun end() = finish(if (placed) spot() else null)
 
     private fun finish(p: OverlayPosition?) {
         if (done) return
