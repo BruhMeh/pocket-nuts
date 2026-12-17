@@ -22,6 +22,18 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TweakTest {
+    @Test fun onlyTheButtonLayoutJustReadIsSentBack() {
+        fun set(reply: String?) = com.brumeh.pocketnuts.optimize.ButtonSettings.setBack(reply)
+        for (v in listOf("STANDARD", "JAPAN"))
+            assertEquals("pocketnuts:msg_type_controller:com_set_abxy_mode:$v", set("msg_type_controller:com_get_abxy_mode:$v"))
+        // Empty, unknown, cut short, or the answer to something else: nothing is sent.
+        for (r in listOf(
+            null, "", "STANDARD", "msg_type_register:17020303", "msg_type_controller:com_get_abxy_mode:", "msg_type_controller:com_get_abxy_mode:null",
+            "msg_type_controller:com_get_abxy_mode:STANDARD:1", "msg_type_controller:com_set_abxy_mode:STANDARD",
+            "msg_type_fan:com_get_abxy_mode:STANDARD",
+        )) assertNull(r, set(r))
+    }
+
 
     @Test fun parsesAppOpLinesSeenOnDevice() {
         assertEquals("ignore", AppOpTweak.parseMode("RUN_IN_BACKGROUND: ignore"))

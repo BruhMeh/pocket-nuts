@@ -512,6 +512,11 @@
     <string name="ds_screens_desc">Um app abre na tela de onde foi iniciado. Iniciado pelo launcher de baixo, ele fica embaixo até você fechá-lo (apps recentes) e iniciá-lo de novo pela tela de cima.</string>
     <string name="hint_bar">Ⓐ Selecionar    Ⓑ Voltar    L1/R1 Seções</string>
     <string name="hint_bar_setup">Ⓐ Selecionar</string>
+    <string name="btn_title">Reenviar os ajustes dos botões ao controle</string>
+    <string name="btn_desc">Para quando a troca de Start/Select ou Home/Turbo para de funcionar, por exemplo depois de carregar ou dormir. Envia o que está salvo no AyaSettings; não muda nenhum ajuste.</string>
+    <string name="btn_send">Reenviar</string>
+    <string name="btn_sent">Enviado. Teste os botões agora.</string>
+    <string name="btn_failed">Não enviado: o serviço de botões da AYANEO não respondeu como esperado.</string>
     <string name="vol_title">Passos de volume</string>
     <string name="vol_desc">Divide cada um dos 15 passos do volume de mídia, para a roda e as teclas de volume andarem em passos menores e iguais. Precisa do Shizuku ligado; enquanto ele não estiver, a roda funciona como sempre. Para isso, o Pocket Nuts liga o serviço de acessibilidade dele, que recebe a roda antes do sistema, e mostra uma barra de volume própria.</string>
     <string name="vol_off">Padrão</string>

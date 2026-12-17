@@ -211,6 +211,10 @@ In **Tweaks**, only the fixes for your model:
   turns its effect on about 20 seconds after every restart. With this on, it keeps the switch and the bands
   you set there. It works with Shizuku and only shows with the AyaWindow version it was tested on (1.5.66);
   once on, it stays listed so you can turn it off.
+- **Send button settings to the controller again** (Konkr Pocket FIT): for when the Start/Select or
+  Home/Turbo swap set in AyaSettings stops working, for example after charging or sleep. It asks
+  AYANEO's own service for what is saved and has it sent to the controller again; no setting changes.
+  If the service does not answer as expected, nothing is sent and the screen says so.
 - **Two screens** (Pocket DS): why an app can open on the wrong screen, and how to bring it to the
   top one (see section 8).
 - **Volume steps** (Konkr Pocket Advance): its wheel moves the volume in 15 big steps. Pick 30, 45

@@ -113,11 +113,13 @@ private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Bo
     val pageStart = LocalPageStart.current
     val hasSummary = !s.noAccess && s.items.isNotEmpty()
     // Tweaks without fixes (DS, DMG) has no Apply all: its first control, not the top bar's refresh.
+    val buttonsStart = remember { FocusRequester() }
     val volumeStart = remember { FocusRequester() }
     val displayStart = remember { FocusRequester() }
     val start = when {
         hasSummary -> applyAll
         !fixes || s.noAccess || s.loading -> null
+        s.resendButtons -> buttonsStart
         s.volumeSteps -> volumeStart
         s.hasRoot || s.systemNightLight -> displayStart
         else -> null
@@ -179,6 +181,7 @@ private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Bo
                                 }
                             }
                         }
+                        if (fixes && s.resendButtons) ButtonsCard(s, vm, buttonsStart)
                         if (fixes && s.volumeSteps) VolumeCard(s, vm, volumeStart)
                         if (fixes) DisplayCard(s, vm, displayStart)
                         // Below Display: at the top it was three lines to scroll past on every visit.
@@ -292,6 +295,15 @@ private fun Badge(text: String, color: Color) {
             .background(color.copy(alpha = 0.12f), RoundedCornerShape(6.dp))
             .padding(horizontal = 6.dp, vertical = 2.dp),
     )
+}
+
+@Composable
+private fun ButtonsCard(s: OptimizeUiState, vm: OptimizeViewModel, start: FocusRequester) {
+    SectionCard(stringResource(R.string.btn_title)) {
+        Text(stringResource(R.string.btn_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        OutlinedButton(modifier = Modifier.control().focusRequester(start), onClick = vm::resendButtons) { Text(stringResource(R.string.btn_send)) }
+        s.buttonsSent?.let { StatusLine(it, stringResource(if (it) R.string.btn_sent else R.string.btn_failed), small = true) }
+    }
 }
 
 @Composable
