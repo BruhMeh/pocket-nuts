@@ -186,17 +186,22 @@ class OptimizationRepositoryTest {
     @Test fun theEqualizerFixShowsOnTestedVersionsAndStaysListedOnceOn() {
         val sh = runCatching { ProcessBuilder("sh", "-c", "true").start().waitFor() == 0 }.getOrDefault(false)
         org.junit.Assume.assumeTrue("needs sh", sh)
-        fun read(setting: String, version: String): String {
+        fun read(setting: String, version: String, system: String): String {
             // From a file: on Windows the JVM breaks the quotes of a `sh -c` argument.
             val f = java.io.File.createTempFile("ayaeq", ".sh").apply {
-                writeText("settings() { echo '$setting'; }\ndumpsys() { printf '    versionCode=1\\n    versionName=$version\\n'; }\n${AyaEqualizerTweak.readCmd()}\n")
+                writeText("settings() { echo '$setting'; }\ndumpsys() { printf '    versionCode=1\\n    versionName=$version\\nHidden system packages:\\n    versionName=$system\\n'; }\n${AyaEqualizerTweak.readCmd()}\n")
             }
             return ProcessBuilder("sh", f.path).redirectErrorStream(true).start().inputStream.bufferedReader().readText().trim().also { f.delete() }
         }
         val item = OptimizationCatalog.byId("aya_equalizer")!!
-        fun status(setting: String, version: String) = OptimizationRepository.statusOf(item, mapOf(AyaEqualizerTweak.key to read(setting, version)))
+        fun status(setting: String, version: String, system: String = "1.5.40") =
+            OptimizationRepository.statusOf(item, mapOf(AyaEqualizerTweak.key to read(setting, version, system)))
         assertEquals(ItemStatus.NOT_APPLIED, status("null", "1.5.66"))
         assertEquals(ItemStatus.APPLIED, status("0", "1.5.66"))
+        assertEquals(ItemStatus.NOT_APPLIED, status("null", "1.5.58", system = "1.5.26"))
+        assertEquals(ItemStatus.UNAVAILABLE, status("null", "1.5.26"))
+        // Updated past it: the older version left in the system image does not count.
+        assertEquals(ItemStatus.UNAVAILABLE, status("null", "1.5.110", system = "1.5.66"))
         // Not tested: not offered. A dot is a dot, and 1.5.660 is another version.
         assertEquals(ItemStatus.UNAVAILABLE, status("null", "1.5.99"))
         assertEquals(ItemStatus.UNAVAILABLE, status("null", "1.5.660"))

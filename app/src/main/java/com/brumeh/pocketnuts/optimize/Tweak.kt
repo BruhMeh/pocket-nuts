@@ -54,20 +54,24 @@ data class SettingTweak(
 }
 
 /**
- * AyaWindow looks for this setting about 20 s after every boot. While it is missing, as it is stock, it
- * resets the user's equalizer (switch and bands) and starts the effect; with it there, at 0, it keeps both
- * (Pocket ACE). The equalizer's own settings are never written here.
+ * AyaWindow looks for this setting each time it starts, about 20 s after a boot. While it is missing, as it
+ * is stock, it resets the user's equalizer (switch and bands) and starts the effect; with it there, at 0, it
+ * keeps both (Pocket ACE, Pocket Micro Classic). The equalizer's own settings are never written here.
  */
 object AyaEqualizerTweak : Tweak {
-    /** AyaWindow versions seen doing that; others are not offered the fix until tested. */
-    val TESTED = listOf("1.5.66")
+    /**
+     * AyaWindow versions that do that: seen on 1.5.58 and 1.5.66, which have the same equalizer code. Older ones
+     * have none (1.5.26), newer ones are not offered the fix until tested.
+     */
+    private val VERSIONS = (58..66).map { "1.5.$it" }
 
     private val setting = SettingTweak("system", "ayaneo/setting/equalizer_enabled", "0")
     override val key = setting.key
 
     /** Absent, so not listed, only with the setting missing too: once on, an AyaWindow update cannot hide its undo. */
     override fun readCmd() = "v=\$(${setting.readCmd()}); if [ \"\$v\" != null ] || " +
-        "dumpsys package com.ayaneo.gamewindow | grep -qxE ' *versionName=(${TESTED.joinToString("|") { it.replace(".", "\\.") }})'; " +
+        // The first one: an updated app also lists the version in the system image.
+        "dumpsys package com.ayaneo.gamewindow | grep -m1 versionName= | grep -qxE ' *versionName=(${VERSIONS.joinToString("|") { it.replace(".", "\\.") }})'; " +
         "then echo \"\$v\"; else echo $ABSENT; fi"
     override fun isApplied(value: String) = setting.isApplied(value)
     override fun applyCmd() = setting.applyCmd()

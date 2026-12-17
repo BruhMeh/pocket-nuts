@@ -14,8 +14,8 @@
     them in the background.
 - **No wake on the charger** stays on: Android turned it off each time the power button woke the
   device.
-- **Keep AYANEO's equalizer after a restart** (Tweaks, Pocket ACE and Pocket S): AYANEO's app reset
-  it about 20 seconds after every restart.
+- **Keep AYANEO's equalizer after a restart** (Tweaks; Pocket ACE, Pocket S, Pocket Micro and Micro
+  Classic): AYANEO's app reset it about 20 seconds after every restart. Not tested on a Pocket Micro yet.
 - **Send button settings to the controller again** (Tweaks, Konkr Pocket FIT): for when the
   Start/Select or Home/Turbo swap stops working after charging or sleep. Not confirmed on a
   Pocket FIT yet.
