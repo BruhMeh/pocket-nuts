@@ -100,6 +100,8 @@ object HingeApi {
         val c = Automation.parse(extras::get)
         val parsed = mapOf("control" to c.control, "overlay" to c.overlay, "profile" to c.profile, "fps" to c.fps, "mode" to c.style, "fan" to c.fan)
         extras.keys.firstOrNull { parsed[it] == null }?.let { return null to "bad value for $it: ${extras[it]}" }
+        // A profile only says which one fps, mode or fan change: alone it would change nothing.
+        if (extras.keys == setOf("profile")) return null to "profile needs fps, mode or fan"
         return c to null
     }
 
@@ -110,10 +112,17 @@ object HingeApi {
      */
     fun call(method: String, extras: () -> Map<String, String?>, enforce: () -> Unit, apply: (AutomationCommand) -> Unit, watch: () -> Unit): Reply {
         enforce()
-        return when (method) {
-            "set" -> command(extras()).let { (c, error) -> if (c == null) Reply(false, error) else Reply(true).also { apply(c) } }
-            "watch" -> Reply(true).also { watch() }
-            else -> Reply(false, "unknown method: $method")
+        // Anything else that fails is an answer to the caller, not a crash on a binder thread.
+        return try {
+            when (method) {
+                "set" -> command(extras()).let { (c, error) -> if (c == null) Reply(false, error) else Reply(true).also { apply(c) } }
+                "watch" -> Reply(true).also { watch() }
+                else -> Reply(false, "unknown method: $method")
+            }
+        } catch (e: SecurityException) {
+            throw e
+        } catch (e: Exception) {
+            Reply(false, "failed: ${e.javaClass.simpleName}")
         }
     }
 
@@ -154,6 +163,17 @@ class HingeProvider : ContentProvider() {
 
     override fun query(uri: Uri, projection: Array<out String>?, selection: String?, selectionArgs: Array<out String>?, sortOrder: String?): Cursor? {
         enforce()
+        return try {
+            rows(uri)
+        } catch (e: SecurityException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "query failed", e)
+            null
+        }
+    }
+
+    private fun rows(uri: Uri): Cursor? {
         val app = context!!.applicationContext as PocketNutsApp
         val s = app.tdp.settings.value
         return when (uri.lastPathSegment) {

@@ -136,16 +136,24 @@ class TdpService : Service() {
             notification(),
             if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0,
         )
-        if (intent?.action == ACTION_MOVE) scope.launch(Dispatchers.Main) { startMove() }
+        if (intent?.action == ACTION_MOVE) {
+            moveAsked = true
+            scope.launch(Dispatchers.Main) { try { startMove() } finally { moveAsked = false } }
+        }
         if (loop == null) {
             loop = scope.launch {
                 var asleep = false
-                var watched = false
+                var stopAsked = false
                 while (isActive) {
                     val hinge = HingeWatch.active()
-                    // Kept only for Pocket Hinge: it stopped asking, so nothing needs the service now.
-                    if (watched && !hinge && !repo.settings.value.serviceNeeded && moving == null) stop(this@TdpService)
-                    watched = hinge
+                    // Nothing needs it: Pocket Hinge stopped asking, or Android restarted it (sticky) after
+                    // the process died while only Hinge kept it. Asked once; asked again if needed in between.
+                    if (idle(repo.settings.value.serviceNeeded, hinge, moving != null || moveAsked)) {
+                        if (!stopAsked) stop(this@TdpService)
+                        stopAsked = true
+                    } else {
+                        stopAsked = false
+                    }
                     // Screen off: let go of the fan and stop reading until it is back on. The charge
                     // limit keeps working, on battery broadcasts.
                     if (!power.isInteractive) {
@@ -241,6 +249,8 @@ class TdpService : Service() {
 
     /** The move-mode window while it is open. */
     private var moving: MoveView? = null
+    /** A Move asked for and not open yet: the service is kept for it. */
+    @Volatile private var moveAsked = false
 
     /** Move mode over whatever is in front, launchers included; the overlay is hidden meanwhile. */
     private suspend fun startMove() {
@@ -332,8 +342,12 @@ class TdpService : Service() {
          * Not while Pocket Hinge shows the numbers: the loop stops the service once it stops asking.
          */
         fun stop(context: Context) {
-            if (HingeWatch.active()) return
             val app = context.applicationContext as PocketNutsApp
+            if (!stopsNow(HingeWatch.active())) {
+                // The loop keeps measuring for Hinge, but clocks and fan go back to the system now.
+                scope.launch { runCatching { app.tdp.restore() } }
+                return
+            }
             val stop = { app.stopService(Intent(app, TdpService::class.java)) }
             if (!app.charge.pending) {
                 stop()
@@ -345,6 +359,12 @@ class TdpService : Service() {
                 if (!app.tdp.settings.value.serviceNeeded) stop()
             }
         }
+
+        /** [stop] ends the service, unless Pocket Hinge shows the numbers: then it only hands clocks and fan back. */
+        fun stopsNow(hingeWatching: Boolean) = !hingeWatching
+
+        /** Nothing keeps the service: no setting needs it, Hinge does not watch, no move mode open or asked. */
+        fun idle(serviceNeeded: Boolean, hingeWatching: Boolean, moveMode: Boolean) = !serviceNeeded && !hingeWatching && !moveMode
 
         private const val ACTION_MOVE = "com.brumeh.pocketnuts.MOVE_OVERLAY"
 

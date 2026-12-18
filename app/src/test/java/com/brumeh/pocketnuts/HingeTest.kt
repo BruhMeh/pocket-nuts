@@ -8,7 +8,9 @@ import com.brumeh.pocketnuts.tdp.FanMode
 import com.brumeh.pocketnuts.tdp.HingeApi
 import com.brumeh.pocketnuts.tdp.HingeWatch
 import com.brumeh.pocketnuts.tdp.OverlayMode
+import com.brumeh.pocketnuts.tdp.TdpRepository
 import com.brumeh.pocketnuts.tdp.TdpRuntime
+import com.brumeh.pocketnuts.tdp.TdpService
 import com.brumeh.pocketnuts.tdp.TdpSettings
 import com.brumeh.pocketnuts.tdp.TelemetrySample
 import org.junit.Assert.assertEquals
@@ -58,6 +60,51 @@ class HingeTest {
         assertEquals(HingeApi.Reply(true), HingeApi.call("watch", { emptyMap() }, {}, { applied++ }, { watched++ }))
         assertEquals("unknown method: nope", HingeApi.call("nope", { emptyMap() }, {}, { applied++ }, { watched++ }).error)
         assertEquals(listOf(1, 1), listOf(applied, watched))
+    }
+
+    @Test fun aProfileAloneIsRefused() {
+        assertEquals("profile needs fps, mode or fan", HingeApi.command(mapOf("profile" to "com.game")).second)
+        var applied = 0
+        assertEquals(HingeApi.Reply(false, "profile needs fps, mode or fan"), HingeApi.call("set", { mapOf("profile" to "com.game") }, {}, { applied++ }, {}))
+        assertEquals(0, applied)
+        assertNull(HingeApi.command(mapOf("profile" to "com.game", "mode" to "balanced")).second)
+    }
+
+    @Test fun aFailureIsAnAnswerAndThePermissionStillThrows() {
+        val r = HingeApi.call("set", { mapOf("fps" to "60") }, {}, { error("disk full") }, {})
+        assertEquals(HingeApi.Reply(false, "failed: IllegalStateException"), r)
+        assertFalse(HingeApi.call("set", { throw IllegalArgumentException("bad parcel") }, {}, {}, {}).ok)
+        try {
+            HingeApi.call("watch", { emptyMap() }, {}, {}, { throw SecurityException("no") })
+            fail("SecurityException swallowed")
+        } catch (_: SecurityException) {
+        }
+    }
+
+    @Test fun hingeWatchingReadsTheNumbersWithEverythingOff() {
+        assertFalse(TdpRepository.readsTelemetry(TdpSettings(), hingeWatching = false))
+        assertTrue(TdpRepository.readsTelemetry(TdpSettings(), hingeWatching = true))
+        assertTrue(TdpRepository.readsTelemetry(TdpSettings(overlay = OverlayMode.MINI), false))
+        assertTrue(TdpRepository.readsTelemetry(TdpSettings(record = true), false))
+        assertTrue(TdpRepository.readsTelemetry(TdpSettings(games = mapOf("g" to ClockCaps(autoFps = 60))), false))
+        assertTrue(TdpRepository.readsTelemetry(TdpSettings(default = ClockCaps(fan = FanMode.AUTO)), false))
+        assertFalse(TdpRepository.readsTelemetry(TdpSettings(default = ClockCaps(fan = FanMode.QUIET)), false))
+    }
+
+    @Test fun clockControlOffWhileHingeWatchesHandsTheClocksBack() {
+        // stop() with Hinge watching: the service stays, the clocks and fan are restored at once.
+        assertFalse(TdpService.stopsNow(hingeWatching = true))
+        assertTrue(TdpService.stopsNow(hingeWatching = false))
+    }
+
+    @Test fun theServiceStopsWhenNothingKeepsIt() {
+        // From the first loop pass: also after a sticky restart, when the watch was lost with the process.
+        assertTrue(TdpService.idle(serviceNeeded = false, hingeWatching = false, moveMode = false))
+        assertFalse(TdpService.idle(serviceNeeded = false, hingeWatching = true, moveMode = false))
+        assertFalse(TdpService.idle(serviceNeeded = true, hingeWatching = false, moveMode = false))
+        assertFalse(TdpService.idle(serviceNeeded = false, hingeWatching = false, moveMode = true))
+        // A watch from before a restart is gone: a new process starts unwatched.
+        assertFalse(HingeWatch().active(0))
     }
 
     @Test fun watchLapsesAfter15Seconds() {

@@ -163,7 +163,7 @@ class TdpRepository(
         }
         val hw = hardware() ?: return
         val nodes = ClockPlan.nodes(hw)
-        val zones = if (anyAuto || anyFanAuto || _settings.value.anyOverlay || _settings.value.record) telemetry.zones() else null
+        val zones = if (readsTelemetry(_settings.value, HingeWatch.active())) telemetry.zones() else null
         // A ps costs ~70 ms with a game running (ACE): look for a Windows game every few cycles, and
         // right after the app in front changes.
         val probe = probeIn <= 0 || lastFocused != pcGameFor
@@ -675,7 +675,6 @@ class TdpRepository(
     val fanDriver: FanDriver? by lazy { FanPlan.driver { pkg -> runCatching { packages.getApplicationInfo(pkg, 0).enabled }.getOrDefault(false) } }
 
     private val fanInUse get() = profiles().any { it.fan != FanMode.AYANEO } || fanState.written != null
-    private val anyFanAuto get() = profiles().any { it.fan == FanMode.AUTO }
 
     /** Puts [mode]'s curve in AyaWindow's file, or hands the user's back. */
     private suspend fun applyFan(mode: FanMode, read: FanPlan.Read, live: TelemetrySample?): FanPlan.Read {
@@ -688,7 +687,6 @@ class TdpRepository(
         return read
     }
 
-    private val anyAuto get() = _settings.value.let { s -> (s.games.values + s.default).any { it.autoFps != null } }
 
     /**
      * Few processes per cycle: each one costs 25–60 ms while a game runs (Pocket ACE), and a `cat`
@@ -717,6 +715,10 @@ class TdpRepository(
     }
 
     companion object {
+        /** FPS, temperatures, watts and clocks are read for AutoTDP, the fan's Auto, the overlay, recording and Pocket Hinge. */
+        fun readsTelemetry(s: TdpSettings, hingeWatching: Boolean) =
+            hingeWatching || s.anyOverlay || s.record || (s.games.values + s.default).any { it.autoFps != null || it.fan == FanMode.AUTO }
+
         private const val TAG = "PocketNutsTdp"
         private const val KEY_SETTINGS = "settings"
         private const val KEY_STATE = "control_state"
