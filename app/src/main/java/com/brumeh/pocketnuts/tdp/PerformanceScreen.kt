@@ -35,6 +35,7 @@ import com.brumeh.pocketnuts.ui.ConfirmBlock
 import com.brumeh.pocketnuts.ui.ConfirmTrigger
 import com.brumeh.pocketnuts.ui.rememberConfirm
 import com.brumeh.pocketnuts.ui.Gap
+import com.brumeh.pocketnuts.ui.RingGap
 import com.brumeh.pocketnuts.ui.AppChip
 import com.brumeh.pocketnuts.ui.ChoiceChips
 import com.brumeh.pocketnuts.ui.control
@@ -523,7 +524,8 @@ private fun ProfilePane(s: PerformanceUiState, vm: PerformanceViewModel, cpu: Li
                 onRemoved()
             }
         } else {
-            ConfirmTrigger(remove, stringResource(R.string.tdp_remove_profile), enabled = true)
+            // 16 dp from the chips above (the pane's 12 dp + 4): their halo stays clear of the button.
+            ConfirmTrigger(remove, stringResource(R.string.tdp_remove_profile), enabled = true, Modifier.padding(top = RingGap - 12.dp))
         }
     }
 }

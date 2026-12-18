@@ -6,6 +6,7 @@ import com.brumeh.pocketnuts.ui.RingGap
 import com.brumeh.pocketnuts.ui.chipsPerRow
 import com.brumeh.pocketnuts.ui.dpadScrollStep
 import com.brumeh.pocketnuts.ui.focusScale
+import com.brumeh.pocketnuts.ui.sideBySide
 import com.brumeh.pocketnuts.ui.marginScroll
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -48,6 +49,18 @@ class FocusMarginTest {
         assertEquals(2, chipsPerRow(343f, 3, 104f, 16f))
         // Four that fit three a row become two and two.
         assertEquals(2, chipsPerRow(400f, 4, 104f, 16f))
+    }
+
+    @Test fun aLabelTooWideForItsChipTakesAChipFromTheRow() {
+        // 312 dp row, three chips: 104 dp each fit, but a 70 dp label needs 70 + 52 = 122 dp with its check.
+        assertEquals(3, chipsPerRow(312f + 32f, 3, maxOf(104f, 40f + 52f), 16f))
+        assertEquals(2, chipsPerRow(312f + 32f, 3, maxOf(104f, 70f + 52f), 16f))
+    }
+
+    @Test fun confirmButtonsStackWhenALabelNeedsTwoLines() {
+        // 300 dp row: (300 - 16) / 2 - 50 = 92 dp of label each.
+        assertEquals(true, sideBySide(listOf(50f, 92f), 300f, 16f, 50f))
+        assertEquals(false, sideBySide(listOf(50f, 130f), 300f, 16f, 50f))
     }
 
     @Test fun aCardBandCoversItsFirstControlAConfirmBandEveryOne() {
