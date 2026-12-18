@@ -68,6 +68,7 @@ class TdpService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        alive = true
         chargeTurn = app.charge.open()
         // Sticky: delivers the current level right away.
         registerReceiver(batteryReceiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED).apply { addAction(Intent.ACTION_SHUTDOWN) })
@@ -138,11 +139,24 @@ class TdpService : Service() {
             notification(),
             if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0,
         )
-        if (intent?.action == ACTION_MOVE) scope.launch(Dispatchers.Main) { startMove() }
+        if (intent?.action == ACTION_MOVE) {
+            moveAsked = true
+            scope.launch(Dispatchers.Main) { try { startMove() } finally { moveAsked = false } }
+        }
         if (loop == null) {
             loop = scope.launch {
                 var asleep = false
+                var stopAsked = false
                 while (isActive) {
+                    val hinge = HingeWatch.active()
+                    // Nothing needs it: Pocket Hinge stopped asking, or Android restarted it (sticky) after
+                    // the process died while only Hinge kept it. Asked once; asked again if needed in between.
+                    if (idle(repo.settings.value.serviceNeeded, hinge, moving != null || moveAsked)) {
+                        if (!stopAsked) stop(this@TdpService)
+                        stopAsked = true
+                    } else {
+                        stopAsked = false
+                    }
                     // Screen off: let go of the fan and stop reading until it is back on. The charge
                     // limit keeps working, on battery broadcasts.
                     if (!power.isInteractive) {
@@ -157,7 +171,7 @@ class TdpService : Service() {
                     } else {
                         asleep = false
                         // Running only for the charge limit: nothing to read every 2 s.
-                        if (repo.settings.value.clocksOrOverlay) runCatching { repo.cycle() }
+                        if (repo.settings.value.clocksOrOverlay || hinge) runCatching { repo.cycle() }
                         runCatching { withContext(Dispatchers.Main) { drawOverlay() } }
                         runCatching { updateLive() }
                     }
@@ -213,7 +227,8 @@ class TdpService : Service() {
         history.add(r.foreground, r.fps, r.autoAction)
         if (hiddenFor != null && hiddenFor != r.foreground) hiddenFor = null
         val game = r.foreground?.takeIf { !r.onHome && it != packageName }
-        var want = s.dsLiveScreen && game != null && hiddenFor == null && Settings.canDrawOverlays(this)
+        // With Pocket Hinge installed the bottom screen is its own.
+        var want = s.dsLiveScreen && game != null && hiddenFor == null && Settings.canDrawOverlays(this) && !HingeApi.installed(packageManager)
         var again = false
         val display = screen.displayId()
         if (want && display != null) {
@@ -237,6 +252,8 @@ class TdpService : Service() {
 
     /** The move-mode window while it is open. */
     private var moving: MoveView? = null
+    /** A Move asked for and not open yet: the service is kept for it. */
+    @Volatile private var moveAsked = false
 
     /** Move mode over whatever is in front, launchers included; the overlay is hidden meanwhile. */
     private suspend fun startMove() {
@@ -267,6 +284,7 @@ class TdpService : Service() {
     }
 
     override fun onDestroy() {
+        alive = false
         overlay.hide()
         live?.hide()
         moving?.let { runCatching { getSystemService(WindowManager::class.java).removeView(it) } }
@@ -315,12 +333,24 @@ class TdpService : Service() {
         /** Lives as long as the process; the restore after a stop runs here. */
         private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+        /** Between onCreate and onDestroy: read by Pocket Hinge's `running`. */
+        @Volatile var alive = false
+            private set
+
         fun start(context: Context) =
             ContextCompat.startForegroundService(context, Intent(context, TdpService::class.java))
 
-        /** Once the charge limit is released and seen to charge again; everything else is handed back now. */
+        /**
+         * Once the charge limit is released and seen to charge again; everything else is handed back now.
+         * Not while Pocket Hinge shows the numbers: the loop stops the service once it stops asking.
+         */
         fun stop(context: Context) {
             val app = context.applicationContext as PocketNutsApp
+            if (!stopsNow(HingeWatch.active())) {
+                // The loop keeps measuring for Hinge, but clocks and fan go back to the system now.
+                scope.launch { runCatching { app.tdp.restore() } }
+                return
+            }
             val stop = { app.stopService(Intent(app, TdpService::class.java)) }
             if (!app.charge.pending) {
                 stop()
@@ -332,6 +362,12 @@ class TdpService : Service() {
                 if (!app.tdp.settings.value.serviceNeeded) stop()
             }
         }
+
+        /** [stop] ends the service, unless Pocket Hinge shows the numbers: then it only hands clocks and fan back. */
+        fun stopsNow(hingeWatching: Boolean) = !hingeWatching
+
+        /** Nothing keeps the service: no setting needs it, Hinge does not watch, no move mode open or asked. */
+        fun idle(serviceNeeded: Boolean, hingeWatching: Boolean, moveMode: Boolean) = !serviceNeeded && !hingeWatching && !moveMode
 
         /**
          * What a settings change from [before] to [after] asks of the service. RESTORE: clock control

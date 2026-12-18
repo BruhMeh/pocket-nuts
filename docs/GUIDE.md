@@ -497,6 +497,10 @@ one, the bottom screen shows two tabs:
 **Hide** puts it away. Games that use the bottom screen themselves keep it: the live screen steps
 aside for them. The overlay on the top screen (section 7) works at the same time, if you want both.
 
+With **Pocket Hinge** (the Pocket DS app) installed, the bottom screen is Hinge's: it shows Pocket
+Nuts' live numbers and controls, and the Bottom screen card has **Open Pocket Hinge** instead of the
+switch.
+
 <p align="center"><img src="media/ds-screens-setting.png" width="800" alt="Performance on the Pocket DS, Overlay: Top screen picks the overlay level over the game, Bottom screen has the Live screen while playing switch"></p>
 <p align="center">
   <img src="media/ds-live-pocket-ds.png" width="49%" alt="Pocket DS with a homebrew game on the top screen and the live screen on the bottom one: 63 FPS, 1% low and late frames, the FPS of the last 2 minutes, each CPU cluster and the GPU with clock and load, temperatures, fan and battery">

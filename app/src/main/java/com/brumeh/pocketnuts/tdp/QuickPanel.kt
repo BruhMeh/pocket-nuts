@@ -190,7 +190,10 @@ class QuickPanelActivity : ComponentActivity() {
                         }, modifier = Modifier.control().fillMaxWidth()) { Text(stringResource(R.string.ov_move)) }
                     }
                 }
-                if ((application as PocketNutsApp).devices.profile?.form == com.brumeh.pocketnuts.device.DeviceForm.DUAL) {
+                // Pocket Hinge owns the bottom screen when installed.
+                if ((application as PocketNutsApp).devices.profile?.form == com.brumeh.pocketnuts.device.DeviceForm.DUAL &&
+                    !remember { HingeApi.installed(packageManager) }
+                ) {
                     // 16 dp under Move overlay (the panel's 12 dp + 4), as the Open app row below.
                     SwitchRow(settings.dsLiveScreen, modifier = Modifier.padding(top = RingGap - 12.dp), onCheckedChange = { on ->
                         repo.update { it.copy(dsLiveScreen = on) }

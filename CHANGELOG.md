@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Pocket DS**: with Pocket Hinge installed, it shows Pocket Nuts' live numbers and controls on the
+  bottom screen; only Pocket Hinge, by its signing certificate, can read or change them.
 - **D-pad focus**: the halo around a focused control is narrower and no longer touches the next
   chip or button, which now sit further apart. A focused chip is no longer tinted, so it cannot be
   mistaken for the selected one, which always shows a check. Moving to a confirm's buttons or to a

@@ -63,16 +63,19 @@ object Automation {
         return next
     }
 
-    /** Checks the token, applies the command, and starts or stops the service to match. */
+    /** Checks the token, then [run]s the command. */
     fun handle(context: Context, extras: Bundle?) {
-        val app = context.applicationContext as PocketNutsApp
-        val repo = app.tdp
-        val token = repo.automationToken
+        val token = (context.applicationContext as PocketNutsApp).tdp.automationToken
         if (token == null || extras?.getString("token") != token) {
             Log.w(TAG, "ignored: automation off or wrong token")
             return
         }
-        val cmd = parse { key -> extras.get(key)?.toString() }
+        run(context, parse { key -> extras.get(key)?.toString() })
+    }
+
+    /** Applies [cmd] and starts or stops the service to match. The caller has checked who sent it. */
+    fun run(context: Context, cmd: AutomationCommand) {
+        val repo = (context.applicationContext as PocketNutsApp).tdp
         val before = repo.settings.value
         repo.update { apply(it, cmd) }
         val after = repo.settings.value

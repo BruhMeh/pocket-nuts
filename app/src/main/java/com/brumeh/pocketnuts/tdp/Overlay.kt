@@ -122,7 +122,7 @@ object ReadoutModel {
         null -> null
     }
 
-    private fun warn(r: TdpRuntime) = when {
+    fun warn(r: TdpRuntime) = when {
         r.systemLimit != null -> OvWarn.SYSTEM
         r.outOfReach -> OvWarn.REACH
         else -> null
