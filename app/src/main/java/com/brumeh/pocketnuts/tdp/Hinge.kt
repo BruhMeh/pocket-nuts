@@ -20,7 +20,8 @@ import com.brumeh.pocketnuts.R
  *
  * Columns are only ever added, never renamed or repurposed; the first one is [API]. Null = no data.
  * Units: `watts`, `power_limit_w` W; temperatures °C; clocks MHz; `fps`, `low1` frames per second;
- * `ts` epoch ms of the sample; `age_ms` ms since it.
+ * `ts` epoch ms of the sample; `age_ms` ms since it. `limit`: what the overlay marks, "system" (the
+ * system's mode or heat holds the game back), "reach" (the FPS target is out of reach) or "".
  */
 object HingeApi {
     const val API = 1
@@ -77,6 +78,11 @@ object HingeApi {
             "gpu_busy" to t?.gpuBusy,
             "cpu_mhz_json" to t?.let { json(it.cpuMhz) },
             "cpu_cap_mhz_json" to t?.let { json(it.cpuCapMhz) },
+            "limit" to when (ReadoutModel.warn(r)) {
+                OvWarn.SYSTEM -> "system"
+                OvWarn.REACH -> "reach"
+                null -> ""
+            },
         )
     }
 

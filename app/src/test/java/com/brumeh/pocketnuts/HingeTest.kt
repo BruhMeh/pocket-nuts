@@ -2,6 +2,7 @@ package com.brumeh.pocketnuts
 
 import com.brumeh.pocketnuts.tdp.AutoAction
 import com.brumeh.pocketnuts.tdp.AutoStyle
+import com.brumeh.pocketnuts.tdp.AutoTdp
 import com.brumeh.pocketnuts.tdp.AutomationCommand
 import com.brumeh.pocketnuts.tdp.ClockCaps
 import com.brumeh.pocketnuts.tdp.FanMode
@@ -130,7 +131,7 @@ class HingeTest {
                 "api", "nuts_version_code", "ts", "age_ms", "running", "game", "profile", "overlay", "control",
                 "auto_on", "fps_target", "mode", "action", "power_limit_w", "fps", "low1", "late",
                 "watts", "temp_max", "cpu_temp", "gpu_temp", "skin_temp", "fan_rpm", "fan", "hot",
-                "gpu_mhz", "gpu_cap_mhz", "gpu_busy", "cpu_mhz_json", "cpu_cap_mhz_json",
+                "gpu_mhz", "gpu_cap_mhz", "gpu_busy", "cpu_mhz_json", "cpu_cap_mhz_json", "limit",
             ),
             HingeApi.live(r, s, true, 2_500, 21).map { it.first },
         )
@@ -143,6 +144,11 @@ class HingeTest {
         assertEquals(64f, row["temp_max"])
         assertEquals("{\"0\":1800,\"4\":2400}", row["cpu_mhz_json"])
         assertEquals(1, row["hot"])
+        // What the overlay marks: the system's limit wins over a target out of reach.
+        assertEquals("", row["limit"])
+        fun limit(rt: TdpRuntime) = HingeApi.live(rt, s, true, 2_500, 21).toMap()["limit"]
+        assertEquals("reach", limit(r.copy(outOfReach = true)))
+        assertEquals("system", limit(r.copy(outOfReach = true, systemLimit = AutoTdp.SystemLimit("/gpu", 500, 900))))
         // Nothing read yet: no time, no readings, the profile's settings still there.
         val empty = HingeApi.live(TdpRuntime(), TdpSettings(), alive = false, now = 2_500, versionCode = 21).toMap()
         assertEquals(listOf(null, null, 0, null, null, "", 0, "balanced"), listOf(empty["ts"], empty["age_ms"], empty["running"], empty["temp_max"], empty["cpu_mhz_json"], empty["profile"], empty["fps_target"], empty["mode"]))
