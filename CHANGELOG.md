@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.8
 
 - **Pocket DS**: with Pocket Hinge installed, it shows Pocket Nuts' live numbers and controls on the
   bottom screen; only Pocket Hinge, by its signing certificate, can read or change them.
