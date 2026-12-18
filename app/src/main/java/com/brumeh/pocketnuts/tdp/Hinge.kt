@@ -222,8 +222,9 @@ class HingeProvider : ContentProvider() {
     }
 }
 
-/** Opens Pocket Hinge, if installed. */
+/** Opens Pocket Hinge, if installed, on the top screen (display 0), where its own screens are. */
 fun openHinge(context: Context) {
     val pm = context.packageManager
-    HingeApi.PACKAGES.firstNotNullOfOrNull { pm.getLaunchIntentForPackage(it) }?.let { context.startActivity(it.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    val top = android.app.ActivityOptions.makeBasic().setLaunchDisplayId(0).toBundle()
+    HingeApi.PACKAGES.firstNotNullOfOrNull { pm.getLaunchIntentForPackage(it) }?.let { context.startActivity(it.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK), top) }
 }
