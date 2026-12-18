@@ -513,7 +513,7 @@
     <string name="ds_ctl_off_reason">O controle de clock está desligado: ligue no Pocket Nuts.</string>
     <string name="ds_screens_title">Duas telas</string>
     <string name="ds_screens_desc">Um app abre na tela de onde foi iniciado. Iniciado pelo launcher de baixo, ele fica embaixo até você fechá-lo (apps recentes) e iniciá-lo de novo pela tela de cima.</string>
-    <string name="hint_bar">Ⓐ Selecionar    Ⓑ Voltar    L1/R1 Seções</string>
+    <string name="hint_bar">"Ⓐ Selecionar    Ⓑ Voltar    L1/R1 Seções"</string>
     <string name="hint_bar_setup">Ⓐ Selecionar</string>
     <string name="btn_title">Reenviar os ajustes dos botões ao controle</string>
     <string name="btn_desc">Para quando a troca de Start/Select ou Home/Turbo para de funcionar, por exemplo depois de carregar ou dormir. Envia o que está salvo no AyaSettings; não muda nenhum ajuste.</string>

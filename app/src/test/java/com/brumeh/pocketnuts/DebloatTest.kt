@@ -139,7 +139,8 @@ class TranslationsTest {
     @Test fun noUnescapedQuotes() {
         listOf("src/main/res/values/strings.xml", "src/main/res/values-pt/strings.xml").forEach { path ->
             Regex("<(string|item)[^>]*>(.*?)</(string|item)>").findAll(File(path).readText()).forEach { m ->
-                val text = m.groupValues[2]
+                // A quote pair around the whole value is aapt's way to keep its spaces.
+                val text = m.groupValues[2].removeSurrounding("\"")
                 val bad = Regex("(?<!\\\\)\"").containsMatchIn(text)
                 assertFalse("unescaped quote in $path: $text", bad)
             }
