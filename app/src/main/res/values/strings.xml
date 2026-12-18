@@ -518,6 +518,7 @@
     <string name="ds_screens_desc">An app opens on the screen it was started from. Started from the bottom launcher, it stays below until you close it (recent apps) and start it again from the top screen.</string>
     <string name="hint_bar">Ⓐ Select    Ⓑ Back    L1/R1 Sections</string>
     <string name="hint_bar_setup">Ⓐ Select</string>
+    <string name="hint_bar_confirm">"Ⓐ Select    Ⓑ Cancel    L1/R1 Sections"</string>
     <string name="btn_title">Send button settings to the controller again</string>
     <string name="btn_desc">For when the Start/Select or Home/Turbo swap stops working, for example after charging or sleep. Sends what AyaSettings has saved; changes no setting.</string>
     <string name="btn_send">Send again</string>

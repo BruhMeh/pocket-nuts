@@ -37,7 +37,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.text.TextStyle
@@ -144,9 +146,10 @@ fun HintBar(text: String) =
 
 /** A warning: always with its icon, so it never reads as the accent's "set" or "selected". */
 @Composable
-fun WarnLine(text: String, style: TextStyle = MaterialTheme.typography.bodySmall) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Icon(Icons.Default.Warning, null, tint = WarnColor, modifier = Modifier.padding(top = 2.dp).size(16.dp))
+fun WarnLine(text: String, style: TextStyle = MaterialTheme.typography.bodySmall, modifier: Modifier = Modifier) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        // On the first line of a long warning, not centred on the whole block.
+        Icon(Icons.Rounded.WarningAmber, null, tint = WarnColor, modifier = Modifier.padding(top = 1.dp).size(18.dp))
         Text(text, style = style, color = WarnColor)
     }
 }
@@ -195,6 +198,9 @@ class Confirm {
 @Composable
 fun rememberConfirm() = remember { Confirm() }
 
+/** How many [ConfirmBlock]s are shown; while one is, the hint bar says B cancels. */
+val openConfirms = mutableIntStateOf(0)
+
 /** The button that opens [c]'s confirm; it never runs the action itself. */
 @Composable
 fun ConfirmTrigger(c: Confirm, text: String, enabled: Boolean, modifier: Modifier = Modifier) {
@@ -214,9 +220,10 @@ fun ConfirmBlock(c: Confirm, ask: String, detail: String, action: String, onConf
     val error = MaterialTheme.colorScheme.error
     val band = remember { FocusBand(everyControl = true) }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(ask, Modifier.bandStart(band), style = MaterialTheme.typography.titleSmall, color = WarnColor)
+        WarnLine(ask, MaterialTheme.typography.titleSmall, Modifier.bandStart(band))
         // In full: a narrow column (Debloat's 260 dp side on the DS) cut it after three lines.
         Text(detail, style = MaterialTheme.typography.bodyMedium)
+        Spacer(Modifier.height(RingGap - 8.dp))
         CompositionLocalProvider(LocalFocusBand provides band) { ButtonGroup {
             OutlinedButton(c::cancel, Modifier.control().weight(1f).focusRequester(cancel)) { Text(stringResource(R.string.cancel)) }
             OutlinedButton(
@@ -228,4 +235,8 @@ fun ConfirmBlock(c: Confirm, ask: String, detail: String, action: String, onConf
         } }
     }
     LaunchedEffect(Unit) { runCatching { cancel.requestFocus() } }
+    DisposableEffect(Unit) {
+        openConfirms.intValue++
+        onDispose { openConfirms.intValue-- }
+    }
 }
