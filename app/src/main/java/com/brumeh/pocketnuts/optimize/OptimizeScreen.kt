@@ -1,5 +1,7 @@
 package com.brumeh.pocketnuts.optimize
 
+import com.brumeh.pocketnuts.ui.RingGap
+import com.brumeh.pocketnuts.ui.Gap
 import com.brumeh.pocketnuts.ui.WarnLine
 import androidx.compose.runtime.LaunchedEffect
 import com.brumeh.pocketnuts.ui.rememberConfirm
@@ -210,7 +212,7 @@ private fun SummaryCard(s: OptimizeUiState, vm: OptimizeViewModel, fixes: Boolea
             Button(modifier = Modifier.control().weight(1f).focusRequester(applyAll), onClick = { if (!s.anyRunning) vm.applyAll(true) }) { Text(stringResource(R.string.opt_apply_all)) }
             OutlinedButton(modifier = Modifier.control().weight(1f), onClick = { if (!s.anyRunning) vm.applyAll(false) }) { Text(stringResource(R.string.opt_undo_all)) }
         }
-        SwitchRow(s.reapplyAtBoot, vm::setReapplyAtBoot) {
+        SwitchRow(s.reapplyAtBoot, vm::setReapplyAtBoot, modifier = Modifier.padding(top = RingGap - Gap)) {
             Text(stringResource(R.string.opt_reapply_boot))
             Text(
                 stringResource(if (s.hasRoot) R.string.opt_reapply_boot_desc else R.string.opt_reapply_boot_no_root),
@@ -366,7 +368,7 @@ private fun DisplayCard(s: OptimizeUiState, vm: OptimizeViewModel, start: FocusR
             },
         )
         DescWithMore(R.string.disp_saturation_desc, R.string.disp_saturation_more)
-        if (root && s.saturation != 1f) TextButton(onClick = { vm.setSaturation(1f) }, modifier = Modifier.control()) { Text(stringResource(R.string.disp_reset)) }
+        if (root && s.saturation != 1f) TextButton(onClick = { vm.setSaturation(1f) }, modifier = Modifier.padding(top = RingGap - Gap).control()) { Text(stringResource(R.string.disp_reset)) }
 
         var b by remember(s.blackLevel) { mutableFloatStateOf(s.blackLevel) }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -387,7 +389,7 @@ private fun DisplayCard(s: OptimizeUiState, vm: OptimizeViewModel, start: FocusR
             },
         )
         DescWithMore(R.string.disp_black_level_desc, R.string.disp_black_level_more)
-        if (root && s.blackLevel != 0f) TextButton(onClick = { vm.setBlackLevel(0f) }, modifier = Modifier.control()) { Text(stringResource(R.string.disp_reset)) }
+        if (root && s.blackLevel != 0f) TextButton(onClick = { vm.setBlackLevel(0f) }, modifier = Modifier.padding(top = RingGap - Gap).control()) { Text(stringResource(R.string.disp_reset)) }
 
         var g by remember(s.contrast) { mutableFloatStateOf(s.contrast) }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -408,7 +410,7 @@ private fun DisplayCard(s: OptimizeUiState, vm: OptimizeViewModel, start: FocusR
             },
         )
         DescWithMore(R.string.disp_contrast_desc, R.string.disp_contrast_more)
-        if (root && s.contrast != 1f) TextButton(onClick = { vm.setContrast(1f) }, modifier = Modifier.control()) { Text(stringResource(R.string.disp_reset)) }
+        if (root && s.contrast != 1f) TextButton(onClick = { vm.setContrast(1f) }, modifier = Modifier.padding(top = RingGap - Gap).control()) { Text(stringResource(R.string.disp_reset)) }
         if (s.displayFailed) StatusLine(false, stringResource(R.string.disp_failed), small = true)
         if (root && s.display?.colorOverride == true) WarnLine(stringResource(R.string.warm_inversion))
     }
@@ -502,7 +504,8 @@ private fun WarmTrack() {
 @Composable
 private fun DescWithMore(desc: Int, more: Int) {
     var expanded by remember { mutableStateOf(false) }
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    // Its info button sits 16 dp under the slider.
+    Row(Modifier.padding(top = RingGap - Gap), verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(desc), Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         IconButton(onClick = { expanded = !expanded }, modifier = Modifier.focusRing()) {
             Icon(

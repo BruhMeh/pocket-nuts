@@ -492,7 +492,8 @@ private fun BackendsCard(
             Button(modifier = Modifier.control(), onClick = onGrantShizuku) { Text(stringResource(R.string.grant_shizuku)) }
         }
         setup()
-        if (!b.hasShell) Button(modifier = Modifier.control(), onClick = onGuide) { Text(stringResource(R.string.access_guide)) }
+        // 16 dp under the Install Shizuku button when that is above it.
+        if (!b.hasShell) Button(modifier = Modifier.padding(top = RingGap - Gap).control(), onClick = onGuide) { Text(stringResource(R.string.access_guide)) }
         val summary = when {
             b.hasRoot -> R.string.access_full
             b.hasShell -> R.string.access_shell
