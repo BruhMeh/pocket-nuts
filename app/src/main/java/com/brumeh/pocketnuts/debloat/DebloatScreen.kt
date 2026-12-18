@@ -242,7 +242,8 @@ private fun Overview(s: DebloatUiState, vm: DebloatViewModel, rows: Boolean, onO
             if (allRemoved) pageStart.value = all
             onDispose { if (pageStart.value === all) pageStart.value = null }
         }
-        NavRow(stringResource(R.string.debloat_all_title, s.entries.size), stringResource(R.string.debloat_all_sub), Modifier.focusRequester(all)) { onOpen(DebloatFilter.ALL) }
+        // 16 dp under the caution row (the column's 12 dp + 4).
+        NavRow(stringResource(R.string.debloat_all_title, s.entries.size), stringResource(R.string.debloat_all_sub), Modifier.padding(top = RingGap - 12.dp).focusRequester(all)) { onOpen(DebloatFilter.ALL) }
     }
 }
 

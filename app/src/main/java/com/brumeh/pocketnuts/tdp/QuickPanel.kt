@@ -191,13 +191,14 @@ class QuickPanelActivity : ComponentActivity() {
                     }
                 }
                 if ((application as PocketNutsApp).devices.profile?.form == com.brumeh.pocketnuts.device.DeviceForm.DUAL) {
-                    SwitchRow(settings.dsLiveScreen, { on ->
+                    // 16 dp under Move overlay (the panel's 12 dp + 4), as the Open app row below.
+                    SwitchRow(settings.dsLiveScreen, modifier = Modifier.padding(top = RingGap - 12.dp), onCheckedChange = { on ->
                         repo.update { it.copy(dsLiveScreen = on) }
                         if (on) runCatching { TdpService.start(this@QuickPanelActivity) }
                     }) { Text(stringResource(R.string.ds_live_switch)) }
                 }
                 Section(3) {
-                Row(horizontalArrangement = Arrangement.spacedBy(RingGap)) {
+                Row(Modifier.padding(top = RingGap - 12.dp), horizontalArrangement = Arrangement.spacedBy(RingGap)) {
                     TextButton(onClick = {
                         startActivity(Intent(this@QuickPanelActivity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                         finish()

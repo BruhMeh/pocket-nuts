@@ -1,5 +1,7 @@
 package com.brumeh.pocketnuts.battery
 
+import com.brumeh.pocketnuts.ui.RingGap
+import com.brumeh.pocketnuts.ui.Gap
 import com.brumeh.pocketnuts.ui.WarnLine
 import com.brumeh.pocketnuts.ui.focusRing
 import com.brumeh.pocketnuts.ui.PaneEnd
@@ -202,7 +204,7 @@ private fun ChargeCard(s: BatteryUiState, vm: BatteryViewModel) {
                 vm.setChargeLevel(it.roundToInt())
             },
         )
-        SwitchRow(c.bypass, vm::setBypass, enabled = c.enabled) { Text(stringResource(R.string.charge_bypass), color = tint) }
+        SwitchRow(c.bypass, vm::setBypass, enabled = c.enabled, modifier = Modifier.padding(top = RingGap - Gap)) { Text(stringResource(R.string.charge_bypass), color = tint) }
         val limit = level.roundToInt()
         Text(
             if (c.bypass) stringResource(R.string.charge_bypass_desc, limit)

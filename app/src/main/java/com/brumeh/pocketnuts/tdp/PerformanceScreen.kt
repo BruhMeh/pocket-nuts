@@ -482,7 +482,8 @@ private fun ProfilePane(s: PerformanceUiState, vm: PerformanceViewModel, cpu: Li
     val summary = cpu.joinToString(" / ") { p -> caps.cpu[p.id]?.let { "%.1f".format(it / 1_000_000.0) } ?: "–" } + " GHz" +
         (gpu?.frequencies?.let { f -> caps.gpuLevel?.let { " · GPU ${f[it] / 1_000_000}" } } ?: "")
     Row(
-        Modifier.focusRing(12).fillMaxWidth().heightIn(min = 48.dp).clip(MaterialTheme.shapes.small).clickable { each = !each }.padding(horizontal = 8.dp),
+        // 16 dp below the preset chips (the pane's 12 dp + 4).
+        Modifier.padding(top = RingGap - 12.dp).focusRing(12).fillMaxWidth().heightIn(min = 48.dp).clip(MaterialTheme.shapes.small).clickable { each = !each }.padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -498,10 +499,13 @@ private fun ProfilePane(s: PerformanceUiState, vm: PerformanceViewModel, cpu: Li
     if (s.clocksOnly) {
         Muted(stringResource(R.string.tdp_via_ayaneo_mode))
     } else {
-        if (rates.size > 1) RefreshRow(rates, caps.refreshHz, onSet = vm::setRefreshHz)
-        // The power limit (watts/onWatts) is hidden: on the ACE it never acted above the game's draw and
-        // cost FPS below it without saving power (2026-12 sessions). A lower FPS target saves more.
-        AutoRow(rates.maxOrNull() ?: 60, caps.autoFps, caps.autoStyle, onSet = vm::setAutoFps, onStyle = vm::setAutoStyle)
+        // The refresh chips and the AutoTDP switch: 16 dp apart.
+        Column(verticalArrangement = Arrangement.spacedBy(RingGap)) {
+            if (rates.size > 1) RefreshRow(rates, caps.refreshHz, onSet = vm::setRefreshHz)
+            // The power limit (watts/onWatts) is hidden: on the ACE it never acted above the game's draw and
+            // cost FPS below it without saving power (2026-12 sessions). A lower FPS target saves more.
+            AutoRow(rates.maxOrNull() ?: 60, caps.autoFps, caps.autoStyle, onSet = vm::setAutoFps, onStyle = vm::setAutoStyle)
+        }
         if (s.fanSupported) {
             // The fan does not depend on AutoTDP: a line keeps it from reading as one of its options.
             HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
@@ -510,7 +514,7 @@ private fun ProfilePane(s: PerformanceUiState, vm: PerformanceViewModel, cpu: Li
     }
     if (key == null && s.settings.enabled) {
         // Every profile at once: it sits with the default one.
-        SwitchRow(s.settings.chargerFree, vm::setChargerFree) {
+        SwitchRow(s.settings.chargerFree, vm::setChargerFree, modifier = Modifier.padding(top = RingGap - 12.dp)) {
             Text(stringResource(R.string.tdp_charger_free))
             Muted(stringResource(R.string.tdp_charger_free_desc))
         }
@@ -742,7 +746,7 @@ private fun OverlayCard(s: PerformanceUiState, vm: PerformanceViewModel) {
         val landscape = LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }
         val spot = s.settings.overlayPosition(landscape)
         val where = if (spot.dx != 0f || spot.dy != 0f) stringResource(R.string.ov_custom_spot) else stringResource(anchorName(spot.anchor))
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.padding(top = RingGap - Gap), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.ov_position))
                 Muted(stringResource(if (landscape) R.string.ov_position_land else R.string.ov_position_port, where))
@@ -811,7 +815,8 @@ private fun SessionsCard(s: PerformanceUiState, vm: PerformanceViewModel) {
         }
         s.sessions.take(10).forEach { rec ->
             val st = rec.stats
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            // Each row's share button: 16 dp from the switch or the share button above.
+            Row(Modifier.padding(top = RingGap - Gap), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(rec.label, style = MaterialTheme.typography.bodyMedium)
                     Muted(
@@ -938,7 +943,8 @@ internal fun AutoRow(
 ) {
     // A target above what a panel can show is never reached: offer only what one can display.
     val targets = listOf(30, 40, 45, 60, 90, 120, 144, 165).filter { it <= maxHz }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    // The switch and the two chip rows draw the outside focus ring: 16 dp apart.
+    Column(verticalArrangement = Arrangement.spacedBy(RingGap)) {
         SwitchRow(autoFps != null, { onSet(if (it) minOf(60, targets.last()) else null) }) {
             Text(stringResource(R.string.tdp_auto_title))
             if (!compact) Muted(stringResource(R.string.tdp_auto_desc))
