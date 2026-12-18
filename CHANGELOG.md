@@ -4,6 +4,8 @@
 
 - **Pocket DS**: with Pocket Hinge installed, it shows Pocket Nuts' live numbers and controls on the
   bottom screen; only Pocket Hinge, by its signing certificate, can read or change them.
+- **Automation**: `control=false` handed the clocks back only when nothing else kept Pocket Nuts
+  running; with the overlay or the charge limit on, the limits stayed until the service stopped.
 - **Overlay size**: a Size setting (70 to 130 %) for every level, under the preview in Performance ›
   Overlay; L1 and R1 change it in Move overlay. Where Full would not fit (portrait), it draws at the
   largest size that fits and Performance says so.

@@ -80,12 +80,7 @@ object Automation {
         repo.update { apply(it, cmd) }
         val after = repo.settings.value
         Log.i(TAG, "applied $cmd")
-        runCatching {
-            when {
-                after.serviceNeeded -> TdpService.start(context)
-                before.serviceNeeded -> TdpService.stop(context)
-            }
-        }.onFailure { Log.w(TAG, "service not started from the background", it) }
+        runCatching { TdpService.follow(context, before, after) }.onFailure { Log.w(TAG, "service not started from the background", it) }
     }
 }
 
