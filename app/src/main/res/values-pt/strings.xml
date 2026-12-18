@@ -400,7 +400,7 @@
     <string name="tdp_cluster_efficiency">Núcleos de eficiência (%1$s)</string>
     <string name="tdp_cluster_performance">Núcleos de desempenho (%1$s)</string>
     <string name="tdp_cluster_prime">Núcleo principal (%1$s)</string>
-    <string name="tdp_remove_text">Os limites de clock, a taxa de atualização e o alvo do AutoTDP dele são apagados. O jogo volta para o perfil padrão.</string>
+    <string name="tdp_remove_text">Apaga limites de clock, taxa de atualização e alvo do AutoTDP. O jogo volta ao perfil padrão.</string>
     <string name="debloat_intro">Remove apps de fábrica que este portátil não usa, como serviços de telefone e extras do Google. Menos apps rodam em segundo plano. Não aumenta o FPS sozinho.</string>
     <string name="debloat_intro_short">Remove apps de fábrica que este portátil não usa.</string>
     <string name="debloat_intro_rest">Como serviços de telefone e extras do Google: menos apps rodam em segundo plano. Não aumenta o FPS sozinho.</string>

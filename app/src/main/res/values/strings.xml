@@ -402,7 +402,7 @@
     <string name="tdp_cluster_efficiency">Efficiency cores (%1$s)</string>
     <string name="tdp_cluster_performance">Performance cores (%1$s)</string>
     <string name="tdp_cluster_prime">Prime core (%1$s)</string>
-    <string name="tdp_remove_text">Its clock limits, refresh rate and AutoTDP target are deleted. The game goes back to the default profile.</string>
+    <string name="tdp_remove_text">Deletes its clock limits, refresh rate and AutoTDP target. The game uses the default profile.</string>
     <string name="debloat_intro">Removes preinstalled apps this handheld doesn\'t use, like phone services and Google extras. Fewer apps run in the background. It doesn\'t raise FPS by itself.</string>
     <string name="debloat_intro_short">Removes preinstalled apps this handheld doesn\'t use.</string>
     <string name="debloat_intro_rest">Like phone services and Google extras: fewer apps run in the background. It doesn\'t raise FPS by itself.</string>
