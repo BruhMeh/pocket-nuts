@@ -62,6 +62,8 @@ data class TdpRuntime(
     val playedMs: Long = 0,
     /** AutoTDP's power limit for the game in front, W. */
     val powerLimit: Int? = null,
+    /** When this was read (epoch ms); 0 = not yet. */
+    val at: Long = 0,
 )
 
 /** The system's limit held [label] back on [limit]'s domain, at [at] (epoch ms). */
@@ -289,6 +291,7 @@ class TdpRepository(
                 chargerFree = settings.chargerFree && plugged,
                 onHome = onHome,
                 playedMs = playedMs,
+                at = now,
             )
         }
         // Only cycles where the app in front draws: a launcher or a paused game adds nothing.

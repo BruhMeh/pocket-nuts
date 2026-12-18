@@ -189,7 +189,10 @@ class QuickPanelActivity : ComponentActivity() {
                         }, modifier = Modifier.control().fillMaxWidth()) { Text(stringResource(R.string.ov_move)) }
                     }
                 }
-                if ((application as PocketNutsApp).devices.profile?.form == com.brumeh.pocketnuts.device.DeviceForm.DUAL) {
+                // Pocket Hinge owns the bottom screen when installed.
+                if ((application as PocketNutsApp).devices.profile?.form == com.brumeh.pocketnuts.device.DeviceForm.DUAL &&
+                    !remember { HingeApi.installed(packageManager) }
+                ) {
                     SwitchRow(settings.dsLiveScreen, { on ->
                         repo.update { it.copy(dsLiveScreen = on) }
                         if (on) runCatching { TdpService.start(this@QuickPanelActivity) }

@@ -757,6 +757,13 @@ private fun OverlayCard(s: PerformanceUiState, vm: PerformanceViewModel) {
 @Composable
 private fun BottomScreenCard(s: PerformanceUiState, vm: PerformanceViewModel) {
     SectionCard(stringResource(R.string.ov_bottom_screen)) {
+        val context = LocalContext.current
+        // The bottom screen is Pocket Hinge's when it is installed: point there instead.
+        if (remember { HingeApi.installed(context.packageManager) }) {
+            Muted(stringResource(R.string.ds_hinge))
+            TextButton(onClick = { openHinge(context) }, modifier = Modifier.control()) { Text(stringResource(R.string.ds_hinge_open)) }
+            return@SectionCard
+        }
         if (!s.overlayAllowed) Warn(stringResource(R.string.ov_permission))
         SwitchRow(s.settings.dsLiveScreen, vm::setDsLiveScreen, enabled = s.overlayAllowed) {
             Text(stringResource(R.string.ds_live_switch))

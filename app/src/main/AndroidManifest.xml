@@ -28,6 +28,14 @@
         android:name="android.permission.WRITE_SECURE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
 
+    <!-- Pocket Hinge (the Pocket DS app) reads the live numbers and sends the automation commands:
+         granted only to apps signed with a certificate in hinge_certs (Android 12+; refused before). -->
+    <permission
+        android:name="${applicationId}.permission.HINGE"
+        android:protectionLevel="signature|knownSigner"
+        android:knownCerts="@array/hinge_certs"
+        tools:targetApi="31" />
+
     <!-- To detect whether Shizuku is installed. -->
     <queries>
         <package android:name="moe.shizuku.privileged.api" />
@@ -173,6 +181,13 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+
+        <!-- The API for Pocket Hinge (HingeProvider); call() checks the permission itself. -->
+        <provider
+            android:name=".tdp.HingeProvider"
+            android:authorities="${applicationId}.hinge"
+            android:exported="true"
+            android:permission="${applicationId}.permission.HINGE" />
 
         <!-- Shizuku hands its binder to the app through this provider. -->
         <provider

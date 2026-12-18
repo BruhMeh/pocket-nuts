@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- SHA-256 of the certificates that may hold the Pocket Hinge permission: Pocket Hinge's release
+         key only. Debug keys belong in src/debug, never here. -->
+    <string-array name="hinge_certs" translatable="false">
+        <item>76127E81C98308874BBE9ADB4529FEC01DC3339A1FE80E22DD30F475B154180E</item>
+    </string-array>
+</resources>

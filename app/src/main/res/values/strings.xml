@@ -498,6 +498,8 @@
     <string name="ov_left">left</string>
     <string name="ds_live_switch">Live screen while playing</string>
     <string name="ds_live_desc">FPS, clocks and quick controls by touch, while AYANEO\'s launcher is on the bottom screen. Games that use the bottom screen keep it.</string>
+    <string name="ds_hinge">Pocket Hinge shows the live numbers and controls on the bottom screen.</string>
+    <string name="ds_hinge_open">Open Pocket Hinge</string>
     <string name="ov_top_screen">Top screen</string>
     <string name="ov_bottom_screen">Bottom screen</string>
     <string name="ds_status">%1$s · AutoTDP %2$s · %3$d %% · %4$s</string>

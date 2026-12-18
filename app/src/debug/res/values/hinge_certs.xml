@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Debug builds only: Pocket Hinge's release key plus the development debug key. -->
+    <string-array name="hinge_certs" translatable="false">
+        <item>76127E81C98308874BBE9ADB4529FEC01DC3339A1FE80E22DD30F475B154180E</item>
+        <item>1E2795E232ACC7032F1E19ADC1621EE73B879B41D143D13E0144BD4436B3EF7D</item>
+    </string-array>
+</resources>
