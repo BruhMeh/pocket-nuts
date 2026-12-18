@@ -51,16 +51,23 @@ class FocusMarginTest {
         assertEquals(2, chipsPerRow(400f, 4, 104f, 16f))
     }
 
-    @Test fun aLabelTooWideForItsChipTakesAChipFromTheRow() {
-        // 312 dp row, three chips: 104 dp each fit, but a 70 dp label needs 70 + 52 = 122 dp with its check.
-        assertEquals(3, chipsPerRow(312f + 32f, 3, maxOf(104f, 40f + 52f), 16f))
-        assertEquals(2, chipsPerRow(312f + 32f, 3, maxOf(104f, 70f + 52f), 16f))
+    @Test fun aRowHoldsAsManyMeasuredChipsAsTrulyFit() {
+        // Widest chip as measured (selected, with its check) or the 104 dp floor, 16 dp apart.
+        // Short labels: four at the floor fit 4 x 104 + 3 x 16 = 464 dp.
+        assertEquals(4, chipsPerRow(488f, 4, maxOf(104f, 90f), 16f))
+        // A 118 dp chip needs 520 dp for four; three would leave one alone, so two and two.
+        assertEquals(2, chipsPerRow(488f, 4, maxOf(104f, 118f), 16f))
+        // Two that fit stay two a row, never one.
+        assertEquals(2, chipsPerRow(247f, 4, maxOf(104f, 115.5f), 16f))
+        assertEquals(1, chipsPerRow(247f, 4, maxOf(104f, 116f), 16f))
+        // Five that fit two a row: 2, 2, 1.
+        assertEquals(2, chipsPerRow(279f, 5, maxOf(104f, 120f), 16f))
     }
 
-    @Test fun confirmButtonsStackWhenALabelNeedsTwoLines() {
-        // 300 dp row: (300 - 16) / 2 - 50 = 92 dp of label each.
-        assertEquals(true, sideBySide(listOf(50f, 92f), 300f, 16f, 50f))
-        assertEquals(false, sideBySide(listOf(50f, 130f), 300f, 16f, 50f))
+    @Test fun confirmButtonsStackWhenTheWidestDoesNotFitHalfTheRow() {
+        // 279 dp row: each button gets (279 - 16) / 2 = 131.5 dp.
+        assertEquals(true, sideBySide(131.5f, 279f, 16f))
+        assertEquals(false, sideBySide(132f, 279f, 16f))
     }
 
     @Test fun aCardBandCoversItsFirstControlAConfirmBandEveryOne() {

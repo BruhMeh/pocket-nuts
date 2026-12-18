@@ -12,7 +12,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.runtime.CompositionLocalProvider
@@ -103,15 +104,21 @@ private fun RingChip(selected: Boolean, onClick: () -> Unit, modifier: Modifier,
     }
 }
 
-/** What a selected chip adds to its label: Material's FilterChip sides and spacers (8 dp each), the 18 dp check and 1 dp edges. */
-val ChipChrome = 52.dp
+/** Two buttons go side by side only when the widest, on one line, fits half the row. */
+fun sideBySide(widest: Float, rowWidth: Float, gap: Float): Boolean = 2 * widest + gap <= rowWidth
 
-/** What an outlined button adds to its label: Material's 24 dp content padding a side and 1 dp edges. */
-val ButtonChrome = 50.dp
-
-/** Two buttons go side by side only when every label fits one line in half the row. */
-fun sideBySide(labelWidths: List<Float>, rowWidth: Float, gap: Float, chrome: Float): Boolean =
-    labelWidths.all { it <= (rowWidth - gap) / 2 - chrome }
+/**
+ * [content] gets the width it is given and the widest one-line width of [probes], which are composed
+ * and measured but never placed, shown, focused or read out: the real controls' own widths, padding
+ * and font scale included, instead of an estimate.
+ */
+@Composable
+private fun WithWidest(probes: @Composable () -> Unit, content: @Composable (widest: Float, width: Float) -> Unit) =
+    SubcomposeLayout(Modifier.fillMaxWidth()) { c ->
+        val widest = subcompose("probes", probes).maxOfOrNull { it.maxIntrinsicWidth(ControlHeight.roundToPx()) } ?: 0
+        val shown = subcompose("content") { content(widest.toFloat(), c.maxWidth.toFloat()) }.map { it.measure(c.copy(minHeight = 0)) }
+        layout(shown.maxOfOrNull { it.width } ?: 0, shown.maxOfOrNull { it.height } ?: 0) { shown.forEach { it.place(0, 0) } }
+    }
 
 /** How many of [count] chips at least [minWidth] wide go in a row [width] wide, [gap] apart, the rows balanced. */
 fun chipsPerRow(width: Float, count: Int, minWidth: Float, gap: Float): Int {
@@ -128,14 +135,17 @@ fun chipsPerRow(width: Float, count: Int, minWidth: Float, gap: Float): Int {
 @Composable
 fun <T> ChoiceChips(options: List<Pair<T, String>>, selected: T?, onSelect: (T) -> Unit, minWidth: Dp = 104.dp) {
     if (options.isEmpty()) return
-    val measurer = rememberTextMeasurer()
-    val style = MaterialTheme.typography.labelLarge
     val density = LocalDensity.current
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        // Any chip may be the selected one: the widest label must fit beside the check.
-        val widest = remember(options, style, density) { options.maxOf { measurer.measure(it.second, style, maxLines = 1).size.width } }
-        val need = with(density) { widest.toDp() } + ChipChrome
-        val perRow = chipsPerRow(maxWidth.value, options.size, maxOf(minWidth, need).value, RingGap.value)
+    // Any chip may be the selected one: every label is measured as a selected chip, check included.
+    WithWidest({
+        options.forEach { (_, label) ->
+            FilterChip(
+                true, {}, { Text(label, maxLines = 1) }, Modifier.clearAndSetSemantics { },
+                enabled = false, leadingIcon = { Icon(Icons.Default.Check, null, Modifier.size(18.dp)) }, shape = CircleShape,
+            )
+        }
+    }) { widest, width ->
+        val perRow = with(density) { chipsPerRow(width, options.size, maxOf(minWidth.toPx(), widest), RingGap.toPx()) }
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(RingGap),
             verticalArrangement = Arrangement.spacedBy(RingGap),
@@ -243,13 +253,12 @@ fun ConfirmBlock(c: Confirm, ask: String, detail: String, action: String, onConf
         Text(detail, style = MaterialTheme.typography.bodyMedium)
         Spacer(Modifier.height(RingGap - 8.dp))
         val cancelText = stringResource(R.string.cancel)
-        val measurer = rememberTextMeasurer()
-        val style = MaterialTheme.typography.labelLarge
         val density = LocalDensity.current
         // Side by side only when both labels fit one line; a two-line action label stacks them.
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val widths = listOf(cancelText, action).map { measurer.measure(it, style, maxLines = 1).size.width.toFloat() }
-        val two = with(density) { sideBySide(widths, maxWidth.toPx(), RingGap.toPx(), ButtonChrome.toPx()) }
+        WithWidest({
+            listOf(cancelText, action).forEach { OutlinedButton({}, Modifier.clearAndSetSemantics { }, enabled = false) { Text(it, maxLines = 1) } }
+        }) { widest, width ->
+        val two = with(density) { sideBySide(widest, width, RingGap.toPx()) }
         CompositionLocalProvider(LocalFocusBand provides band) { ButtonGroup(if (two) 2 else 1) {
             OutlinedButton(c::cancel, Modifier.control().weight(1f).focusRequester(cancel)) { Text(cancelText) }
             OutlinedButton(
