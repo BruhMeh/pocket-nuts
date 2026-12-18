@@ -487,10 +487,11 @@
     <string name="ov_position_land">%1$s, in landscape</string>
     <string name="ov_position_port">%1$s, in portrait</string>
     <string name="ov_move">Move overlay</string>
-    <string name="ov_move_hint">D-pad or drag: move    L1/R1: size    Ⓐ Done    Ⓑ Cancel    Ⓨ Back to the corner</string>
+    <!-- Parts split by an em space (\u2003), where MoveView wraps it: aapt folds plain repeated spaces into one. -->
+    <string name="ov_move_hint">D-pad or drag: move\u2003L1/R1: size\u2003Ⓐ Done\u2003Ⓑ Cancel\u2003Ⓨ Back to the corner</string>
     <string name="ov_size">Size</string>
-    <string name="ov_size_value">%1$d %%</string>
-    <string name="ov_size_fit">Full shows at %1$d %% on this screen</string>
+    <string name="ov_size_value">%1$d\u00A0%%</string>
+    <string name="ov_size_fit">Full shows at %1$d\u00A0%% on this screen</string>
     <string name="ov_legend">= holding · ▼ lowered a clock · ▲ raised · ↺ undid a cut · ‖ waiting for the game</string>
     <string name="ov_hist">frame times, 2 s</string>
     <string name="ov_fan">fan</string>

@@ -683,8 +683,8 @@ class MoveView(
     companion object {
         private const val TIMEOUT_MS = 30_000L
         private const val CHIP_MS = 1_000L
-        /** What separates the hint's parts in the string resource. */
-        private const val GAP = "    "
+        /** What separates the hint's parts in the string resource: an em space, which aapt keeps (it folds repeated spaces). */
+        private const val GAP = "\u2003"
 
         fun params() = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
