@@ -1,6 +1,11 @@
 package com.brumeh.pocketnuts
 
+import com.brumeh.pocketnuts.ui.FocusBand
+import com.brumeh.pocketnuts.ui.RingDp
+import com.brumeh.pocketnuts.ui.RingGap
+import com.brumeh.pocketnuts.ui.chipsPerRow
 import com.brumeh.pocketnuts.ui.dpadScrollStep
+import com.brumeh.pocketnuts.ui.focusScale
 import com.brumeh.pocketnuts.ui.marginScroll
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -22,6 +27,39 @@ class FocusMarginTest {
         assertEquals(-30f, scroll(10f, 400f))
         // Taller than the viewport: its top edge goes to the top.
         assertEquals(100f, scroll(100f, 600f))
+    }
+
+    @Test fun haloStartsAtTheRingAndStopsShortOfTheNextControl() {
+        assertEquals(RingDp.RING_AT + RingDp.RING / 2, RingDp.HALO_AT - RingDp.HALO / 2)
+        assertEquals(10f, RingDp.HALO_AT + RingDp.HALO / 2)
+        assertEquals(12f, RingDp.REACH)
+        assertEquals(4f, RingGap.value - RingDp.REACH)
+    }
+
+    @Test fun focusGrowsAtMostTwoDpASideAndFourPercent() {
+        // 1000 px wide, 2 px allowed a side: 1000 * (s - 1) / 2 = 2.
+        assertEquals(2f, 1000f * (focusScale(1000f, 2f) - 1f) / 2f, 1e-3f)
+        assertEquals(1.04f, focusScale(40f, 2f), 1e-6f)
+    }
+
+    @Test fun threeChipsFitARowOnlyWithTheirRingGaps() {
+        assertEquals(3, chipsPerRow(344f, 3, 104f, 16f))
+        // One dp short: two rows, balanced 2 + 1.
+        assertEquals(2, chipsPerRow(343f, 3, 104f, 16f))
+        // Four that fit three a row become two and two.
+        assertEquals(2, chipsPerRow(400f, 4, 104f, 16f))
+    }
+
+    @Test fun aCardBandCoversItsFirstControlAConfirmBandEveryOne() {
+        val card = FocusBand(everyControl = false)
+        val a = Any(); val b = Any()
+        card.claim(a); card.claim(b)
+        assertEquals(true, card.covers(a))
+        assertEquals(false, card.covers(b))
+        card.release(a)
+        assertEquals(false, card.covers(a))
+        val confirm = FocusBand(everyControl = true)
+        assertEquals(true, confirm.covers(b))
     }
 
     @Test fun downWithNothingBelowScrollsTwoThirdsPastTheLastControl() {

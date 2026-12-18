@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **D-pad focus**: the halo around a focused control is narrower and no longer touches the next
+  chip or button, which now sit further apart. A focused chip is no longer tinted, so it cannot be
+  mistaken for the selected one, which always shows a check. Moving to a confirm's buttons or to a
+  card's first control keeps the question or the card's title on screen.
 - **Automation**: `control=false` handed the clocks back only when nothing else kept Pocket Nuts
   running; with the overlay or the charge limit on, the limits stayed until the service stopped.
 - **Overlay size**: a Size setting (70 to 130 %) for every level, under the preview in Performance ›

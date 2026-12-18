@@ -1,6 +1,7 @@
 package com.brumeh.pocketnuts.tdp
 
 import com.brumeh.pocketnuts.ui.control
+import com.brumeh.pocketnuts.ui.RingGap
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -180,7 +181,7 @@ class QuickPanelActivity : ComponentActivity() {
                 }
                 if (root && repo.fanDriver != null) Section(1) { FanRow(caps.fan, runtime.fanCustom, compact = true) { mode -> edit { it.copy(fan = mode) } } }
                 if (key != null) Section(2) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(RingGap)) {
                         OverlayRow(caps.overlay, compact = true) { mode -> edit { it.copy(overlay = mode) } }
                         // The panel closes and move mode starts over the game.
                         OutlinedButton(onClick = {
@@ -196,7 +197,7 @@ class QuickPanelActivity : ComponentActivity() {
                     }) { Text(stringResource(R.string.ds_live_switch)) }
                 }
                 Section(3) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(RingGap)) {
                     TextButton(onClick = {
                         startActivity(Intent(this@QuickPanelActivity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                         finish()

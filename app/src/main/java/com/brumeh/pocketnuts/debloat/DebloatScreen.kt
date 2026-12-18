@@ -99,6 +99,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.brumeh.pocketnuts.R
 import com.brumeh.pocketnuts.ui.ButtonGroup
 import com.brumeh.pocketnuts.ui.ChoiceChips
+import com.brumeh.pocketnuts.ui.RingGap
 import com.brumeh.pocketnuts.ui.ConfirmBlock
 import com.brumeh.pocketnuts.ui.ConfirmTrigger
 import com.brumeh.pocketnuts.ui.LocalPageStart
@@ -374,7 +375,7 @@ private fun ListPane(s: DebloatUiState, vm: DebloatViewModel, modifier: Modifier
     var searching by rememberSaveable { mutableStateOf(false) }
     val searchIcon = remember { FocusRequester() }
     Column(modifier) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RingGap)) {
             Box(Modifier.weight(1f).focusRequester(entry).focusGroup()) {
                 ChoiceChips(
                     listOf(

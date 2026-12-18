@@ -106,6 +106,8 @@ import com.brumeh.pocketnuts.device.CpuPolicy
 import com.brumeh.pocketnuts.device.GpuInfo
 import com.brumeh.pocketnuts.shell.ShizukuState
 import com.brumeh.pocketnuts.ui.theme.HeroTint
+import com.brumeh.pocketnuts.ui.theme.NoFocusFill
+import androidx.compose.runtime.CompositionLocalProvider
 import com.brumeh.pocketnuts.ui.theme.OkColor
 import com.brumeh.pocketnuts.ui.theme.WarnColor
 
@@ -298,16 +300,17 @@ private fun UpdateCard(update: UpdateState, onInstall: () -> Unit) {
 fun topBarHeight() =
     if (LocalConfiguration.current.screenHeightDp < 520) 48.dp else TopAppBarDefaults.TopAppBarExpandedHeight
 
-/** The card every screen groups its content in. */
+/** The card every screen groups its content in. Its first control brings the title into view with it. */
 @Composable
 fun SectionCard(title: String, content: @Composable () -> Unit) {
+    val band = remember { FocusBand(everyControl = false) }
     Card(
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            content()
+            Text(title, Modifier.bandStart(band), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            CompositionLocalProvider(LocalFocusBand provides band, content = content)
         }
     }
 }
@@ -667,7 +670,7 @@ private fun ToolTiles(state: HomeState, tdp: TdpSettings, columns: Int, onOpen: 
         pageStart.value = start
         onDispose { if (pageStart.value === start) pageStart.value = null }
     }
-    Column(verticalArrangement = Arrangement.spacedBy(Gap)) {
+    Column(verticalArrangement = Arrangement.spacedBy(RingGap)) {
         tools.chunked(columns).forEach { row ->
             CardRow(row, columns) { tool, m ->
                 val tm = if (tool === first) m.focusRequester(start).onFocusChanged { if (it.isFocused) onStartFocused() } else m
@@ -681,7 +684,7 @@ private fun ToolTiles(state: HomeState, tdp: TdpSettings, columns: Int, onOpen: 
 private fun ToolTile(tool: Tool, modifier: Modifier, selected: Boolean) {
     val enabled = tool.onClick != null
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Row(
+    NoFocusFill { Row(
         modifier
             .focusRing(16)
             .clip(MaterialTheme.shapes.medium)
@@ -703,7 +706,7 @@ private fun ToolTile(tool: Tool, modifier: Modifier, selected: Boolean) {
             Mark.OFF -> Icon(Icons.Outlined.Circle, null, tint = muted, modifier = Modifier.size(20.dp))
             Mark.NONE -> Unit
         }
-    }
+    } }
 }
 
 
