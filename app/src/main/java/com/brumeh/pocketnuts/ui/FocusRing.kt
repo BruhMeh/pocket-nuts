@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
 package com.brumeh.pocketnuts.ui
 
 import androidx.compose.animation.core.animateFloatAsState
@@ -8,8 +10,13 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.onFocusedBoundsChanged
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -48,25 +55,56 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 
+/** The outside ring, in dp: the ring 3–6 dp out, the halo 6–10 dp, the control grows at most 2 dp a side. */
+object RingDp {
+    const val RING = 3f
+    const val RING_AT = 4.5f
+    const val HALO = 4f
+    const val HALO_AT = 8f
+    const val GROW = 2f
+
+    /** How far a focused control draws past its edge; [RingGap] between two ringed controls leaves 4 dp clear. */
+    const val REACH = HALO_AT + HALO / 2 + GROW
+}
+
+/** A focused control's scale: 4 % at most, and at most [side] px on each side. */
+fun focusScale(width: Float, side: Float): Float = 1f + minOf(0.04f, 2 * side / maxOf(1f, width))
+
 /**
  * An accent ring 3 dp outside the control with a soft halo, and the control grows a little, the
  * same focus as the sibling apps in each one's accent. These handhelds are driven with a D-pad, and
  * Material's focus overlay is too faint to find; the gap keeps the ring apart from a filled accent
- * button. Drawn outside the bounds, so scrolling containers need a few dp of padding. A focused
- * control draws above its siblings (put this first in the chain, so the z-index is the item's own).
- * With [inset], for rows in a list and the side rail, a thinner ring sits 2 dp inside the bounds,
- * with no halo or growth, so it never reaches a neighbour.
+ * button. Drawn up to [RingDp.REACH] outside the bounds, so scrolling panes need 12 dp of side
+ * padding. A focused control draws above its siblings (put this first in the chain, so the z-index
+ * is the item's own). With [inset], for rows in a list and the side rail, a thinner ring sits 2 dp
+ * inside the bounds, with no halo or growth, so it never reaches a neighbour.
+ * Inside a [FocusBand] the control also brings the band's text into view when it gains focus.
  */
 fun Modifier.focusRing(radius: Int = 24, inset: Boolean = false): Modifier = composed {
     var focused by remember { mutableStateOf(false) }
     // Follows the system animator scale, so "Remove animations" leaves only the ring.
     val grow by animateFloatAsState(if (focused && !inset) 1f else 0f, tween(120), label = "focus")
     val accent = MaterialTheme.colorScheme.primary
+    val band = LocalFocusBand.current
+    val key = remember { Any() }
+    val scope = rememberCoroutineScope()
+    val self = remember { BringIntoViewRequester() }
+    val at = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    if (band != null) DisposableEffect(band) {
+        band.claim(key)
+        onDispose { band.release(key) }
+    }
     this
         .zIndex(if (focused) 1f else 0f)
-        .onFocusChanged { focused = it.hasFocus }
-        // At most 4 % and at most 4 dp a side: a wide card must not outgrow the list's padding.
-        .graphicsLayer { val s = 1f + minOf(0.04f, 8.dp.toPx() / maxOf(1f, size.width)) * grow; scaleX = s; scaleY = s }
+        .onFocusChanged {
+            if (it.hasFocus && !focused && band != null && band.covers(key)) {
+                // One frame later, after the focus move's own scroll has started.
+                scope.launch { withFrameNanos { }; band.show(at[0], self) }
+            }
+            focused = it.hasFocus
+        }
+        .then(if (band != null) Modifier.bringIntoViewRequester(self).onGloballyPositioned { at[0] = it } else Modifier)
+        .graphicsLayer { val s = 1f + (focusScale(size.width, RingDp.GROW.dp.toPx()) - 1f) * grow; scaleX = s; scaleY = s }
         .drawWithContent {
             drawContent()
             if (!focused) return@drawWithContent
@@ -76,16 +114,43 @@ fun Modifier.focusRing(radius: Int = 24, inset: Boolean = false): Modifier = com
                 drawRoundRect(accent, Offset(o, o), Size(size.width - 2 * o, size.height - 2 * o), CornerRadius(maxOf(0f, radius.dp.toPx() - o)), Stroke(w))
                 return@drawWithContent
             }
-            val stroke = 3.dp.toPx()
-            val out = 3.dp.toPx() + stroke / 2
-            val corner = CornerRadius(radius.dp.toPx() + out)
             fun ring(o: Float, width: Float, color: Color) = drawRoundRect(
-                color, Offset(-o, -o), Size(size.width + 2 * o, size.height + 2 * o), corner, Stroke(width),
+                color, Offset(-o, -o), Size(size.width + 2 * o, size.height + 2 * o), CornerRadius(radius.dp.toPx() + o), Stroke(width),
             )
-            ring(out + stroke, stroke * 2, accent.copy(alpha = 0.22f))
-            ring(out, stroke, accent)
+            ring(RingDp.HALO_AT.dp.toPx(), RingDp.HALO.dp.toPx(), accent.copy(alpha = 0.22f))
+            ring(RingDp.RING_AT.dp.toPx(), RingDp.RING.dp.toPx(), accent)
         }
 }
+
+/**
+ * Text that belongs to controls below it: a confirm's question ([everyControl]), a card's title (its
+ * first control only). When such a control gains focus, the text and the control are brought into
+ * view together, so the focus margin is kept around both and the text is never scrolled off.
+ * Put [bandStart] on the text and provide the band with [LocalFocusBand] around the controls.
+ */
+class FocusBand(private val everyControl: Boolean) {
+    internal val requester = BringIntoViewRequester()
+    internal var start: LayoutCoordinates? = null
+    private var first: Any? = null
+
+    /** Controls claim in composition order; the first one is the band's first control. */
+    fun claim(key: Any) { if (first == null) first = key }
+    fun release(key: Any) { if (first === key) first = null }
+    fun covers(key: Any) = everyControl || first === key
+
+    internal suspend fun show(control: LayoutCoordinates?, self: BringIntoViewRequester) {
+        val s = start?.takeIf { it.isAttached } ?: return
+        val c = control?.takeIf { it.isAttached } ?: return
+        val bottom = s.localBoundingBoxOf(c, clipBounds = false).bottom
+        requester.bringIntoView(Rect(0f, 0f, s.size.width.toFloat(), maxOf(bottom, s.size.height.toFloat())))
+        // shortcut: a band taller than the pane shows its text, then scrolls back to the control; measure the pane first if that shows up.
+        if (c.isAttached && c.boundsInWindow().height < c.size.height - 1) self.bringIntoView()
+    }
+}
+
+val LocalFocusBand = compositionLocalOf<FocusBand?> { null }
+
+fun Modifier.bandStart(band: FocusBand): Modifier = bringIntoViewRequester(band.requester).onGloballyPositioned { band.start = it }
 
 /**
  * D-pad left/right move a Slider by one [step] and commit it at once. Material's Slider lets them

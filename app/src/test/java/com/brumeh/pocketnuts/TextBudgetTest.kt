@@ -53,9 +53,11 @@ class TextBudgetTest {
             assertEquals(dir, 5, t.getValue("ov_move_hint").split("\\u2003").size)
             // "130 %" must not break between the number and the sign.
             for (key in listOf("ov_size_value", "ov_size_fit")) assertEquals("$dir $key", true, t.getValue(key).contains("%1\$d\\u00A0%%"))
-            // The hint bar's runs of spaces survive aapt only inside a quoted value.
-            val bar = t.getValue("hint_bar")
-            assertEquals(dir, true, bar.startsWith("\"") && bar.endsWith("\"") && bar.split("    ").size == 3)
+            // The hint bars' runs of spaces survive aapt only inside a quoted value.
+            for (key in listOf("hint_bar", "hint_bar_confirm")) {
+                val bar = t.getValue(key)
+                assertEquals("$dir $key", true, bar.startsWith("\"") && bar.endsWith("\"") && bar.split("    ").size == 3)
+            }
         }
     }
 

@@ -18,6 +18,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.platform.LocalFocusManager
 import com.brumeh.pocketnuts.ui.HintBar
+import com.brumeh.pocketnuts.ui.openConfirms
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -244,7 +245,7 @@ class MainActivity : ComponentActivity() {
                                             }
                                             .focusGroup(),
                                     ) { CompositionLocalProvider(LocalPageStart provides pageStart, LocalRailShown provides true, content = content) }
-                                    HintBar(stringResource(R.string.hint_bar))
+                                    HintBar(stringResource(if (openConfirms.intValue > 0) R.string.hint_bar_confirm else R.string.hint_bar))
                                 }
                             }
                             // The open rail draws over the page, which never reflows; the scrim says so.
@@ -264,7 +265,7 @@ class MainActivity : ComponentActivity() {
                     } else {
                         Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                             Box(Modifier.weight(1f)) { content() }
-                            HintBar(stringResource(if (screen == Screen.SETUP) R.string.hint_bar_setup else R.string.hint_bar))
+                            HintBar(stringResource(when { openConfirms.intValue > 0 -> R.string.hint_bar_confirm; screen == Screen.SETUP -> R.string.hint_bar_setup; else -> R.string.hint_bar }))
                         }
                     }
                 }

@@ -67,6 +67,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import com.brumeh.pocketnuts.ui.theme.OkColor
+import com.brumeh.pocketnuts.ui.theme.NoFocusFill
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -332,7 +333,7 @@ private fun ListTile(title: String, summary: String?, selected: Boolean, inUse: 
     val focus = LocalFocusManager.current
     val inputMode = LocalInputModeManager.current
     val scope = rememberCoroutineScope()
-    Row(
+    NoFocusFill { Row(
         Modifier
             .focusRing(12, inset = true)
             .focusRequester(requester)
@@ -362,7 +363,7 @@ private fun ListTile(title: String, summary: String?, selected: Boolean, inUse: 
             val label = stringResource(R.string.tdp_in_use)
             Box(Modifier.padding(start = 8.dp).size(8.dp).background(OkColor, CircleShape).semantics { contentDescription = label })
         }
-    }
+    } }
 }
 
 /** The right pane; Left from its left edge goes back to the list item it belongs to ([back]). */

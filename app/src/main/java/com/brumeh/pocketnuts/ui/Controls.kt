@@ -10,6 +10,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.runtime.CompositionLocalProvider
+import com.brumeh.pocketnuts.ui.theme.NoFocusFill
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Column
@@ -32,7 +37,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.text.TextStyle
@@ -48,8 +55,11 @@ import androidx.compose.ui.unit.dp
 /** Every control is at least this tall: buttons, chips, rows, rail items. */
 val ControlHeight = 48.dp
 
-/** Gap between the items of one group; 16 dp between groups. */
+/** Gap between the items of one group that take no focus or use the inset ring; 16 dp between groups. */
 val Gap = 8.dp
+
+/** Gap between two controls that draw the outside focus ring (chips, buttons, tiles): the halo never reaches the next one. */
+val RingGap = 16.dp
 
 /** A button's focus ring and its 48 dp floor (Material's default is 40). */
 fun Modifier.control(radius: Int = 24): Modifier = focusRing(radius).heightIn(min = ControlHeight)
@@ -57,7 +67,7 @@ fun Modifier.control(radius: Int = 24): Modifier = focusRing(radius).heightIn(mi
 /** A row inside a card: the whole row takes focus; the card's 16 dp padding leaves room for the ring. */
 fun Modifier.rowFocus(): Modifier = focusRing(12)
 
-/** A stadium chip, 48 dp tall, with the focus ring. */
+/** A stadium chip, 48 dp tall, with the focus ring; selected, it shows the check in place of [leadingIcon]. */
 @Composable
 fun AppChip(
     selected: Boolean,
@@ -65,14 +75,38 @@ fun AppChip(
     label: String,
     modifier: Modifier = Modifier,
     leadingIcon: (@Composable () -> Unit)? = null,
-) = FilterChip(
-    selected = selected,
-    onClick = onClick,
-    label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-    modifier = Modifier.focusRing(24).then(modifier).height(ControlHeight),
-    leadingIcon = leadingIcon,
-    shape = CircleShape,
-)
+) = RingChip(selected, onClick, modifier, leadingIcon) { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+
+/**
+ * Focus never fills a chip (the ring shows it) and lifts an unselected chip's label to full
+ * contrast; a selected chip always shows the check, so the fill is never the only cue.
+ */
+@Composable
+private fun RingChip(selected: Boolean, onClick: () -> Unit, modifier: Modifier, icon: (@Composable () -> Unit)?, label: @Composable () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val focused by source.collectIsFocusedAsState()
+    NoFocusFill {
+        FilterChip(
+            selected = selected,
+            onClick = onClick,
+            label = label,
+            modifier = Modifier.focusRing(24).then(modifier).height(ControlHeight),
+            leadingIcon = if (selected) ({ Icon(Icons.Default.Check, null, Modifier.size(18.dp)) }) else icon,
+            shape = CircleShape,
+            colors = FilterChipDefaults.filterChipColors(
+                labelColor = if (focused) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            ),
+            interactionSource = source,
+        )
+    }
+}
+
+/** How many of [count] chips at least [minWidth] wide go in a row [width] wide, [gap] apart, the rows balanced. */
+fun chipsPerRow(width: Float, count: Int, minWidth: Float, gap: Float): Int {
+    val fit = ((width + gap) / (minWidth + gap)).toInt().coerceIn(1, count)
+    val rows = (count + fit - 1) / fit
+    return (count + rows - 1) / rows
+}
 
 /**
  * One choice out of a few, as equal-width chips. As many per row as fit at [minWidth] each, and
@@ -83,26 +117,16 @@ fun AppChip(
 fun <T> ChoiceChips(options: List<Pair<T, String>>, selected: T?, onSelect: (T) -> Unit, minWidth: Dp = 104.dp) {
     if (options.isEmpty()) return
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val fit = ((maxWidth + Gap) / (minWidth + Gap)).toInt().coerceIn(1, options.size)
-        val rows = (options.size + fit - 1) / fit
-        val perRow = (options.size + rows - 1) / rows
+        val perRow = chipsPerRow(maxWidth.value, options.size, minWidth.value, RingGap.value)
         FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(Gap),
-            verticalArrangement = Arrangement.spacedBy(Gap),
+            horizontalArrangement = Arrangement.spacedBy(RingGap),
+            verticalArrangement = Arrangement.spacedBy(RingGap),
             maxItemsInEachRow = perRow,
         ) {
             options.forEach { (value, label) ->
-                FilterChip(
-                    selected = selected == value,
-                    onClick = { onSelect(value) },
-                    // The fill alone is a colour cue: the check says "chosen" too.
-                    leadingIcon = if (selected == value) ({ Icon(Icons.Default.Check, null, Modifier.size(18.dp)) }) else null,
-                    label = {
-                        Text(label, Modifier.fillMaxWidth(), textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    },
-                    modifier = Modifier.focusRing(24).weight(1f).height(ControlHeight),
-                    shape = CircleShape,
-                )
+                RingChip(selected == value, { onSelect(value) }, Modifier.weight(1f), null) {
+                    Text(label, Modifier.fillMaxWidth(), textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
             }
         }
     }
@@ -122,9 +146,10 @@ fun HintBar(text: String) =
 
 /** A warning: always with its icon, so it never reads as the accent's "set" or "selected". */
 @Composable
-fun WarnLine(text: String, style: TextStyle = MaterialTheme.typography.bodySmall) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Icon(Icons.Default.Warning, null, tint = WarnColor, modifier = Modifier.padding(top = 2.dp).size(16.dp))
+fun WarnLine(text: String, style: TextStyle = MaterialTheme.typography.bodySmall, modifier: Modifier = Modifier) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        // On the first line of a long warning, not centred on the whole block.
+        Icon(Icons.Rounded.WarningAmber, null, tint = WarnColor, modifier = Modifier.padding(top = 1.dp).size(18.dp))
         Text(text, style = style, color = WarnColor)
     }
 }
@@ -134,8 +159,8 @@ fun WarnLine(text: String, style: TextStyle = MaterialTheme.typography.bodySmall
 @Composable
 fun ButtonGroup(content: @Composable FlowRowScope.() -> Unit) = FlowRow(
     Modifier.fillMaxWidth(),
-    horizontalArrangement = Arrangement.spacedBy(Gap),
-    verticalArrangement = Arrangement.spacedBy(Gap),
+    horizontalArrangement = Arrangement.spacedBy(RingGap),
+    verticalArrangement = Arrangement.spacedBy(RingGap),
     maxItemsInEachRow = 2,
     content = content,
 )
@@ -147,7 +172,7 @@ fun ButtonGroup(content: @Composable FlowRowScope.() -> Unit) = FlowRow(
  */
 @Composable
 fun <T> CardRow(cells: List<T>, columns: Int, cell: @Composable (T, Modifier) -> Unit) {
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(Gap)) {
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(RingGap)) {
         cells.forEach { cell(it, Modifier.weight(1f).fillMaxHeight()) }
         repeat(columns - cells.size) { Spacer(Modifier.weight(1f)) }
     }
@@ -173,6 +198,9 @@ class Confirm {
 @Composable
 fun rememberConfirm() = remember { Confirm() }
 
+/** How many [ConfirmBlock]s are shown; while one is, the hint bar says B cancels. */
+val openConfirms = mutableIntStateOf(0)
+
 /** The button that opens [c]'s confirm; it never runs the action itself. */
 @Composable
 fun ConfirmTrigger(c: Confirm, text: String, enabled: Boolean, modifier: Modifier = Modifier) {
@@ -180,18 +208,23 @@ fun ConfirmTrigger(c: Confirm, text: String, enabled: Boolean, modifier: Modifie
     LaunchedEffect(Unit) { if (c.refocus) { c.refocus = false; runCatching { c.origin.requestFocus() } } }
 }
 
-/** The question (amber), what is lost (at most 3 lines), then Cancel, focused, and the action in the error colour. B cancels. */
+/**
+ * The question (amber), what is lost, then Cancel, focused, and the action in the error colour. B
+ * cancels. Either button brings the question into view with it.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ConfirmBlock(c: Confirm, ask: String, detail: String, action: String, onConfirm: () -> Unit) {
     BackHandler { c.cancel() }
     val cancel = remember { FocusRequester() }
     val error = MaterialTheme.colorScheme.error
+    val band = remember { FocusBand(everyControl = true) }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(ask, style = MaterialTheme.typography.titleSmall, color = WarnColor)
+        WarnLine(ask, MaterialTheme.typography.titleSmall, Modifier.bandStart(band))
         // In full: a narrow column (Debloat's 260 dp side on the DS) cut it after three lines.
         Text(detail, style = MaterialTheme.typography.bodyMedium)
-        ButtonGroup {
+        Spacer(Modifier.height(RingGap - 8.dp))
+        CompositionLocalProvider(LocalFocusBand provides band) { ButtonGroup {
             OutlinedButton(c::cancel, Modifier.control().weight(1f).focusRequester(cancel)) { Text(stringResource(R.string.cancel)) }
             OutlinedButton(
                 { c.confirm(onConfirm) },
@@ -199,7 +232,11 @@ fun ConfirmBlock(c: Confirm, ask: String, detail: String, action: String, onConf
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = error),
                 border = BorderStroke(1.dp, error),
             ) { Text(action) }
-        }
+        } }
     }
     LaunchedEffect(Unit) { runCatching { cancel.requestFocus() } }
+    DisposableEffect(Unit) {
+        openConfirms.intValue++
+        onDispose { openConfirms.intValue-- }
+    }
 }

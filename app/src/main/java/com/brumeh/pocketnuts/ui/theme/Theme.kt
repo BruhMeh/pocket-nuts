@@ -78,6 +78,20 @@ private val DpadRipple = RippleConfiguration(
     rippleAlpha = RippleAlpha(draggedAlpha = 0.24f, focusedAlpha = 0.12f, hoveredAlpha = 0.08f, pressedAlpha = 0.24f),
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
+private val ChoiceRipple = RippleConfiguration(
+    color = Accent,
+    rippleAlpha = RippleAlpha(draggedAlpha = 0.24f, focusedAlpha = 0f, hoveredAlpha = 0.08f, pressedAlpha = 0.24f),
+)
+
+/**
+ * Chips and choice tiles (anything with a selected state): focus never fills them, or a focused one
+ * reads as a second selected one; the ring alone shows focus.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun NoFocusFill(content: @Composable () -> Unit) = CompositionLocalProvider(LocalRippleConfiguration provides ChoiceRipple, content = content)
+
 /** Titles: Chakra Petch reads like a console's system menu; the brand's sibling apps share it. */
 val DisplayFont = FontFamily(Font(R.font.chakra_petch_bold, FontWeight.Bold))
 
