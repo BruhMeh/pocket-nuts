@@ -96,6 +96,8 @@ object HingeApi {
 
     data class Reply(val ok: Boolean, val error: String? = null)
 
+    const val OVERLAY_NOT_ALLOWED = "overlay_not_allowed"
+
     /**
      * `call("set")`: [extras] as sent. Unlike the broadcast, a value that does not parse is an error
      * and nothing is applied, so Hinge never believes a change it did not make.
@@ -114,14 +116,29 @@ object HingeApi {
     /**
      * What the provider's `call()` does. [enforce] throws a SecurityException when the caller lacks the
      * permission: the framework checks it for `query()` but not for `call()`, so it runs first, always,
-     * even before the caller's [extras] are read.
+     * even before the caller's [extras] are read. An overlay other than off needs Android's "display
+     * over other apps" ([overlayAllowed]): without it nothing would draw, so the whole set is refused
+     * with `overlay_not_allowed` and nothing applied.
      */
-    fun call(method: String, extras: () -> Map<String, String?>, enforce: () -> Unit, apply: (AutomationCommand) -> Unit, watch: () -> Unit): Reply {
+    fun call(
+        method: String,
+        extras: () -> Map<String, String?>,
+        enforce: () -> Unit,
+        apply: (AutomationCommand) -> Unit,
+        watch: () -> Unit,
+        overlayAllowed: () -> Boolean = { false },
+    ): Reply {
         enforce()
         // Anything else that fails is an answer to the caller, not a crash on a binder thread.
         return try {
             when (method) {
-                "set" -> command(extras()).let { (c, error) -> if (c == null) Reply(false, error) else Reply(true).also { apply(c) } }
+                "set" -> command(extras()).let { (c, error) ->
+                    when {
+                        c == null -> Reply(false, error)
+                        c.overlay != null && c.overlay != OverlayMode.OFF && !overlayAllowed() -> Reply(false, OVERLAY_NOT_ALLOWED)
+                        else -> Reply(true).also { apply(c) }
+                    }
+                }
                 "watch" -> Reply(true).also { watch() }
                 else -> Reply(false, "unknown method: $method")
             }
@@ -204,7 +221,7 @@ class HingeProvider : ContentProvider() {
         val reply = HingeApi.call(method, sent, ::enforce, apply = { Automation.run(ctx, it) }, watch = {
             HingeWatch.shared.watch(SystemClock.elapsedRealtime())
             if (!TdpService.alive) runCatching { TdpService.start(ctx) }.onFailure { Log.w(TAG, "service not started from the background", it) }
-        })
+        }, overlayAllowed = { android.provider.Settings.canDrawOverlays(ctx) })
         return Bundle().apply {
             putBoolean("ok", reply.ok)
             reply.error?.let { putString("error", it) }

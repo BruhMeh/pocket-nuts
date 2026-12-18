@@ -71,6 +71,22 @@ class HingeTest {
         assertNull(HingeApi.command(mapOf("profile" to "com.game", "mode" to "balanced")).second)
     }
 
+    @Test fun anOverlayWithoutDisplayOverAppsIsRefusedAndNothingApplied() {
+        var applied = 0
+        var asked = 0
+        val no = { asked++; false }
+        val refused = HingeApi.call("set", { mapOf("overlay" to "mini", "profile" to "com.game", "fps" to "60") }, {}, { applied++ }, {}, no)
+        assertEquals(HingeApi.Reply(false, "overlay_not_allowed"), refused)
+        assertEquals(0, applied)
+        // Off needs no permission, nor does a set without an overlay: the check is not even asked.
+        assertEquals(HingeApi.Reply(true), HingeApi.call("set", { mapOf("overlay" to "off") }, {}, { applied++ }, {}, no))
+        assertEquals(HingeApi.Reply(true), HingeApi.call("set", { mapOf("fps" to "60") }, {}, { applied++ }, {}, no))
+        assertEquals(listOf(2, 1), listOf(applied, asked))
+        // With the permission it applies.
+        assertEquals(HingeApi.Reply(true), HingeApi.call("set", { mapOf("overlay" to "mini") }, {}, { applied++ }, {}, { true }))
+        assertEquals(3, applied)
+    }
+
     @Test fun aFailureIsAnAnswerAndThePermissionStillThrows() {
         val r = HingeApi.call("set", { mapOf("fps" to "60") }, {}, { error("disk full") }, {})
         assertEquals(HingeApi.Reply(false, "failed: IllegalStateException"), r)
