@@ -485,10 +485,10 @@
     <string name="ov_position_land">%1$s, na horizontal</string>
     <string name="ov_position_port">%1$s, na vertical</string>
     <string name="ov_move">Mover o overlay</string>
-    <string name="ov_move_hint">Direcional ou arrastar: mover    L1/R1: tamanho    Ⓐ Pronto    Ⓑ Cancelar    Ⓨ Voltar ao canto</string>
+    <string name="ov_move_hint">Direcional ou arrastar: mover\u2003L1/R1: tamanho\u2003Ⓐ Pronto\u2003Ⓑ Cancelar\u2003Ⓨ Voltar ao canto</string>
     <string name="ov_size">Tamanho</string>
-    <string name="ov_size_value">%1$d %%</string>
-    <string name="ov_size_fit">O Full aparece em %1$d %% nesta tela</string>
+    <string name="ov_size_value">%1$d\u00A0%%</string>
+    <string name="ov_size_fit">O Full aparece em %1$d\u00A0%% nesta tela</string>
     <string name="ov_legend">= mantendo · ▼ baixou um clock · ▲ subiu · ↺ desfez um corte · ‖ esperando o jogo</string>
     <string name="ov_hist">tempos de quadro, 2 s</string>
     <string name="ov_fan">ventoinha</string>

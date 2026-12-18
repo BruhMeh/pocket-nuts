@@ -692,10 +692,14 @@ private fun OverlayCard(s: PerformanceUiState, vm: PerformanceViewModel) {
             Box(
                 Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.shapes.small).padding(12.dp),
             ) {
-                AndroidView({ ReadoutView(it) }, update = {
-                    it.readout = readout
-                    it.scale = s.settings.overlayScale / 100f
-                })
+                // At the chosen size, or smaller to stay inside the card.
+                BoxWithConstraints {
+                    val room = constraints.maxWidth
+                    AndroidView({ ReadoutView(it) }, update = {
+                        it.readout = readout
+                        it.fitTo(s.settings.overlayScale / 100f, room, Int.MAX_VALUE / 2, 0)
+                    })
+                }
             }
             if (s.settings.overlay == OverlayMode.COMPACT) Muted(stringResource(R.string.ov_legend))
         }
@@ -1010,7 +1014,8 @@ private fun StepSlider(
                 activeTickColor = Color.Transparent,
                 inactiveTickColor = Color.Transparent,
             ),
-            modifier = Modifier.focusRing(12).dpadSlider(pos, range, 1f) { pos = it; onSet(it.roundToInt()) },
+            // Room for the focus ring, which is drawn outside the slider, under the label row.
+            modifier = Modifier.padding(top = 8.dp).focusRing(12).dpadSlider(pos, range, 1f) { pos = it; onSet(it.roundToInt()) },
         )
     }
 }

@@ -46,6 +46,16 @@ class TextBudgetTest {
         return n
     }
 
+    @Test fun moveHintKeepsItsGapsAndSizesDoNotSplit() {
+        for (dir in listOf("values", "values-pt")) {
+            val t = strings(dir)
+            // MoveView wraps the hint at em spaces; aapt would fold repeated plain spaces into one.
+            assertEquals(dir, 5, t.getValue("ov_move_hint").split("\\u2003").size)
+            // "130 %" must not break between the number and the sign.
+            for (key in listOf("ov_size_value", "ov_size_fit")) assertEquals("$dir $key", true, t.getValue(key).contains("%1\$d\\u00A0%%"))
+        }
+    }
+
     @Test fun wrapsLikeTheRow() {
         assertEquals(1, lines("Fewer background jobs.", 300f))
         assertEquals(3, lines("one two three", width("three")))
