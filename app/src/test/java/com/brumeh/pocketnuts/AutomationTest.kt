@@ -6,12 +6,33 @@ import com.brumeh.pocketnuts.tdp.AutomationCommand
 import com.brumeh.pocketnuts.tdp.ClockCaps
 import com.brumeh.pocketnuts.tdp.FanMode
 import com.brumeh.pocketnuts.tdp.OverlayMode
+import com.brumeh.pocketnuts.tdp.ChargeSettings
+import com.brumeh.pocketnuts.tdp.ServiceChange
+import com.brumeh.pocketnuts.tdp.TdpService
 import com.brumeh.pocketnuts.tdp.TdpSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
 class AutomationTest {
+    @Test
+    fun controlOffHandsTheClocksBackAlsoWhileTheServiceStays() {
+        val on = TdpSettings(enabled = true)
+        // Overlay or charge limit on: the service stays, only the clocks and fan go back.
+        assertEquals(ServiceChange.RESTORE, TdpService.change(on.copy(overlay = OverlayMode.MINI), TdpSettings(overlay = OverlayMode.MINI)))
+        val charge = TdpSettings(charge = ChargeSettings(enabled = true))
+        assertEquals(ServiceChange.RESTORE, TdpService.change(charge.copy(enabled = true), charge))
+        // Nothing else: the service ends (and hands everything back).
+        assertEquals(ServiceChange.STOP, TdpService.change(on, TdpSettings()))
+        assertEquals(ServiceChange.START, TdpService.change(TdpSettings(), on))
+        // A change that keeps control on, or never had it, only makes sure the service runs.
+        assertEquals(ServiceChange.START, TdpService.change(on, on.copy(overlay = OverlayMode.FULL)))
+        assertEquals(ServiceChange.NONE, TdpService.change(TdpSettings(), TdpSettings()))
+        // What a command does with it: control=false through Automation.
+        val before = on.copy(overlay = OverlayMode.MINI)
+        assertEquals(ServiceChange.RESTORE, TdpService.change(before, Automation.apply(before, AutomationCommand(control = false))))
+    }
+
     private fun parse(vararg kv: Pair<String, String>) = Automation.parse(kv.toMap()::get)
 
     @Test

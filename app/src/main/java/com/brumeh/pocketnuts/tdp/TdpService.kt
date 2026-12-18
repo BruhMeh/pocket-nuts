@@ -32,6 +32,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
+/** What a settings change asks of [TdpService], see [TdpService.change]. */
+enum class ServiceChange { START, RESTORE, STOP, NONE }
+
 /** Keeps the clock caps in place and follows the game in front, every [PERIOD_MS]. */
 class TdpService : Service() {
     private val repo get() = (application as PocketNutsApp).tdp
@@ -327,6 +330,28 @@ class TdpService : Service() {
                 runCatching { app.tdp.restore() }
                 withTimeoutOrNull(ChargeController.CHECK_MS) { while (app.charge.pending) delay(PERIOD_MS) }
                 if (!app.tdp.settings.value.serviceNeeded) stop()
+            }
+        }
+
+        /**
+         * What a settings change from [before] to [after] asks of the service. RESTORE: clock control
+         * went off while the overlay or the charge limit keeps the service running, so only the
+         * clocks and fan go back (nothing else hands them back until the service ends).
+         */
+        fun change(before: TdpSettings, after: TdpSettings) = when {
+            before.enabled && !after.enabled && after.serviceNeeded -> ServiceChange.RESTORE
+            after.serviceNeeded -> ServiceChange.START
+            before.serviceNeeded -> ServiceChange.STOP
+            else -> ServiceChange.NONE
+        }
+
+        /** Starts, restores or stops to match [change]. */
+        fun follow(context: Context, before: TdpSettings, after: TdpSettings) {
+            when (change(before, after)) {
+                ServiceChange.START -> start(context)
+                ServiceChange.RESTORE -> (context.applicationContext as PocketNutsApp).tdp.let { repo -> scope.launch { runCatching { repo.restore() } } }
+                ServiceChange.STOP -> stop(context)
+                ServiceChange.NONE -> Unit
             }
         }
 
