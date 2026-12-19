@@ -202,8 +202,8 @@ In **Tweaks**, only the fixes for your model:
 - **Keep the controller on in short sleeps** (Pocket Micro, Micro Classic, S2 Pro, Konkr Pocket FIT): the
   system turns the built-in controller off when the screen goes off, so after waking it takes a few
   seconds to come back, and games and frontends see it disconnect and reconnect. With this on, the
-  controller restarts once just after the screen goes off, then stays connected for the first 10 minutes
-  of sleep; after that it turns off as usual and comes back when you wake the device. While it stays
+  controller stays connected for the first 10 minutes of sleep (on the Micro and Micro Classic it
+  restarts once just after the screen goes off; on the S2 Pro and FIT it usually does not); after that it turns off as usual and comes back when you wake the device. While it stays
   on, sleep drains several times more: about 2% of battery per hour on the S2 Pro and 4–5% on the Micro
   Classic, instead of under 1%; not measured on the other models. The 10 minutes can run over, by up to
   about 10 more, because the device only checks the time when it wakes up briefly. It starts again after a reboot
