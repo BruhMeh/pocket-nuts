@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Background fixes** (VSync kick, Keep the controller on in short sleeps): checking whether the
+  fix is running could, rarely, leave a process spinning at full CPU (heat and battery drain) when
+  the fix's loop ended at the same moment.
 - **AutoTDP frame count**: when SurfaceFlinger's per-layer stats miss most of a game's frames (seen
   with DroidDeck's Wayland games), AutoTDP, the overlay and recordings count them from the layer's
   presented frames instead. Before, such a game at 30 FPS could read as waiting or as smooth.

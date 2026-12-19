@@ -36,9 +36,11 @@ fun sq(s: String): String = "'" + s.replace("'", "'\\''") + "'"
  * Shell test: the loop [script] runs, as its pid file [pidFile] says (a stale pid may belong to another
  * process). Leaves the pid in `$p`. cmdline separates the arguments with NULs, and toybox 0.8.6
  * (Android 13) `grep -F` stops at the first one, so each argument goes on its own line first.
+ * Through `cat`: a process that exits while its cmdline is read makes the read fail (ESRCH), and
+ * toybox `tr` reading that file itself retries it forever at full CPU; `cat` stops, `tr` sees EOF.
  */
 internal fun loopRuns(script: String, pidFile: String, proc: String = "/proc") =
-    "p=\$(cat $pidFile 2>/dev/null); [ -n \"\$p\" ] && tr '\\0' '\\n' 2>/dev/null <$proc/\$p/cmdline | grep -qxF $script"
+    "p=\$(cat $pidFile 2>/dev/null); [ -n \"\$p\" ] && cat $proc/\$p/cmdline 2>/dev/null | tr '\\0' '\\n' | grep -qxF $script"
 
 /** `settings get` prints the literal `null` for a missing key. */
 data class SettingTweak(
