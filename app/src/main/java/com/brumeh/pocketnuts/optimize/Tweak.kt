@@ -276,15 +276,20 @@ sealed class ControllerSleepLoop(final override val key: String, name: String) :
 
     protected open val start get() = "setsid nohup sh $script >/dev/null 2>&1 </dev/null &"
 
+    /** True: the loop also calls `requested` on `power_sleep_requested`, 0.3–0.4 s before the panel goes off. */
+    protected open val early = false
+
     private val loop by lazy {
+        val tags = if (early) "screen_toggled:I power_sleep_requested:I" else "screen_toggled:I"
+        val requested = if (early) "\n              *power_sleep_requested*) requested ;;" else ""
         """
         $restore
         kept=0; since=0
-        logcat -b events -v brief -T 1 -s screen_toggled:I 2>/dev/null | while :; do
+        logcat -b events -v brief -T 1 -s $tags 2>/dev/null | while :; do
           if [ ${'$'}kept = 1 ]; then t=$tickS; else t=60; fi
           read -t ${'$'}t -r line; rc=${'$'}?
           if [ ${'$'}rc = 0 ]; then
-            case "${'$'}line" in
+            case "${'$'}line" in$requested
               *': 0') slept ;;
               *': 1') kept=0; woke ;;
             esac
@@ -429,6 +434,10 @@ object ControllerPinTweak : ControllerSleepLoop("controller_sleep_pin", "pocketn
     /** A pin that does not read as expected starts nothing, and the switch says it failed. */
     override val start get() = "if sh $script check; then ${super.start} else rm -f $script $pid; false; fi"
 
+    // The driver lowers the pin ~0.4 s after the sleep request; raised within a few ms the controller
+    // stays (16 of 20 sleeps on the S2 Pro), from ~100 ms on it always restarts.
+    override val early = true
+
     override val functions = resolve() + "\n" + """
         N=${'$'}(pin) || exit 1
         V=$GPIO/gpio${'$'}N/value
@@ -447,19 +456,33 @@ object ControllerPinTweak : ControllerSleepLoop("controller_sleep_pin", "pocketn
           reads 1; r=${'$'}?
           give; return ${'$'}r
         }
+        # Sleep requested: polls without a pause for up to 2 s and raises the pin the moment the driver
+        # lowers it. The pin first, the marker after: every millisecond counts here.
+        requested() {
+          [ ${'$'}ok = 1 ] && [ ${'$'}kept = 0 ] && take || return
+          soon=1; raised=0; end=${'$'}((${'$'}{EPOCHREALTIME%.*} + 2))
+          while [ ${'$'}{EPOCHREALTIME%.*} -lt ${'$'}end ]; do
+            if reads 0; then echo 1 > ${'$'}V; echo "${'$'}N $BOOT raised" > $HELD; raised=1; break; fi
+          done
+          # Sleep called off before the panel went off: nothing to keep.
+          [ ${'$'}raised = 1 ] || $ASLEEP || { give; soon=0; }
+        }
+        # The fallback when the early raise did not happen: wait for the driver's low, then tick raises.
         slept() {
-          [ ${'$'}ok = 1 ] && take || return
-          i=0; until reads 0 || [ ${'$'}i = 100 ]; do sleep 0.05; i=${'$'}((i+1)); done
-          kept=1; raised=0; since=${'$'}{EPOCHREALTIME%.*}
+          [ ${'$'}ok = 1 ] || return
+          if [ ${'$'}soon = 1 ]; then soon=0; else take || return; raised=0; fi
+          [ ${'$'}raised = 1 ] || { i=0; until reads 0 || [ ${'$'}i = 100 ]; do sleep 0.05; i=${'$'}((i+1)); done; }
+          kept=1; since=${'$'}{EPOCHREALTIME%.*}
         }
         # Again on every look: the panel lighting up for a notification makes the driver cut it once more.
         tick() { if reads 0; then echo "${'$'}N $BOOT raised" > $HELD; echo 1 > ${'$'}V; raised=1; fi; }
         # Still held after this, so that a wake-up at the same moment is put right by woke. A pin the
         # driver never cut (always-on display) is left alone.
         drop() { if [ ${'$'}raised = 1 ] && $ASLEEP; then echo 0 > ${'$'}V; fi; }
-        woke() { give; [ ${'$'}ok = 1 ] || { check && ok=1 || kill -- -${'$'}${'$'}; }; }
+        woke() { give; soon=0; raised=0; [ ${'$'}ok = 1 ] || { check && ok=1 || kill -- -${'$'}${'$'}; }; }
         if [ "${'$'}1" = check ]; then $ASLEEP || check; exit; fi
         give
+        soon=0; raised=0
         ok=0; $ASLEEP || { check || exit; ok=1; }
     """.trimIndent()
 }

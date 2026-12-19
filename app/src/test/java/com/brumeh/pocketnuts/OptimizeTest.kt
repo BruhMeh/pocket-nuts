@@ -538,6 +538,51 @@ class ScreenGhostingFixTest {
         assertEquals("", sh(t.undoCmd(null).substringAfter("ctrl5v.pid; ")))
     }
 
+    @Test fun controllerPinIsRaisedAsSoonAsTheDriverLowersItAfterASleepRequest() {
+        val apply = ControllerPinTweak.applyCmd()
+        assertTrue("-s screen_toggled:I power_sleep_requested:I " in apply)
+        assertTrue("*power_sleep_requested*) requested ;;" in apply)
+        // The Pocket Micro's loop has no use for it.
+        assertFalse("power_sleep_requested" in com.brumeh.pocketnuts.optimize.ControllerSleepTweak.applyCmd())
+
+        assumeTrue("needs sh", runCatching { sh("echo 1") == "1" }.getOrDefault(false))
+        val dir = java.nio.file.Files.createTempDirectory("pin").toFile()
+        val d = dir.path.replace('\\', '/')
+        val script = apply.substringAfter("<<'EOF'\n").substringBefore("\nEOF\n")
+        fun fn(name: String) = "$name() {" + script.substringAfter("\n$name() {").substringBefore("\n}\n") + "\n}"
+        val reads = script.lines().first { it.trim().startsWith("reads()") }
+        // take/give and dumpsys stand in for sysfs and the power service; the pin is a plain file.
+        fun run(steps: String, awake: Boolean = false): List<String> {
+            java.io.File(dir, "log").delete()
+            java.io.File(dir, "pin").writeText("1\n")
+            sh(
+                """
+                V=$d/pin
+                take() { echo take >> $d/log; }
+                give() { echo give >> $d/log; }
+                dumpsys() { echo mWakefulness=${if (awake) "Awake" else "Asleep"}; }
+                $reads
+                ${fn("requested").replace("/data/local/tmp/pocketnuts_ctrl5v.held", "$d/held")}
+                ${fn("slept")}
+                ok=1; kept=0; soon=0; raised=0
+                $steps
+                echo "pin=${'$'}(cat $d/pin) raised=${'$'}raised soon=${'$'}soon kept=${'$'}kept" >> $d/log
+                """.trimIndent(),
+            )
+            return java.io.File(dir, "log").readLines()
+        }
+        // The driver lowers it 0.3 s after the request: raised again, and slept does not take it twice.
+        assertEquals(listOf("take", "pin=1 raised=1 soon=0 kept=1"), run("( sleep 0.3; echo 0 > $d/pin ) &\nrequested\nslept"))
+        // Sleep called off before the panel went off: the pin is never lowered, so it is handed back.
+        assertEquals(listOf("take", "give", "pin=1 raised=0 soon=0 kept=0"), run("requested", awake = true))
+        // Already kept from this sleep, or the pin failed its check: nothing taken.
+        assertEquals(listOf("pin=1 raised=0 soon=0 kept=1"), run("kept=1\nrequested"))
+        assertEquals(listOf("pin=1 raised=0 soon=0 kept=0"), run("ok=0\nrequested"))
+        // No sleep request seen (fallback): slept takes the pin itself and waits for the driver's low.
+        assertEquals(listOf("take", "pin=0 raised=0 soon=0 kept=1"), run("echo 0 > $d/pin\nslept"))
+        dir.deleteRecursively()
+    }
+
     @Test fun saturationKeepsTheDotInAnyLocale() {
         val before = java.util.Locale.getDefault()
         java.util.Locale.setDefault(java.util.Locale("pt", "BR"))
