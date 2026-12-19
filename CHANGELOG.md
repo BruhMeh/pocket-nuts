@@ -1,10 +1,7 @@
 # Changelog
 
-## Unreleased
+## 0.9.9
 
-- **Background fixes** (VSync kick, Keep the controller on in short sleeps): checking whether the
-  fix is running could, rarely, leave a process spinning at full CPU (heat and battery drain) when
-  the fix's loop ended at the same moment.
 - **AutoTDP frame count**: when SurfaceFlinger's per-layer stats miss most of a game's frames (seen
   with DroidDeck's Wayland games), AutoTDP, the overlay and recordings count them from the layer's
   presented frames instead. Before, such a game at 30 FPS could read as waiting or as smooth.
@@ -12,6 +9,9 @@
   power is put back the moment the screen turns off, so most sleeps no longer end with the controller
   reconnecting (and games showing it as removed and added). Before, it came back too late and the
   controller restarted at every screen off.
+- **Background fixes** (VSync kick, Keep the controller on in short sleeps): checking whether the
+  fix is running could, rarely, leave a process spinning at full CPU (heat and battery drain) when
+  the fix's loop ended at the same moment.
 
 ## 0.9.8
 
