@@ -414,9 +414,9 @@ class ScreenGhostingFixTest {
     }
 
     /** Runs [script] with sh; from a file, as on Windows the JVM breaks the quotes of a `sh -c` argument. */
-    private fun sh(script: String): String {
+    private fun sh(script: String, shell: String = "sh"): String {
         val f = java.io.File.createTempFile("nuts", ".sh").apply { writeText(script) }
-        return ProcessBuilder("sh", f.path).redirectErrorStream(true).start().inputStream.bufferedReader().readText().trim().also { f.delete() }
+        return ProcessBuilder(shell, f.path).redirectErrorStream(true).start().inputStream.bufferedReader().readText().trim().also { f.delete() }
     }
 
     @Test fun aLoopIsFoundByItsOwnScriptInACommandLineWithNuls() {
@@ -545,7 +545,9 @@ class ScreenGhostingFixTest {
         // The Pocket Micro's loop has no use for it.
         assertFalse("power_sleep_requested" in com.brumeh.pocketnuts.optimize.ControllerSleepTweak.applyCmd())
 
-        assumeTrue("needs sh", runCatching { sh("echo 1") == "1" }.getOrDefault(false))
+        // The loop's clock is EPOCHREALTIME (mksh on the device); dash, the CI's sh, has none.
+        val shell = listOf("sh", "bash").firstOrNull { runCatching { sh("echo \${EPOCHREALTIME:+y}", it) == "y" }.getOrDefault(false) }
+        assumeTrue("needs a shell with EPOCHREALTIME", shell != null)
         val dir = java.nio.file.Files.createTempDirectory("pin").toFile()
         val d = dir.path.replace('\\', '/')
         val script = apply.substringAfter("<<'EOF'\n").substringBefore("\nEOF\n")
@@ -568,6 +570,7 @@ class ScreenGhostingFixTest {
                 $steps
                 echo "pin=${'$'}(cat $d/pin) raised=${'$'}raised soon=${'$'}soon kept=${'$'}kept" >> $d/log
                 """.trimIndent(),
+                shell!!,
             )
             return java.io.File(dir, "log").readLines()
         }
