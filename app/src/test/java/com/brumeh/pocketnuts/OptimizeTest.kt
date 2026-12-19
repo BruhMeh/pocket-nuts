@@ -447,6 +447,9 @@ class ScreenGhostingFixTest {
         val cmds = OptimizationCatalog.items.flatMap { it.tweaks }.flatMap { listOf(it.readCmd(), it.applyCmd(), it.undoCmd(null)) }
         assertTrue(cmds.any { "cmdline" in it })
         assertEquals(emptyList<String>(), cmds.filter { Regex("grep[^|;&]*cmdline").containsMatchIn(it) })
+        // Nor straight to toybox tr: a pid that exits mid-read left it spinning at full CPU. cat ends on the error.
+        assertEquals(emptyList<String>(), cmds.filter { Regex("tr [^|;&]*<[^|;&]*cmdline").containsMatchIn(it) })
+        assertTrue(com.brumeh.pocketnuts.optimize.loopRuns(ctrl, "/x.pid").endsWith("&& cat /proc/\$p/cmdline 2>/dev/null | tr '\\0' '\\n' | grep -qxF $ctrl"))
     }
 
     @Test fun controllerPinIsFoundOnlyWhenEveryPartAgrees() {
