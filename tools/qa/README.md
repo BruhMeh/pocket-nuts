@@ -8,11 +8,13 @@ Requirements: `adb` on PATH, `python3`, and a release APK (`./gradlew assembleRe
 
 ## smoke_test.sh
 ```
-tools/qa/smoke_test.sh <adb-serial> [path-to-release.apk]
+tools/qa/smoke_test.sh [--clear] <adb-serial> [path-to-release.apk]
 ```
-Installs the build, then checks: the model shows on the first screen, it is recognized with the
+Installs the build over the installed one, keeping its data, then checks: the model shows on the first screen, it is recognized with the
 profile from `devices.json`, the "N apps picked" count matches the model's debloat preset (packages
-present on the device), and there is no crash in logcat. Exits non-zero if any check fails.
+present on the device), and there is no crash in logcat. Exits non-zero if any check fails. `--clear` wipes the app's data
+first (`pm clear`) so the checks see a fresh install; do not use it on a device whose owner keeps
+settings in the app.
 
 ## onboarding_e2e.sh
 ```

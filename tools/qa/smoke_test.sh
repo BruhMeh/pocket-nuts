@@ -3,16 +3,21 @@
 # Checks, over adb, that a build installs, the model is recognized with the right profile, the
 # debloat count matches the preset, and nothing crashes on launch.
 #
-# Usage: tools/qa/smoke_test.sh <adb-serial> [path-to-release.apk]
-# Needs: adb, python3 (or python). It only installs and reads; it does not debloat or change settings.
+# Usage: tools/qa/smoke_test.sh [--clear] <adb-serial> [path-to-release.apk]
+# Needs: adb, python3 (or python). It installs over the installed build (its data is kept) and reads;
+# it does not debloat or change settings. --clear wipes the app's data first (pm clear), so the first
+# screen is a fresh install's: never on a device whose owner keeps settings in the app.
 set -u
+CLEAR=0; ARGS=()
+for a in "$@"; do if [ "$a" = --clear ]; then CLEAR=1; else ARGS+=("$a"); fi; done
+set -- ${ARGS[@]+"${ARGS[@]}"}
 # Git Bash on Windows: don't rewrite device paths like /sdcard; convert local paths for adb/python.
 export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL="*" 2>/dev/null || true
 if command -v cygpath >/dev/null 2>&1; then NATIVE(){ cygpath -m "$1"; }; else NATIVE(){ echo "$1"; }; fi
 PY=python3; command -v python3 >/dev/null 2>&1 || PY=python
 PKG=com.brumeh.pocketnuts
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-SERIAL="${1:?usage: smoke_test.sh <adb-serial> [apk]}"
+SERIAL="${1:?usage: smoke_test.sh [--clear] <adb-serial> [apk]}"
 APK="${2:-$(ls -t "$ROOT"/app/build/outputs/apk/release/*.apk 2>/dev/null | head -1)}"
 A() { adb -s "$SERIAL" "$@"; }
 pass=0; fail=0
@@ -61,6 +66,7 @@ rm -f "$TMPF"
 # A prompt on the device (Google Play Protect's scan question) blocks `adb install` forever: time it out.
 T=""; command -v timeout >/dev/null 2>&1 && T="timeout ${INSTALL_TIMEOUT:-180}"
 inst() { INST=$($T adb -s "$SERIAL" install -r "$(NATIVE "$APK")" 2>&1); RC=$?; }
+HAD=$(A shell pm list packages "$PKG" | tr -d '\r' | grep -cx "package:$PKG")
 inst; [ $RC -ne 124 ] && ! echo "$INST" | grep -q Success && inst
 if [ $RC -eq 124 ]; then
   no "APK install timed out after ${INSTALL_TIMEOUT:-180} s: answer the prompt on the device (often Google Play Protect) and run again"
@@ -68,7 +74,11 @@ if [ $RC -eq 124 ]; then
 fi
 echo "$INST" | grep -q Success && ok "APK installs" || no "APK installs ($INST)"
 A logcat -c 2>/dev/null
-A shell pm clear "$PKG" >/dev/null 2>&1
+if [ "$CLEAR" = 1 ]; then
+  A shell pm clear "$PKG" >/dev/null 2>&1
+elif [ "$HAD" != 0 ]; then
+  echo "  NOTE: $PKG was installed: its data is kept, the checks see its current screens (--clear for a fresh start)"
+fi
 A shell monkey -p "$PKG" -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
 sleep 6
 UI=$(dump)
