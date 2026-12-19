@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **AutoTDP frame count**: when SurfaceFlinger's per-layer stats miss most of a game's frames (seen
+  with DroidDeck's Wayland games), AutoTDP, the overlay and recordings count them from the layer's
+  presented frames instead. Before, such a game at 30 FPS could read as waiting or as smooth.
+
 ## 0.9.8
 
 - **Pocket DS**: with Pocket Hinge installed, it shows Pocket Nuts' live numbers and controls on the

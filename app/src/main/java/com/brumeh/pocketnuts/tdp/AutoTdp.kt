@@ -440,7 +440,11 @@ object AutoTdp {
      * or by its owner [uid] (printed just before `layerName`): surfaces an app creates itself have
      * no package in the name (GameNative draws into `gndrm-scanout#…`).
      */
-    fun parseTimestats(dump: String, pkg: String, targetFps: Int, uid: Int? = null): FrameSample? {
+    fun parseTimestats(dump: String, pkg: String, targetFps: Int, uid: Int? = null): FrameSample? =
+        timestatsLayer(dump, pkg, targetFps, uid)?.second
+
+    /** [parseTimestats] with the matched layer's name, for `dumpsys SurfaceFlinger --latency <name>`. */
+    fun timestatsLayer(dump: String, pkg: String, targetFps: Int, uid: Int? = null): Pair<String, FrameSample>? {
         val budgetMs = 1000.0 / targetFps
         val parts = dump.split("layerName = ")
         // System uids own other layers too: only an app's own uid identifies its surfaces.
@@ -457,9 +461,35 @@ object AutoTdp {
                 val buckets = Regex("""(\d+)ms=(\d+)""").findAll(hist)
                     .map { it.groupValues[1].toInt() to it.groupValues[2].toInt() }.toList()
                 val late = buckets.filter { it.first > budgetMs * 1.5 }.sumOf { it.second }
-                FrameSample(fps, frames, late, low1(buckets), histogram(buckets))
+                block.substringBefore('\n').trim() to FrameSample(fps, frames, late, low1(buckets), histogram(buckets))
             }
-            .maxByOrNull { it.frames }
+            .maxByOrNull { it.second.frames }
+    }
+
+    /** Actual present times (ns, oldest first) of `dumpsys SurfaceFlinger --latency <layer>`; pending rows skipped. */
+    fun latencyPresents(dump: String): List<Long> =
+        dump.lineSequence().mapNotNull { line ->
+            val f = line.trim().split(Regex("\\s+"))
+            f.getOrNull(1)?.takeIf { f.size == 3 }?.toLongOrNull()?.takeIf { it in 1 until Long.MAX_VALUE }
+        }.sorted().toList()
+
+    /**
+     * Frames of one layer from `dumpsys SurfaceFlinger --latency <layer>`, presented after [sinceNs]
+     * (the newest present of the previous read). SurfaceFlinger keeps only the last ~127 presents,
+     * about 2.1 s at 60 FPS: when even the oldest is newer than [sinceNs] (or there is none), rows
+     * were lost and FPS comes from the kept rows' own span, not from [sinceNs].
+     */
+    fun parseLatency(dump: String, sinceNs: Long?, targetFps: Int): FrameSample? {
+        val rows = latencyPresents(dump)
+        if (rows.isEmpty()) return null
+        val wrapped = sinceNs == null || rows.first() > sinceNs
+        val kept = if (wrapped) rows else listOf(sinceNs!!) + rows.filter { it > sinceNs }
+        if (kept.size < 2) return null
+        val intervals = kept.zipWithNext { a, b -> b - a }
+        val fps = intervals.size * 1e9 / (kept.last() - kept.first())
+        val buckets = intervals.groupingBy { (it / 1_000_000).toInt() }.eachCount().toList()
+        val late = buckets.filter { it.first > 1500.0 / targetFps }.sumOf { it.second }
+        return FrameSample(fps, if (wrapped) kept.size else intervals.size, late, low1(buckets), histogram(buckets))
     }
 
     /** Upper edges (ms) of the overlay's frame-time buckets; the last bucket holds everything slower. */

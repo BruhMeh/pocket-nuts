@@ -302,6 +302,46 @@ class AutoTdpTest {
         assertEquals(2.0, AutoTdp.parseTimestats(dump, "app.gamenative", 60, uid = 1000)!!.fps, 0.01)
     }
 
+    private fun sf(name: String) = javaClass.getResourceAsStream("/surfaceflinger/$name")!!.bufferedReader().readText()
+
+    @Test fun latencyCountsFramesTimestatsDropped() {
+        // Pocket ACE, a DroidDeck game (uid 10171) at ~30 FPS: the timestats dump of the same moment
+        // has no game layer, the layer's --latency lists its last 127 presents.
+        assertNull(AutoTdp.parseTimestats(sf("pair1-timestats.txt"), "com.droiddeck.launcher", 60, uid = 10171))
+        val s = AutoTdp.parseLatency(sf("pair1-latency.txt"), null, 60)!!
+        assertEquals(127, s.frames)
+        assertEquals(32.0, s.fps, 1.0)
+        assertTrue(s.late > s.frames / 2) // mostly 33 ms apart: late at a 60 FPS target
+        assertEquals(s.frames - 1, s.hist.sum())
+    }
+
+    @Test fun launcherLayersStillComeFromTimestats() {
+        val (name, s) = AutoTdp.timestatsLayer(sf("full-dump-launcher-layers.txt"), "com.droiddeck.launcher", 60, uid = 10171)!!
+        assertEquals("com.droiddeck.launcher/com.droiddeck.launcher.FrontEndActivity#2170", name)
+        assertEquals(75, s.frames)
+        assertEquals(62.5, s.fps, 0.01)
+    }
+
+    @Test fun latencyWindowAfterAWrappedBuffer() {
+        // 127 presents 16.67 ms apart (2.1 s), then one still pending.
+        val t0 = 42_000_000_000_000L
+        val rows = (0 until 127).map { t0 + it * 16_666_667L }
+        val dump = "16666666\n" + rows.joinToString("\n") { "$it\t$it\t$it" } + "\n${t0 + 3_000_000_000L}\t${Long.MAX_VALUE}\t0\n"
+        // The previous read was 2.5 s ago, before the oldest kept row: fps from the rows' own span,
+        // not 127 frames over 2.5 s (~51 FPS, a false drop).
+        val wrapped = AutoTdp.parseLatency(dump, t0 - 400_000_000L, 60)!!
+        assertEquals(60.0, wrapped.fps, 0.1)
+        assertEquals(127, wrapped.frames)
+        assertEquals(0, wrapped.late)
+        // Not wrapped: only the presents after the previous newest one.
+        val since = AutoTdp.parseLatency(dump, rows[50], 60)!!
+        assertEquals(76, since.frames)
+        assertEquals(60.0, since.fps, 0.1)
+        // Nothing new, or nothing listed (the layer is gone): no sample.
+        assertNull(AutoTdp.parseLatency(dump, rows.last(), 60))
+        assertNull(AutoTdp.parseLatency("16666666\n", null, 60))
+    }
+
     // The ACE after a reboot: AyaSettings' Gaming mode holds the prime core at 1593 of 2956 MHz.
     private val gamingMode = listOf(
         Domain(mid, listOf("2803200", "2707200")),
