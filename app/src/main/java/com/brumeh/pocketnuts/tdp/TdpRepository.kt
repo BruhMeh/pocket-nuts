@@ -168,7 +168,7 @@ class TdpRepository(
         // right after the app in front changes.
         val probe = probeIn <= 0 || lastFocused != pcGameFor
         // Reads only: as shell without root, so the overlay works with Shizuku too.
-        val r = shell.exec(shell.readPrivilege, readScript(nodes, zones, probe, fanDriver.takeIf { fanInUse || _settings.value.record }, _settings.value.enabled), timeoutMs = 10_000)
+        val r = shell.exec(shell.readPrivilege, readScript(nodes, zones, probe, fanDriver.takeIf { fanInUse || _settings.value.record }, _settings.value.enabled, latencyLayer?.takeIf { latencyAsk }), timeoutMs = 10_000)
         if (!r.ok) return
         // One app in front per display, focused one first. On the Pocket DS the game keeps running on
         // the top screen while the bottom one has focus, so a game with a profile wins over focus.
@@ -209,8 +209,13 @@ class TdpRepository(
             val stat = AutoTdp.parseProcStat(r.output.lineSequence().filter { it.startsWith("cpu") })
             val load = AutoTdp.coreLoad(lastStat, stat)
             lastStat = stat
-            Frames(r.output.substringAfter(TS_BEGIN, "").substringBefore(TS_END), load, Telemetry.parse(r.output, z))
+            val at = android.os.SystemClock.elapsedRealtime()
+            val windowS = (at - framesAt) / 1000.0
+            framesAt = at
+            val latency = r.output.substringAfter(LAT_BEGIN, "").substringBefore(LAT_END).takeIf { LAT_BEGIN in r.output }
+            Frames(r.output.substringAfter(TS_BEGIN, "").substringBefore(TS_END), load, Telemetry.parse(r.output, z), latency, windowS)
         }
+        val sample = frames?.let { f -> fg?.let { gameSample(f, it, caps.autoFps ?: 60) } }
         // Clocks, fan and refresh rate are written as root; a backup from a rooted model can carry this on.
         val viaMode = clocksViaAyaneoMode
         val control = settings.enabled && (shell.status.value.hasRoot || viaMode)
@@ -218,7 +223,7 @@ class TdpRepository(
             val cpu = hw.cpu.flatMap { p -> caps.cpu[p.id]?.let { f -> p.cpus.map { it to f } }.orEmpty() }.toMap()
             gate.write(epoch) { ayaMode!!.apply(cpu, homeInFront = AyaModeClocks.HOME in inFront) } ?: return
         }
-        val auto = if (!control || viaMode || frames == null) null else caps.autoFps?.takeIf { fg != null }?.let { autoCaps(hw, caps, before, fg!!, key!!, it, frames) }
+        val auto = if (!control || viaMode || frames == null) null else caps.autoFps?.takeIf { fg != null }?.let { autoCaps(hw, caps, before, fg!!, key!!, it, frames, sample) }
         // The overlay alone: no clock is touched.
         val step = if (control && !viaMode) ClockPlan.step(auto?.caps ?: caps, before, current, hw.gpu?.frequencies.orEmpty(), governor) else null
         if (step != null) {
@@ -240,7 +245,6 @@ class TdpRepository(
             if (step.overridden.isNotEmpty()) Log.i(TAG, "re-asserted caps raised by someone else: ${step.overridden}")
         }
         val fan = if (control && !viaMode) gate.write(epoch) { FanPlan.parse(r.output)?.let { applyFan(caps.fan, it, frames?.live) } } else null
-        val sample = auto?.sample ?: frames?.let { f -> fg?.let { AutoTdp.parseTimestats(f.timestats, it, caps.autoFps ?: 60, uidOf(it)) } }
         // A limited game swings around its target (43–60 FPS in The Knight Witch on the ACE), so
         // consecutive misses are rare: count them over the last few cycles.
         val limit = AutoTdp.shownLimit(recentLimits.add(key, auto?.limit))
@@ -358,8 +362,51 @@ class TdpRepository(
         return View(domains, policies, util, live.hot)
     }
 
-    /** One cycle's SurfaceFlinger dump, per-core load and live readings. */
-    private class Frames(val timestats: String, val load: Map<Int, Int>, val live: TelemetrySample)
+    /**
+     * One cycle's SurfaceFlinger dump, per-core load and live readings; [latency]: the game layer's
+     * `--latency` rows when they were asked for; [windowS]: seconds since the previous dump.
+     */
+    private class Frames(val timestats: String, val load: Map<Int, Int>, val live: TelemetrySample, val latency: String?, val windowS: Double)
+
+    /**
+     * Timestats drops most frames of some layers (DroidDeck's Wayland game layer: ~14 % counted)
+     * while `--latency` lists every present. [latencyLayer]: the game's layer, from the last window
+     * timestats counted in full; [latencyAsk]: read its `--latency` next cycle, as this window was
+     * undercounted; [latencySince]: newest present of the last `--latency` read.
+     */
+    private var latencyPkg: String? = null
+    private var latencyLayer: String? = null
+    private var latencySince: Long? = null
+    private var latencyAsk = false
+    private var framesAt = 0L
+
+    /** The game's frames this window: timestats, or its layer's `--latency` rows when timestats undercounted it. */
+    private fun gameSample(f: Frames, pkg: String, targetFps: Int): FrameSample? {
+        val latency = f.latency.takeIf { pkg == latencyPkg }
+        if (pkg != latencyPkg) {
+            latencyPkg = pkg
+            latencyLayer = null
+            latencySince = null
+        }
+        val hit = AutoTdp.timestatsLayer(f.timestats, pkg, targetFps, uidOf(pkg))
+        val ts = hit?.second
+        // Fewer frames than its own FPS over the window explains: timestats dropped some.
+        val full = ts != null && ts.frames >= COUNTED * ts.fps * f.windowS
+        var lat: FrameSample? = null
+        if (latency != null) {
+            val presents = AutoTdp.latencyPresents(latency)
+            // Nothing listed: the layer was recreated under a new #id, learn it again.
+            if (presents.isEmpty()) latencyLayer = null
+            lat = AutoTdp.parseLatency(latency, latencySince, targetFps)
+            latencySince = presents.lastOrNull()
+        }
+        if (full && hit!!.first != latencyLayer) {
+            latencyLayer = hit.first
+            latencySince = null
+        }
+        latencyAsk = !full && latencyLayer != null
+        return if (lat != null && (ts == null || ts.frames < COUNTED * lat.fps * f.windowS)) lat else ts
+    }
 
     /** AutoTDP state per game, for this run of the service (floors learned while playing). */
     private val autoStates = mutableMapOf<String, AutoState>()
@@ -448,9 +495,9 @@ class TdpRepository(
         key: String,
         targetFps: Int,
         frames: Frames,
+        sample: FrameSample?,
     ): AutoResult {
         val v = view(hw, caps, before, frames)
-        val sample = AutoTdp.parseTimestats(frames.timestats, pkg, targetFps, uidOf(pkg))
         val style = caps.autoStyle
         val lk = AutoTdp.learnedKey(key, style)
         val was = autoStates[lk] ?: AutoTdp.resume(learned[lk], v.domains, targetFps)
@@ -692,7 +739,7 @@ class TdpRepository(
      * Few processes per cycle: each one costs 25–60 ms while a game runs (Pocket ACE), and a `cat`
      * per node made a cycle take ~8 s instead of ~2.
      */
-    private fun readScript(nodes: List<String>, zones: List<ThermalZone>?, probe: Boolean, fan: FanDriver?, mode: Boolean) = buildString {
+    private fun readScript(nodes: List<String>, zones: List<ThermalZone>?, probe: Boolean, fan: FanDriver?, mode: Boolean, latency: String?) = buildString {
         // Android 11 has no topResumedActivity line: its ResumedActivity is the one in front.
         appendLine("{ a=\"\$(dumpsys activity activities)\"; echo \"\$a\" | grep topResumedActivity || echo \"\$a\" | grep -E '^ *ResumedActivity:'; } | sed 's/^/fg|/'")
         if (probe) appendLine(PcGames.SCRIPT)
@@ -707,6 +754,8 @@ class TdpRepository(
             appendLine("echo $TS_BEGIN")
             appendLine("dumpsys SurfaceFlinger --timestats -dump -clear -maxlayers 4")
             appendLine("echo $TS_END")
+            // Only in windows timestats undercounted (see gameSample): one more process.
+            if (latency != null) appendLine("echo $LAT_BEGIN; dumpsys SurfaceFlinger --latency '${latency.replace("'", "'\\''")}'; echo $LAT_END")
             appendLine("grep '^cpu[0-9]' /proc/stat")
             appendLine(Telemetry.script(zones))
         }
@@ -737,5 +786,9 @@ class TdpRepository(
         private val learnedSerializer = MapSerializer(String.serializer(), Learned.serializer())
         private const val TS_BEGIN = "__ts_begin__"
         private const val TS_END = "__ts_end__"
+        private const val LAT_BEGIN = "__lat_begin__"
+        private const val LAT_END = "__lat_end__"
+        /** Share of a window's frames timestats must count to be trusted over `--latency`. */
+        private const val COUNTED = 0.75
     }
 }
