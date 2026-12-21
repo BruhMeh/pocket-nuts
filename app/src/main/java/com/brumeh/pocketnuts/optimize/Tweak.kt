@@ -555,6 +555,84 @@ data class UninstallAppTweak(val app: String) : Tweak {
     }
 }
 
+/**
+ * Qualcomm's CNE. Where it shares its app uid and the persistent `.qtidataservices` process with the
+ * CA certificate server (`vendor.qti.hardware.cacert.server`: Pocket S, S2 Pro, S mini) both go, with
+ * full root only, and never with a kill: a persistent process killed while one member is still installed
+ * is restarted at once and crashes in a loop on the member that is gone (Rescue Party on a Pocket S). A
+ * plain uninstall leaves the process alive but idle (CNE is disabled first, so its receivers do not run),
+ * and the reboot the item asks for retires it. The package manager writes the change about 10 s later and
+ * a reboot before that reverts it, so apply and undo wait until it is on disk.
+ * The server's only client is the GNSS assistance download (XTRA). Another persistent member installed in
+ * the uid: refused (`vendor.qti.iwlan` is a member but not persistent). Without root on the pair: refused
+ * as [UninstallAppTweak] does. No such partner: that tweak.
+ *
+ * Read with root on the pair: `pair <cne installed> <server installed> <cne disabled>`, applied only when
+ * both are uninstalled, so a half state left by an early reboot reads not applied and applying again
+ * finishes it the same way. Undo always installs CNE back (CNE out with the server in is the crash case),
+ * the server when it was installed at the first apply (or without a snapshot), then CNE's previous
+ * enabled or disabled-user state.
+ */
+object QtiDataServicesTweak : Tweak {
+    const val CNE = "com.qualcomm.qti.cne"
+    const val CACERT = "vendor.qti.hardware.cacert.server"
+    private const val RESTRICTIONS = "/data/system/users/0/package-restrictions.xml"
+    private val alone = UninstallAppTweak(CNE)
+    override val key = alone.key
+
+    /** uid 0 with capabilities: ytsu's euid 0 alone cannot read the restrictions file. */
+    internal const val ROOT = "{ [ \"$(id -u)\" = 0 ] && ! grep -q '^CapEff:[[:space:]]*0*$' /proc/self/status; }"
+
+    /** Shell test: the server is on the device with CNE's uid, left in `uk`. [all]: `pm list packages -U -u --user 0`. */
+    private fun pair(all: String) =
+        "{ uc=${'$'}(echo \"$all\" | grep \"^package:$CNE uid:\" | sed 's/.* uid://'); " +
+            "uk=${'$'}(echo \"$all\" | grep \"^package:$CACERT uid:\" | sed 's/.* uid://'); [ -n \"${'$'}uk\" ] && [ \"${'$'}uc\" = \"${'$'}uk\" ]; }"
+
+    /** Shell test, after [pair]: another member of the uid is installed and persistent. */
+    private fun otherPersistent(all: String, installed: String) =
+        "{ echo \"$all\" | grep \" uid:${'$'}uk${'$'}\" | sed 's/ uid:.*//' | grep -vx -e package:$CNE -e package:$CACERT | " +
+            "while read -r m; do echo \"$installed\" | grep -qx \"${'$'}m\" && " +
+            "dumpsys package ${'$'}{m#package:} | grep -q '^ *flags=.* PERSISTENT' && echo y; done | grep -q y; }"
+
+    /**
+     * Waits until user 0's restrictions file lists [gone] of the two as uninstalled (`inst="false"`),
+     * up to 20 s; without root it cannot read the file and waits 15 s.
+     */
+    private fun written(gone: String) =
+        "if $ROOT; then i=0; until [ ${'$'}i = 20 ] || [ \"${'$'}({ abx2xml $RESTRICTIONS - 2>/dev/null || cat $RESTRICTIONS; } | " +
+            "grep -E '<pkg name=\"($CNE|$CACERT)\"' | grep -c 'inst=\"false\"')\" = $gone ]; do sleep 1; i=${'$'}((i+1)); done; " +
+            "[ ${'$'}i != 20 ]; else sleep 15; fi"
+
+    override fun readCmd() =
+        "if echo \"${'$'}U\" | grep -qx package:$CNE && ${pair("${'$'}UU")}; then " +
+            "c=${'$'}(echo \"${'$'}I\" | grep -cx package:$CNE); k=${'$'}(echo \"${'$'}I\" | grep -cx package:$CACERT); " +
+            "d=${'$'}(echo \"${'$'}D\" | grep -cx package:$CNE); " +
+            "if $ROOT && ! ${otherPersistent("${'$'}UU", "${'$'}I")}; then echo \"pair ${'$'}c ${'$'}k ${'$'}d\"; " +
+            "elif [ \"${'$'}c\" = 1 ]; then echo ${UninstallAppTweak.SHARED}; else echo 0; fi; " +
+            "else ${alone.readCmd()}; fi"
+
+    override fun isApplied(value: String) = value.trim().let { it == "0" || it.startsWith("pair 0 0") }
+    override fun isNotApplicable(value: String) = alone.isNotApplicable(value)
+
+    // A subshell: `exit` must not end a backend's own shell. No kill anywhere: see above.
+    override fun applyCmd() =
+        "UU=${'$'}(pm list packages -U -u --user 0); I=${'$'}(pm list packages --user 0); if ${pair("${'$'}UU")}; then ( " +
+            "$ROOT || exit 1; ${otherPersistent("${'$'}UU", "${'$'}I")} && exit 1; " +
+            "pm disable-user --user 0 $CNE >/dev/null 2>&1; pm uninstall -k --user 0 $CACERT >/dev/null 2>&1; " +
+            "pm uninstall -k --user 0 $CNE >/dev/null 2>&1; ${written("2")} ); " +
+            "else ${alone.applyCmd()}; fi"
+
+    override fun undoCmd(snapshot: String?): String {
+        val was = snapshot?.trim()?.split(' ')?.takeIf { it.firstOrNull() == "pair" }
+        val server = was?.getOrNull(2) != "0"
+        return "UU=${'$'}(pm list packages -U -u --user 0); if ${pair("${'$'}UU")}; then ( " +
+            (if (server) "cmd package install-existing $CACERT >/dev/null; " else "") +
+            "cmd package install-existing $CNE >/dev/null; " +
+            (if (was?.getOrNull(3) == "1") "pm disable-user" else "pm enable") + " --user 0 $CNE >/dev/null; " +
+            "${written(if (server) "0" else "1")} ); else ${alone.undoCmd(snapshot)}; fi"
+    }
+}
+
 /** `pm disable-user`; undo re-enables. */
 data class DisableAppTweak(override val pkg: String) : Tweak {
     override val key = "disable:$pkg"

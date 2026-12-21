@@ -180,7 +180,7 @@
     <string name="opt_telephony_more">This handheld has no modem. Disables IMS/RCS, cell broadcast, SIM toolkit, dialer, messaging and carrier apps that still run in the background, and turns off \"mobile data always active\".</string>
     <string name="opt_cne_title">Disable Qualcomm Connectivity Engine</string>
     <string name="opt_cne_desc">Frees about 90 MB of RAM; Wi-Fi keeps working.</string>
-    <string name="opt_cne_more">Picks between Wi-Fi and mobile data, which a Wi-Fi-only device does not need (~90 MB of RAM). Wi-Fi kept working in tests; re-enable it if you notice connection problems.</string>
+    <string name="opt_cne_more">Picks between Wi-Fi and mobile data, which a Wi-Fi-only device does not need (~90 MB of RAM). Wi-Fi kept working in tests; re-enable it if you notice connection problems. On models where it shares a process with the Qualcomm certificate service (needs root there), that service goes too: GPS may take longer to find a position.</string>
     <string name="opt_animations_title">Faster animations</string>
     <string name="opt_animations_desc">Snappier menus and launchers (animations at 0.5×).</string>
     <string name="opt_animations_more">Sets window, transition and animator speed to 0.5x so menus and launchers feel snappier.</string>

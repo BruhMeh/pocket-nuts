@@ -186,6 +186,81 @@ class OptimizationRepositoryTest {
         assertEquals(null, t.pkg)
     }
 
+    @Test fun cneGoesWithTheCertificateServerOnlyWithRootNeverKilledAndWritten() {
+        val t = com.brumeh.pocketnuts.optimize.QtiDataServicesTweak
+        val item = OptimizationCatalog.byId("connectivity_engine")!!
+        assertEquals(listOf<com.brumeh.pocketnuts.optimize.Tweak>(t), item.tweaks)
+        assertTrue(item.needsReboot)
+        // Same key as the old uninstall tweak: snapshots taken before carry over.
+        assertEquals("uninstall:com.qualcomm.qti.cne", t.key)
+        val apply = t.applyCmd()
+        // Never a kill: a killed persistent process with one member gone came back into a crash loop.
+        for (cmd in listOf(apply, t.undoCmd(null), t.undoCmd("pair 1 1 1"), t.readCmd())) {
+            assertFalse(cmd, Regex("\\bkill\\b|am force-stop|pm hide|pm suspend").containsMatchIn(cmd))
+        }
+        // Root and no other persistent member first; CNE disabled before either uninstall; then the wait for the file.
+        val steps = listOf(
+            t.ROOT + " || exit 1", "&& exit 1", "pm disable-user --user 0 com.qualcomm.qti.cne",
+            "pm uninstall -k --user 0 vendor.qti.hardware.cacert.server", "pm uninstall -k --user 0 com.qualcomm.qti.cne",
+            "abx2xml /data/system/users/0/package-restrictions.xml", "else pm uninstall -k --user 0 com.qualcomm.qti.cne",
+        )
+        val at = steps.map { apply.indexOf(it) }
+        assertTrue(at.toString(), at.none { it < 0 } && at == at.sorted())
+        assertTrue("grep -c 'inst=\"false\"')\" = 2 ]" in apply)
+        // Undo: server, then CNE, then CNE's earlier state, then the wait (both back: 0 left uninstalled).
+        val undo = t.undoCmd("pair 1 1 1")
+        val back = listOf("install-existing vendor.qti.hardware.cacert.server", "install-existing com.qualcomm.qti.cne",
+            "pm disable-user --user 0 com.qualcomm.qti.cne", "= 0 ]")
+        assertEquals(back.map { undo.indexOf(it) }.sorted(), back.map { undo.indexOf(it) })
+        assertTrue(back.none { undo.indexOf(it) < 0 })
+        // CNE enabled before: enabled again; no snapshot: both back, CNE enabled.
+        assertTrue("pm enable --user 0 com.qualcomm.qti.cne" in t.undoCmd("pair 1 1 0"))
+        assertTrue("install-existing vendor.qti.hardware.cacert.server" in t.undoCmd(null) && "pm enable --user 0" in t.undoCmd(null))
+        // Server already out at the first apply: CNE still comes back (CNE out with the server in is the crash case).
+        val serverOut = t.undoCmd("pair 1 0 1")
+        assertTrue("install-existing vendor.qti.hardware.cacert.server" !in serverOut && "install-existing com.qualcomm.qti.cne" in serverOut)
+        assertTrue("= 1 ]" in serverOut)
+
+        org.junit.Assume.assumeTrue("needs sh", runCatching { ProcessBuilder("sh", "-c", "true").start().waitFor() == 0 }.getOrDefault(false))
+        fun sh(script: String): String {
+            val f = java.io.File.createTempFile("cne", ".sh").apply { writeText(script) }
+            return ProcessBuilder("sh", f.path).redirectErrorStream(true).start().inputStream.bufferedReader().readText().trim().also { f.delete() }
+        }
+        for (cmd in listOf(apply, undo, serverOut, t.readCmd())) assertEquals("", sh("set -n\n$cmd"))
+        // dumpsys stands in for the package flags of other members.
+        fun read(root: Boolean, cne: Boolean, cacert: Boolean, partner: Boolean = true, disabled: Boolean = true, iwlan: String? = null): String {
+            val uids = listOf("com.qualcomm.qti.cne" to 10065) +
+                (if (partner) listOf("vendor.qti.hardware.cacert.server" to 10065) else emptyList()) +
+                (if (iwlan != null) listOf("vendor.qti.iwlan" to 10065) else emptyList())
+            val installed = listOfNotNull("com.qualcomm.qti.cne".takeIf { cne }, "vendor.qti.hardware.cacert.server".takeIf { cacert && partner }, "vendor.qti.iwlan".takeIf { iwlan != null })
+            return sh(
+                "dumpsys() { echo '    flags=[ SYSTEM HAS_CODE${iwlan.orEmpty()} ]'; }\n" +
+                    "U='" + uids.joinToString("\n") { "package:" + it.first } + "'\n" +
+                    "UU='" + uids.joinToString("\n") { "package:${it.first} uid:${it.second}" } + "'\n" +
+                    "I='" + installed.joinToString("\n") { "package:$it" } + "'\n" +
+                    "D='" + (if (disabled && cne) "package:com.qualcomm.qti.cne" else "") + "'\n" +
+                    t.readCmd().replace(t.ROOT, if (root) "true" else "false"),
+            )
+        }
+        val status = { v: String -> OptimizationRepository.statusOf(item, mapOf(t.key to v), DeviceCaps(hasTelephony = false)) }
+        // Root, both installed (Pocket S, S2 Pro): offered, not applied; applied once both are gone.
+        assertEquals("pair 1 1 1", read(root = true, cne = true, cacert = true))
+        assertEquals(ItemStatus.NOT_APPLIED, status("pair 1 1 1"))
+        assertEquals(ItemStatus.APPLIED, status(read(root = true, cne = false, cacert = false)))
+        // Half states (a reboot before the write, the S mini after its crash): not applied.
+        assertEquals(ItemStatus.NOT_APPLIED, status(read(root = true, cne = true, cacert = false)))
+        assertEquals(ItemStatus.NOT_APPLIED, status(read(root = true, cne = false, cacert = true)))
+        // vendor.qti.iwlan installed is fine (not persistent); a persistent third member is refused.
+        assertEquals("pair 1 1 1", read(root = true, cne = true, cacert = true, iwlan = ""))
+        assertEquals("shared", read(root = true, cne = true, cacert = true, iwlan = " PERSISTENT"))
+        // No root: refused while installed; once gone it reads applied, and switching it off restores it.
+        assertEquals("shared", read(root = false, cne = true, cacert = true))
+        assertEquals(ItemStatus.UNAVAILABLE, status("shared"))
+        assertEquals("0", read(root = false, cne = false, cacert = true))
+        // No partner on the device: the plain uninstall, as before.
+        assertEquals("1", read(root = true, cne = true, cacert = false, partner = false))
+    }
+
     @Test fun anAppSharingItsUidWithAnInstalledAppIsNeverUninstalled() {
         org.junit.Assume.assumeTrue("needs sh", runCatching { ProcessBuilder("sh", "-c", "true").start().waitFor() == 0 }.getOrDefault(false))
         fun sh(script: String): String {
