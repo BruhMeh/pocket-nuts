@@ -176,13 +176,60 @@ class OptimizationRepositoryTest {
         assertEquals("pm uninstall -k --user 0 com.qti.pasrservice", t.applyCmd())
         // Installed before the first apply: put back and enabled.
         assertEquals("cmd package install-existing com.qti.pasrservice >/dev/null; pm enable --user 0 com.qti.pasrservice", t.undoCmd("1"))
-        // Already uninstalled (Debloat, or by hand): undo leaves it so.
-        assertEquals("true", t.undoCmd(null))
-        assertEquals("true", t.undoCmd("0"))
+        // Already uninstalled (Debloat, or by hand): undo puts it back only when its shared uid needs it.
+        assertTrue(t.undoCmd(null).startsWith("I=\$(pm list packages --user 0); UU=\$(pm list packages -U -u --user 0); if {"))
+        assertEquals(t.undoCmd(null), t.undoCmd("0"))
         // Present on the device even once uninstalled for the user, so the item stays listed.
         assertTrue("\$U" in t.readCmd() && ABSENT in t.readCmd())
-        assertTrue("U=\$(pm list packages -u --user 0)" in OptimizationRepository.statusScript(listOf(t), 34))
+        val status = OptimizationRepository.statusScript(listOf(t), 34)
+        assertTrue("U=\$(pm list packages -u --user 0)" in status && "UU=\$(pm list packages -U -u --user 0)" in status)
         assertEquals(null, t.pkg)
+    }
+
+    @Test fun anAppSharingItsUidWithAnInstalledAppIsNeverUninstalled() {
+        org.junit.Assume.assumeTrue("needs sh", runCatching { ProcessBuilder("sh", "-c", "true").start().waitFor() == 0 }.getOrDefault(false))
+        fun sh(script: String): String {
+            val f = java.io.File.createTempFile("uninst", ".sh").apply { writeText(script) }
+            return ProcessBuilder("sh", f.path).redirectErrorStream(true).start().inputStream.bufferedReader().readText().trim().also { f.delete() }
+        }
+        val cne = UninstallAppTweak("com.qualcomm.qti.cne")
+        val uce = UninstallAppTweak("com.qualcomm.qti.uceShimService")
+        // Pocket S / S mini: CNE shares an app uid with the persistent cacert server; uceShimService
+        // shares android.uid.phone with the phone app.
+        fun lists(cneIn: Boolean, cacertIn: Boolean, uceIn: Boolean) = buildString {
+            val all = listOf("com.qualcomm.qti.cne" to 10065, "vendor.qti.hardware.cacert.server" to 10065,
+                "com.qualcomm.qti.uceShimService" to 1001, "com.android.phone" to 1001, "com.other" to 10070)
+            val installed = mapOf("com.qualcomm.qti.cne" to cneIn, "vendor.qti.hardware.cacert.server" to cacertIn,
+                "com.qualcomm.qti.uceShimService" to uceIn, "com.android.phone" to true, "com.other" to true)
+            appendLine("U='" + all.joinToString("\n") { "package:" + it.first } + "'")
+            appendLine("UU='" + all.joinToString("\n") { "package:${it.first} uid:${it.second}" } + "'")
+            appendLine("I='" + installed.filterValues { it }.keys.joinToString("\n") { "package:$it" } + "'")
+        }
+        fun read(t: UninstallAppTweak, cneIn: Boolean, cacertIn: Boolean = true, uceIn: Boolean = true) =
+            sh(lists(cneIn, cacertIn, uceIn) + t.readCmd())
+        // Installed next to the cacert server: not applicable, never offered.
+        assertEquals("shared", read(cne, cneIn = true))
+        assertTrue(cne.isNotApplicable("shared"))
+        // Already uninstalled there (the S mini): reads applied, so turning the item off restores it.
+        assertEquals("0", read(cne, cneIn = false))
+        // Alone in its uid: as before.
+        assertEquals("1", read(cne, cneIn = true, cacertIn = false))
+        // System shared uid: as before, it can be uninstalled.
+        assertEquals("1", read(uce, cneIn = true))
+        assertEquals("0", read(uce, cneIn = true, uceIn = false))
+        // Undo without a snapshot: puts CNE back while the cacert server is installed, nothing otherwise.
+        // pm and cmd stand in for the package manager; the lists are the ones above.
+        fun undo(t: UninstallAppTweak, cacertIn: Boolean) = sh(
+            lists(cneIn = false, cacertIn = cacertIn, uceIn = false).replace("UU=", "PU=").replace("\nI=", "\nPI=") +
+                "pm() { case \"\$*\" in *-U*) echo \"\$PU\";; *enable*) echo \"pm \$*\";; *) echo \"\$PI\";; esac; }\n" +
+                "cmd() { echo \"cmd \$*\" >&2; }\n" + t.undoCmd(null),
+        )
+        assertEquals(
+            "cmd package install-existing com.qualcomm.qti.cne\npm enable --user 0 com.qualcomm.qti.cne",
+            undo(cne, cacertIn = true),
+        )
+        assertEquals("", undo(cne, cacertIn = false))
+        assertEquals("", undo(uce, cacertIn = true))
     }
 
     @Test fun theEqualizerFixShowsOnTestedVersionsAndStaysListedOnceOn() {

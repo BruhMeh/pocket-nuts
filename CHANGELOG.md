@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Connectivity engine** (Qualcomm models): no longer offered where Qualcomm's CNE shares its
+  process with a part of Android that stays installed. Removing it there made that process crash in
+  a loop on every Wi-Fi change, until Android offered a factory reset (seen on a Pocket S mini). If
+  it was already removed, switching the item off puts it back.
+
 ## 0.9.10
 
 - **Pocket S mini**: Device fixes lists "Reduce screen ghosting". With root it turns on "Disable HW

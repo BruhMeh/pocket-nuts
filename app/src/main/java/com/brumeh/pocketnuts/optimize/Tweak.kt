@@ -515,16 +515,44 @@ object ControllerPinTweak : ControllerSleepLoop("controller_sleep_pin", "pocketn
  * `.pasr`), while one uninstalled for the user does not start at all. Read against `$U` (packages on the
  * device, also those uninstalled for the user), so the item stays listed once applied. Undo puts back
  * only what was installed before the first apply, so it never brings back an app Debloat removed.
+ *
+ * Not for an app whose app-range shared uid has another member still installed: Qualcomm's CNE shares
+ * `com.qualcomm.qti.qtidataservices` and its process with the persistent cacert server, which kept
+ * running CNE code after the uninstall; Settings then failed to look up CNE's package and the process
+ * crashed in a loop until Android offered a factory reset (Pocket S mini). There the item is not
+ * applicable while installed, and undo puts it back whoever removed it.
+ * shortcut: the system shared uids (android.uid.phone: uceShimService, imsrcs, dpmserviceapp) are left
+ * out, as those run in processes of their own and stayed uninstalled without a crash on the Pocket S,
+ * S2 Pro, DMG and Vert; check the process instead if one of them ever shows the same crash.
  */
 data class UninstallAppTweak(val app: String) : Tweak {
     override val key = "uninstall:$app"
     override fun readCmd() =
-        "if echo \"\$U\" | grep -qx package:$app; then echo \"\$I\" | grep -cx package:$app; else echo $ABSENT; fi"
+        "if echo \"\$U\" | grep -qx package:$app; then n=\$(echo \"\$I\" | grep -cx package:$app); " +
+            "if [ \"\$n\" = 1 ] && ${shared("\$UU", "\$I")}; then echo $SHARED; else echo \$n; fi; else echo $ABSENT; fi"
     override fun isApplied(value: String) = value.trim() == "0"
+    override fun isNotApplicable(value: String) = value.trim() == SHARED
     // -k keeps the app's data, as Debloat does.
     override fun applyCmd() = "pm uninstall -k --user 0 $app"
     override fun undoCmd(snapshot: String?) =
-        if (snapshot?.trim() == "1") "cmd package install-existing $app >/dev/null; pm enable --user 0 $app" else "true"
+        if (snapshot?.trim() == "1") RESTORE.replace("@", app)
+        else "I=\$(pm list packages --user 0); UU=\$(pm list packages -U -u --user 0); " +
+            "if ${shared("\$UU", "\$I")}; then ${RESTORE.replace("@", app)}; fi"
+
+    /**
+     * Shell test: another package of [app]'s shared uid, an app uid, is installed. [all]: `pm list
+     * packages -U -u --user 0`; [installed]: `pm list packages --user 0`.
+     */
+    private fun shared(all: String, installed: String) =
+        "{ u=\$(echo \"$all\" | grep \"^package:$app uid:\" | sed 's/.* uid://'); [ \"\${u:-0}\" -ge 10000 ] && " +
+            "echo \"$all\" | grep \" uid:\$u\\\$\" | sed 's/ uid:.*//' | grep -vx package:$app | " +
+            "while read -r m; do echo \"$installed\" | grep -qx \"\$m\" && echo y; done | grep -q y; }"
+
+    companion object {
+        /** Read value while it shares its uid with an installed package: never uninstall it then. */
+        const val SHARED = "shared"
+        private const val RESTORE = "cmd package install-existing @ >/dev/null; pm enable --user 0 @"
+    }
 }
 
 /** `pm disable-user`; undo re-enables. */
