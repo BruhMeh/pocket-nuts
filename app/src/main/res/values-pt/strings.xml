@@ -213,7 +213,7 @@
     </plurals>
     <string name="fix_ghosting_title">Reduzir o ghosting da tela</string>
     <string name="fix_ghosting_desc">Menos ghosting neste painel: a GPU compõe a tela inteira.</string>
-    <string name="fix_ghosting_more">Liga \"Desativar sobreposições de HW\": a GPU passa a compor a tela inteira, o que reduz o ghosting deste painel.</string>
+    <string name="fix_ghosting_more">Liga \"Desativar sobreposições de HW\": a GPU passa a compor a tela inteira, o que reduz o ghosting deste painel. Onde o driver da GPU permite (com root), os jogos OpenGL também deixam de esperar o vsync, o que pode causar tearing: reabra um jogo que já esteja aberto.</string>
     <string name="fix_ghosting_manual_on">Este aparelho não deixa apps mudarem essa configuração. Nas Opções do desenvolvedor, ligue \"Desativar sobreposições de HW\" (seção Desenho) e volte aqui. Ela desliga sozinha a cada reinício.</string>
     <string name="fix_ghosting_manual_off">Nas Opções do desenvolvedor, desligue \"Desativar sobreposições de HW\" (seção Desenho) e volte aqui.</string>
     <string name="fix_vsync_title">Vsync fix</string>

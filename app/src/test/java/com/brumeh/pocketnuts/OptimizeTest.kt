@@ -340,6 +340,33 @@ class ScreenGhostingFixTest {
         assertTrue(item.manualSettingsAction != null && item.manualStepsOnRes != null && item.manualStepsOffRes != null)
     }
 
+    @Test fun swapIntervalOnlyWhereAdrenoReadsItWithRoot() {
+        val swap = com.brumeh.pocketnuts.optimize.EglSwapIntervalTweak
+        val overlays = com.brumeh.pocketnuts.optimize.DisableHwOverlaysTweak
+        val item = OptimizationCatalog.byId("screen_ghosting")!!
+        // Overlays last: apply's exit status is the 1008 call's, so a refusal still means the manual step.
+        assertEquals(listOf(swap, overlays), item.tweaks)
+        assertEquals(
+            "if [ \"\$(id -u)\" = 0 ] && grep -q vendor.debug.egl.swapinterval /vendor/lib64/egl/eglSubDriverAndroid.so 2>/dev/null; " +
+                "then getprop vendor.debug.egl.swapinterval; else echo na; fi",
+            swap.readCmd(),
+        )
+        assertEquals("setprop vendor.debug.egl.swapinterval '0'", swap.applyCmd())
+        // Unset before: undo empties it again.
+        assertEquals("setprop vendor.debug.egl.swapinterval ''", swap.undoCmd(""))
+        fun status(swapValue: String, overlay: String) =
+            OptimizationRepository.statusOf(item, mapOf(swap.key to swapValue, overlays.key to overlay))
+        // Pocket Air Mini (Shizuku, Mali): the prop is out, the item is the overlay switch alone, as before.
+        assertTrue(swap.isNotApplicable("na"))
+        assertEquals(listOf(overlays), OptimizationRepository.applicableTweaks(item, mapOf(swap.key to "na", overlays.key to "0")))
+        assertEquals(ItemStatus.NOT_APPLIED, status("na", "0"))
+        assertEquals(ItemStatus.APPLIED, status("na", "1"))
+        // Pocket S mini (xsu, Adreno): both.
+        assertEquals(ItemStatus.NOT_APPLIED, status("", "0"))
+        assertEquals(ItemStatus.PARTIAL, status("", "1"))
+        assertEquals(ItemStatus.APPLIED, status("0", "1"))
+    }
+
     @Test fun duraSpeedUndoTurnsItBackOn() {
         val t = OptimizationCatalog.byId("duraspeed_off")!!.tweaks.first() as SettingTweak
         assertEquals("com.mediatek.duraspeed", t.pkg)
