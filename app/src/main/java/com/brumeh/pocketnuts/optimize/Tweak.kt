@@ -595,13 +595,20 @@ object QtiDataServicesTweak : Tweak {
             "dumpsys package ${'$'}{m#package:} | grep -q '^ *flags=.* PERSISTENT' && echo y; done | grep -q y; }"
 
     /**
-     * Waits until user 0's restrictions file lists [gone] of the two as uninstalled (`inst="false"`),
-     * up to 20 s; without root it cannot read the file and waits 15 s.
+     * Waits until user 0's restrictions file lists [gone] of the two as uninstalled (`inst="false"`) and,
+     * when [cneDisabled] is set, CNE in that state, up to 20 s; without root it cannot read the file and
+     * waits 15 s. `install-existing` writes at once, an enabled state about 10 s later.
      */
-    private fun written(gone: String) =
-        "if $ROOT; then i=0; until [ ${'$'}i = 20 ] || [ \"${'$'}({ abx2xml $RESTRICTIONS - 2>/dev/null || cat $RESTRICTIONS; } | " +
-            "grep -E '<pkg name=\"($CNE|$CACERT)\"' | grep -c 'inst=\"false\"')\" = $gone ]; do sleep 1; i=${'$'}((i+1)); done; " +
-            "[ ${'$'}i != 20 ]; else sleep 15; fi"
+    private fun written(gone: String, cneDisabled: Boolean? = null): String {
+        val cne = when (cneDisabled) {
+            true -> " && echo \"${'$'}r\" | grep 'name=\"$CNE\"' | grep -q 'enabled=\"3\"'"
+            false -> " && ! echo \"${'$'}r\" | grep 'name=\"$CNE\"' | grep -q 'enabled=\"[23]\"'"
+            null -> ""
+        }
+        return "if $ROOT; then i=0; until [ ${'$'}i = 20 ] || { r=${'$'}({ abx2xml $RESTRICTIONS - 2>/dev/null || cat $RESTRICTIONS; } | " +
+            "grep -E '<pkg name=\"($CNE|$CACERT)\"'); [ \"${'$'}(echo \"${'$'}r\" | grep -c 'inst=\"false\"')\" = $gone ]$cne; }; " +
+            "do sleep 1; i=${'$'}((i+1)); done; [ ${'$'}i != 20 ]; else sleep 15; fi"
+    }
 
     override fun readCmd() =
         "if echo \"${'$'}U\" | grep -qx package:$CNE && ${pair("${'$'}UU")}; then " +
@@ -625,11 +632,12 @@ object QtiDataServicesTweak : Tweak {
     override fun undoCmd(snapshot: String?): String {
         val was = snapshot?.trim()?.split(' ')?.takeIf { it.firstOrNull() == "pair" }
         val server = was?.getOrNull(2) != "0"
+        val disabled = was?.getOrNull(3) == "1"
         return "UU=${'$'}(pm list packages -U -u --user 0); if ${pair("${'$'}UU")}; then ( " +
             (if (server) "cmd package install-existing $CACERT >/dev/null; " else "") +
             "cmd package install-existing $CNE >/dev/null; " +
-            (if (was?.getOrNull(3) == "1") "pm disable-user" else "pm enable") + " --user 0 $CNE >/dev/null; " +
-            "${written(if (server) "0" else "1")} ); else ${alone.undoCmd(snapshot)}; fi"
+            (if (disabled) "pm disable-user" else "pm enable") + " --user 0 $CNE >/dev/null; " +
+            "${written(if (server) "0" else "1", disabled)} ); else ${alone.undoCmd(snapshot)}; fi"
     }
 }
 

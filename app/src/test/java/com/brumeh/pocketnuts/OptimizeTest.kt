@@ -220,6 +220,9 @@ class OptimizationRepositoryTest {
         val serverOut = t.undoCmd("pair 1 0 1")
         assertTrue("install-existing vendor.qti.hardware.cacert.server" !in serverOut && "install-existing com.qualcomm.qti.cne" in serverOut)
         assertTrue("= 1 ]" in serverOut)
+        // Undo also waits for CNE's state, which is written about 10 s after install-existing.
+        assertTrue("grep -q 'enabled=\"3\"'" in undo)
+        assertTrue("! echo \"\$r\" | grep 'name=\"com.qualcomm.qti.cne\"' | grep -q 'enabled=\"[23]\"'" in t.undoCmd("pair 1 1 0"))
 
         org.junit.Assume.assumeTrue("needs sh", runCatching { ProcessBuilder("sh", "-c", "true").start().waitFor() == 0 }.getOrDefault(false))
         fun sh(script: String): String {
