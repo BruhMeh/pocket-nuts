@@ -3,7 +3,9 @@
 ## Unreleased
 
 - **Pocket S mini**: Device fixes lists "Reduce screen ghosting". With root it turns on "Disable HW
-  overlays" itself and again after every reboot.
+  overlays" itself and again after every reboot, and stops OpenGL games waiting for vsync
+  (`vendor.debug.egl.swapinterval` 0, read by the Adreno driver), which looked best on that panel.
+  A game already open needs a restart to pick it up; some tearing is possible.
 
 ## 0.9.9
 

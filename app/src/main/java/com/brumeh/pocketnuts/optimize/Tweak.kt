@@ -213,6 +213,25 @@ object DisableHwOverlaysTweak : Tweak {
 }
 
 /**
+ * Adreno's EGL driver (`eglSubDriverAndroid.so`) reads `vendor.debug.egl.swapinterval` when an app
+ * starts: 0 stops OpenGL apps waiting for vsync on each frame. With [DisableHwOverlaysTweak] it gave
+ * the least ghosting on the Pocket S mini. Not applicable without root (shell cannot set vendor.debug.*)
+ * or where the driver does not read it. Unset by default: undo sets it back to empty.
+ */
+object EglSwapIntervalTweak : Tweak {
+    private const val PROP = "vendor.debug.egl.swapinterval"
+    private const val DRIVER = "/vendor/lib64/egl/eglSubDriverAndroid.so"
+    private const val NA = "na"
+    private val prop = PropTweak(PROP, "0")
+    override val key = prop.key
+    override fun readCmd() = "if [ \"\$(id -u)\" = 0 ] && grep -q $PROP $DRIVER 2>/dev/null; then getprop $PROP; else echo $NA; fi"
+    override fun isApplied(value: String) = prop.isApplied(value)
+    override fun isNotApplicable(value: String) = value.trim() == NA
+    override fun applyCmd() = prop.applyCmd()
+    override fun undoCmd(snapshot: String?) = prop.undoCmd(snapshot)
+}
+
+/**
  * Pocket S2 Vsync fix. With vsync off, emulators stop at 0 FPS after a few minutes while
  * SurfaceFlinger reports no active layer (`layerHistory={… active=0}`). Blinking the notification
  * shade wakes them; SurfaceFlinger's own debug codes (1004, 1005, 1008) did not (S2, Android 14).

@@ -398,9 +398,10 @@ object OptimizationCatalog {
             titleRes = R.string.fix_ghosting_title,
             descRes = R.string.fix_ghosting_desc,
             moreRes = R.string.fix_ghosting_more,
-            // Only the overlay switch helps: the PAM panel only has 60 Hz, and nothing in AOSP reads
-            // persist.sys.sf.* props.
-            tweaks = listOf(DisableHwOverlaysTweak),
+            // The overlay switch helps both panels; nothing in AOSP reads the persist.sys.sf.* props of
+            // the scripts going around. The swap interval only where Adreno's driver reads it, with root.
+            // Overlays last: apply's exit status is its own, so a refusal still leads to the manual step.
+            tweaks = listOf(EglSwapIntervalTweak, DisableHwOverlaysTweak),
             volatile = true,
             deviceFix = true,
             manualSettingsAction = android.provider.Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS,

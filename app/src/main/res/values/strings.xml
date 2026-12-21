@@ -214,7 +214,7 @@
     </plurals>
     <string name="fix_ghosting_title">Reduce screen ghosting</string>
     <string name="fix_ghosting_desc">Less ghosting on this panel: the GPU composes the whole screen.</string>
-    <string name="fix_ghosting_more">Turns on \"Disable HW overlays\": the GPU composes the whole screen, which reduces ghosting on this panel.</string>
+    <string name="fix_ghosting_more">Turns on \"Disable HW overlays\": the GPU composes the whole screen, which reduces ghosting on this panel. Where the GPU driver allows it (with root), OpenGL games also stop waiting for vsync, which can tear: restart a game that is already open.</string>
     <string name="fix_ghosting_manual_on">This device does not let apps change this setting. In Developer options, turn on \"Disable HW overlays\" (Drawing section), then come back here. It turns itself off on every reboot.</string>
     <string name="fix_ghosting_manual_off">In Developer options, turn off \"Disable HW overlays\" (Drawing section), then come back here.</string>
     <string name="fix_vsync_title">Vsync fix</string>
