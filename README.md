@@ -51,7 +51,7 @@ be undone from the app.
   root, or the first time you open the app after starting Shizuku.
 - **Maintenance:** compile all apps (speed), trim storage, clear app caches.
 - **Device fixes** (in Tweaks): Vsync fix for emulators that freeze at 0 FPS (Pocket S2 Pro, Vert, Konkr Pocket
-  FIT), hide the navigation bar (Pocket MICRO 2), reduce screen ghosting (Pocket Air Mini), finer
+  FIT), hide the navigation bar (Pocket MICRO 2), reduce screen ghosting (Pocket Air Mini, Pocket S mini), finer
   volume steps for the wheel (Konkr Pocket Advance, with Shizuku).
 - **Performance (xsu, AYANEO's root daemon on the Pocket MICRO 2, Shizuku on the Konkr Pocket Block and Pocket Micro Classic, or root):** CPU and GPU limits per
   game, switched automatically when the game in front changes:
@@ -105,7 +105,7 @@ On the Pocket DS, the bottom screen shows the game's FPS, clocks and quick contr
 | AYANEO Pocket ACE | ✅ | ✅ | AYANEO's equalizer after a restart |
 | AYANEO Pocket DS | ✅ | ✅ | |
 | AYANEO Pocket S | ✅ | ✅ | AYANEO's equalizer after a restart |
-| AYANEO Pocket S mini | ✅ | ✅ | |
+| AYANEO Pocket S mini | ✅ | ✅ | Screen ghosting |
 | AYANEO Pocket S2 Pro | ✅ | ✅ | Vsync fix, controller in short sleeps |
 | AYANEO Pocket EVO | ✅ | ✅ | |
 | Konkr Pocket FIT | ✅ | ✅ | Vsync fix, controller in short sleeps and sending the button settings again (both not tested on a unit yet) |

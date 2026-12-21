@@ -190,12 +190,13 @@ data class OverlayTweak(val overlay: String, val undoOverlay: String?) : Tweak {
 
 /**
  * Developer option "Disable HW overlays" = SurfaceFlinger transaction 1008: reduces ghosting on
- * the Pocket Air Mini. Lost on reboot.
+ * the Pocket Air Mini and the Pocket S mini. Lost on reboot.
  *
  * Read without privileges: `dumpsys SurfaceFlinger` prints "h/w composer disabled" while the
  * option is on and "h/w composer enabled" otherwise (checked toggling it on the PAM; the per-layer
- * composition types did not change). Writing needs a permission the PAM denies to uid shell
- * ("Operation not permitted"), so the item falls back to a guided manual step.
+ * composition types did not change). Writing needs a permission uid shell does not have
+ * ("Operation not permitted"): through root (xsu on the S mini) it applies, and is re-applied at
+ * boot; with Shizuku only (PAM) the item falls back to a guided manual step.
  */
 object DisableHwOverlaysTweak : Tweak {
     override val key = "sf:disable_hw_overlays"
