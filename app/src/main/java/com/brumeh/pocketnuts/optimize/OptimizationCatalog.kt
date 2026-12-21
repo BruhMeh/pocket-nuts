@@ -105,14 +105,13 @@ object OptimizationCatalog {
 
     /**
      * Vendor apps marked persistent: Android starts them at boot even when disabled, so they are
-     * uninstalled for the user instead (see [UninstallAppTweak]).
+     * uninstalled for the user instead (see [UninstallAppTweak]). CNE has its own: [QtiDataServicesTweak].
      */
     val persistentApps = setOf(
         PASR,
         "com.qualcomm.qti.uceShimService",
         "vendor.qti.imsrcs",
         "com.qti.dpmserviceapp",
-        "com.qualcomm.qti.cne",
     )
 
     /** Disables [pkg], or uninstalls it for the user when it is a persistent vendor app. */
@@ -230,7 +229,7 @@ object OptimizationCatalog {
             titleRes = R.string.opt_cne_title,
             descRes = R.string.opt_cne_desc,
             moreRes = R.string.opt_cne_more,
-            tweaks = listOf(turnOff("com.qualcomm.qti.cne")),
+            tweaks = listOf(QtiDataServicesTweak),
             needsReboot = true,
             requirement = Requirement.NO_TELEPHONY,
             extra = true,

@@ -179,7 +179,7 @@
     <string name="opt_telephony_more">Este portátil não tem modem. Desativa IMS/RCS, alertas de emergência por celular, kit do SIM, discador, mensagens e apps de operadora que continuam rodando em segundo plano, e desliga \"dados móveis sempre ativos\".</string>
     <string name="opt_cne_title">Desativar o Qualcomm Connectivity Engine</string>
     <string name="opt_cne_desc">Libera cerca de 90 MB de RAM; o Wi-Fi continua funcionando.</string>
-    <string name="opt_cne_more">Escolhe entre Wi-Fi e dados móveis, o que um aparelho só com Wi-Fi não precisa (~90 MB de RAM). O Wi-Fi continuou funcionando nos testes; reative se notar problemas de conexão.</string>
+    <string name="opt_cne_more">Escolhe entre Wi-Fi e dados móveis, o que um aparelho só com Wi-Fi não precisa (~90 MB de RAM). O Wi-Fi continuou funcionando nos testes; reative se notar problemas de conexão. Nos modelos em que ele divide um processo com o serviço de certificados da Qualcomm (lá precisa de root), esse serviço sai junto: o GPS pode demorar mais para achar a posição.</string>
     <string name="opt_animations_title">Animações mais rápidas</string>
     <string name="opt_animations_desc">Menus e launchers mais ágeis (animações em 0,5×).</string>
     <string name="opt_animations_more">Coloca a velocidade de janelas, transições e animações em 0,5x para menus e launchers responderem mais rápido.</string>
