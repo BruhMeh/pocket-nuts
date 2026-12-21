@@ -191,9 +191,10 @@ re-applied after a reboot; **Back to stock** undoes each:
 In **Tweaks**, only the fixes for your model:
 
 - **Hide the navigation bar** (Pocket MICRO 2): switches to gesture navigation, which draws no bar.
-- **Reduce screen ghosting** (Pocket Air Mini): turns on "Disable HW overlays". The Air Mini does not let
-  apps change it, so Pocket Nuts opens Developer options and shows you which switch to tap. It
-  resets on reboot.
+- **Reduce screen ghosting** (Pocket Air Mini, Pocket S mini): turns on "Disable HW overlays". On the
+  S mini Pocket Nuts switches it with root and turns it on again after a reboot. The Air Mini does
+  not let apps change it, so Pocket Nuts opens Developer options and shows you which switch to tap;
+  there it resets on reboot.
 - **Vsync fix** (Pocket S2 Pro, Vert, Konkr Pocket FIT): with vsync off, some emulators (Dolphin, AetherSX2/ARMSX2/NetherSX2,
   Vita3K, Azahar, RPCSX) freeze at 0 FPS after a few minutes. While one of them is in front, Pocket
   Nuts watches for that freeze and quickly opens and closes the notification shade, which gets the

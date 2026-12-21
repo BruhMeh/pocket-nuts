@@ -125,6 +125,16 @@ class DeviceCatalogTest {
         assertNull(catalog.find(info("kona", "kona", model = "Some other SM8250 phone")))
     }
 
+    @Test fun ghostingFixIsListedForThePanelsThatNeedIt() {
+        // Device fixes shows a deviceFix item only when the model's profile lists its id.
+        val ghosting = com.brumeh.pocketnuts.optimize.OptimizationCatalog.byId("screen_ghosting")!!
+        assertTrue(ghosting.deviceFix)
+        assertEquals(listOf("screen_ghosting"), catalog.find(info("PocketSmini", "AYANEO_PocketSmini"))!!.fixes)
+        assertTrue("screen_ghosting" in catalog.find(info("GT78-VN", "GT78-VN", "GT78-VN", "MP40AY2-20260305"))!!.fixes)
+        // Every fix a profile lists exists in the catalog.
+        catalog.profiles.flatMap { it.fixes }.forEach { assertNotNull(it, com.brumeh.pocketnuts.optimize.OptimizationCatalog.byId(it)) }
+    }
+
     @Test fun readsBothCantaFormats() {
         val objects = """{"name":"DMG","apps":[{"packageName":"com.a.b"},{"packageName":"com.c.d"}]}"""
         val strings = """{"name":"KPA","createdDate":1793797753353,"apps":["com.a.b","com.c.d"]}"""

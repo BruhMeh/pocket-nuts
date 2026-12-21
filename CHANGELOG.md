@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Pocket S mini**: Device fixes lists "Reduce screen ghosting". With root it turns on "Disable HW
+  overlays" itself and again after every reboot.
+
 ## 0.9.9
 
 - **AutoTDP frame count**: when SurfaceFlinger's per-layer stats miss most of a game's frames (seen
