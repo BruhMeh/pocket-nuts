@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.10
 
 - **Pocket S mini**: Device fixes lists "Reduce screen ghosting". With root it turns on "Disable HW
   overlays" itself and again after every reboot, and stops OpenGL games waiting for vsync
