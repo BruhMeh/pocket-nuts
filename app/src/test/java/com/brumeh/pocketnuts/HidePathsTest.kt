@@ -54,6 +54,28 @@ class HidePathsTest {
         assertEquals("/mnt/runtime/write/emulated/0/…", hidePaths("/mnt/runtime/write/emulated/0/Download/Secret Title.zip"))
     }
 
+    @Test fun aCardUnderTheFuseViewsIsHiddenLikeUnderStorage() {
+        assertEquals("open /mnt/user/0/<card>/…", hidePaths("open /mnt/user/0/1A2B-3C4D/ROMs/Secret Title.zip"))
+        assertEquals("/mnt/pass_through/0/<card>/…: denied", hidePaths("/mnt/pass_through/0/1A2B-3C4D/My Games/x.iso: denied"))
+        assertEquals("/mnt/runtime/write/<card>/…", hidePaths("/mnt/runtime/write/1A2B-3C4D/Secret/a b.zip"))
+        assertEquals("/mnt/installer/0/<card>/…", hidePaths("/mnt/installer/0/1A2B-3C4D/Secret.apk"))
+        assertEquals("/mnt/androidwritable/0/<card>/Android/data/org.example.emu/…", hidePaths("/mnt/androidwritable/0/1A2B-3C4D/Android/data/org.example.emu/files/save 1.sav"))
+        // The volume alone, and internal storage under the same views stays as it was.
+        assertEquals("volume /mnt/user/0/<card> is full", hidePaths("volume /mnt/user/0/1A2B-3C4D is full"))
+        assertEquals("/mnt/user/0/emulated/0/…", hidePaths("/mnt/user/0/emulated/0/Download/Secret Title.zip"))
+        assertEquals("/mnt/user/0/self/primary", hidePaths("/mnt/user/0/self/primary"))
+        // Internal storage by its self/primary link under the views: names after it go.
+        assertEquals("/mnt/user/0/self/primary/…", hidePaths("/mnt/user/0/self/primary/Download/Secret Title.zip"))
+        assertEquals("/mnt/runtime/write/self/primary/…", hidePaths("/mnt/runtime/write/self/primary/Secret/a.zip"))
+        // The cases Pocket Bolts tests for the same fix.
+        assertEquals("fuse: /mnt/user/0/<card>/…", hidePaths("fuse: /mnt/user/0/3361-3662/ROMs/Secret Title.zip"))
+        assertEquals("/mnt/pass_through/0/<card>/…", hidePaths("/mnt/pass_through/0/3361-3662/ROMs/Secret Title.zip"))
+        assertEquals("/mnt/runtime/write/<card>/…", hidePaths("/mnt/runtime/write/3361-3662/ROMs/Secret Title.zip"))
+        assertEquals("/mnt/vendor/persist/data", hidePaths("/mnt/vendor/persist/data"))
+        // Other /mnt trees are not storage: untouched.
+        assertEquals("/mnt/vendor/persist/data/x.bin", hidePaths("/mnt/vendor/persist/data/x.bin"))
+    }
+
     @Test fun aLineWithNoUserPathIsUnchanged() {
         val line = "${head}HTTP 503 for https://api.github.com/repos/example/example/releases/latest (/data/data/com.brumeh.pocketnuts/cache)"
         assertEquals(line, hidePaths(line))
