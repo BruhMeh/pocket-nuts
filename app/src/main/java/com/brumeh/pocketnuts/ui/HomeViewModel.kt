@@ -143,6 +143,8 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                 runCatching { deps.optimizations.reapplyOncePerBoot() }.onFailure { android.util.Log.w("PocketNutsOpt", "re-apply failed", it) }
                 // Turned off by a wake while there was no access (or while the app was force-stopped).
                 runCatching { deps.optimizations.rearmTheaterMode() }
+                // The AYANEO/Konkr button older versions switched off: once, the first time there is access.
+                runCatching { deps.ayaMode?.repairButtonOnce() }
                 _state.update { it.copy(tools = readTools()) }
             }
         }

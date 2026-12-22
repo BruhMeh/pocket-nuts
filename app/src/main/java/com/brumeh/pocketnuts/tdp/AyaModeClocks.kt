@@ -6,6 +6,7 @@ import android.util.Base64
 import androidx.core.content.edit
 import com.brumeh.pocketnuts.shell.Privilege
 import com.brumeh.pocketnuts.shell.ShellManager
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -32,6 +33,12 @@ class AyaModeClocks(context: Context, private val shell: ShellManager) {
     private val prefs = context.getSharedPreferences("aya_mode_clocks", Context.MODE_PRIVATE)
     private val resolver = context.contentResolver
 
+    /** Whether an earlier version restarted Home here: read before this one writes anything (see [repairButtonOnce]). */
+    private val restartedBefore = restartedHome(prefs.all)
+
+    /** One Home restart or repair at a time: no repair while caps change. */
+    private val lock = kotlinx.coroutines.sync.Mutex()
+
     /** cpu id → kHz Home was last made to apply; empty = the user's own mode. Reset by a reboot. */
     var applied: Map<Int, Int>
         get() = prefs.getString(KEY_APPLIED, null)
@@ -49,7 +56,9 @@ class AyaModeClocks(context: Context, private val shell: ShellManager) {
      * Makes Home apply [caps] (cpu id → kHz; empty = the user's mode). Returns false when nothing was
      * done this time (Home in front, or the file could not be read) so the next cycle tries again.
      */
-    suspend fun apply(caps: Map<Int, Int>, homeInFront: Boolean): Boolean {
+    suspend fun apply(caps: Map<Int, Int>, homeInFront: Boolean): Boolean = lock.withLock { applyLocked(caps, homeInFront) }
+
+    private suspend fun applyLocked(caps: Map<Int, Int>, homeInFront: Boolean): Boolean {
         if (caps == applied) return true
         if (homeInFront) return false
         if (caps.isEmpty()) {
@@ -69,15 +78,17 @@ class AyaModeClocks(context: Context, private val shell: ShellManager) {
 
     /**
      * Versions up to 0.9.12 restarted Home without putting its accessibility service back, so the
-     * AYANEO/Konkr button stopped. Once per install, if this install ever applied caps here (the
-     * [KEY_APPLIED] pref is written only after Home was restarted for caps), the button's service goes
-     * back into the list where Home has it and it is missing, other entries kept. Done once, so a user
-     * who turns it off afterwards keeps it off; not marked done while the shell is not there.
+     * AYANEO/Konkr button stopped, and neither Home nor a reboot turns it on again. Once per install,
+     * if an earlier version restarted Home here ([restartedBefore]), the button's service goes back into
+     * the list where Home has it and it is missing, other entries kept. Marked done only once both
+     * settings, read again, show it listed (or Home has no such service), so a user who turns it off
+     * afterwards keeps it off; with no shell yet it is tried again at the next chance.
      */
-    suspend fun repairButtonOnce() {
-        if (prefs.getBoolean(KEY_REPAIRED, false)) return
-        if (prefs.contains(KEY_APPLIED) && !shell.exec(Privilege.SHELL, REPAIR_BUTTON).ok) return
-        prefs.edit { putBoolean(KEY_REPAIRED, true) }
+    suspend fun repairButtonOnce() = lock.withLock {
+        if (prefs.getBoolean(KEY_REPAIRED, false)) return@withLock
+        val done = !restartedBefore || runCatching { shell.exec(Privilege.SHELL, REPAIR_BUTTON) }.getOrNull()
+            ?.takeIf { it.ok }?.let { repaired(it.output) } == true
+        if (done) prefs.edit { putBoolean(KEY_REPAIRED, true) }
     }
 
     /** For the watchdog: Home started again reads the user's own mode. Self-contained (the app is gone then). */
@@ -133,16 +144,31 @@ class AyaModeClocks(context: Context, private val shell: ShellManager) {
         /** AYANEO's accessibility service: the AYANEO/Konkr button and the side panel. */
         const val BUTTON = "$HOME/com.ayaneo.gamewindow.service.WindowKeyEventService"
 
-        /** [BUTTON] back into the list, if Home has it and the list lacks it; accessibility on. A subshell: `exit` ends only it. */
+        /**
+         * [BUTTON] back into the list, if Home has it and the list lacks it, and accessibility on; then both
+         * settings read again (`repaired_list=`, `repaired_enabled=`), or `repaired=absent` when Home has no
+         * such service. A subshell: `exit` ends only it.
+         */
         val REPAIR_BUTTON = """
             (
-              dumpsys package $HOME 2>/dev/null | grep -q '${BUTTON.substringAfter('/')}' || exit 0
+              dumpsys package $HOME 2>/dev/null | grep -q '${BUTTON.substringAfter('/')}' || { echo repaired=absent; exit 0; }
               l=${'$'}(settings get secure enabled_accessibility_services 2>/dev/null); [ "${'$'}l" = null ] && l=
-              case ":${'$'}l:" in *":$BUTTON:"*) exit 0 ;; esac
-              settings put secure enabled_accessibility_services "${'$'}{l:+${'$'}l:}$BUTTON"
-              settings put secure accessibility_enabled 1
+              case ":${'$'}l:" in
+                *":$BUTTON:"*) ;;
+                *) settings put secure enabled_accessibility_services "${'$'}{l:+${'$'}l:}$BUTTON"; settings put secure accessibility_enabled 1 ;;
+              esac
+              echo "repaired_list=${'$'}(settings get secure enabled_accessibility_services 2>/dev/null)"
+              echo "repaired_enabled=${'$'}(settings get secure accessibility_enabled 2>/dev/null)"
             )
         """.trimIndent()
+
+        /** An earlier version restarted Home: the "applied" pref exists (since 0.9.0, written only after a restart, never removed). */
+        fun restartedHome(prefs: Map<String, *>) = KEY_APPLIED in prefs
+
+        /** [REPAIR_BUTTON]'s output: the button listed again (or nothing to repair on this firmware). */
+        fun repaired(output: String): Boolean =
+            "repaired=absent" in output ||
+                output.lineSequence().firstOrNull { it.startsWith("repaired_list=") }?.removePrefix("repaired_list=")?.split(':')?.contains(BUTTON) == true
         private const val KEY_REPAIRED = "button_repaired"
         private const val KEY_APPLIED = "applied"
         private const val KEY_BOOT = "boot"

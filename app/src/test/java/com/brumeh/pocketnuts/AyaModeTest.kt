@@ -4,6 +4,7 @@ import com.brumeh.pocketnuts.device.PresetSpec
 import com.brumeh.pocketnuts.tdp.AyaMode
 import com.brumeh.pocketnuts.tdp.AyaModeClocks
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -156,5 +157,17 @@ class AyaModeTest {
         assertEquals("$button:$ours" to "0", repair("$button:$ours"))
         assertEquals(ours to "0", repair(ours, homeHasIt = false))
         assertEquals(button, AyaModeClocks.BUTTON)
+    }
+
+    @Test fun theRepairRunsOnlyWhereAnEarlierVersionRestartedHome() {
+        // The prefs file as 0.9.0 to 0.9.12 leave it: after caps were handed back ("applied" empty), with caps on, never used.
+        assertTrue(AyaModeClocks.restartedHome(mapOf("applied" to "", "boot" to 12)))
+        assertTrue(AyaModeClocks.restartedHome(mapOf("applied" to "0:1800000,4:2000000", "boot" to 12)))
+        assertFalse(AyaModeClocks.restartedHome(emptyMap<String, Any>()))
+        // Done only once the settings read again show the button listed, or the firmware has none.
+        assertTrue(AyaModeClocks.repaired("repaired_list=$ours:$button\nrepaired_enabled=1"))
+        assertTrue(AyaModeClocks.repaired("repaired=absent"))
+        assertFalse(AyaModeClocks.repaired("repaired_list=$ours\nrepaired_enabled=1"))
+        assertFalse(AyaModeClocks.repaired(""))
     }
 }

@@ -35,6 +35,10 @@ class PocketNutsApp : Application() {
         private set
     lateinit var tdp: TdpRepository
         private set
+
+    /** CPU caps through AYANEO's mode file (models without root that have it), else null. */
+    var ayaMode: com.brumeh.pocketnuts.tdp.AyaModeClocks? = null
+        private set
     lateinit var telemetry: Telemetry
         private set
     lateinit var charge: ChargeController
@@ -56,9 +60,11 @@ class PocketNutsApp : Application() {
         }
         telemetry = Telemetry(shell)
         val watchdog = Watchdog(shell)
-        val ayaMode = devices.profile?.takeIf { it.clocksViaAyaneoMode }?.let { com.brumeh.pocketnuts.tdp.AyaModeClocks(this, shell) }
+        // Before anything else touches its prefs: the repair below reads what earlier versions left.
+        ayaMode = devices.profile?.takeIf { it.clocksViaAyaneoMode }?.let { com.brumeh.pocketnuts.tdp.AyaModeClocks(this, shell) }
         tdp = TdpRepository(this, shell, hardware, telemetry, watchdog, devices.profile?.presets?.get("gaming"), ayaMode)
-        // The AYANEO/Konkr button older versions switched off with Home's restarts: once, when the shell answers.
+        // The AYANEO/Konkr button older versions switched off with Home's restarts: once, when the shell
+        // answers (Home's refresh tries again when access comes later).
         ayaMode?.let { a ->
             kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
                 if (shell.refresh().hasShell) runCatching { a.repairButtonOnce() }
