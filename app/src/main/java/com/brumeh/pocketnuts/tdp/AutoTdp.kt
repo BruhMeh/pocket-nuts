@@ -494,8 +494,8 @@ object AutoTdp {
 
     /**
      * The window between two reads of the same layer's cumulative counts: frames over the read script's
-     * own clock, exact (averageFPS reads ~4 % high, and a `-clear` every cycle lost the ~5 frames still
-     * queued at that moment); late frames, 1% low and the histogram from the bucket differences. Null
+     * own clock, exact (averageFPS reads ~4 % high, and a `-clear` every cycle lost the frames still
+     * queued at that moment: 5.0 on the KPA, 2.0 on the Pocket S); late frames, 1% low and the histogram from the bucket differences. Null
      * starts a new baseline: no earlier read, another layer, counts that went down (cleared, or
      * SurfaceFlinger restarted), or more than [maxGapS] since the earlier read (sleep, service restart).
      */
