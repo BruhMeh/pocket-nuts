@@ -156,8 +156,13 @@ fun HomeScreen(onOpen: (Screen) -> Unit, vm: HomeViewModel = viewModel()) {
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                val send = SendActions(vm::shareReport, rememberReportSaver(vm), { vm.openIssue() })
-                DeviceHero(state, send)
+                val saver = rememberReportSaver(vm)
+                // Each place's own actions, so the result note shows where the user is when they come back.
+                fun actions(help: Boolean) = SendActions(
+                    { vm.reportFrom(help); vm.shareReport() }, { vm.reportFrom(help); saver() }, { vm.reportFrom(help); vm.openIssue() },
+                )
+                val send = actions(help = true)
+                DeviceHero(state, actions(help = false))
                 ReportStatus(state, vm)
                 val update by vm.update.collectAsStateWithLifecycle()
                 UpdateCard(update, onInstall = vm::installUpdate)
@@ -199,7 +204,7 @@ internal fun rememberReportSaver(vm: HomeViewModel): () -> Unit {
     return { launcher.launch(vm.reportName) }
 }
 
-/** The last report action's result, and opening the GitHub form when one is ready. */
+/** Opens the GitHub form when one is ready, and under the hero the result of an action started there. */
 @Composable
 internal fun ReportStatus(state: HomeState, vm: HomeViewModel) {
     val context = LocalContext.current
@@ -207,6 +212,15 @@ internal fun ReportStatus(state: HomeState, vm: HomeViewModel) {
         state.issueUrl?.let { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(it))) } }
         vm.issueShown()
     }
+    if (!state.reportInHelp) ReportNote(state)
+}
+
+/**
+ * The last report action's result, kept until the next one: after Report on GitHub the user comes back
+ * from the browser to where they tapped, so it shows there (the note says the report is on the clipboard).
+ */
+@Composable
+private fun ReportNote(state: HomeState) {
     val msg = state.reportMessage ?: return
     Text(
         stringResource(msg),
@@ -436,12 +450,13 @@ private fun SendReport(state: HomeState, send: SendActions, modifier: Modifier =
 private fun HelpCard(state: HomeState, vm: HomeViewModel, send: SendActions) {
     SectionCard(stringResource(R.string.help_title)) {
         ButtonGroup {
-            OutlinedButton(onClick = { vm.openIssue(bug = true) }, enabled = !state.reportBusy, modifier = Modifier.control().weight(1f)) {
+            OutlinedButton(onClick = { vm.reportFrom(true); vm.openIssue(bug = true) }, enabled = !state.reportBusy, modifier = Modifier.control().weight(1f)) {
                 Text(stringResource(R.string.report_bug))
             }
             SendReport(state, send, Modifier.weight(1f))
         }
         if (state.reportBusy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+        if (state.reportInHelp) ReportNote(state)
     }
 }
 

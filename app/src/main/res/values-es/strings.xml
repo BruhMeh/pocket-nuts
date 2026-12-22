@@ -286,7 +286,7 @@
     <string name="rec_auto_off">Automatización desactivada</string>
     <string name="confirm_remove_profile_ask">¿Quitar el perfil de %1$s?</string>
     <string name="tdp_control_title">Control de frecuencia</string>
-    <string name="tdp_default">Predeterminado</string>
+    <string name="tdp_default">Por defecto</string>
     <string name="tdp_overrides">Algo subió las frecuencias %1$d veces y Pocket Nuts volvió a poner sus límites: el gestor de energía del propio sistema (común en los modelos MediaTek) o el underclock de AyaWindow.</string>
     <string name="tdp_aya_gpu_limit">El modo de AyaSettings (o el calor) mantiene la GPU en %1$d MHz. Pocket Nuts solo baja frecuencias: usa AyaSettings › Performance › Max para el rango completo.</string>
     <string name="tdp_live">En vivo</string>
@@ -307,7 +307,7 @@
     <string name="tdp_cpu_label">CPU %1$s</string>
     <string name="tdp_gpu_label">GPU</string>
     <string name="tdp_refresh_title">Tasa de refresco</string>
-    <string name="tdp_refresh_desc">Un juego a 30 o 60 FPS no necesita pantalla a 120 Hz: una tasa menor ahorra batería. Predeterminado deja el ajuste del sistema.</string>
+    <string name="tdp_refresh_desc">Un juego a 30 o 60 FPS no necesita pantalla a 120 Hz: una tasa menor ahorra batería. Por defecto deja el ajuste del sistema.</string>
     <string name="tdp_auto_title">AutoTDP</string>
     <string name="tdp_style_smooth">Suave</string>
     <string name="tdp_style_balanced">Equilibrado</string>
@@ -407,7 +407,7 @@
     <string name="tdp_cluster_efficiency">Núcleos de eficiencia (%1$s)</string>
     <string name="tdp_cluster_performance">Núcleos de rendimiento (%1$s)</string>
     <string name="tdp_cluster_prime">Núcleo principal (%1$s)</string>
-    <string name="tdp_remove_text">Borra límites de frecuencia, tasa de refresco y objetivo de AutoTDP. El juego usa el perfil predeterminado.</string>
+    <string name="tdp_remove_text">Borra límites de frecuencia, tasa de refresco y objetivo de AutoTDP. El juego usa el perfil por defecto.</string>
     <string name="debloat_intro">Quita apps de fábrica que esta consola no usa, como servicios de teléfono y extras de Google. Menos apps se ejecutan en segundo plano. No sube el FPS por sí solo.</string>
     <string name="debloat_intro_short">Quita apps de fábrica que esta consola no usa.</string>
     <string name="debloat_intro_rest">Como servicios de teléfono y extras de Google: menos apps se ejecutan en segundo plano. No sube el FPS por sí solo.</string>
@@ -640,7 +640,7 @@
     <string name="auto_copy">Copiar token</string>
     <string name="auto_how">Action com.brumeh.pocketnuts.action.SET con el token como extra; todos los extras están en la guía (Automation). Por ejemplo:</string>
     <string name="panel_title">Panel rápido</string>
-    <string name="panel_new_profile">Este juego aún no tiene perfil: el primer cambio crea uno a partir del perfil predeterminado.</string>
+    <string name="panel_new_profile">Este juego aún no tiene perfil: el primer cambio crea uno a partir del perfil por defecto.</string>
     <string name="panel_control_off">El control de frecuencia está desactivado: AutoTDP y el ventilador actúan cuando esté activado.</string>
     <string name="panel_fps">Ahora: %1$s FPS</string>
     <string name="panel_open_app">Abrir Pocket Nuts</string>
