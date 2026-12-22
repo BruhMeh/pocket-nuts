@@ -6,7 +6,8 @@
   then switched off AYANEO's accessibility service, which runs the AYANEO/Konkr button and the side
   panel: the button stopped working until it was turned on again in Accessibility settings. Pocket
   Nuts now puts that service back right after each restart, without touching the others, and only if
-  it was on before. If yours is off already, turn it on once in Settings › Accessibility.
+  it was on before. Where an earlier version had already switched it off, Pocket Nuts turns it on
+  again once; if you turn it off yourself afterwards, it stays off.
 - **Updates in the app**: without "Display over other apps", Android 10 and later keep Pocket Nuts
   from opening itself after an update. It now opens through root or Shizuku when one of them runs,
   and otherwise shows a notification to tap.
