@@ -209,12 +209,13 @@ class TdpRepository(
             val stat = AutoTdp.parseProcStat(r.output.lineSequence().filter { it.startsWith("cpu") })
             val load = AutoTdp.coreLoad(lastStat, stat)
             lastStat = stat
-            val at = android.os.SystemClock.elapsedRealtime()
-            val windowS = (at - framesAt) / 1000.0
-            framesAt = at
             val latency = r.output.substringAfter(LAT_BEGIN, "").substringBefore(LAT_END).takeIf { LAT_BEGIN in r.output }
-            Frames(r.output.substringAfter(TS_BEGIN, "").substringBefore(TS_END), load, Telemetry.parse(r.output, z), latency, windowS)
+            val at = Regex("""$TS_TIME([\d.]+)""").find(r.output)?.groupValues?.get(1)?.toDoubleOrNull()
+            Frames(r.output.substringAfter(TS_BEGIN, "").substringBefore(TS_END), load, Telemetry.parse(r.output, z), latency, at)
         }
+        // AutoTDP switched on: one clear, so the game's layer is among the dump's busiest ones.
+        if (caps.autoFps != null && !autoWasOn) tsClear = true
+        autoWasOn = caps.autoFps != null
         val sample = frames?.let { f -> fg?.let { gameSample(f, it, caps.autoFps ?: 60) } }
         // Clocks, fan and refresh rate are written as root; a backup from a rooted model can carry this on.
         val viaMode = clocksViaAyaneoMode
@@ -364,9 +365,9 @@ class TdpRepository(
 
     /**
      * One cycle's SurfaceFlinger dump, per-core load and live readings; [latency]: the game layer's
-     * `--latency` rows when they were asked for; [windowS]: seconds since the previous dump.
+     * `--latency` rows when they were asked for; [atS]: the read script's clock next to the dump, seconds.
      */
-    private class Frames(val timestats: String, val load: Map<Int, Int>, val live: TelemetrySample, val latency: String?, val windowS: Double)
+    private class Frames(val timestats: String, val load: Map<Int, Int>, val live: TelemetrySample, val latency: String?, val atS: Double?)
 
     /**
      * Timestats drops most frames of some layers (DroidDeck's Wayland game layer: ~14 % counted)
@@ -378,7 +379,26 @@ class TdpRepository(
     private var latencyLayer: String? = null
     private var latencySince: Long? = null
     private var latencyAsk = false
-    private var framesAt = 0L
+
+    /**
+     * Timestats is read without `-clear` (each clear lost the frames still queued) and counted as the
+     * difference from the previous read ([lastRead], every layer of the game). [tsClear]: clear once
+     * before the next dump: at a game change, when AutoTDP starts, when none of the game's layers is in
+     * the dump any more, or when none grew for a while ([stillCycles]): the counters only grow and
+     * `-maxlayers` keeps the busiest. [clearedForMissing]: the missing case only once.
+     */
+    private var lastRead: AutoTdp.LayersRead? = null
+    private var tsClear = false
+    private var clearedForMissing = false
+
+    /**
+     * Windows in a row where none of the game's layers in the dump grew: dead layers with big totals
+     * may fill `-maxlayers` while the live one is left out. Cleared once at 2 ([clearedForStill]), not
+     * again until a layer grows, or a paused game would clear every cycle.
+     */
+    private var stillCycles = 0
+    private var clearedForStill = false
+    private var autoWasOn = false
 
     /** The game's frames this window: timestats, or its layer's `--latency` rows when timestats undercounted it. */
     private fun gameSample(f: Frames, pkg: String, targetFps: Int): FrameSample? {
@@ -387,11 +407,32 @@ class TdpRepository(
             latencyPkg = pkg
             latencyLayer = null
             latencySince = null
+            lastRead = null
+            stillCycles = 0
+            clearedForStill = false
+            tsClear = true
         }
-        val hit = AutoTdp.timestatsLayer(f.timestats, pkg, targetFps, uidOf(pkg))
-        val ts = hit?.second
-        // Fewer frames than its own FPS over the window explains: timestats dropped some.
-        val full = ts != null && ts.frames >= COUNTED * ts.fps * f.windowS
+        val layers = AutoTdp.timestatsCounts(f.timestats, pkg, uidOf(pkg))
+        val now = f.atS?.let { AutoTdp.LayersRead(layers, it) }
+        val win = now?.let { AutoTdp.window(lastRead, it, targetFps, MAX_GAP_S) }
+        val ts = win?.sample
+        if (layers.isEmpty() && lastRead?.layers?.isNotEmpty() == true && !clearedForMissing) {
+            tsClear = true
+            clearedForMissing = true
+        }
+        if (layers.isNotEmpty()) clearedForMissing = false
+        if (ts != null) {
+            if (ts.frames > 0) { stillCycles = 0; clearedForStill = false } else stillCycles++
+            if (stillCycles >= 2 && !clearedForStill) {
+                tsClear = true
+                clearedForStill = true
+            }
+        }
+        lastRead = now
+        // A first window after a new baseline has no count yet: leave the --latency decision as it was.
+        if (layers.isNotEmpty() && ts == null) return null
+        // Fewer frames counted than the window's own intervals stand for: timestats dropped some.
+        val full = win != null && (win.intervalFps == null || ts!!.fps >= COUNTED * win.intervalFps)
         var lat: FrameSample? = null
         if (latency != null) {
             val presents = AutoTdp.latencyPresents(latency)
@@ -400,12 +441,12 @@ class TdpRepository(
             lat = AutoTdp.parseLatency(latency, latencySince, targetFps)
             latencySince = presents.lastOrNull()
         }
-        if (full && hit!!.first != latencyLayer) {
-            latencyLayer = hit.first
+        if (full && win!!.layer.name != latencyLayer) {
+            latencyLayer = win.layer.name
             latencySince = null
         }
         latencyAsk = !full && latencyLayer != null
-        return if (lat != null && (ts == null || ts.frames < COUNTED * lat.fps * f.windowS)) lat else ts
+        return if (lat != null && (ts == null || ts.fps < COUNTED * lat.fps)) lat else ts
     }
 
     /** AutoTDP state per game, for this run of the service (floors learned while playing). */
@@ -769,10 +810,13 @@ class TdpRepository(
         if (mode) appendLine(AyaMode.INDEX_SCRIPT)
         if (zones != null) {
             if (!timestatsOn) appendLine("dumpsys SurfaceFlinger --timestats -enable >/dev/null")
+            // Counts grow from here; cleared only when the game's layer could drop out of the busiest 8.
+            if (!timestatsOn || tsClear) appendLine("dumpsys SurfaceFlinger --timestats -clear >/dev/null")
             timestatsOn = true
-            // Frames since the last cycle, then cleared for the next window.
-            appendLine("echo $TS_BEGIN")
-            appendLine("dumpsys SurfaceFlinger --timestats -dump -clear -maxlayers 4")
+            tsClear = false
+            // The window's clock, from this script (an app-side stamp is ~30 ms noisy); mksh has EPOCHREALTIME.
+            appendLine("echo $TS_BEGIN; echo \"$TS_TIME${'$'}{EPOCHREALTIME:-${'$'}(date +%s.%N)}\"")
+            appendLine("dumpsys SurfaceFlinger --timestats -dump -maxlayers 8")
             appendLine("echo $TS_END")
             // Only in windows timestats undercounted (see gameSample): one more process.
             if (latency != null) appendLine("echo $LAT_BEGIN; dumpsys SurfaceFlinger --latency '${latency.replace("'", "'\\''")}'; echo $LAT_END")
@@ -812,6 +856,9 @@ class TdpRepository(
         private val learnedSerializer = MapSerializer(String.serializer(), Learned.serializer())
         private const val TS_BEGIN = "__ts_begin__"
         private const val TS_END = "__ts_end__"
+        private const val TS_TIME = "__ts_time__="
+        /** Longer than this between two reads (sleep, service restart): a new baseline. */
+        private const val MAX_GAP_S = 2.5 * TdpService.PERIOD_MS / 1000.0
         private const val LAT_BEGIN = "__lat_begin__"
         private const val LAT_END = "__lat_end__"
         /** Share of a window's frames timestats must count to be trusted over `--latency`. */

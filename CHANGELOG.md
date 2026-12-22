@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **FPS** in the overlay, recordings and Pocket Hinge is now the frames counted over the measured
+  time: a game held at 60 reads 60, not 62.5, and no frames are lost between readings. AutoTDP
+  decides as before: its thresholds follow the corrected reading.
+
 ## 0.9.12
 
 - **Reports on GitHub**: the issue form now opens with the report's main parts filled in (model,

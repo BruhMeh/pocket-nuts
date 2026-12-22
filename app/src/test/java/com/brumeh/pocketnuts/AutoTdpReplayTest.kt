@@ -26,7 +26,7 @@ import org.junit.Test
 class AutoTdpReplayTest {
     private class Load(val load: Int, val ourMhz: Int, val effMhz: Int, val curMhz: Int)
 
-    private class Cycle(val fps: Double, val frames: Int, val late: Int, val temp: Float, val domains: Map<String, Load>)
+    private data class Cycle(val fps: Double, val frames: Int, val late: Int, val temp: Float, val domains: Map<String, Load>)
 
     /** A session as the app records it: its header gives the model's clock tables. */
     private class Session(val domains: List<Domain>, val cycles: List<Cycle>)
@@ -69,11 +69,13 @@ class AutoTdpReplayTest {
     }
 
     private fun replay(cycles: List<Cycle>, domains: List<Domain>, target: Int = 60, style: AutoStyle = AutoStyle.MODERATE): Result {
-        val full = target * 1.04 // vsync-locked games report ~62.5 at 60
+        // The sessions were recorded with averageFPS, ~4 % high (62.5 for a steady 60): back to true rates.
+        val full = target.toDouble()
         var state = AutoState()
         var render = 0; var missed = 0; var late = 0; var raises = 0; var fpsSum = 0.0
         val capSum = domains.associate { it.path to 0.0 }.toMutableMap()
-        for (c in cycles) {
+        for (recorded in cycles) {
+            val c = recorded.copy(fps = recorded.fps * AutoTdp.FPS_SCALE)
             val caps = AutoTdp.values(domains, state)
             val util = mutableMapOf<String, Int>()
             var saturation = 0.0
@@ -99,7 +101,8 @@ class AutoTdpReplayTest {
                 val frames = (fps * CYCLE_S).toInt()
                 val lateNow = if (saturation <= 1.0) (if (recordedSaturated) 1 else c.late)
                 else (frames * (1 - 1 / saturation) * 3).toInt().coerceAtMost(frames)
-                if (fps < target * 0.96) missed++
+                // The same ruler as before the change, on true rates.
+                if (fps < target * 0.96 * AutoTdp.FPS_SCALE) missed++
                 fpsSum += fps
                 late += lateNow
                 FrameSample(fps, frames, lateNow)

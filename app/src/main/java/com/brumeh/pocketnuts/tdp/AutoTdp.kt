@@ -82,6 +82,18 @@ data class Learned(
 object AutoTdp {
     /** Below this many frames per cycle the game is in a menu, loading or paused: hold. */
     const val MIN_FRAMES = 20
+
+    /**
+     * Every FPS bar below is the target times its share times this. The styles were tuned on
+     * SurfaceFlinger's averageFPS, which reads about 4 % high (intervals cut to whole ms: a steady 60
+     * read 62.5). FPS is now counted exactly ([windowSample]), so the bars move down by the same 4 % and
+     * AutoTDP decides as it did; the overlay and Pocket Hinge show the true rate. One factor for every
+     * target: replays at 30, 45, 60 and 90 differ from a per-target one by less than their own noise.
+     */
+    const val FPS_SCALE = 0.96
+
+    /** [share] of [targetFps], as a bar to compare a measured FPS with (see [FPS_SCALE]). */
+    private fun bar(targetFps: Int, share: Double) = targetFps * share * FPS_SCALE
     private const val RAISE_STEPS = 2
 
     /**
@@ -144,10 +156,10 @@ object AutoTdp {
         // Below the target with headroom everywhere: a cutscene, a video or a game capped under the
         // target, not the clocks. Giving clocks back or flooring them would cost power for nothing.
         // Not right after a cut, which may be what broke it.
-        if (sample.fps < targetFps * style.badFps && state.lastCut == null && allIdle(domains, util)) {
+        if (sample.fps < bar(targetFps, style.badFps) && state.lastCut == null && allIdle(domains, util)) {
             return state.copy(levels = levels, goodCycles = 0, action = AutoAction.HOLDING)
         }
-        if (sample.fps < targetFps * 0.9 && !hot && levels.values.any { it > 0 }) {
+        if (sample.fps < bar(targetFps, 0.9) && !hot && levels.values.any { it > 0 }) {
             // Well below the target (game resumed from a menu, a much heavier scene): half of the
             // cuts back at once, instead of two steps a cycle for half a minute of stutter.
             // The halved levels also become floors: the game just showed it needs that much (DQ8 in
@@ -171,9 +183,9 @@ object AutoTdp {
         }
         // A couple of late frames per window show up even at full clocks; more is a visible hitch
         // (Crash Bandicoot in DuckStation, DMG: 1–2 at Gaming clocks, 4–7 at the bottom).
-        val good = sample.fps >= targetFps * style.okFps &&
+        val good = sample.fps >= bar(targetFps, style.okFps) &&
             sample.late <= maxOf(style.okLate.first, sample.frames * style.okLate.second)
-        val bad = sample.fps < targetFps * style.badFps ||
+        val bad = sample.fps < bar(targetFps, style.badFps) ||
             sample.late > maxOf(style.badLate.first, sample.frames * style.badLate.second)
 
         if (bad) return badCycle(state.copy(calmCycles = 0), domains, levels, util, hot)
@@ -350,7 +362,7 @@ object AutoTdp {
         topMhz: Map<String, Int>,
         profileMhz: Map<String, Int> = emptyMap(),
     ): SystemLimit? {
-        if (sample == null || sample.frames < MIN_FRAMES || sample.fps >= targetFps * 0.96) return null
+        if (sample == null || sample.frames < MIN_FRAMES || sample.fps >= bar(targetFps, 0.96)) return null
         val busiest = domains.maxByOrNull { util[it.path] ?: 0 } ?: return null
         if ((util[busiest.path] ?: 0) < LIMIT_PCT || (levels[busiest.path] ?: 0) > 0) return null
         val system = systemMhz[busiest.path] ?: return null
@@ -381,7 +393,7 @@ object AutoTdp {
      * game still wants more (too heavy for the device, or capped under the target).
      */
     fun outOfReach(domains: List<Domain>, levels: Map<String, Int>, sample: FrameSample?, targetFps: Int, util: Map<String, Int>): Boolean =
-        sample != null && sample.frames >= MIN_FRAMES && sample.fps < targetFps * 0.96 &&
+        sample != null && sample.frames >= MIN_FRAMES && sample.fps < bar(targetFps, 0.96) &&
             domains.isNotEmpty() && domains.all { (levels[it.path] ?: 0) == 0 } &&
             // Every domain idle is a capped game or a cutscene (see [next]): more clocks would not help.
             !allIdle(domains, util)
@@ -444,8 +456,27 @@ object AutoTdp {
         timestatsLayer(dump, pkg, targetFps, uid)?.second
 
     /** [parseTimestats] with the matched layer's name, for `dumpsys SurfaceFlinger --latency <name>`. */
-    fun timestatsLayer(dump: String, pkg: String, targetFps: Int, uid: Int? = null): Pair<String, FrameSample>? {
-        val budgetMs = 1000.0 / targetFps
+    fun timestatsLayer(dump: String, pkg: String, targetFps: Int, uid: Int? = null): Pair<String, FrameSample>? =
+        timestatsCount(dump, pkg, uid)?.let { c ->
+            val buckets = c.buckets.toList()
+            c.name to FrameSample(c.avgFps, c.frames.toInt(), late(buckets, targetFps), low1(buckets), histogram(buckets))
+        }
+
+    /**
+     * One layer's timestats as dumped: [frames] and the histogram ([buckets], ms -> frames) count since the
+     * last clear; [avgFps] is SurfaceFlinger's own average, of intervals cut to whole milliseconds (a steady
+     * 60 reads 62.5).
+     */
+    data class LayerCount(val name: String, val frames: Long, val avgFps: Double, val buckets: Map<Int, Int>)
+
+    /** A [LayerCount] read at [atS], the read script's own clock (seconds). */
+    data class TimedCount(val count: LayerCount, val atS: Double)
+
+    /** The game's layer in the dump (see [parseTimestats]): the matching one with the most frames. */
+    fun timestatsCount(dump: String, pkg: String, uid: Int? = null): LayerCount? = timestatsCounts(dump, pkg, uid).maxByOrNull { it.frames }
+
+    /** Every layer of the game in the dump (see [parseTimestats]): one per surface it has drawn on since the last clear. */
+    fun timestatsCounts(dump: String, pkg: String, uid: Int? = null): List<LayerCount> {
         val parts = dump.split("layerName = ")
         // System uids own other layers too: only an app's own uid identifies its surfaces.
         val appUid = uid?.takeIf { it >= FIRST_APP_UID }?.toString()
@@ -455,16 +486,72 @@ object AutoTdp {
                 (appUid != null && Regex("""uid = (\d+)\s*$""").find(parts[i])?.groupValues?.get(1) == appUid)
         }
             .mapNotNull { block ->
-                val frames = Regex("""totalFrames = (\d+)""").find(block)?.groupValues?.get(1)?.toIntOrNull() ?: return@mapNotNull null
+                val frames = Regex("""totalFrames = (\d+)""").find(block)?.groupValues?.get(1)?.toLongOrNull() ?: return@mapNotNull null
                 val fps = Regex("""averageFPS = ([\d.]+)""").find(block)?.groupValues?.get(1)?.toDoubleOrNull() ?: 0.0
                 val hist = block.substringAfter("present2present histogram is as below:\n", "").substringBefore('\n')
-                val buckets = Regex("""(\d+)ms=(\d+)""").findAll(hist)
-                    .map { it.groupValues[1].toInt() to it.groupValues[2].toInt() }.toList()
-                val late = buckets.filter { it.first > budgetMs * 1.5 }.sumOf { it.second }
-                block.substringBefore('\n').trim() to FrameSample(fps, frames, late, low1(buckets), histogram(buckets))
+                val buckets = Regex("""(\d+)ms=(\d+)""").findAll(hist).associate { it.groupValues[1].toInt() to it.groupValues[2].toInt() }
+                LayerCount(block.substringBefore('\n').trim(), frames, fps, buckets)
             }
-            .maxByOrNull { it.second.frames }
     }
+
+    /** Every layer of the game read at [atS], the read script's clock. */
+    data class LayersRead(val layers: List<LayerCount>, val atS: Double)
+
+    /** One window of the game: the [layer] it drew on, the [sample], and [intervalFps] (see [intervalFps]). */
+    data class Window(val layer: LayerCount, val sample: FrameSample, val intervalFps: Double?)
+
+    /**
+     * The game's window between two reads: from the layer that grew most since [prev]. Timestats keeps a
+     * destroyed layer with its total until a clear, so the largest total can be a surface the game left
+     * (a new #id after a resolution change, a loader window): the growth says which one draws now. A
+     * layer first seen in [now] waits for its next read; while it is new and nothing else grew, this is a
+     * new baseline (null), as are all the cases of [windowSample].
+     */
+    fun window(prev: LayersRead?, now: LayersRead, targetFps: Int, maxGapS: Double): Window? {
+        if (prev == null) return null
+        val before = prev.layers.associateBy { it.name }
+        val best = now.layers.mapNotNull { c -> before[c.name]?.let { p -> c to c.frames - p.frames } }
+            .filter { it.second >= 0 }.maxByOrNull { it.second } ?: return null
+        if (best.second == 0L && now.layers.any { it.name !in before }) return null
+        val p = before.getValue(best.first.name)
+        val sample = windowSample(TimedCount(p, prev.atS), TimedCount(best.first, now.atS), targetFps, maxGapS) ?: return null
+        return Window(best.first, sample, intervalFps(p, best.first))
+    }
+
+    /**
+     * The rate the window's recorded intervals stand for: 1000 / their mean, each taken at its bucket's
+     * middle (+0.5 ms: they are cut to whole ms). Against the counted rate it shows frames timestats
+     * never counted (the DroidDeck Wayland layer); null without intervals in the window.
+     */
+    fun intervalFps(prev: LayerCount, now: LayerCount): Double? {
+        val diff = now.buckets.mapNotNull { (ms, n) -> (n - (prev.buckets[ms] ?: 0)).takeIf { it > 0 }?.let { ms to it } }
+        val total = diff.sumOf { it.second }
+        if (total == 0) return null
+        return 1000.0 * total / diff.sumOf { (ms, n) -> (ms + 0.5) * n }
+    }
+
+    /**
+     * The window between two reads of the same layer's cumulative counts: frames over the read script's
+     * own clock, exact (averageFPS reads ~4 % high, and a `-clear` every cycle lost the frames still
+     * queued at that moment: 5.0 on the KPA, 2.0 on the Pocket S); late frames, 1% low and the
+     * histogram from the bucket differences. Null starts a new baseline: no earlier read, another
+     * layer, counts that went down (cleared, or
+     * SurfaceFlinger restarted), or more than [maxGapS] since the earlier read (sleep, service restart).
+     */
+    fun windowSample(prev: TimedCount?, now: TimedCount, targetFps: Int, maxGapS: Double): FrameSample? {
+        if (prev == null || prev.count.name != now.count.name) return null
+        val dt = now.atS - prev.atS
+        val frames = now.count.frames - prev.count.frames
+        if (dt <= 0 || dt > maxGapS || frames < 0) return null
+        val diff = now.count.buckets.mapValues { (ms, n) -> n - (prev.count.buckets[ms] ?: 0) }
+        if (diff.values.any { it < 0 } || prev.count.buckets.keys.any { it !in now.count.buckets }) return null
+        val buckets = diff.filterValues { it > 0 }.toList().sortedBy { it.first }
+        return FrameSample(frames / dt, frames.toInt(), late(buckets, targetFps), low1(buckets), histogram(buckets))
+    }
+
+    /** Frames in buckets more than 1.5 frame budgets long at [targetFps]. */
+    private fun late(buckets: List<Pair<Int, Int>>, targetFps: Int) =
+        buckets.filter { it.first > 1500.0 / targetFps }.sumOf { it.second }
 
     /** Actual present times (ns, oldest first) of `dumpsys SurfaceFlinger --latency <layer>`; pending rows skipped. */
     fun latencyPresents(dump: String): List<Long> =
