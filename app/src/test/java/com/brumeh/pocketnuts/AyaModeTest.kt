@@ -211,4 +211,23 @@ class AyaModeTest {
         assertFalse(AyaModeClocks.stillApplied(balanced, balanced, mapOf(0 to 1_500_000)))
         assertFalse(AyaModeClocks.stillApplied(balanced, mapOf(0 to 1_175_000, 4 to 1_169_000), mapOf(0 to 1_500_000, 4 to 1_530_000)))
     }
+
+    @Test fun capsAreCheckedUntilAnEarlierProcessesWatchdogHasRun() {
+        val balanced = mapOf(0 to 1_500_000, 4 to 1_530_000)
+        val released = mapOf(0 to 2_000_000, 4 to 2_050_000)
+        var clocks = balanced
+        var checked = false
+        val log = mutableListOf<String>()
+        // The new process's cycles (seconds after its start); the old watchdog releases the cap at 2 s.
+        for (t in listOf(1, 2, 3, 5, 7, 9, 11)) {
+            if (t == 2) clocks = released
+            var read = false
+            val (again, done) = AyaModeClocks.recheck(checked, balanced, balanced, t * 1000L) { read = true; clocks }
+            if (again) clocks = balanced // written again through Home
+            if (done) checked = true
+            log += "$t:${if (again) "again" else if (read) "held" else "-"}${if (checked) ",checked" else ""}"
+        }
+        // In force at 1 s, released at 2 s and written again by that cycle, checked from 8 s on, then no reads.
+        assertEquals(listOf("1:held", "2:again", "3:held", "5:held", "7:held", "9:held,checked", "11:-,checked"), log)
+    }
 }
