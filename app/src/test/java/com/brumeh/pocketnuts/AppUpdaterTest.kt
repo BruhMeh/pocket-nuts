@@ -67,5 +67,7 @@ class AppUpdaterTest {
         assertFalse(AppUpdater.reopens("0.9.12", "0.9.13"))
         assertFalse(AppUpdater.reopens("0.9.12", "0.9.11"))
         assertFalse(AppUpdater.reopens(null, "0.9.12"))
+        // The update from 0.9.11, which set a plain flag: honoured (onReplaced clears it either way).
+        assertTrue(AppUpdater.reopens(null, "0.9.12", oldFlag = true))
     }
 }

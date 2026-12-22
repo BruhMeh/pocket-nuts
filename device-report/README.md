@@ -5,7 +5,9 @@ kernel versions, root helpers, display modes, CPU/GPU frequencies, memory and ch
 (AYANEO's charge setting, charge switches, battery and charger), what powers the built-in controller
 (read from the firmware's device tree, nothing is switched) and the list of **system** packages.
 
-It does **not** collect your serial number, accounts, Wi-Fi networks or the apps you installed.
+It does **not** collect your serial number, accounts, Wi-Fi networks or the apps you installed (only
+which app is the home screen; accessibility services of apps you installed are only counted, and
+Bluetooth controllers are listed without their name).
 
 ## Option 1 — on the handheld (AYANEO devices)
 
@@ -22,6 +24,8 @@ It does **not** collect your serial number, accounts, Wi-Fi networks or the apps
 
 ## Option 3 — from the app
 
-With Shizuku or root active, open Pocket Nuts › **Device** › **Share device report**.
+With Shizuku or root active, open Pocket Nuts › Home › **Report on GitHub (public)** (the form opens
+filled in; when the report is too long for the link, the full one is copied for you to paste), or
+**Send device report** to share it or save it as a file.
 This one also has Pocket Nuts' own crashes and warnings, its charge limit setting and what the limit
 did since the app started.

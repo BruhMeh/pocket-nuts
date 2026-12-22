@@ -7,8 +7,8 @@
   replaced app.
 - **Pocket DS with Pocket Hinge**: Pocket Hinge can see when a game profile holds the screen's
   refresh rate, so the two apps no longer undo each other's rate (it could end at 60 Hz instead of
-  120). A rate left held by a Pocket Nuts that was stopped or crashed is put back the next time it
-  starts.
+  120); needs Pocket Hinge 0.9.6 or newer. A rate left held by a Pocket Nuts that was stopped or
+  crashed is put back the next time it starts.
 - **Reports on GitHub**: the issue form now opens with the report's main parts filled in (model,
   system, display, CPU and GPU first; for a bug, the app's own log right after the system), where
   before a real report never fit and the form opened empty. The full report is copied and the field

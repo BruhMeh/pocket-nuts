@@ -130,8 +130,9 @@ class AppUpdater(private val context: Context, private val shell: ShellManager) 
         apkFile.delete()
         prefs.edit { remove(KEY_RELEASE) }
         val marked = prefs.getString(KEY_REOPEN, null)
+        val old = runCatching { prefs.getBoolean(KEY_REOPEN_OLD, false) }.getOrDefault(false)
         prefs.edit { remove(KEY_REOPEN); remove(KEY_REOPEN_OLD) }
-        if (!reopens(marked, BuildConfig.VERSION_NAME)) return
+        if (!reopens(marked, BuildConfig.VERSION_NAME, old)) return
         // Allowed from the background because the overlay permission is granted; else the user opens it.
         runCatching { context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
@@ -158,7 +159,7 @@ class AppUpdater(private val context: Context, private val shell: ShellManager) 
         private const val KEY_RELEASE = "release"
         /** The version an in-app install was started for: only that version reopens itself. */
         private const val KEY_REOPEN = "reopen_version"
-        /** Up to 0.9.11 a plain flag; cleared, never read. */
+        /** Up to 0.9.11 a plain flag: honoured once, by the update from such a version, then cleared. */
         private const val KEY_REOPEN_OLD = "reopen"
 
         /** Whether an install result leaves the reopen mark for the package-replaced broadcast: only success. */
@@ -167,9 +168,10 @@ class AppUpdater(private val context: Context, private val shell: ShellManager) 
         /**
          * After a replace: reopen only when the app now running is the version the in-app install was for,
          * so a mark left by an install that never finished (app killed) does not reopen a later sideload.
+         * [oldFlag]: the plain flag an in-app update from 0.9.11 or older set; it carries no version.
          */
-        fun reopens(marked: String?, running: String) =
-            marked != null && !isNewer(marked, running) && !isNewer(running, marked)
+        fun reopens(marked: String?, running: String, oldFlag: Boolean = false) =
+            oldFlag || (marked != null && !isNewer(marked, running) && !isNewer(running, marked))
 
         @Serializable
         private data class GhRelease(

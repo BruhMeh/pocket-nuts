@@ -41,8 +41,10 @@ object HingeApi {
     /** `{"0":1800,"4":2400}`: cpufreq policy id → MHz; the ids differ between models. */
     private fun json(m: Map<Int, Int>) = m.entries.sortedBy { it.key }.joinToString(",", "{", "}") { "\"${it.key}\":${it.value}" }
 
-    /** The `/live` row. [alive]: Nuts' service runs; [now] epoch ms. */
-    /** [refreshHeldHz]: the screen rate Pocket Nuts holds, from disk (null none, 0 held at an unknown rate). */
+    /**
+     * The `/live` row. [alive]: Nuts' service runs; [now] epoch ms; [refreshHeldHz]: the screen rate
+     * Pocket Nuts holds, from disk (null none, 0 held at an unknown rate).
+     */
     fun live(r: TdpRuntime, s: TdpSettings, alive: Boolean, now: Long, versionCode: Int, refreshHeldHz: Int? = null): List<Pair<String, Any?>> {
         val t = r.live
         val caps = s.capsFor(r.activeProfile)
