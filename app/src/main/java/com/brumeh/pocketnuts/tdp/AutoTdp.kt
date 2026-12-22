@@ -558,6 +558,13 @@ object AutoTdp {
         return FrameSample(frames / dt, frames.toInt(), late(buckets, targetFps), low1(buckets), histogram(buckets))
     }
 
+    /**
+     * What a window shows and AutoTDP gets: nothing for a window without a frame (a paused game, or the
+     * old app's frozen layer just after a switch), so the overlay shows "—", not 0, and AutoTDP holds
+     * as under [MIN_FRAMES].
+     */
+    fun shown(window: FrameSample?): FrameSample? = window?.takeIf { it.frames > 0 }
+
     /** Frames in buckets more than 1.5 frame budgets long at [targetFps]. */
     private fun late(buckets: List<Pair<Int, Int>>, targetFps: Int) =
         buckets.filter { it.first > 1500.0 / targetFps }.sumOf { it.second }
