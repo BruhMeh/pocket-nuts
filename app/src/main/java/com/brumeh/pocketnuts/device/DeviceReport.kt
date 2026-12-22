@@ -153,7 +153,7 @@ class DeviceReport(
         // too), also as FUSE shows them under /mnt/user, /mnt/pass_through, /mnt/installer,
         // /mnt/androidwritable or /mnt/runtime/<mode>, and folder-grant URIs. The storage roots stay readable.
         private val USER_ROOT = Regex(
-            """/storage/(?:emulated/\d+|self/primary)(?=/)|/sdcard(?=/)|/data/media/\d+(?=/)|/mnt/[a-z_]+/(?:[a-z_]+/|\d+/)?emulated/\d+(?=/)|/storage/(?!emulated\b|self\b)[^/\s:'"]+|/mnt/(?:(?:user|pass_through|installer|androidwritable)/\d+|runtime/[a-z_]+)/(?!emulated\b|self\b)[^/\s:'"]+|/mnt/media_rw/[^/\s:'"]+|content://[^/\s]+/(?:tree|document)/[^/\s%]+%3A""",
+            """/storage/(?:emulated/\d+|self/primary)(?=/)|/sdcard(?=/)|/data/media/\d+(?=/)|/mnt/[a-z_]+/(?:[a-z_]+/|\d+/)?emulated/\d+(?=/)|/mnt/(?:(?:user|pass_through|installer|androidwritable)/\d+|runtime/[a-z_]+)/self/primary(?=/)|/storage/(?!emulated\b|self\b)[^/\s:'"]+|/mnt/(?:(?:user|pass_through|installer|androidwritable)/\d+|runtime/[a-z_]+)/(?!emulated\b|self\b)[^/\s:'"]+|/mnt/media_rw/[^/\s:'"]+|content://[^/\s]+/(?:tree|document)/[^/\s%]+%3A""",
             RegexOption.IGNORE_CASE,
         )
         private val APP_FOLDER = Regex("""^/Android/(?:data|obb)/[A-Za-z0-9._]+""")
@@ -179,11 +179,13 @@ class DeviceReport(
                         root.startsWith("/storage/", true) -> "/storage/<card>"
                         root.startsWith("/mnt/media_rw/", true) -> "/mnt/media_rw/<card>"
                         // A card as FUSE shows it: /mnt/user/0/<card>, /mnt/runtime/write/<card>...
-                        root.startsWith("/mnt/", true) && !root.contains("/emulated/", true) -> root.substringBeforeLast('/') + "/<card>"
+                        root.startsWith("/mnt/", true) && !root.contains("/emulated/", true) && !root.contains("/self/", true) ->
+                            root.substringBeforeLast('/') + "/<card>"
                         else -> root
                     },
                 )
                 val from = m.range.last + 1
+                // shortcut: a file or folder name that holds ": " ends the path there and shows what follows; rare, left as is.
                 val end = if (uri) (from until text.length).firstOrNull { text[it].isWhitespace() } ?: text.length
                 else listOf(text.indexOf(": ", from), text.indexOf('\n', from)).filter { it >= 0 }.minOrNull() ?: text.length
                 val rest = text.substring(from, end)
