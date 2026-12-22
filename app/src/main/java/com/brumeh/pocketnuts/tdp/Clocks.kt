@@ -472,10 +472,16 @@ class FrontGrace {
     private var kept: List<String> = emptyList()
     private var awaySince: Long? = null
 
-    fun apply(seen: List<String>, now: Long, settled: (String) -> Boolean): List<String> {
+    /**
+     * [settled]: home screens and Pocket Nuts, never held. [launchable]: an app with a launcher
+     * activity, which takes over at once when it comes to the front (a switch from recents); dialogs,
+     * the share sheet and AYANEO's side panel have none and keep the hold.
+     */
+    fun apply(seen: List<String>, now: Long, launchable: (String) -> Boolean = { false }, settled: (String) -> Boolean): List<String> {
         // An app left the front; a reorder (the DS moves focus between its screens) is not leaving.
         val home = seen.isNotEmpty() && seen.all(settled)
-        if (!home && !kept.filterNot(settled).all { it in seen }) {
+        val switched = seen.any { it !in kept && launchable(it) }
+        if (!home && !switched && !kept.filterNot(settled).all { it in seen }) {
             val since = awaySince ?: now.also { awaySince = it }
             if (now - since < GRACE_MS) return kept
         }

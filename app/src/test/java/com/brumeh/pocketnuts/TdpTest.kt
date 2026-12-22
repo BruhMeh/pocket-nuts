@@ -8,6 +8,8 @@ import com.brumeh.pocketnuts.tdp.ClockCaps
 import com.brumeh.pocketnuts.tdp.ClockPlan
 import com.brumeh.pocketnuts.tdp.ControlState
 import com.brumeh.pocketnuts.tdp.AyaMode
+import com.brumeh.pocketnuts.tdp.AutoTdp
+import com.brumeh.pocketnuts.tdp.FrameSample
 import com.brumeh.pocketnuts.tdp.FrontGrace
 import com.brumeh.pocketnuts.tdp.OverlayMode
 import com.brumeh.pocketnuts.tdp.PerfItem
@@ -449,6 +451,49 @@ class TdpTest {
         // No reading of the front at all is not going home: held like any other change.
         assertEquals(game, at(24, game[0]))
         assertEquals(game, at(26))
+    }
+
+    @Test fun aLaunchableAppTakesOverAtOnceADialogWaits() {
+        val dolphin = "org.dolphinemu.dolphinemu"
+        val retroarch = "com.retroarch.aarch64"
+        val launchable = setOf(dolphin, retroarch)
+        val g = FrontGrace()
+        fun at(sec: Int, vararg front: String) = g.apply(front.toList(), sec * 1000L, { it in launchable }) { it == "com.ayaneo.home" }
+        assertEquals(listOf(dolphin), at(0, dolphin))
+        // A switch from recents to another app with a launcher activity: no hold.
+        assertEquals(listOf(retroarch), at(2, retroarch))
+        // A dialog or AYANEO's side panel over it (no launcher activity): held for 5 s as before.
+        assertEquals(listOf(retroarch), at(4, "com.android.intentresolver"))
+        assertEquals(listOf(retroarch), at(8, "com.ayaneo.gamewindow"))
+        assertEquals(listOf("com.ayaneo.gamewindow"), at(10, "com.ayaneo.gamewindow"))
+    }
+
+    @Test fun anAppSwitchReadsNoZeroAndTheRateAtTheSecondCycle() {
+        // The research's sequence: Dolphin at 60, a switch to RetroArch from recents, RetroArch at 60.
+        val dolphin = "org.dolphinemu.dolphinemu"
+        val retroarch = "com.retroarch.aarch64"
+        val g = FrontGrace()
+        var pkg: String? = null
+        var last: AutoTdp.LayersRead? = null
+        val shown = mutableListOf<String>()
+        fun layer(p: String, frames: Long) = AutoTdp.LayerCount("$p/$p.Main#1", frames, 62.5, mapOf(16 to frames.toInt()))
+        // Each cycle: what is in front, and the cumulative counts of both apps' layers (Dolphin's frozen after the switch).
+        val cycles = listOf(
+            Triple(listOf(dolphin), 1_000L, 0L), Triple(listOf(dolphin), 1_144L, 0L),
+            Triple(listOf(retroarch), 1_150L, 100L), Triple(listOf(retroarch), 1_150L, 244L), Triple(listOf(retroarch), 1_150L, 388L),
+        )
+        cycles.forEachIndexed { i, (front, d, r) ->
+            val now = i * 2.4
+            val fg = g.apply(front, (now * 1000).toLong(), { true }) { false }.first()
+            if (fg != pkg) { pkg = fg; last = null }
+            val read = AutoTdp.LayersRead(listOf(if (fg == dolphin) layer(dolphin, d) else layer(retroarch, r)), now, complete = true)
+            val s = AutoTdp.shown(AutoTdp.window(last, read, 60, 5.0)?.sample)
+            last = read
+            shown += s?.let { "%.0f".format(it.fps) } ?: "-"
+        }
+        assertEquals(listOf("-", "60", "-", "60", "60"), shown)
+        // A window with no frame is "—", never 0.
+        assertNull(AutoTdp.shown(FrameSample(0.0, 0, 0)))
     }
 
     @Test fun aGameStillOnAnotherScreenIsNoChange() {

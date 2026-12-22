@@ -176,9 +176,9 @@ class TdpRepository(
         // menu over the game for a few seconds keeps it too (see FrontGrace).
         val seen = ClockPlan.inFront(r.output)
         val inFront = if (holdProfile && lastInFront.isNotEmpty()) lastInFront
-        else frontGrace.apply(seen, android.os.SystemClock.elapsedRealtime()) { it == ownPackage || it in homes }
+        else frontGrace.apply(seen, android.os.SystemClock.elapsedRealtime(), ::launchable, ::ownOrHome)
         lastInFront = inFront
-        val onHome = inFront.all { it == ownPackage || it in homes }
+        val onHome = inFront.all(::ownOrHome)
         val read = Telemetry.grepLines(r.output).toMap()
         val current = read.filterKeys { it in nodes }
         val governor = read[governorPath(hw)]
@@ -459,7 +459,8 @@ class TdpRepository(
             latencySince = null
         }
         latencyAsk = !full && latencyLayer != null
-        return if (lat != null && (ts == null || ts.fps < COUNTED * lat.fps)) lat else ts
+        if (lat != null && (ts == null || ts.fps < COUNTED * lat.fps)) return lat
+        return AutoTdp.shown(ts)
     }
 
     /** AutoTDP state per game, for this run of the service (floors learned while playing). */
@@ -737,6 +738,13 @@ class TdpRepository(
      * The launchers in use (the DS has one per screen): no overlay over them. The default ones only:
      * Settings declares a fallback launcher too.
      */
+    /** Pocket Nuts (either of its debug and release builds) or a home screen. */
+    private fun ownOrHome(pkg: String) = pkg.removeSuffix(".debug") == ownPackage.removeSuffix(".debug") || pkg in homes
+
+    /** Packages with a launcher activity (QUERY_ALL_PACKAGES makes them visible), asked once each. */
+    private val launchables = mutableMapOf<String, Boolean>()
+    private fun launchable(pkg: String) = launchables.getOrPut(pkg) { runCatching { packages.getLaunchIntentForPackage(pkg) != null }.getOrDefault(false) }
+
     private val homes: Set<String> by lazy {
         listOf(android.content.Intent.CATEGORY_HOME, android.content.Intent.CATEGORY_SECONDARY_HOME).mapNotNull { c ->
             runCatching { packages.resolveActivity(android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(c), 0) }
