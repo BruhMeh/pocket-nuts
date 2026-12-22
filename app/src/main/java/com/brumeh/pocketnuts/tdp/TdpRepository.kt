@@ -596,19 +596,23 @@ class TdpRepository(
 
     /**
      * Pins the screen to [hz] (`peak_refresh_rate` and `min_refresh_rate`, all displays) or puts the
-     * user's own values back. Those are saved on disk before the first change, so a crash or a reboot
-     * in between still restores them.
+     * user's own values back. Those are saved on disk with the pinned rate before each write ("peak|min|hz",
+     * committed), so a crash or a reboot in between still restores them, and Pocket Hinge reads the pin
+     * from there ([refreshHeldHz]). The saved value goes only once the restore succeeded.
      */
     private suspend fun applyRefresh(hz: Int?) {
         if (hz == refreshApplied) return
         val saved = prefs.getString(KEY_REFRESH_ORIGINAL, null)
         val script = if (hz != null) {
-            if (saved == null) {
+            val (peak, min) = if (saved != null) {
+                (saved.split('|') + "null").take(2)
+            } else {
                 val r = shell.exec(Privilege.ROOT, "settings get system peak_refresh_rate; settings get system min_refresh_rate")
-                val (peak, min) = r.output.lines().map { it.trim() }.filter { it.isNotEmpty() } + listOf("null", "null")
                 if (!r.ok) return
-                prefs.edit { putString(KEY_REFRESH_ORIGINAL, "$peak|$min") }
+                (r.output.lines().map { it.trim() }.filter { it.isNotEmpty() } + listOf("null", "null")).take(2)
             }
+            val pin = refreshSaved(peak, min, hz)
+            if (pin != saved) prefs.edit(commit = true) { putString(KEY_REFRESH_ORIGINAL, pin) }
             "settings put system peak_refresh_rate $hz; settings put system min_refresh_rate $hz"
         } else {
             if (saved == null) {
@@ -618,11 +622,27 @@ class TdpRepository(
             refreshBack(saved)
         }
         if (!shell.exec(Privilege.ROOT, script).ok) return
-        if (hz == null) prefs.edit { remove(KEY_REFRESH_ORIGINAL) }
+        if (hz == null) prefs.edit(commit = true) { remove(KEY_REFRESH_ORIGINAL) }
         refreshApplied = hz
     }
 
-    /** The user's refresh rate back, from what [applyRefresh] saved ("peak|min"). */
+    /** The rate Pocket Nuts holds the screen at, from disk: null none, 0 held at an unknown rate (saved before 0.9.12). */
+    fun refreshHeldHz(): Int? = heldHz(prefs.getString(KEY_REFRESH_ORIGINAL, null))
+
+    /**
+     * A pin left on disk by a process that died (force-stop, crash; the watchdog may already have put the
+     * rate back) with no service coming back to own it: the user's rate back, then the pin cleared, so
+     * Pocket Hinge is not blocked. Skipped while the service runs or once a cycle of this process set the rate.
+     */
+    suspend fun releaseStaleRefresh() {
+        gate.write(gate.epoch) {
+            if (TdpService.alive || refreshApplied != -1) return@write
+            val saved = prefs.getString(KEY_REFRESH_ORIGINAL, null) ?: return@write
+            if (shell.exec(Privilege.ROOT, refreshBack(saved)).ok) prefs.edit(commit = true) { remove(KEY_REFRESH_ORIGINAL) }
+        }
+    }
+
+    /** The user's refresh rate back, from what [applyRefresh] saved ("peak|min|hz"; older "peak|min"). */
     private fun refreshBack(saved: String): String {
         val (peak, min) = (saved.split('|') + "null").take(2)
         return "${restoreSetting("peak_refresh_rate", peak)}; ${restoreSetting("min_refresh_rate", min)}"
@@ -773,6 +793,12 @@ class TdpRepository(
         private const val KEY_STATE = "control_state"
         private const val KEY_STATE_BOOT = "control_state_boot"
         private const val KEY_REFRESH_ORIGINAL = "refresh_original"
+
+        /** What [applyRefresh] saves: the user's peak and min rates and the rate pinned. */
+        internal fun refreshSaved(peak: String, min: String, hz: Int) = "$peak|$min|$hz"
+
+        /** The pinned rate in a saved value: null nothing saved, 0 a value from before the rate was saved. */
+        internal fun heldHz(saved: String?): Int? = saved?.let { it.split('|').getOrNull(2)?.toIntOrNull() ?: 0 }
         private const val KEY_LEARNED = "auto_learned"
         private const val KEY_FAN = "fan_state"
         private const val KEY_AUTOMATION = "automation_token"

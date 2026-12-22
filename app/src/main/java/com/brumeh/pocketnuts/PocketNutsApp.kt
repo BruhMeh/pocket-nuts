@@ -83,5 +83,17 @@ class PocketNutsApp : Application() {
         // Process restarted (crash, update) with clock control on: the service puts it back.
         // Refused when the app is in the background; BootReceiver covers the boot.
         if (tdp.settings.value.serviceNeeded) runCatching { TdpService.start(this) }
+        // A refresh-rate pin left by a process that died: put back and cleared unless a service owns it by then.
+        if (tdp.refreshHeldHz() != null) {
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
+                kotlinx.coroutines.delay(STALE_PIN_WAIT_MS)
+                if (shell.refresh().hasRoot) runCatching { tdp.releaseStaleRefresh() }
+            }
+        }
+    }
+
+    companion object {
+        /** Time for a service started at boot or by the app to take the pin over before a stale one is released. */
+        private const val STALE_PIN_WAIT_MS = 15_000L
     }
 }
