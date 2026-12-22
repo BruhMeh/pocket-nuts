@@ -6,7 +6,8 @@ body:
     attributes:
       value: >
         A device report has no personal data: no serial number, accounts, Wi-Fi networks or
-        installed apps. Make one in the app (Device › Share device report), or with the scripts in
+        installed apps (only which app is the home screen), and no names of your files or folders.
+        Make one in the app (Home › Report on GitHub), or with the scripts in
         [device-report](https://github.com/BruhMeh/pocket-nuts/tree/main/device-report).
   - type: input
     id: model
@@ -19,7 +20,9 @@ body:
     id: report
     attributes:
       label: Device report
-      description: Drag the report file here.
+      description: >
+        Filled in by the app. When the first line says it is partial, paste the full report from the
+        clipboard below it. Or drag the report file here.
     validations:
       required: true
   - type: textarea

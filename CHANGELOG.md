@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **Reports on GitHub**: the issue form now opens with the report's main parts filled in (model,
+  system, display, CPU and GPU first; for a bug, the app's own log right after the system), where
+  before a real report never fit and the form opened empty. The full report is copied and the field
+  says to paste it. For a model Pocket Nuts does not know yet, **Report on GitHub (public)** is the
+  main button. The buttons say the issue is public, and the report never names your files or folders.
+- **Device report**: also lists the accessibility services that are on (other apps' only counted),
+  the home screen app, and the input devices (Bluetooth ones without their name).
+
 ## 0.9.11
 
 - **Connectivity engine** (Qualcomm models): on some models Qualcomm's CNE shares its process with a

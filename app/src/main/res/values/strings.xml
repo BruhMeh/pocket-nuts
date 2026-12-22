@@ -249,9 +249,9 @@
     <string name="backup_short">Export or import your settings</string>
     <string name="share_report">Share device report</string>
     <string name="save_report">Save as a file</string>
-    <string name="open_issue">Open on GitHub</string>
-    <string name="report_bug">Report a bug</string>
-    <string name="report_in_clipboard">The report is too long for the link and was copied: paste it in the Device report field.</string>
+    <string name="open_issue">Report on GitHub (public)</string>
+    <string name="report_bug">Report a bug (public)</string>
+    <string name="report_in_clipboard">Only part of the report fits in the link; the full report was copied: paste it in the Device report field.</string>
     <string name="report_saved">Report saved. Open an issue on GitHub with the Device report form and attach the file.</string>
     <string name="report_save_failed">Could not save the report.</string>
     <string name="share_report_hint">Send this report to the developer: it has what a profile for this model needs and Pocket Nuts\' own crashes and warnings, to find a bug.</string>

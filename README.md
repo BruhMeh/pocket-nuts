@@ -168,10 +168,12 @@ the way you want, you can skip it.
 ## Help add your device
 
 If your model shows "Model not registered yet", send a device report. It has no personal data: no
-serial number, accounts, Wi-Fi networks or installed apps. There are three ways to make one:
+serial number, accounts, Wi-Fi networks or installed apps (only which app is the home screen), and
+no names of your files or folders. The issue it opens is public. There are three ways to make one:
 
-- **In the app:** Home › Help › **Send device report**, then **Open on GitHub** (the form comes
-  filled in), **Share device report** or **Save as a file**.
+- **In the app:** Home › **Report on GitHub (public)** opens the form filled in. When the report is
+  too long for the link, the form gets its main parts and the full report is copied: paste it in the
+  Device report field. **Send device report** shares it or saves it as a file instead.
 - **On the handheld:** run [`device-report/collect_device_report.sh`](device-report) with
   AyaSettings › Device › Root Script.
 - **From a PC over adb:** use the scripts in [`device-report/`](device-report).

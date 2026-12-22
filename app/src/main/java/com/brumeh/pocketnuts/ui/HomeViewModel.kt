@@ -270,20 +270,24 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Opens the GitHub form already filled in; a report too long for the link goes to the clipboard. */
+    /**
+     * Opens the GitHub form filled in with as much of the report as the link carries. When sections are
+     * left out the whole report goes to the clipboard, and only once it really is there do the form's
+     * field and the app say to paste it.
+     */
     fun openIssue(bug: Boolean = false) {
         if (_state.value.reportBusy) return
         _state.update { it.copy(reportBusy = true, reportMessage = null) }
         viewModelScope.launch {
             val report = runCatching { deps.deviceReport.generate() }.getOrDefault("")
-            val url = deps.deviceReport.issueUrl(report, bug)
-            val inLink = url.contains("&report=")
-            if (!inLink && report.isNotEmpty()) {
+            val partial = deps.deviceReport.issueLink(report, bug, copied = false).leftOut.isNotEmpty()
+            val copied = partial && report.isNotEmpty() && runCatching {
                 getApplication<Application>().getSystemService(ClipboardManager::class.java)
                     .setPrimaryClip(ClipData.newPlainText("Pocket Nuts device report", report))
-            }
+            }.isSuccess
+            val url = deps.deviceReport.issueLink(report, bug, copied).url
             _state.update {
-                it.copy(reportBusy = false, issueUrl = url, reportMessage = if (inLink) null else R.string.report_in_clipboard)
+                it.copy(reportBusy = false, issueUrl = url, reportMessage = if (copied) R.string.report_in_clipboard else null)
             }
         }
     }

@@ -4,7 +4,9 @@
 # Collects what is needed to add a handheld to Pocket Nuts: model identity, Android/kernel,
 # root helpers, system packages, navigation overlays, display modes, CPU/GPU frequencies, memory
 # and charging state, and how the built-in controller gets its power.
-# It does NOT collect the serial number, accounts, Wi-Fi networks or the list of apps you installed.
+# It does NOT collect the serial number, accounts, Wi-Fi networks or the list of apps you installed
+# (only which app is the home screen; accessibility services of apps you installed are only counted,
+# and Bluetooth input devices are listed without their name, which often holds the owner's).
 #
 # How to run (any one):
 #   - AYANEO: AyaSettings / Handheld Settings > Device > Root Script, pick this file.
@@ -65,6 +67,11 @@ for p in com.ayaneo.home com.ayaneo.gamewindow com.ayaneo.settings com.aya.gsset
 echo "aya_aidl_service=$(dumpsys activity services 2>/dev/null | grep -o '[a-z.]*/[a-z.]*AyaAidlService' | sort -u | tr '
 ' ' ')" >> /sdcard/Download/pocketnuts_device_report.txt
 echo "default_ime=$(settings get secure default_input_method)" >> /sdcard/Download/pocketnuts_device_report.txt
+echo "default_home=$(cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null | tail -n 1)" >> /sdcard/Download/pocketnuts_device_report.txt
+# Input devices (dumpsys input; /proc/bus/input is closed to shell): built-in and USB by name, Bluetooth ones (bus 0x0005) as "(bluetooth)".
+echo "input_devices=$(dumpsys input 2>/dev/null | awk '/^Input Reader State/{exit} /^    -?[0-9]+: /{n=$0; sub(/^ *-?[0-9]+: /, "", n)} /^      Identifier: bus=/{b=$2; sub(/,$/, "", b); if (b == "bus=0x0005") n="(bluetooth)"; printf "%s %s; ", b, n}')" >> /sdcard/Download/pocketnuts_device_report.txt
+# Accessibility services: system apps and Pocket Nuts by name, any other app only counted.
+echo "accessibility_services=$(settings get secure enabled_accessibility_services 2>/dev/null | tr ':' '\n' | while read c; do p=${c%%/*}; [ -z "$p" ] || [ "$p" = null ] && continue; case "$p" in com.brumeh.*) echo "$c";; *) pm list packages -s 2>/dev/null | grep -qx "package:$p" && echo "$c" || echo "(user app)";; esac; done | tr '\n' ' ')" >> /sdcard/Download/pocketnuts_device_report.txt
 echo "== system_packages_installed ==" >> /sdcard/Download/pocketnuts_device_report.txt
 pm list packages -s --user 0 2>/dev/null | sed 's/package://' | sort >> /sdcard/Download/pocketnuts_device_report.txt
 echo "== system_packages_removed_for_user ==" >> /sdcard/Download/pocketnuts_device_report.txt
