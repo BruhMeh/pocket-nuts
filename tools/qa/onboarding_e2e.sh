@@ -3,12 +3,17 @@
 # (ob_continue, ob_access_action, ob_skip, ob_home) and screenshots each step. Use it to confirm
 # onboarding still reaches the home screen on a model after UI changes.
 #
-# Usage: tools/qa/onboarding_e2e.sh <adb-serial> [out-dir]
-# Needs: adb. Clears the app's data to force a fresh onboarding.
+# Usage: tools/qa/onboarding_e2e.sh --clear <adb-serial> [out-dir]
+# Needs: adb and the app installed. Onboarding only shows on a first run, so --clear wipes the app's
+# data first (pm clear): never on a device whose owner keeps settings in the app. Without --clear it
+# stops before touching anything.
 set -u
+CLEAR=0; ARGS=()
+for a in "$@"; do if [ "$a" = --clear ]; then CLEAR=1; else ARGS+=("$a"); fi; done
+set -- ${ARGS[@]+"${ARGS[@]}"}
 export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL="*" 2>/dev/null || true
 PKG=com.brumeh.pocketnuts
-SERIAL="${1:?usage: onboarding_e2e.sh <adb-serial> [out-dir]}"
+SERIAL="${1:?usage: onboarding_e2e.sh --clear <adb-serial> [out-dir]}"
 OUT="${2:-./qa-shots}"; mkdir -p "$OUT"
 A() { adb -s "$SERIAL" "$@"; }
 shot() { A exec-out screencap -p > "$OUT/$1.png"; echo "  shot: $OUT/$1.png"; }
@@ -33,6 +38,10 @@ tap_tag() {
 }
 
 A get-state >/dev/null 2>&1 || { echo "Device $SERIAL not connected"; exit 2; }
+if [ "$CLEAR" != 1 ]; then
+  echo "Onboarding needs a first run: pass --clear to wipe $PKG's data on $SERIAL first (settings, profiles and everything else in the app go)."
+  exit 2
+fi
 echo "== onboarding e2e on $(A shell getprop ro.product.model | tr -d '\r') =="
 A shell pm clear "$PKG" >/dev/null 2>&1
 A shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1
