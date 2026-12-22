@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Updates in the app**: Pocket Nuts opens again after it updates itself. Before, it sometimes
+  stayed closed, because the install result cleared the reopen mark just before Android reported the
+  replaced app.
+
 ## 0.9.11
 
 - **Connectivity engine** (Qualcomm models): on some models Qualcomm's CNE shares its process with a
