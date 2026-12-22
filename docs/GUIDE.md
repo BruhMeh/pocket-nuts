@@ -81,7 +81,7 @@ press on a page lands on its main button. Confirmations open in place, on the bu
 - **Tools:** one tile per tool (Debloat, System optimization, Performance, Battery, Tweaks and
   Settings backup), each with what it has done so far. With the device held sideways they also stay
   in a bar on the left on every screen.
-- **Help:** **Report a bug** and **Send device report** (see section 9).
+- **Help:** **Report a bug (public)** and **Send device report**, with **Report on GitHub (public)** inside it (see section 9).
 - **CPU and GPU:** the clocks and the limits in place right now. A warning shows when something
   holds them below the maximum (AyaSettings' mode, AyaWindow's underclock or Pocket Nuts itself).
 - **Standby:** how the battery did with the screen off since the last charge, from Android's own
@@ -528,10 +528,13 @@ personal data (no serial number, accounts, Wi-Fi networks or installed apps). Wi
 root it also has Pocket Nuts' own recent crashes and warnings, without the commands and output
 that could name a game.
 
-- In the app, the **Help** card on the home screen: **Send device report › Open on GitHub** opens
-  the form already filled in, and **Share device report** or **Save as a file** give you the file
-  instead. **Report a bug** opens the bug form with the model, version and report filled in:
-  describe what happened and submit.
+- In the app, on the home screen (for a model Pocket Nuts does not know yet, the main button under
+  the device): **Report on GitHub (public)** opens the form already filled in, and **Send device
+  report** shares the file or saves it instead. **Report a bug (public)** opens the bug form with the
+  model, version and report filled in: describe what happened and submit. A report is longer than a
+  link can carry: the form gets its main parts (the app's own log first for a bug), the full report
+  is copied, and the field's first line says to paste it there. Issues on GitHub are public; the
+  report never names your files or folders.
 - Without the app: see [device-report/README.md](../device-report/README.md).
 
 Open an issue on GitHub with the **Device report** form and attach the file.

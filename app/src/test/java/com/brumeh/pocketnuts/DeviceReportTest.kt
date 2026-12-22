@@ -194,23 +194,117 @@ class ChargeReportTest {
 }
 
 class IssueUrlTest {
+    private fun link(model: String, report: String, bug: String? = null, copied: Boolean = false) =
+        com.brumeh.pocketnuts.device.DeviceReport.issueLink(model, report, bug, copied)
+
     @Test fun shortReportGoesInTheLink() {
-        val url = com.brumeh.pocketnuts.device.DeviceReport.issueUrl("KONKR Pocket Block", "model=Pocket Block\n== end ==")
-        assertTrue(url.startsWith("https://github.com/BruhMeh/pocket-nuts/issues/new?template=device_report.yml"))
-        assertTrue(url.contains("&model=KONKR%20Pocket%20Block"))
-        assertTrue(url.contains("&report=%60%60%60%0Amodel%3DPocket%20Block"))
+        val l = link("KONKR Pocket Block", "# Pocket Nuts device report v1\n== identity ==\nmodel=Pocket Block\n== end ==\n")
+        assertTrue(l.url.startsWith("https://github.com/BruhMeh/pocket-nuts/issues/new?template=device_report.yml"))
+        assertTrue(l.url.contains("&model=KONKR%20Pocket%20Block"))
+        assertTrue(l.url.contains("&report=%60%60%60%0A%23%20Pocket%20Nuts%20device%20report%20v1%0A%3D%3D%20identity%20%3D%3D%0Amodel%3DPocket%20Block"))
+        assertEquals(emptyList<String>(), l.leftOut)
     }
 
     @Test fun bugFormCarriesModelVersionAndReport() {
-        val url = com.brumeh.pocketnuts.device.DeviceReport.issueUrl("AYANEO Pocket S", "x\n== end ==", bugVersion = "0.9.4")
-        assertTrue(url.startsWith("https://github.com/BruhMeh/pocket-nuts/issues/new?template=bug_report.yml"))
-        assertTrue(url.contains("&model=AYANEO%20Pocket%20S") && url.contains("&version=0.9.4") && url.contains("&report="))
-        assertFalse(url.contains("&title="))
+        val l = link("AYANEO Pocket S", "x\n== identity ==\na=1\n== end ==", bug = "0.9.4")
+        assertTrue(l.url.startsWith("https://github.com/BruhMeh/pocket-nuts/issues/new?template=bug_report.yml"))
+        assertTrue(l.url.contains("&model=AYANEO%20Pocket%20S") && l.url.contains("&version=0.9.4") && l.url.contains("&report="))
+        assertFalse(l.url.contains("&title="))
     }
 
-    @Test fun longReportLeavesOnlyTheModel() {
-        val url = com.brumeh.pocketnuts.device.DeviceReport.issueUrl("X", "a".repeat(10_000))
-        assertFalse(url.contains("&report="))
-        assertTrue(url.length <= com.brumeh.pocketnuts.device.DeviceReport.MAX_ISSUE_URL)
+    /** A made-up report shaped like real ones (12-18 thousand characters encoded, mostly package lists). */
+    private val synthetic: String = buildString {
+        appendLine("# Pocket Nuts device report v1")
+        appendLine("date=2026-12-20 18:02")
+        appendLine("runner=2000 u:r:shell:s0")
+        appendLine("== identity ==")
+        listOf("model" to "Test Handheld X1", "device" to "testx1", "name" to "testx1_global", "brand" to "Example", "manufacturer" to "Example",
+            "board.platform" to "kalama", "soc.manufacturer" to "QTI", "soc.model" to "SM8550", "hardware" to "qcom",
+            "build.display.id" to "TESTX1_1.0.0_20261201", "build.version.release" to "13", "build.version.sdk" to "33",
+            "build.fingerprint" to "Example/testx1_global/testx1:13/TQ3A.230901.001/20261201:user/release-keys",
+            "vendor.build.fingerprint" to "Example/testx1_global/testx1:13/TQ3A.230901.001/20261201:user/release-keys",
+        ).forEach { (k, v) -> appendLine("ro.product.$k=$v") }
+        appendLine("== system ==")
+        appendLine("kernel=5.15.94-android13-8-o-gabcdef123456\nselinux=Enforcing\ncgroup_freezer=yes\ntelephony_feature=0\nnoril=yes\nxsu=yes xsud_socket=yes\nsu=\nmyroot_service=0")
+        appendLine("== display ==")
+        appendLine("wm_size=Physical size: 1080x1920 wm_density=Physical density: 400\nrefresh_rates=fps=60.0 fps=90.0 fps=120.0 \nnavigation_mode=2")
+        repeat(8) { appendLine("[ ] com.android.internal.display.cutout.emulation.variant$it") }
+        appendLine("== cpu ==")
+        listOf("0" to "0 1 2", "3" to "3 4 5 6", "7" to "7").forEach { (p, c) ->
+            appendLine("policy$p cpus=$c gov=walt hw=307200-3187200 cur_max=3187200 avail=" + (1..24).joinToString(" ") { (307200 + it * 120000).toString() })
+        }
+        appendLine("== gpu ==")
+        appendLine("kgsl_model=Adreno740v2 kgsl_freqs=680000000 615000000 550000000 475000000 401000000 348000000 295000000 220000000 kgsl_max=680000000")
+        appendLine("mali= devfreq=3d00000.qcom,kgsl-3d0 soc:qcom,cpu-cpu-llcc-bw soc:qcom,cpu-llcc-ddr-bw")
+        appendLine("== memory ==")
+        appendLine("blocks=96 offline=0 movable=32 block_size_hex=8000000\nMemTotal: 15782360 kB MemAvailable: 9123456 kB SwapFree: 4194300 kB uptime_s=86400")
+        appendLine("pasr_enabled=true pasr_hal=running pasr_app: on_device=1 installed=0 disabled=0")
+        appendLine("== charge ==")
+        repeat(6) { appendLine("/sys/class/power_supply/node$it/online exists=yes value=1") }
+        appendLine("battery: AC powered: false;USB powered: true;status: 2;level: 77;voltage: 4210;temperature: 310;")
+        appendLine("== controller ==")
+        appendLine("yt_usb_switch_status=null peripheral_power=no")
+        appendLine("input_devices=bus=0x0000 Virtual; bus=0x0019 gpio-keys; bus=0x0003 Example Controller; bus=0x0005 (bluetooth);")
+        repeat(14) { appendLine("pin /soc/pinctrl@f000000/usb-handle-en5v-gpio-$it phandle=0000009$it pins=gpio2$it level=output-high") }
+        repeat(10) { appendLine("gpiochip${289 + it * 12} label=chip$it base=${289 + it * 12} ngpio=12 phandle=000000c$it") }
+        appendLine("== apps ==")
+        appendLine("shizuku=versionName=13.5.4\ncom.ayaneo.home versionName=2.1.0\ndefault_ime=com.android.inputmethod.latin/.LatinIME")
+        appendLine("default_home=com.ayaneo.home/.ui.main.MainActivity\naccessibility_services=com.brumeh.pocketnuts/.tdp.VolumeKeyService (user app) ")
+        appendLine("== system_packages_installed ==")
+        repeat(240) { appendLine("com.vendor.example.package$it") }
+        appendLine("== system_packages_removed_for_user ==")
+        repeat(10) { appendLine("com.vendor.removed$it") }
+        appendLine("== system_packages_disabled ==")
+        repeat(20) { appendLine("com.vendor.disabled$it") }
+        appendLine("== end ==")
+        appendLine("== app_log ==")
+        appendLine("log_since=12-20 17:40:01.123")
+        repeat(12) { appendLine("12-20 17:5$it:00.000 W/PocketNutsTdp( 1234): cycle took 3100 ms") }
+        appendLine("== app_charge ==")
+        appendLine("backend=SEEVISION limit=on at=80 bypass=false stopped_at=80 not_held=false not_resumed=false")
+    }
+
+    @Test fun aLongReportIsCutByWholeSectionsWithIdentityInside() {
+        val max = com.brumeh.pocketnuts.device.DeviceReport.MAX_ISSUE_URL
+        // Too long for the link as a whole, like every real report.
+        assertTrue(java.net.URLEncoder.encode(synthetic, "UTF-8").length > 2 * max)
+        for (bug in listOf(null, "0.9.12")) for (copied in listOf(false, true)) {
+            val l = link("Example Test Handheld X1", synthetic, bug, copied)
+            assertTrue(l.url.length <= max)
+            val text = java.net.URLDecoder.decode(l.url.substringAfter("&report="), "UTF-8")
+            assertTrue(text, "== identity ==\nro.product.model=Test Handheld X1" in text)
+            // Never a package list, and every section either whole or absent.
+            assertFalse("== system_packages" in text)
+            for ((name, part) in com.brumeh.pocketnuts.device.DeviceReport.sections(synthetic).second) {
+                if (part.substringAfter('\n').isBlank()) continue
+                assertEquals(name, "== $name ==" in text, name !in l.leftOut)
+                if (name !in l.leftOut) assertTrue(name, part.trimEnd() in text)
+            }
+            assertTrue("system_packages_installed" in l.leftOut)
+            // The note only when the report was copied.
+            assertEquals(copied, text.startsWith(com.brumeh.pocketnuts.device.DeviceReport.CLIPBOARD_NOTE + "\n```"))
+        }
+        // A bug report puts the app's own log before the hardware tables.
+        val bugText = java.net.URLDecoder.decode(link("X", synthetic, "0.9.12", true).url.substringAfter("&report="), "UTF-8")
+        assertTrue(bugText.indexOf("== app_log ==") in 0 until bugText.indexOf("== display ==").let { if (it < 0) Int.MAX_VALUE else it })
+    }
+
+    @Test fun reportWithoutRoomLeavesOnlyTheForm() {
+        val l = link("X", "== identity ==\n" + "a".repeat(10_000) + "\n")
+        assertFalse(l.url.contains("&report="))
+        assertTrue(l.url.length <= com.brumeh.pocketnuts.device.DeviceReport.MAX_ISSUE_URL)
+        assertEquals(listOf("identity"), l.leftOut)
+    }
+
+    @Test fun userPathsAndFileNamesAreHidden() {
+        val hide = com.brumeh.pocketnuts.device.DeviceReport.Companion::hidePaths
+        assertEquals("java.io.FileNotFoundException: /storage/emulated/0/…: open failed",
+            hide("java.io.FileNotFoundException: /storage/emulated/0/ROMs/My Game (USA).iso: open failed"))
+        assertEquals("at /storage/<card>/…", hide("at /storage/1A2B-3C4D/Games/Secret Name.zip"))
+        assertEquals("/sdcard/Android/data/org.ppsspp.ppsspp/…", hide("/sdcard/Android/data/org.ppsspp.ppsspp/files/memstick/SAVE.bin"))
+        assertEquals("content://com.android.externalstorage.documents/tree/<card>%3A…",
+            hide("content://com.android.externalstorage.documents/tree/1A2B-3C4D%3APrivate%2FFolder"))
+        // System paths stay.
+        assertEquals("/sys/class/power_supply/battery/online exists=yes", hide("/sys/class/power_supply/battery/online exists=yes"))
     }
 }

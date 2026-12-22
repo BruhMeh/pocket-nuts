@@ -398,20 +398,22 @@ private fun DeviceHero(state: HomeState, send: SendActions) {
                     Chip("${state.info.soc} · Android ${state.info.androidRelease}", MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 if (b.checked && b.agentdStopped) WarnLine(stringResource(R.string.agentd_stopped))
-                // An unknown model: the report is what adds it, so the one button stays here.
+                // An unknown model: the report is what adds it. One tap opens the GitHub form filled in;
+                // sharing or saving the file stays second.
                 if (p == null) {
                     Muted(stringResource(R.string.share_report_hint))
-                    SendReport(state, send)
+                    Button(onClick = send.github, enabled = !state.reportBusy, modifier = Modifier.control()) { Text(stringResource(R.string.open_issue)) }
+                    SendReport(state, send, github = false)
                 }
             }
         }
     }
 }
 
-/** Send device report: the button, then in place where to send it. B goes back to the button. */
+/** Send device report: the button, then in place where to send it ([github]: GitHub among them). B goes back to the button. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SendReport(state: HomeState, send: SendActions, modifier: Modifier = Modifier) {
+private fun SendReport(state: HomeState, send: SendActions, modifier: Modifier = Modifier, github: Boolean = true) {
     var asking by remember { mutableStateOf(false) }
     if (!asking) {
         OutlinedButton(onClick = { asking = true }, enabled = !state.reportBusy, modifier = modifier.control()) { Text(stringResource(R.string.send_report)) }
@@ -422,7 +424,7 @@ private fun SendReport(state: HomeState, send: SendActions, modifier: Modifier =
     ButtonGroup {
         OutlinedButton(onClick = { asking = false; send.share() }, enabled = !state.reportBusy, modifier = Modifier.control().weight(1f).focusRequester(first)) { Text(stringResource(R.string.share_report)) }
         OutlinedButton(onClick = { asking = false; send.save() }, enabled = !state.reportBusy, modifier = Modifier.control().weight(1f)) { Text(stringResource(R.string.save_report)) }
-        OutlinedButton(onClick = { asking = false; send.github() }, enabled = !state.reportBusy, modifier = Modifier.control().weight(1f)) { Text(stringResource(R.string.open_issue)) }
+        if (github) OutlinedButton(onClick = { asking = false; send.github() }, enabled = !state.reportBusy, modifier = Modifier.control().weight(1f)) { Text(stringResource(R.string.open_issue)) }
         OutlinedButton(onClick = { asking = false }, modifier = Modifier.control().weight(1f)) { Text(stringResource(R.string.cancel)) }
     }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }

@@ -9,6 +9,13 @@
   refresh rate, so the two apps no longer undo each other's rate (it could end at 60 Hz instead of
   120). A rate left held by a Pocket Nuts that was stopped or crashed is put back the next time it
   starts.
+- **Reports on GitHub**: the issue form now opens with the report's main parts filled in (model,
+  system, display, CPU and GPU first; for a bug, the app's own log right after the system), where
+  before a real report never fit and the form opened empty. The full report is copied and the field
+  says to paste it. For a model Pocket Nuts does not know yet, **Report on GitHub (public)** is the
+  main button. The buttons say the issue is public, and the report never names your files or folders.
+- **Device report**: also lists the accessibility services that are on (other apps' only counted),
+  the home screen app, and the input devices (Bluetooth ones without their name).
 
 ## 0.9.11
 

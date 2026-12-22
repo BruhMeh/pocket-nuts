@@ -61,7 +61,7 @@ body:
     id: report
     attributes:
       label: Device report
-      description: Filled in by Home › Report a bug, or pasted from the clipboard when it is too long for the link.
+      description: Filled in by Home › Report a bug. When the first line says it is partial, paste the full report from the clipboard below it.
   - type: textarea
     id: files
     attributes:
