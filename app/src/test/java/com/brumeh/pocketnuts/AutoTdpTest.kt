@@ -302,6 +302,41 @@ class AutoTdpTest {
         assertEquals(2.0, AutoTdp.parseTimestats(dump, "app.gamenative", 60, uid = 1000)!!.fps, 0.01)
     }
 
+    /** A cumulative timestats block for one layer, as `--timestats -dump` (no -clear) prints it. */
+    private fun cumulative(name: String, frames: Int, hist: String, avg: String = "62.500") = """
+        uid = 10171
+        layerName = $name
+        packageName =
+        totalFrames = $frames
+        averageFPS = $avg
+        present2present histogram is as below:
+        $hist
+    """.trimIndent()
+
+    @Test fun framesAreCountedBetweenTwoCumulativeReads() {
+        val pkg = "com.example.game"
+        fun read(frames: Int, hist: String, at: Double, name: String = "$pkg/$pkg.Main#12") =
+            AutoTdp.TimedCount(AutoTdp.timestatsCount(cumulative(name, frames, hist), pkg)!!, at)
+        // 60 fps for 2.4 s between the reads: 144 frames, 140 of 16 ms and 4 of 33 ms.
+        val a = read(1_000, "0ms=0 16ms=980 33ms=20", 100.0)
+        val b = read(1_144, "0ms=0 16ms=1120 33ms=24", 102.4)
+        val s = AutoTdp.windowSample(a, b, 60, 5.0)!!
+        assertEquals(60.0, s.fps, 1e-9)
+        assertEquals(144, s.frames)
+        assertEquals(4, s.late)
+        // SurfaceFlinger's own average still reads high; it is not what the window uses.
+        assertEquals(62.5, b.count.avgFps, 0.0)
+        // No earlier read, a reset (counts went down), another layer, a gap: a new baseline, never a negative FPS.
+        assertNull(AutoTdp.windowSample(null, b, 60, 5.0))
+        assertNull(AutoTdp.windowSample(b, read(30, "0ms=0 16ms=30", 104.8), 60, 5.0))
+        assertNull(AutoTdp.windowSample(a, read(1_144, "0ms=0 16ms=1120 33ms=24", 102.4, "$pkg/$pkg.Main#13"), 60, 5.0))
+        assertNull(AutoTdp.windowSample(a, read(1_400, "0ms=0 16ms=1376 33ms=24", 106.4), 60, 5.0))
+        // A histogram bucket that went down is a reset too.
+        assertNull(AutoTdp.windowSample(a, read(1_144, "0ms=0 16ms=1124 33ms=19", 102.4), 60, 5.0))
+        // Thresholds: a true 58 fps at target 60 is still good for Balanced (0.97 x 0.96 x 60 = 55.9).
+        assertEquals(55.872, 60 * AutoStyle.MODERATE.okFps * AutoTdp.FPS_SCALE, 1e-9)
+    }
+
     private fun sf(name: String) = javaClass.getResourceAsStream("/surfaceflinger/$name")!!.bufferedReader().readText()
 
     @Test fun latencyCountsFramesTimestatsDropped() {

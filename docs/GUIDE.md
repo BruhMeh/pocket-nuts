@@ -397,7 +397,9 @@ screen:
 <p align="center"><img src="media/overlay-full.png" width="800" alt="Full overlay over a homebrew game: FPS, 1% low, the frame-time chart, the profile and what AutoTDP does, then each CPU cluster and the GPU with clock, cap and load, temperatures, battery draw, time left and fan speed"></p>
 
 Battery draw and time left show only on battery: while charging the reading is the charger's. FPS
-is the average of the last 2 seconds, so it takes a moment to follow a menu or a scene change.
+is the average of the last 2 seconds, so it takes a moment to follow a menu or a scene change. It
+counts the frames the game showed in that time, so a game held at 60 reads 60 (up to 0.9.12 it read
+62.5); the same number goes to recordings and to Pocket Hinge.
 
 It hides on the launcher and inside Pocket Nuts, and comes back over the next game. **Full** also
 shows how long the game in front has been played (screen-on time; a trip to the launcher keeps it).
