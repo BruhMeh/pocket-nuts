@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Spanish**: Pocket Nuts is now also in Spanish, following the system language or the per-app
+  language setting (Android 13 and later).
+
 ## 0.9.11
 
 - **Connectivity engine** (Qualcomm models): on some models Qualcomm's CNE shares its process with a
