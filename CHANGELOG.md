@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Updates in the app**: without "Display over other apps", Android 10 and later keep Pocket Nuts
+  from opening itself after an update. It now opens through root or Shizuku when one of them runs,
+  and otherwise shows a notification to tap.
 - **FPS** in the overlay, recordings and Pocket Hinge is now the frames counted over the measured
   time: a game held at 60 reads 60, not 62.5, and no frames are lost between readings. AutoTDP
   decides as before: its thresholds follow the corrected reading.
@@ -21,10 +24,10 @@
   refresh rate, so the two apps no longer undo each other's rate (it could end at 60 Hz instead of
   120); needs Pocket Hinge 0.9.6 or newer. A rate left held by a Pocket Nuts that was stopped or
   crashed is put back the next time it starts.
-- **Updates in the app**: Pocket Nuts opens again after it updates itself. Before, it sometimes
-  stayed closed, because the install result cleared the reopen mark just before Android reported the
-  replaced app. The update to 0.9.12 is still started by the older version, so it can stay closed once
-  more.
+- **Updates in the app**: Pocket Nuts opens again after it updates itself where "Display over other
+  apps" is allowed for it. Before, it sometimes stayed closed, because the install result cleared the
+  reopen mark just before Android reported the replaced app. The update to 0.9.12 is still started by
+  the older version, so it can stay closed once more.
 - **About**: Pocket Nuts is part of Pocket Hardware, with buttons that open Pocket Bolts and Pocket
   Hinge on GitHub; the notice also names Konkr.
 

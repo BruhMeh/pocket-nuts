@@ -26,7 +26,16 @@ class BootReceiver : BroadcastReceiver() {
         // the try in PocketNutsApp.onCreate is refused when the process started earlier.
         if (app.tdp.settings.value.serviceNeeded) runCatching { TdpService.start(context) }
         if (replaced) {
-            app.updater.onReplaced()
+            if (!app.updater.onReplaced()) return
+            // The shell may take a moment in this fresh process: goAsync allows ~10 s.
+            val pending = goAsync()
+            CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+                try {
+                    withTimeoutOrNull(9_000) { app.updater.reopen() }
+                } finally {
+                    pending.finish()
+                }
+            }
             return
         }
         val repo = app.optimizations
