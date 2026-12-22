@@ -494,8 +494,15 @@ object AutoTdp {
             }
     }
 
-    /** Every layer of the game read at [atS], the read script's clock. */
-    data class LayersRead(val layers: List<LayerCount>, val atS: Double)
+    /**
+     * Every layer of the game read at [atS], the read script's clock. [complete]: no layer can be
+     * missing from it (read right after a clear, or the dump listed fewer layers than it may), so a layer
+     * first seen later started from zero after [atS].
+     */
+    data class LayersRead(val layers: List<LayerCount>, val atS: Double, val complete: Boolean = false)
+
+    /** Real layers in a dump (not its "none" entries), to tell whether `-maxlayers` cut it. */
+    fun layersListed(dump: String): Int = Regex("""layerName = (?!none\s)""").findAll(dump).count()
 
     /** One window of the game: the [layer] it drew on, the [sample], and [intervalFps] (see [intervalFps]). */
     data class Window(val layer: LayerCount, val sample: FrameSample, val intervalFps: Double?)
@@ -504,18 +511,20 @@ object AutoTdp {
      * The game's window between two reads: from the layer that grew most since [prev]. Timestats keeps a
      * destroyed layer with its total until a clear, so the largest total can be a surface the game left
      * (a new #id after a resolution change, a loader window): the growth says which one draws now. A
-     * layer first seen in [now] waits for its next read; while it is new and nothing else grew, this is a
-     * new baseline (null), as are all the cases of [windowSample].
+     * layer first seen in [now] counts from zero when [prev] was complete; else it waits for its next
+     * read, and while it is new and nothing else grew this is a new baseline (null), as are all the cases
+     * of [windowSample].
      */
     fun window(prev: LayersRead?, now: LayersRead, targetFps: Int, maxGapS: Double): Window? {
         if (prev == null) return null
         val before = prev.layers.associateBy { it.name }
-        val best = now.layers.mapNotNull { c -> before[c.name]?.let { p -> c to c.frames - p.frames } }
-            .filter { it.second >= 0 }.maxByOrNull { it.second } ?: return null
-        if (best.second == 0L && now.layers.any { it.name !in before }) return null
-        val p = before.getValue(best.first.name)
-        val sample = windowSample(TimedCount(p, prev.atS), TimedCount(best.first, now.atS), targetFps, maxGapS) ?: return null
-        return Window(best.first, sample, intervalFps(p, best.first))
+        fun base(c: LayerCount) = before[c.name] ?: if (prev.complete) LayerCount(c.name, 0, 0.0, emptyMap()) else null
+        val best = now.layers.mapNotNull { c -> base(c)?.let { p -> Triple(c, p, c.frames - p.frames) } }
+            .filter { it.third >= 0 }.maxByOrNull { it.third } ?: return null
+        if (best.third == 0L && now.layers.any { base(it) == null }) return null
+        val (c, p) = best
+        val sample = windowSample(TimedCount(p, prev.atS), TimedCount(c, now.atS), targetFps, maxGapS) ?: return null
+        return Window(c, sample, intervalFps(p, c))
     }
 
     /**

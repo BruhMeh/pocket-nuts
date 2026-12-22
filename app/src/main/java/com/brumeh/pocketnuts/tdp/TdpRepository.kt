@@ -210,13 +210,16 @@ class TdpRepository(
             val load = AutoTdp.coreLoad(lastStat, stat)
             lastStat = stat
             val latency = r.output.substringAfter(LAT_BEGIN, "").substringBefore(LAT_END).takeIf { LAT_BEGIN in r.output }
-            val at = Regex("""$TS_TIME([\d.]+)""").find(r.output)?.groupValues?.get(1)?.toDoubleOrNull()
-            Frames(r.output.substringAfter(TS_BEGIN, "").substringBefore(TS_END), load, Telemetry.parse(r.output, z), latency, at)
+            fun stamp(tag: String) = Regex("""$tag([\d.]+)""").find(r.output)?.groupValues?.get(1)?.toDoubleOrNull()
+            Frames(r.output.substringAfter(TS_BEGIN, "").substringBefore(TS_END), load, Telemetry.parse(r.output, z), latency, stamp(TS_TIME), stamp(TS_CLEARED))
         }
         // AutoTDP switched on: one clear, so the game's layer is among the dump's busiest ones.
         if (caps.autoFps != null && !autoWasOn) tsClear = true
         autoWasOn = caps.autoFps != null
         val sample = frames?.let { f -> fg?.let { gameSample(f, it, caps.autoFps ?: 60) } }
+        // Cleared after this cycle's dump: the next read counts every layer from zero at that stamp.
+        frames?.clearedAtS?.let { lastRead = AutoTdp.LayersRead(emptyList(), it, complete = true) }
+        cyclesSinceClear = if (frames?.clearedAtS != null) 0 else cyclesSinceClear + 1
         // Clocks, fan and refresh rate are written as root; a backup from a rooted model can carry this on.
         val viaMode = clocksViaAyaneoMode
         val control = settings.enabled && (shell.status.value.hasRoot || viaMode)
@@ -365,9 +368,17 @@ class TdpRepository(
 
     /**
      * One cycle's SurfaceFlinger dump, per-core load and live readings; [latency]: the game layer's
-     * `--latency` rows when they were asked for; [atS]: the read script's clock next to the dump, seconds.
+     * `--latency` rows when they were asked for; [atS]: the read script's clock next to the dump, seconds;
+     * [clearedAtS]: the same clock when the script cleared timestats after the dump, if it did.
      */
-    private class Frames(val timestats: String, val load: Map<Int, Int>, val live: TelemetrySample, val latency: String?, val atS: Double?)
+    private class Frames(
+        val timestats: String,
+        val load: Map<Int, Int>,
+        val live: TelemetrySample,
+        val latency: String?,
+        val atS: Double?,
+        val clearedAtS: Double?,
+    )
 
     /**
      * Timestats drops most frames of some layers (DroidDeck's Wayland game layer: ~14 % counted)
@@ -385,10 +396,12 @@ class TdpRepository(
      * difference from the previous read ([lastRead], every layer of the game). [tsClear]: clear once
      * before the next dump: at a game change, when AutoTDP starts, when none of the game's layers is in
      * the dump any more, or when none grew for a while ([stillCycles]): the counters only grow and
-     * `-maxlayers` keeps the busiest. [clearedForMissing]: the missing case only once.
+     * `-maxlayers` keeps the busiest. [clearedForMissing]: the missing case only once. The clear runs
+     * after the dump, so no window is lost, and not within 2 cycles of the last one ([cyclesSinceClear]).
      */
     private var lastRead: AutoTdp.LayersRead? = null
     private var tsClear = false
+    private var cyclesSinceClear = Int.MAX_VALUE / 2
     private var clearedForMissing = false
 
     /**
@@ -413,7 +426,7 @@ class TdpRepository(
             tsClear = true
         }
         val layers = AutoTdp.timestatsCounts(f.timestats, pkg, uidOf(pkg))
-        val now = f.atS?.let { AutoTdp.LayersRead(layers, it) }
+        val now = f.atS?.let { AutoTdp.LayersRead(layers, it, complete = AutoTdp.layersListed(f.timestats) < MAX_LAYERS) }
         val win = now?.let { AutoTdp.window(lastRead, it, targetFps, MAX_GAP_S) }
         val ts = win?.sample
         if (layers.isEmpty() && lastRead?.layers?.isNotEmpty() == true && !clearedForMissing) {
@@ -810,14 +823,17 @@ class TdpRepository(
         if (mode) appendLine(AyaMode.INDEX_SCRIPT)
         if (zones != null) {
             if (!timestatsOn) appendLine("dumpsys SurfaceFlinger --timestats -enable >/dev/null")
-            // Counts grow from here; cleared only when the game's layer could drop out of the busiest 8.
-            if (!timestatsOn || tsClear) appendLine("dumpsys SurfaceFlinger --timestats -clear >/dev/null")
+            // Counts grow from here; cleared only when the game's layer could drop out of the busiest ones.
+            val clear = !timestatsOn || (tsClear && cyclesSinceClear >= 2)
             timestatsOn = true
-            tsClear = false
+            if (clear) tsClear = false
             // The window's clock, from this script (an app-side stamp is ~30 ms noisy); mksh has EPOCHREALTIME.
-            appendLine("echo $TS_BEGIN; echo \"$TS_TIME${'$'}{EPOCHREALTIME:-${'$'}(date +%s.%N)}\"")
-            appendLine("dumpsys SurfaceFlinger --timestats -dump -maxlayers 8")
+            val now = "${'$'}{EPOCHREALTIME:-${'$'}(date +%s.%N)}"
+            appendLine("echo $TS_BEGIN; echo \"$TS_TIME$now\"")
+            appendLine("dumpsys SurfaceFlinger --timestats -dump -maxlayers $MAX_LAYERS")
             appendLine("echo $TS_END")
+            // After the dump, so this cycle's window still counts; the next one counts from this stamp.
+            if (clear) appendLine("echo \"$TS_CLEARED$now\"; dumpsys SurfaceFlinger --timestats -clear >/dev/null")
             // Only in windows timestats undercounted (see gameSample): one more process.
             if (latency != null) appendLine("echo $LAT_BEGIN; dumpsys SurfaceFlinger --latency '${latency.replace("'", "'\\''")}'; echo $LAT_END")
             appendLine("grep '^cpu[0-9]' /proc/stat")
@@ -857,6 +873,9 @@ class TdpRepository(
         private const val TS_BEGIN = "__ts_begin__"
         private const val TS_END = "__ts_end__"
         private const val TS_TIME = "__ts_time__="
+        private const val TS_CLEARED = "__ts_cleared__="
+        /** Layers per dump; fewer listed means none was left out. */
+        private const val MAX_LAYERS = 8
         /** Longer than this between two reads (sleep, service restart): a new baseline. */
         private const val MAX_GAP_S = 2.5 * TdpService.PERIOD_MS / 1000.0
         private const val LAT_BEGIN = "__lat_begin__"

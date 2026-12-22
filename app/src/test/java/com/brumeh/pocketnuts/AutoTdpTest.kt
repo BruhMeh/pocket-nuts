@@ -356,6 +356,40 @@ class AutoTdpTest {
         assertEquals(0, AutoTdp.window(c, read(107.2, layer(1, 100_000, 100_000), layer(2, 288, 288)), 60, 5.0)!!.sample.frames)
     }
 
+    @Test fun aSwitchScreenOnOrNewSurfaceReadsRightWithinTwoCycles() {
+        val b = "org.example.emu/org.example.emu.Main#5"
+        fun layer(name: String, frames: Long) = AutoTdp.LayerCount(name, frames, 62.5, mapOf(16 to frames.toInt()))
+        fun read(at: Double, complete: Boolean, vararg l: AutoTdp.LayerCount) = AutoTdp.LayersRead(l.toList(), at, complete)
+        fun w(prev: AutoTdp.LayersRead?, now: AutoTdp.LayersRead) = AutoTdp.window(prev, now, 60, 5.0)
+        // App switch, cycle by cycle (the app forgets the old app's reads at the switch):
+        // 1, the switch: the new app's layer already has frames from before; nothing to compare: "—".
+        val r1 = read(100.0, complete = true, layer(b, 5_000))
+        assertNull(w(null, r1))
+        // 2, the next read: a full window, 60.
+        val r2 = read(102.4, complete = true, layer(b, 5_144))
+        assertEquals(60.0, w(r1, r2)!!.sample.fps, 1e-9)
+        // The clear runs after that dump, at 102.45: the next read counts from zero there. The clear drops
+        // the ~4 frames still queued, a one-off 59.6.
+        val cleared = AutoTdp.LayersRead(emptyList(), 102.45, complete = true)
+        val r3 = read(104.8, complete = true, layer(b, 140))
+        assertEquals(59.57, w(cleared, r3)!!.sample.fps, 0.01)
+        // 4: back to 60.
+        assertEquals(60.0, w(r3, read(107.2, complete = true, layer(b, 284)))!!.sample.fps, 1e-9)
+        // Screen off for 30 s: the first read after it is a new baseline ("—"), the next one 60.
+        val on = read(137.2, complete = true, layer(b, 300))
+        assertNull(w(r3, on))
+        assertEquals(60.0, w(on, read(139.6, complete = true, layer(b, 444)))!!.sample.fps, 1e-9)
+        // A new surface while the earlier dump listed every layer: counted from zero at once.
+        val c = "org.example.emu/org.example.emu.Main#6"
+        val n = w(read(200.0, complete = true, layer(b, 9_000)), read(202.4, complete = true, layer(b, 9_000), layer(c, 144)))!!
+        assertEquals(c, n.layer.name)
+        assertEquals(60.0, n.sample.fps, 1e-9)
+        // Only when the earlier dump could have left it out does it wait a read.
+        assertNull(w(read(200.0, complete = false, layer(b, 9_000)), read(202.4, complete = false, layer(b, 9_000), layer(c, 144))))
+        // Real layers only: "none" entries do not make a dump full.
+        assertEquals(1, AutoTdp.layersListed("layerName = none\nlayerName = $b\nlayerName = none\n"))
+    }
+
     @Test fun framesTimestatsNeverCountedShowAgainstTheWindowsOwnIntervals() {
         val pkg = "com.example.game"
         fun layer(frames: Long, buckets: Map<Int, Int>) = AutoTdp.LayerCount("$pkg/$pkg.Main#7", frames, 60.0, buckets)
