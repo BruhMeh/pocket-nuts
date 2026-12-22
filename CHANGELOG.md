@@ -1,17 +1,16 @@
 # Changelog
 
-## Unreleased
+## 0.9.11
 
-- **Connectivity engine** (Qualcomm models): no longer offered where Qualcomm's CNE shares its
-  process with a part of Android that stays installed. Removing it there made that process crash in
-  a loop on every Wi-Fi change, until Android offered a factory reset (seen on a Pocket S mini). If
-  it was already removed, switching the item off puts it back.
-- **Connectivity engine** on the Pocket S, S2 Pro and S mini: with root it is offered again and
-  also removes the Qualcomm certificate service that shares its process. Nothing is stopped while
-  the device runs: the shared process ends at the reboot the item asks for, and Pocket Nuts waits
-  until Android has saved the change before offering it. GPS may take longer to find a position
-  (the service provides the certificates for its assistance download). Without root it stays
-  unavailable there.
+- **Connectivity engine** (Qualcomm models): on some models Qualcomm's CNE shares its process with a
+  certificate service that stayed installed. Removing only CNE made that process crash in a loop on
+  Wi-Fi changes, until Android offered a factory reset (seen on a Pocket S mini).
+  - Without root the item is no longer offered there. If CNE was already removed, switching the item
+    off puts it back.
+  - With root on the Pocket S, S2 Pro and S mini, it removes both. Nothing is stopped while the device
+    runs: the shared process ends at the next reboot, and the item reads as applied only after Android
+    has saved the change. GPS may take longer to find a position (the service provides the
+    certificates for its assistance download).
 
 ## 0.9.10
 
