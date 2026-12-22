@@ -58,15 +58,19 @@ class AyaModeClocks(context: Context, private val shell: ShellManager) {
      */
     suspend fun apply(caps: Map<Int, Int>, homeInFront: Boolean): Boolean = lock.withLock {
         // The pref outlives the process, and a watchdog may have handed the clocks back since (crash,
-        // force-stop, update): once per process, caps equal to it count only if the clocks show them.
-        val again = !checked && caps == applied && caps.isNotEmpty() && !stillApplied(caps, applied, readMaxFreqs(caps.keys))
+        // force-stop, update), or may still do so: caps equal to it count only if the clocks show them,
+        // checked every cycle until the process is old enough that an earlier one's watchdog has run.
+        val (again, done) = recheck(checked, caps, applied, android.os.SystemClock.elapsedRealtime() - startedAt) { readMaxFreqs(caps.keys) }
         val ok = applyLocked(caps, homeInFront, force = again)
-        if (ok) checked = true
+        if (ok && done) checked = true
         ok
     }
 
-    /** Whether [applied] was seen to hold in this process (see [apply]). */
+    /** Whether [applied] is known to hold for the rest of this process (see [apply]). */
     private var checked = false
+
+    /** This process's start, near enough: the app builds this in its onCreate. */
+    private val startedAt = android.os.SystemClock.elapsedRealtime()
 
     /** cpu → scaling_max_freq now, for the cpus listed; missing ones left out. */
     private suspend fun readMaxFreqs(cpus: Set<Int>): Map<Int, Int> {
@@ -209,6 +213,17 @@ class AyaModeClocks(context: Context, private val shell: ShellManager) {
          */
         fun stillApplied(caps: Map<Int, Int>, applied: Map<Int, Int>, current: Map<Int, Int>): Boolean =
             caps == applied && caps.all { (cpu, cap) -> current[cpu]?.let { it <= cap } == true }
+
+        /**
+         * One cycle of [apply]'s check: whether to write [caps] again (equal to [applied], but the clocks
+         * read by [current] do not show them), and whether the check may stop: only once the process is
+         * [SETTLE_MS] old, since an earlier process's watchdog looks every 2 s and may release the cap
+         * after a first cycle found it in force. [current] is read only while the check runs.
+         */
+        inline fun recheck(checked: Boolean, caps: Map<Int, Int>, applied: Map<Int, Int>, ageMs: Long, current: () -> Map<Int, Int>): Pair<Boolean, Boolean> {
+            val again = !checked && caps == applied && caps.isNotEmpty() && !stillApplied(caps, applied, current())
+            return again to (checked || ageMs >= SETTLE_MS)
+        }
 
         /** What [repairButtonOnce] does now. */
         enum class Repair { SKIP, MARK_DONE, WAIT, RUN }
