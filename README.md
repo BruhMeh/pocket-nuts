@@ -107,7 +107,7 @@ On the Pocket DS, the bottom screen shows the game's FPS, clocks and quick contr
 | AYANEO Pocket S mini | ✅ | ✅ | Screen ghosting |
 | AYANEO Pocket S2 Pro | ✅ | ✅ | Vsync fix, controller in short sleeps |
 | AYANEO Pocket EVO | ✅ | ✅ | |
-| Konkr Pocket FIT | ✅ | ✅ | Vsync fix, controller in short sleeps and sending the button settings again (both not tested on a unit yet) |
+| Konkr Pocket FIT | ✅ | ✅ | Vsync fix, controller in short sleeps, sending the button settings again (not tested on a unit yet) |
 | Konkr Pocket FIT Elite | ✅ | ✅ | |
 | AYANEO Pocket MICRO 2 | ✅ | ✅ | Hide navigation bar |
 | AYANEO Pocket Micro | ✅ (not yet tested on a unit) | Not tested yet | Controller in short sleeps, AYANEO's equalizer after a restart |

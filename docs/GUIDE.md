@@ -213,7 +213,7 @@ In **Tweaks**, only the fixes for your model:
   - Pocket Micro, Micro Classic: it only acts while GamePad Mode (quick settings) is on.
   - Pocket S2 Pro, Konkr Pocket FIT: needs xsu or root; without it, the fix is not listed. Pocket Nuts
     looks up the controller's power pin in the firmware and only lists the fix when every check
-    matches. Not tested on a Pocket FIT yet.
+    matches.
 - **Keep AYANEO's equalizer after a restart** (Pocket ACE, Pocket S, Pocket Micro, Pocket Micro Classic):
   AYANEO's app resets your equalizer and turns its effect on about 20 seconds after every restart. With this
   on, it keeps the switch and the bands you set there. It works with Shizuku and only shows with the AyaWindow
