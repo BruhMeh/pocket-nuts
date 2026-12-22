@@ -51,4 +51,21 @@ class AppUpdaterTest {
             ),
         )
     }
+
+    @Test fun onlyASuccessfulInstallKeepsTheReopenMark() {
+        // Success arrives just before the package-replaced broadcast, which reopens the app.
+        assertTrue(AppUpdater.keepsReopen(android.content.pm.PackageInstaller.STATUS_SUCCESS))
+        assertFalse(AppUpdater.keepsReopen(android.content.pm.PackageInstaller.STATUS_FAILURE_ABORTED))
+        assertFalse(AppUpdater.keepsReopen(android.content.pm.PackageInstaller.STATUS_FAILURE))
+        assertFalse(AppUpdater.keepsReopen(android.content.pm.PackageInstaller.STATUS_FAILURE_CONFLICT))
+    }
+
+    @Test fun onlyTheVersionTheUpdateWasForReopensItself() {
+        assertTrue(AppUpdater.reopens("0.9.12", "0.9.12"))
+        assertTrue(AppUpdater.reopens("0.9.12", "0.9.12-debug"))
+        // Mark left by an install that never finished, then another version sideloaded: no reopen.
+        assertFalse(AppUpdater.reopens("0.9.12", "0.9.13"))
+        assertFalse(AppUpdater.reopens("0.9.12", "0.9.11"))
+        assertFalse(AppUpdater.reopens(null, "0.9.12"))
+    }
 }
