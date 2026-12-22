@@ -68,9 +68,9 @@ class HidePathsTest {
         assertEquals("/mnt/user/0/self/primary/…", hidePaths("/mnt/user/0/self/primary/Download/Secret Title.zip"))
         assertEquals("/mnt/runtime/write/self/primary/…", hidePaths("/mnt/runtime/write/self/primary/Secret/a.zip"))
         // The cases Pocket Bolts tests for the same fix.
-        assertEquals("fuse: /mnt/user/0/<card>/…", hidePaths("fuse: /mnt/user/0/3361-3662/ROMs/Secret Title.zip"))
-        assertEquals("/mnt/pass_through/0/<card>/…", hidePaths("/mnt/pass_through/0/3361-3662/ROMs/Secret Title.zip"))
-        assertEquals("/mnt/runtime/write/<card>/…", hidePaths("/mnt/runtime/write/3361-3662/ROMs/Secret Title.zip"))
+        assertEquals("fuse: /mnt/user/0/<card>/…", hidePaths("fuse: /mnt/user/0/1A2B-3C4D/ROMs/Secret Title.zip"))
+        assertEquals("/mnt/pass_through/0/<card>/…", hidePaths("/mnt/pass_through/0/1A2B-3C4D/ROMs/Secret Title.zip"))
+        assertEquals("/mnt/runtime/write/<card>/…", hidePaths("/mnt/runtime/write/1A2B-3C4D/ROMs/Secret Title.zip"))
         assertEquals("/mnt/vendor/persist/data", hidePaths("/mnt/vendor/persist/data"))
         // Other /mnt trees are not storage: untouched.
         assertEquals("/mnt/vendor/persist/data/x.bin", hidePaths("/mnt/vendor/persist/data/x.bin"))
