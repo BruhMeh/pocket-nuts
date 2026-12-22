@@ -254,7 +254,7 @@
     <string name="open_issue">Reportar en GitHub (público)</string>
     <string name="report_bug">Reportar un error (público)</string>
     <string name="update_channel">Actualizaciones de la app</string>
-    <string name="update_reopen_notice">Pocket Nuts se actualizó a la %1$s. Toca para abrir.</string>
+    <string name="update_reopen_notice">Actualizado a la %1$s. Toca para abrir.</string>
     <string name="report_in_clipboard">Solo parte del informe cabe en el enlace; se copió el informe completo: pégalo en el campo Device report.</string>
     <string name="report_saved">Informe guardado. Abre un issue en GitHub con el formulario Device report y adjunta el archivo.</string>
     <string name="report_save_failed">No se pudo guardar el informe.</string>

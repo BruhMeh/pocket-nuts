@@ -252,7 +252,7 @@
     <string name="open_issue">Report on GitHub (public)</string>
     <string name="report_bug">Report a bug (public)</string>
     <string name="update_channel">App updates</string>
-    <string name="update_reopen_notice">Pocket Nuts updated to %1$s. Tap to open.</string>
+    <string name="update_reopen_notice">Updated to %1$s. Tap to open.</string>
     <string name="report_in_clipboard">Only part of the report fits in the link; the full report was copied: paste it in the Device report field.</string>
     <string name="report_saved">Report saved. Open an issue on GitHub with the Device report form and attach the file.</string>
     <string name="report_save_failed">Could not save the report.</string>
