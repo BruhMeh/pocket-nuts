@@ -213,8 +213,9 @@ coffee: it keeps new device profiles and features coming.
 
 ## Pocket Hardware
 
-<p><img src="docs/pocket-hardware.svg" height="40" alt="Part of Pocket Hardware"></p>
+<p align="center"><img src="docs/pocket-hardware.svg" height="40" alt="Part of Pocket Hardware"></p>
 
 Pocket Nuts is part of Pocket Hardware, free and open-source apps for AYANEO and Konkr handhelds:
-[Pocket Bolts](https://github.com/BruhMeh/pocket-bolts), emulators, set up for you, and
-[Pocket Hinge](https://github.com/BruhMeh/pocket-hinge), two screens, one device, for the Pocket DS.
+
+- [Pocket Bolts](https://github.com/BruhMeh/pocket-bolts): emulators, set up for you
+- [Pocket Hinge](https://github.com/BruhMeh/pocket-hinge): two screens, one device, for the Pocket DS
