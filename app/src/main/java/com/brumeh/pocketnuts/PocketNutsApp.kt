@@ -63,11 +63,12 @@ class PocketNutsApp : Application() {
         // Before anything else touches its prefs: the repair below reads what earlier versions left.
         ayaMode = devices.profile?.takeIf { it.clocksViaAyaneoMode }?.let { com.brumeh.pocketnuts.tdp.AyaModeClocks(this, shell) }
         tdp = TdpRepository(this, shell, hardware, telemetry, watchdog, devices.profile?.presets?.get("gaming"), ayaMode)
-        // The AYANEO/Konkr button older versions switched off with Home's restarts: once, when the shell
-        // answers (Home's refresh tries again when access comes later).
+        // AYANEO's accessibility service older versions switched off with Home's restarts: once. Called
+        // without access too, so a fresh install is marked done before its own caps write the evidence;
+        // with evidence and no shell yet, Home's refresh tries again when access comes.
         ayaMode?.let { a ->
             kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
-                if (shell.refresh().hasShell) runCatching { a.repairButtonOnce() }
+                runCatching { a.repairButtonOnce() }
             }
         }
         val held = getSharedPreferences("charge", MODE_PRIVATE)

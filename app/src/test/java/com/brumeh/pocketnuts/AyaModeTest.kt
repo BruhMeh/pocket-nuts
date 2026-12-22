@@ -170,4 +170,17 @@ class AyaModeTest {
         assertFalse(AyaModeClocks.repaired("repaired_list=$ours\nrepaired_enabled=1"))
         assertFalse(AyaModeClocks.repaired(""))
     }
+
+    @Test fun aFreshInstallIsMarkedDoneWithoutAccessBeforeItsOwnCapsCount() {
+        val step = AyaModeClocks.Companion::repairStep
+        var asked = false
+        // Never restarted by an earlier version: done at once, the shell not even asked.
+        assertEquals(AyaModeClocks.Companion.Repair.MARK_DONE, step(false, false) { asked = true; false })
+        assertFalse(asked)
+        // Restarted before: runs when the shell answers, else waits (no flag) for the next chance.
+        assertEquals(AyaModeClocks.Companion.Repair.RUN, step(false, true) { true })
+        assertEquals(AyaModeClocks.Companion.Repair.WAIT, step(false, true) { false })
+        // Done: nothing, ever again.
+        assertEquals(AyaModeClocks.Companion.Repair.SKIP, step(true, true) { true })
+    }
 }

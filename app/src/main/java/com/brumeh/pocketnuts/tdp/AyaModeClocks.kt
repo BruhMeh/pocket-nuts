@@ -85,9 +85,17 @@ class AyaModeClocks(context: Context, private val shell: ShellManager) {
      * afterwards keeps it off; with no shell yet it is tried again at the next chance.
      */
     suspend fun repairButtonOnce() = lock.withLock {
-        if (prefs.getBoolean(KEY_REPAIRED, false)) return@withLock
-        val done = !restartedBefore || runCatching { shell.exec(Privilege.SHELL, REPAIR_BUTTON) }.getOrNull()
-            ?.takeIf { it.ok }?.let { repaired(it.output) } == true
+        val step = repairStep(
+            done = prefs.getBoolean(KEY_REPAIRED, false),
+            restartedBefore = restartedBefore,
+            // Only asked when the repair may run: a fresh install is marked done without any access.
+            hasShell = { shell.status.value.hasShell || runCatching { shell.refresh().hasShell }.getOrDefault(false) },
+        )
+        val done = when (step) {
+            Repair.SKIP, Repair.WAIT -> false
+            Repair.MARK_DONE -> true
+            Repair.RUN -> runCatching { shell.exec(Privilege.SHELL, REPAIR_BUTTON) }.getOrNull()?.takeIf { it.ok }?.let { repaired(it.output) } == true
+        }
         if (done) prefs.edit { putBoolean(KEY_REPAIRED, true) }
     }
 
@@ -161,6 +169,20 @@ class AyaModeClocks(context: Context, private val shell: ShellManager) {
               echo "repaired_enabled=${'$'}(settings get secure accessibility_enabled 2>/dev/null)"
             )
         """.trimIndent()
+
+        /** What [repairButtonOnce] does now. */
+        enum class Repair { SKIP, MARK_DONE, WAIT, RUN }
+
+        /**
+         * Done already: nothing. No earlier restart: marked done at once, before any access and before this
+         * version's own caps could write the evidence. Else run it when the shell answers, or wait.
+         */
+        inline fun repairStep(done: Boolean, restartedBefore: Boolean, hasShell: () -> Boolean): Repair = when {
+            done -> Repair.SKIP
+            !restartedBefore -> Repair.MARK_DONE
+            hasShell() -> Repair.RUN
+            else -> Repair.WAIT
+        }
 
         /** An earlier version restarted Home: the "applied" pref exists (since 0.9.0, written only after a restart, never removed). */
         fun restartedHome(prefs: Map<String, *>) = KEY_APPLIED in prefs
