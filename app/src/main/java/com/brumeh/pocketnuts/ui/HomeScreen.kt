@@ -750,6 +750,16 @@ private fun AboutCard() {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.primary,
                 )
+                Text(stringResource(R.string.about_family), style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        // The other two apps of the set, opened like the source link.
+        ButtonGroup {
+            for ((name, url) in listOf("Pocket Bolts" to R.string.bolts_url, "Pocket Hinge" to R.string.hinge_url)) {
+                val link = stringResource(url)
+                OutlinedButton(modifier = Modifier.control().weight(1f), onClick = {
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link))) }
+                }) { Text(name) }
             }
         }
         Text(

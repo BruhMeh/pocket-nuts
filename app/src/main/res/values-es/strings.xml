@@ -263,7 +263,8 @@
     <string name="about_name_version">Pocket Nuts %1$s</string>
     <string name="about_expansion">Native Utility &amp; Tuning Suite</string>
     <string name="about_slogan">Pocket these nuts.</string>
-    <string name="about_disclaimer">Herramienta no oficial de la comunidad para consolas portátiles Android de AYANEO y Konkr. Sin vínculo ni aprobación de AYANEO. Software libre bajo GPL-3.0; úsalo bajo tu propio riesgo.</string>
+    <string name="about_family">Parte de Pocket Hardware</string>
+    <string name="about_disclaimer">Herramienta no oficial de la comunidad. No está afiliada a AYANEO ni a Konkr, ni respaldada por ellas. Software libre bajo GPL-3.0; úsalo bajo tu propio riesgo.</string>
     <string name="about_source">Código fuente y versiones</string>
     
     <!-- Performance (per-game clock limits) -->

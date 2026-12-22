@@ -21,9 +21,8 @@ be undone from the app.
 
 <p align="center"><img src="docs/screenshots/home-pocket-s.png" width="100%" alt="Home on a Pocket S: the device card says Recognized and Root, all features, with one tile per tool and what each has done"></p>
 
-> **Unofficial.** This is a community tool. It is not affiliated with or endorsed by AYANEO or
-> Konkr. It changes system settings and uninstalls system packages for your user: use it at your
-> own risk.
+> Unofficial community tool. Not affiliated with or endorsed by AYANEO or Konkr. It changes system
+> settings and uninstalls system packages for your user: use it at your own risk.
 
 ## Features
 
@@ -211,3 +210,11 @@ coffee: it keeps new device profiles and features coming.
 <p align="center">
   <a href="https://www.buymeacoffee.com/Brumeh" target="_blank"><img src="https://cdn.buymeacoffee.com/buttons/v2/default-violet.png" alt="Buy Me A Coffee" height="60" width="217"></a>
 </p>
+
+## Pocket Hardware
+
+<p><img src="docs/pocket-hardware.svg" height="40" alt="Part of Pocket Hardware"></p>
+
+Pocket Nuts is part of Pocket Hardware, free and open-source apps for AYANEO and Konkr handhelds:
+[Pocket Bolts](https://github.com/BruhMeh/pocket-bolts), emulators, set up for you, and
+[Pocket Hinge](https://github.com/BruhMeh/pocket-hinge), two screens, one device, for the Pocket DS.
