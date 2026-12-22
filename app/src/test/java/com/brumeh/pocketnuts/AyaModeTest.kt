@@ -2,6 +2,7 @@ package com.brumeh.pocketnuts
 
 import com.brumeh.pocketnuts.device.PresetSpec
 import com.brumeh.pocketnuts.tdp.AyaMode
+import com.brumeh.pocketnuts.tdp.AyaModeClocks
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -54,5 +55,68 @@ class AyaModeTest {
         // No mode 3, or not AYANEO's format.
         assertNull(AyaMode.gamingSpec(file))
         assertNull(AyaMode.gamingSpec("not json"))
+    }
+
+    /**
+     * Restarting Home makes Android drop its accessibility service (the AYANEO/Konkr button): the script
+     * puts back exactly what was there. `settings` and `am` are stubs on files; Android's removal comes
+     * [delay] after the force-stop, and [meanwhile] stands for another app changing the list then.
+     */
+    private fun restart(before: String, enabled: String = "1", delay: String = "0.5", removes: Boolean = true, meanwhile: String? = null): Triple<String, String, Int> {
+        org.junit.Assume.assumeTrue("needs sh", runCatching { ProcessBuilder("sh", "-c", "true").start().waitFor() == 0 }.getOrDefault(false))
+        val dir = java.nio.file.Files.createTempDirectory("a11y").toFile()
+        val d = dir.path.replace('\\', '/')
+        java.io.File(dir, "list").writeText(before)
+        java.io.File(dir, "en").writeText(enabled)
+        val after = before.split(':').filterNot { it.startsWith("com.ayaneo.home/") }.let { kept -> (kept + listOfNotNull(meanwhile)).filter { it.isNotEmpty() && it != "null" } }
+        val dropped = if (after.isEmpty()) "" else after.joinToString(":")
+        val script = """
+            settings() {
+              case "${'$'}1 ${'$'}3" in
+                "get enabled_accessibility_services") cat $d/list ;;
+                "get accessibility_enabled") cat $d/en ;;
+                "put enabled_accessibility_services") echo "${'$'}4" > $d/list; echo put >> $d/puts ;;
+                "put accessibility_enabled") echo "${'$'}4" > $d/en ;;
+              esac
+            }
+            am() {
+              if [ "${'$'}1" = force-stop ]; then
+                ${if (removes) "( sleep $delay; echo '${dropped.ifEmpty { "null" }}' > $d/list; [ -z '$dropped' ] && echo 0 > $d/en ) &" else ":"}
+              fi
+              true
+            }
+            ${AyaModeClocks.RESTART_HOME}
+            wait
+        """.trimIndent()
+        val f = java.io.File.createTempFile("restart", ".sh").apply { writeText(script) }
+        ProcessBuilder("sh", f.path).redirectErrorStream(true).start().waitFor()
+        f.delete()
+        val out = Triple(java.io.File(dir, "list").readText().trim(), java.io.File(dir, "en").readText().trim(), java.io.File(dir, "puts").takeIf { it.exists() }?.readLines()?.size ?: 0)
+        dir.deleteRecursively()
+        return out
+    }
+
+    private val button = "com.ayaneo.home/com.ayaneo.gamewindow.service.WindowKeyEventService"
+    private val ours = "com.brumeh.pocketnuts/com.brumeh.pocketnuts.tdp.VolumeKeyService"
+
+    @Test fun restartingHomeGivesItsAccessibilityServiceBack() {
+        // KPA: AYANEO's button service and our own; ours stays, AYANEO's comes back after Android removed it.
+        assertEquals(Triple("$ours:$button", "1", 1), restart("$button:$ours"))
+        // PAM: AYANEO's alone; Android also turned accessibility off with the empty list.
+        assertEquals(Triple(button, "1", 1), restart(button))
+        // Off before (the user's choice, or already lost): nothing is written.
+        assertEquals(Triple("null", "0", 0), restart("null", enabled = "0"))
+        assertEquals(Triple(ours, "1", 0), restart(ours))
+        // Another app turned on while Home restarted: kept, AYANEO's added once.
+        assertEquals(Triple("$ours:org.example.reader/.Service:$button", "1", 1), restart("$button:$ours", meanwhile = "org.example.reader/.Service"))
+        // Android never removed it: after ~3 s the list is written as it is, no duplicate.
+        assertEquals(Triple("$button:$ours", "1", 1), restart("$button:$ours", removes = false))
+    }
+
+    @Test fun restartingHomeIsTheSameScriptForCapsAndTheWatchdog() {
+        val s = AyaModeClocks.RESTART_HOME
+        assertTrue(s.indexOf("settings get secure enabled_accessibility_services") < s.indexOf("am force-stop com.ayaneo.home"))
+        assertTrue("am startservice -n com.ayaneo.home/com.ayaneo.gamewindow.service.NotificationService" in s)
+        assertTrue(s.trimEnd().endsWith("true"))
     }
 }

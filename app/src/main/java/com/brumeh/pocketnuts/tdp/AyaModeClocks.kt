@@ -87,8 +87,36 @@ class AyaModeClocks(context: Context, private val shell: ShellManager) {
     companion object {
         const val HOME = "com.ayaneo.home"
         private const val DIR = "/sdcard/.aya"
-        /** Started through an exported service, not the launcher, so nothing comes to the front. */
-        const val RESTART_HOME = "am force-stop $HOME; am startservice -n $HOME/com.ayaneo.gamewindow.service.NotificationService >/dev/null 2>&1"
+        /**
+         * Home stopped and started again through an exported service, not the launcher, so nothing comes
+         * to the front. A force-stop makes Android drop the package's accessibility services from the
+         * enabled list (and turn accessibility off when the list empties); AYANEO's runs the AYANEO/Konkr
+         * button and side panel. So the list is read first and, once Android has removed Home's entries
+         * (up to ~3 s), exactly those are added back to whatever the list holds then, and accessibility is
+         * turned on again if it was on: our own service and other apps' stay, and if Home's service was
+         * off before nothing is turned on. Checked once more after a moment, with one retry.
+         */
+        val RESTART_HOME = """
+            a=${'$'}(settings get secure enabled_accessibility_services 2>/dev/null)
+            e=${'$'}(settings get secure accessibility_enabled 2>/dev/null)
+            am force-stop $HOME
+            am startservice -n $HOME/com.ayaneo.gamewindow.service.NotificationService >/dev/null 2>&1
+            h=${'$'}(echo "${'$'}a" | tr ':' '\n' | grep '^$HOME/')
+            if [ -n "${'$'}h" ]; then
+              # How many of Home's entries the list holds now.
+              held() { c=${'$'}(settings get secure enabled_accessibility_services 2>/dev/null); n=0; for x in ${'$'}h; do case ":${'$'}c:" in *":${'$'}x:"*) n=${'$'}((n+1)) ;; esac; done; echo ${'$'}n; }
+              all=${'$'}(echo "${'$'}h" | grep -c .)
+              i=0; while [ ${'$'}i -lt 15 ] && [ "${'$'}(held)" != 0 ]; do sleep 0.2; i=${'$'}((i+1)); done
+              for t in 1 2; do
+                c=${'$'}(settings get secure enabled_accessibility_services 2>/dev/null); [ "${'$'}c" = null ] && c=
+                for x in ${'$'}h; do case ":${'$'}c:" in *":${'$'}x:"*) ;; *) c=${'$'}{c:+${'$'}c:}${'$'}x ;; esac; done
+                settings put secure enabled_accessibility_services "${'$'}c"
+                [ "${'$'}e" = 1 ] && settings put secure accessibility_enabled 1
+                sleep 0.5; [ "${'$'}(held)" = "${'$'}all" ] && break
+              done
+            fi
+            true
+        """.trimIndent()
         private const val KEY_APPLIED = "applied"
         private const val KEY_BOOT = "boot"
     }
