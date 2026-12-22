@@ -199,4 +199,16 @@ class AyaModeTest {
         // Listed first, but the second check cannot list it (no shell any more): not done.
         assertFalse(AyaModeClocks.repairSettled({ runs++ == 1 }) { })
     }
+
+    @Test fun capsAreAppliedAgainWhenTheWatchdogHandedTheClocksBack() {
+        val balanced = mapOf(0 to 1_500_000, 4 to 1_530_000)
+        // Next start after a crash or force-stop: the pref still says Balanced, the clocks are back at the user's mode.
+        assertFalse(AyaModeClocks.stillApplied(balanced, balanced, mapOf(0 to 2_000_000, 4 to 2_050_000)))
+        // The cap is in force (or lower, from the user's own mode or heat): no Home restart.
+        assertTrue(AyaModeClocks.stillApplied(balanced, balanced, mapOf(0 to 1_500_000, 4 to 1_530_000)))
+        assertTrue(AyaModeClocks.stillApplied(balanced, balanced, mapOf(0 to 1_200_000, 4 to 1_530_000)))
+        // A cpu that could not be read, or other caps: not known to hold.
+        assertFalse(AyaModeClocks.stillApplied(balanced, balanced, mapOf(0 to 1_500_000)))
+        assertFalse(AyaModeClocks.stillApplied(balanced, mapOf(0 to 1_175_000, 4 to 1_169_000), mapOf(0 to 1_500_000, 4 to 1_530_000)))
+    }
 }

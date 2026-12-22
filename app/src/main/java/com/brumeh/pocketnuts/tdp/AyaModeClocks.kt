@@ -56,10 +56,30 @@ class AyaModeClocks(context: Context, private val shell: ShellManager) {
      * Makes Home apply [caps] (cpu id → kHz; empty = the user's mode). Returns false when nothing was
      * done this time (Home in front, or the file could not be read) so the next cycle tries again.
      */
-    suspend fun apply(caps: Map<Int, Int>, homeInFront: Boolean): Boolean = lock.withLock { applyLocked(caps, homeInFront) }
+    suspend fun apply(caps: Map<Int, Int>, homeInFront: Boolean): Boolean = lock.withLock {
+        // The pref outlives the process, and a watchdog may have handed the clocks back since (crash,
+        // force-stop, update): once per process, caps equal to it count only if the clocks show them.
+        val again = !checked && caps == applied && caps.isNotEmpty() && !stillApplied(caps, applied, readMaxFreqs(caps.keys))
+        val ok = applyLocked(caps, homeInFront, force = again)
+        if (ok) checked = true
+        ok
+    }
 
-    private suspend fun applyLocked(caps: Map<Int, Int>, homeInFront: Boolean): Boolean {
-        if (caps == applied) return true
+    /** Whether [applied] was seen to hold in this process (see [apply]). */
+    private var checked = false
+
+    /** cpu → scaling_max_freq now, for the cpus listed; missing ones left out. */
+    private suspend fun readMaxFreqs(cpus: Set<Int>): Map<Int, Int> {
+        val files = cpus.joinToString(" ") { "/sys/devices/system/cpu/cpu$it/cpufreq/scaling_max_freq" }
+        val r = runCatching { shell.exec(Privilege.SHELL, "grep -H . $files 2>/dev/null; true") }.getOrNull() ?: return emptyMap()
+        return r.output.lineSequence().mapNotNull { line ->
+            val cpu = Regex("""/cpu(\d+)/cpufreq/scaling_max_freq:(\d+)""").find(line) ?: return@mapNotNull null
+            cpu.groupValues[1].toInt() to cpu.groupValues[2].toInt()
+        }.toMap()
+    }
+
+    private suspend fun applyLocked(caps: Map<Int, Int>, homeInFront: Boolean, force: Boolean = false): Boolean {
+        if (caps == applied && !force) return true
         if (homeInFront) return false
         if (caps.isEmpty()) {
             if (!shell.exec(Privilege.SHELL, RESTART_HOME).ok) return false
@@ -181,6 +201,14 @@ class AyaModeClocks(context: Context, private val shell: ShellManager) {
               echo "repaired_enabled=${'$'}(settings get secure accessibility_enabled 2>/dev/null)"
             )
         """.trimIndent()
+
+        /**
+         * [caps] still in force as [applied] says: the same caps, and every capped cpu's limit now ([current],
+         * cpu → kHz) at or under its cap (a lower limit from the user's own mode or heat counts as held).
+         * A cpu that could not be read is not known to hold.
+         */
+        fun stillApplied(caps: Map<Int, Int>, applied: Map<Int, Int>, current: Map<Int, Int>): Boolean =
+            caps == applied && caps.all { (cpu, cap) -> current[cpu]?.let { it <= cap } == true }
 
         /** What [repairButtonOnce] does now. */
         enum class Repair { SKIP, MARK_DONE, WAIT, RUN }
