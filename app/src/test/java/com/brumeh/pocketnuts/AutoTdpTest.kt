@@ -337,6 +337,43 @@ class AutoTdpTest {
         assertEquals(55.872, 60 * AutoStyle.MODERATE.okFps * AutoTdp.FPS_SCALE, 1e-9)
     }
 
+    @Test fun theLayerThatGrewMostIsTheGamesNotTheLargestTotal() {
+        val pkg = "com.example.game"
+        fun layer(id: Int, frames: Int, n16: Int) = AutoTdp.LayerCount("$pkg/$pkg.Main#$id", frames.toLong(), 62.5, mapOf(16 to n16))
+        fun read(at: Double, vararg l: AutoTdp.LayerCount) = AutoTdp.LayersRead(l.toList(), at)
+        // The game recreated its surface: the old layer stays in the dump with its total, the new one draws.
+        val a = read(100.0, layer(1, 100_000, 100_000), layer(2, 0, 0))
+        val b = read(102.4, layer(1, 100_000, 100_000), layer(2, 144, 144))
+        val w = AutoTdp.window(a, b, 60, 5.0)!!
+        assertEquals("$pkg/$pkg.Main#2", w.layer.name)
+        assertEquals(60.0, w.sample.fps, 1e-9)
+        // One cycle later still the new one.
+        val c = read(104.8, layer(1, 100_000, 100_000), layer(2, 288, 288))
+        assertEquals("$pkg/$pkg.Main#2", AutoTdp.window(b, c, 60, 5.0)!!.layer.name)
+        // A layer first seen now, with the old one still: a new baseline, not a window of 0 FPS.
+        assertNull(AutoTdp.window(read(100.0, layer(1, 100_000, 100_000)), read(102.4, layer(1, 100_000, 100_000), layer(3, 140, 140)), 60, 5.0))
+        // A paused game (nothing grew, nothing new): a window with no frames, so AutoTDP holds.
+        assertEquals(0, AutoTdp.window(c, read(107.2, layer(1, 100_000, 100_000), layer(2, 288, 288)), 60, 5.0)!!.sample.frames)
+    }
+
+    @Test fun framesTimestatsNeverCountedShowAgainstTheWindowsOwnIntervals() {
+        val pkg = "com.example.game"
+        fun layer(frames: Long, buckets: Map<Int, Int>) = AutoTdp.LayerCount("$pkg/$pkg.Main#7", frames, 60.0, buckets)
+        // Ten minutes at 60, then a 30 FPS scene: the window's intervals say 30 and 30 are counted (no
+        // --latency), although the average since the clear still says about 60.
+        val before = layer(36_000, mapOf(16 to 36_000, 33 to 0))
+        val after = layer(36_072, mapOf(16 to 36_000, 33 to 72))
+        val slow = AutoTdp.window(AutoTdp.LayersRead(listOf(before), 0.0), AutoTdp.LayersRead(listOf(after), 2.4), 60, 5.0)!!
+        assertEquals(30.0, slow.sample.fps, 1e-9)
+        assertEquals(29.85, slow.intervalFps!!, 0.01)
+        assertTrue(slow.sample.fps >= 0.75 * slow.intervalFps!!)
+        // The DroidDeck Wayland layer: 14 % of the frames counted, their intervals still 16-17 ms.
+        val counted = layer(36_020, mapOf(16 to 36_020, 33 to 0))
+        val few = AutoTdp.window(AutoTdp.LayersRead(listOf(before), 0.0), AutoTdp.LayersRead(listOf(counted), 2.4), 60, 5.0)!!
+        assertEquals(8.33, few.sample.fps, 0.01)
+        assertTrue("goes to --latency", few.sample.fps < 0.75 * few.intervalFps!!)
+    }
+
     private fun sf(name: String) = javaClass.getResourceAsStream("/surfaceflinger/$name")!!.bufferedReader().readText()
 
     @Test fun latencyCountsFramesTimestatsDropped() {

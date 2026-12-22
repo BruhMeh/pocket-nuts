@@ -382,13 +382,22 @@ class TdpRepository(
 
     /**
      * Timestats is read without `-clear` (each clear lost the frames still queued) and counted as the
-     * difference from the previous read ([lastCount]). [tsClear]: clear once before the next dump: at a
-     * game change, when AutoTDP starts, or when the game's layer is no longer in the dump (the counters
-     * only grow and `-maxlayers` keeps the busiest). [clearedForMissing]: that last one only once.
+     * difference from the previous read ([lastRead], every layer of the game). [tsClear]: clear once
+     * before the next dump: at a game change, when AutoTDP starts, when none of the game's layers is in
+     * the dump any more, or when none grew for a while ([stillCycles]): the counters only grow and
+     * `-maxlayers` keeps the busiest. [clearedForMissing]: the missing case only once.
      */
-    private var lastCount: AutoTdp.TimedCount? = null
+    private var lastRead: AutoTdp.LayersRead? = null
     private var tsClear = false
     private var clearedForMissing = false
+
+    /**
+     * Windows in a row where none of the game's layers in the dump grew: dead layers with big totals
+     * may fill `-maxlayers` while the live one is left out. Cleared once at 2 ([clearedForStill]), not
+     * again until a layer grows, or a paused game would clear every cycle.
+     */
+    private var stillCycles = 0
+    private var clearedForStill = false
     private var autoWasOn = false
 
     /** The game's frames this window: timestats, or its layer's `--latency` rows when timestats undercounted it. */
@@ -398,22 +407,32 @@ class TdpRepository(
             latencyPkg = pkg
             latencyLayer = null
             latencySince = null
-            lastCount = null
+            lastRead = null
+            stillCycles = 0
+            clearedForStill = false
             tsClear = true
         }
-        val count = AutoTdp.timestatsCount(f.timestats, pkg, uidOf(pkg))
-        val now = f.atS?.let { at -> count?.let { AutoTdp.TimedCount(it, at) } }
-        val ts = now?.let { AutoTdp.windowSample(lastCount, it, targetFps, MAX_GAP_S) }
-        if (count == null && lastCount != null && !clearedForMissing) {
+        val layers = AutoTdp.timestatsCounts(f.timestats, pkg, uidOf(pkg))
+        val now = f.atS?.let { AutoTdp.LayersRead(layers, it) }
+        val win = now?.let { AutoTdp.window(lastRead, it, targetFps, MAX_GAP_S) }
+        val ts = win?.sample
+        if (layers.isEmpty() && lastRead?.layers?.isNotEmpty() == true && !clearedForMissing) {
             tsClear = true
             clearedForMissing = true
         }
-        if (count != null) clearedForMissing = false
-        lastCount = now
+        if (layers.isNotEmpty()) clearedForMissing = false
+        if (ts != null) {
+            if (ts.frames > 0) { stillCycles = 0; clearedForStill = false } else stillCycles++
+            if (stillCycles >= 2 && !clearedForStill) {
+                tsClear = true
+                clearedForStill = true
+            }
+        }
+        lastRead = now
         // A first window after a new baseline has no count yet: leave the --latency decision as it was.
-        if (count != null && ts == null) return null
-        // Fewer frames than the layer's own FPS explains: timestats dropped some.
-        val full = ts != null && ts.fps >= COUNTED * count!!.avgFps
+        if (layers.isNotEmpty() && ts == null) return null
+        // Fewer frames counted than the window's own intervals stand for: timestats dropped some.
+        val full = win != null && (win.intervalFps == null || ts!!.fps >= COUNTED * win.intervalFps)
         var lat: FrameSample? = null
         if (latency != null) {
             val presents = AutoTdp.latencyPresents(latency)
@@ -422,8 +441,8 @@ class TdpRepository(
             lat = AutoTdp.parseLatency(latency, latencySince, targetFps)
             latencySince = presents.lastOrNull()
         }
-        if (full && count!!.name != latencyLayer) {
-            latencyLayer = count.name
+        if (full && win!!.layer.name != latencyLayer) {
+            latencyLayer = win.layer.name
             latencySince = null
         }
         latencyAsk = !full && latencyLayer != null

@@ -473,7 +473,10 @@ object AutoTdp {
     data class TimedCount(val count: LayerCount, val atS: Double)
 
     /** The game's layer in the dump (see [parseTimestats]): the matching one with the most frames. */
-    fun timestatsCount(dump: String, pkg: String, uid: Int? = null): LayerCount? {
+    fun timestatsCount(dump: String, pkg: String, uid: Int? = null): LayerCount? = timestatsCounts(dump, pkg, uid).maxByOrNull { it.frames }
+
+    /** Every layer of the game in the dump (see [parseTimestats]): one per surface it has drawn on since the last clear. */
+    fun timestatsCounts(dump: String, pkg: String, uid: Int? = null): List<LayerCount> {
         val parts = dump.split("layerName = ")
         // System uids own other layers too: only an app's own uid identifies its surfaces.
         val appUid = uid?.takeIf { it >= FIRST_APP_UID }?.toString()
@@ -489,7 +492,42 @@ object AutoTdp {
                 val buckets = Regex("""(\d+)ms=(\d+)""").findAll(hist).associate { it.groupValues[1].toInt() to it.groupValues[2].toInt() }
                 LayerCount(block.substringBefore('\n').trim(), frames, fps, buckets)
             }
-            .maxByOrNull { it.frames }
+    }
+
+    /** Every layer of the game read at [atS], the read script's clock. */
+    data class LayersRead(val layers: List<LayerCount>, val atS: Double)
+
+    /** One window of the game: the [layer] it drew on, the [sample], and [intervalFps] (see [intervalFps]). */
+    data class Window(val layer: LayerCount, val sample: FrameSample, val intervalFps: Double?)
+
+    /**
+     * The game's window between two reads: from the layer that grew most since [prev]. Timestats keeps a
+     * destroyed layer with its total until a clear, so the largest total can be a surface the game left
+     * (a new #id after a resolution change, a loader window): the growth says which one draws now. A
+     * layer first seen in [now] waits for its next read; while it is new and nothing else grew, this is a
+     * new baseline (null), as are all the cases of [windowSample].
+     */
+    fun window(prev: LayersRead?, now: LayersRead, targetFps: Int, maxGapS: Double): Window? {
+        if (prev == null) return null
+        val before = prev.layers.associateBy { it.name }
+        val best = now.layers.mapNotNull { c -> before[c.name]?.let { p -> c to c.frames - p.frames } }
+            .filter { it.second >= 0 }.maxByOrNull { it.second } ?: return null
+        if (best.second == 0L && now.layers.any { it.name !in before }) return null
+        val p = before.getValue(best.first.name)
+        val sample = windowSample(TimedCount(p, prev.atS), TimedCount(best.first, now.atS), targetFps, maxGapS) ?: return null
+        return Window(best.first, sample, intervalFps(p, best.first))
+    }
+
+    /**
+     * The rate the window's recorded intervals stand for: 1000 / their mean, each taken at its bucket's
+     * middle (+0.5 ms: they are cut to whole ms). Against the counted rate it shows frames timestats
+     * never counted (the DroidDeck Wayland layer); null without intervals in the window.
+     */
+    fun intervalFps(prev: LayerCount, now: LayerCount): Double? {
+        val diff = now.buckets.mapNotNull { (ms, n) -> (n - (prev.buckets[ms] ?: 0)).takeIf { it > 0 }?.let { ms to it } }
+        val total = diff.sumOf { it.second }
+        if (total == 0) return null
+        return 1000.0 * total / diff.sumOf { (ms, n) -> (ms + 0.5) * n }
     }
 
     /**
