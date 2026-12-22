@@ -261,9 +261,12 @@
     <string name="about_name_version">Pocket Nuts %1$s</string>
     <string name="about_expansion">Native Utility &amp; Tuning Suite</string>
     <string name="about_slogan">Pocket these nuts.</string>
-    <string name="about_disclaimer">Unofficial community tool for AYANEO and Konkr Android handhelds. Not affiliated with or endorsed by AYANEO. Free software under GPL-3.0; use it at your own risk.</string>
+    <string name="about_family">Part of Pocket Hardware</string>
+    <string name="about_disclaimer">Unofficial community tool. Not affiliated with or endorsed by AYANEO or Konkr. Free software under GPL-3.0; use it at your own risk.</string>
     <string name="about_source">Source code and releases</string>
     <string name="repo_url" translatable="false">https://github.com/BruhMeh/pocket-nuts</string>
+    <string name="bolts_url" translatable="false">https://github.com/BruhMeh/pocket-bolts</string>
+    <string name="hinge_url" translatable="false">https://github.com/BruhMeh/pocket-hinge</string>
     <!-- Performance (per-game clock limits) -->
     <string name="tool_performance">Performance</string>
     <string name="tool_performance_sub">CPU and GPU limits per game</string>
