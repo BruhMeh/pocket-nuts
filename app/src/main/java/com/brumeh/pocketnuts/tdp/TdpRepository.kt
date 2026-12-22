@@ -734,10 +734,6 @@ class TdpRepository(
     private var playedMs = 0L
     private var lastTick = 0L
 
-    /**
-     * The launchers in use (the DS has one per screen): no overlay over them. The default ones only:
-     * Settings declares a fallback launcher too.
-     */
     /** Pocket Nuts (either of its debug and release builds) or a home screen. */
     private fun ownOrHome(pkg: String) = pkg.removeSuffix(".debug") == ownPackage.removeSuffix(".debug") || pkg in homes
 
@@ -745,6 +741,10 @@ class TdpRepository(
     private val launchables = mutableMapOf<String, Boolean>()
     private fun launchable(pkg: String) = launchables.getOrPut(pkg) { runCatching { packages.getLaunchIntentForPackage(pkg) != null }.getOrDefault(false) }
 
+    /**
+     * The launchers in use (the DS has one per screen): no overlay over them. The default ones only:
+     * Settings declares a fallback launcher too.
+     */
     private val homes: Set<String> by lazy {
         listOf(android.content.Intent.CATEGORY_HOME, android.content.Intent.CATEGORY_SECONDARY_HOME).mapNotNull { c ->
             runCatching { packages.resolveActivity(android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(c), 0) }
