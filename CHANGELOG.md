@@ -15,10 +15,9 @@
   refresh rate, so the two apps no longer undo each other's rate (it could end at 60 Hz instead of
   120); needs Pocket Hinge 0.9.6 or newer. A rate left held by a Pocket Nuts that was stopped or
   crashed is put back the next time it starts.
-- **Updates in the app**: Pocket Nuts opens again after it updates itself. Before, it sometimes
-  stayed closed, because the install result cleared the reopen mark just before Android reported the
-  replaced app. The update to 0.9.12 is still started by the older version, so it can stay closed once
-  more.
+- **Updates in the app**: Pocket Nuts opens again after it updates itself, if it is allowed to display
+  over other apps (the overlay needs the same permission). Without it, Android keeps the app closed,
+  and you open it yourself.
 - **About**: Pocket Nuts is part of Pocket Hardware, with buttons that open Pocket Bolts and Pocket
   Hinge on GitHub; the notice also names Konkr.
 
