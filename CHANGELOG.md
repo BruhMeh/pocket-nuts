@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Pocket DS with Pocket Hinge**: Pocket Hinge can see when a game profile holds the screen's
+  refresh rate, so the two apps no longer undo each other's rate (it could end at 60 Hz instead of
+  120). A rate left held by a Pocket Nuts that was stopped or crashed is put back the next time it
+  starts.
+
 ## 0.9.11
 
 - **Connectivity engine** (Qualcomm models): on some models Qualcomm's CNE shares its process with a

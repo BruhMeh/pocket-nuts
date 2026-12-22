@@ -148,6 +148,7 @@ class HingeTest {
                 "auto_on", "fps_target", "mode", "action", "power_limit_w", "fps", "low1", "late",
                 "watts", "temp_max", "cpu_temp", "gpu_temp", "skin_temp", "fan_rpm", "fan", "hot",
                 "gpu_mhz", "gpu_cap_mhz", "gpu_busy", "cpu_mhz_json", "cpu_cap_mhz_json", "limit",
+                "refresh_held_hz",
             ),
             HingeApi.live(r, s, true, 2_500, 21).map { it.first },
         )
@@ -168,6 +169,21 @@ class HingeTest {
         // Nothing read yet: no time, no readings, the profile's settings still there.
         val empty = HingeApi.live(TdpRuntime(), TdpSettings(), alive = false, now = 2_500, versionCode = 21).toMap()
         assertEquals(listOf(null, null, 0, null, null, "", 0, "balanced"), listOf(empty["ts"], empty["age_ms"], empty["running"], empty["temp_max"], empty["cpu_mhz_json"], empty["profile"], empty["fps_target"], empty["mode"]))
+    }
+
+    @Test fun refreshPinIsReadFromWhatWasSaved() {
+        // The saved value: the user's own rates and the rate pinned, written before the settings are.
+        assertEquals("90|null|60", com.brumeh.pocketnuts.tdp.TdpRepository.refreshSaved("90", "null", 60))
+        assertEquals(60, com.brumeh.pocketnuts.tdp.TdpRepository.heldHz("90|null|60"))
+        // Saved by an older version: held, rate unknown. Nothing saved: no pin.
+        assertEquals(0, com.brumeh.pocketnuts.tdp.TdpRepository.heldHz("90|null"))
+        assertNull(com.brumeh.pocketnuts.tdp.TdpRepository.heldHz(null))
+        // The /live column, last; absent pin is null.
+        fun held(hz: Int?) = HingeApi.live(TdpRuntime(), TdpSettings(), false, 2_500, 21, hz).toMap()["refresh_held_hz"]
+        assertEquals(120, held(120))
+        assertEquals(0, held(0))
+        assertNull(held(null))
+        assertEquals("refresh_held_hz", HingeApi.live(TdpRuntime(), TdpSettings(), false, 2_500, 21).last().first)
     }
 
     @Test fun profilesStartWithTheDefault() {

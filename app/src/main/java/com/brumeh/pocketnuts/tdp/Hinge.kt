@@ -42,7 +42,8 @@ object HingeApi {
     private fun json(m: Map<Int, Int>) = m.entries.sortedBy { it.key }.joinToString(",", "{", "}") { "\"${it.key}\":${it.value}" }
 
     /** The `/live` row. [alive]: Nuts' service runs; [now] epoch ms. */
-    fun live(r: TdpRuntime, s: TdpSettings, alive: Boolean, now: Long, versionCode: Int): List<Pair<String, Any?>> {
+    /** [refreshHeldHz]: the screen rate Pocket Nuts holds, from disk (null none, 0 held at an unknown rate). */
+    fun live(r: TdpRuntime, s: TdpSettings, alive: Boolean, now: Long, versionCode: Int, refreshHeldHz: Int? = null): List<Pair<String, Any?>> {
         val t = r.live
         val caps = s.capsFor(r.activeProfile)
         val at = r.at.takeIf { it > 0 }
@@ -83,6 +84,8 @@ object HingeApi {
                 OvWarn.REACH -> "reach"
                 null -> ""
             },
+            // Appended: columns are read by name, older ones keep their place. While set, Hinge neither sets nor undoes the rate.
+            "refresh_held_hz" to refreshHeldHz,
         )
     }
 
@@ -201,7 +204,7 @@ class HingeProvider : ContentProvider() {
         val s = app.tdp.settings.value
         return when (uri.lastPathSegment) {
             "live" -> {
-                val row = HingeApi.live(app.tdp.runtime.value, s, TdpService.alive, System.currentTimeMillis(), BuildConfig.VERSION_CODE)
+                val row = HingeApi.live(app.tdp.runtime.value, s, TdpService.alive, System.currentTimeMillis(), BuildConfig.VERSION_CODE, app.tdp.refreshHeldHz())
                 MatrixCursor(row.map { it.first }.toTypedArray(), 1).apply { addRow(row.map { it.second }) }
             }
             "profiles" -> {
