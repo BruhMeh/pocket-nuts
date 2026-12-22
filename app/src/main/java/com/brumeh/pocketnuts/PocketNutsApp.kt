@@ -35,6 +35,10 @@ class PocketNutsApp : Application() {
         private set
     lateinit var tdp: TdpRepository
         private set
+
+    /** CPU caps through AYANEO's mode file (models without root that have it), else null. */
+    var ayaMode: com.brumeh.pocketnuts.tdp.AyaModeClocks? = null
+        private set
     lateinit var telemetry: Telemetry
         private set
     lateinit var charge: ChargeController
@@ -56,10 +60,17 @@ class PocketNutsApp : Application() {
         }
         telemetry = Telemetry(shell)
         val watchdog = Watchdog(shell)
-        tdp = TdpRepository(
-            this, shell, hardware, telemetry, watchdog, devices.profile?.presets?.get("gaming"),
-            devices.profile?.takeIf { it.clocksViaAyaneoMode }?.let { com.brumeh.pocketnuts.tdp.AyaModeClocks(this, shell) },
-        )
+        // Before anything else touches its prefs: the repair below reads what earlier versions left.
+        ayaMode = devices.profile?.takeIf { it.clocksViaAyaneoMode }?.let { com.brumeh.pocketnuts.tdp.AyaModeClocks(this, shell) }
+        tdp = TdpRepository(this, shell, hardware, telemetry, watchdog, devices.profile?.presets?.get("gaming"), ayaMode)
+        // AYANEO's accessibility service older versions switched off with Home's restarts: once. Called
+        // without access too, so a fresh install is marked done before its own caps write the evidence;
+        // with evidence and no shell yet, Home's refresh tries again when access comes.
+        ayaMode?.let { a ->
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
+                runCatching { a.repairButtonOnce() }
+            }
+        }
         val held = getSharedPreferences("charge", MODE_PRIVATE)
         // Versions before this did not keep it: with the limit on, a stop found could be one of theirs.
         if (!held.contains("stopped_at")) held.edit().putInt("stopped_at", tdp.settings.value.charge.run { if (enabled) limit else 0 }).commit()

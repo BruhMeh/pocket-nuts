@@ -4,6 +4,7 @@ import com.brumeh.pocketnuts.device.PresetSpec
 import com.brumeh.pocketnuts.tdp.AyaMode
 import com.brumeh.pocketnuts.tdp.AyaModeClocks
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -118,5 +119,68 @@ class AyaModeTest {
         assertTrue(s.indexOf("settings get secure enabled_accessibility_services") < s.indexOf("am force-stop com.ayaneo.home"))
         assertTrue("am startservice -n com.ayaneo.home/com.ayaneo.gamewindow.service.NotificationService" in s)
         assertTrue(s.trimEnd().endsWith("true"))
+    }
+
+    /** [AyaModeClocks.REPAIR_BUTTON] against stubs: the list and whether Home declares the service. */
+    private fun repair(before: String, homeHasIt: Boolean = true): Pair<String, String> {
+        org.junit.Assume.assumeTrue("needs sh", runCatching { ProcessBuilder("sh", "-c", "true").start().waitFor() == 0 }.getOrDefault(false))
+        val dir = java.nio.file.Files.createTempDirectory("repair").toFile()
+        val d = dir.path.replace('\\', '/')
+        java.io.File(dir, "list").writeText(before)
+        java.io.File(dir, "en").writeText("0")
+        val script = """
+            settings() {
+              case "${'$'}1 ${'$'}3" in
+                "get enabled_accessibility_services") cat $d/list ;;
+                "put enabled_accessibility_services") echo "${'$'}4" > $d/list ;;
+                "put accessibility_enabled") echo "${'$'}4" > $d/en ;;
+              esac
+            }
+            dumpsys() { ${if (homeHasIt) "echo '  com.ayaneo.gamewindow.service.WindowKeyEventService'" else "echo '  something else'"}; }
+            ${AyaModeClocks.REPAIR_BUTTON}
+            echo rc=${'$'}?
+        """.trimIndent()
+        val f = java.io.File.createTempFile("repair", ".sh").apply { writeText(script) }
+        val out = ProcessBuilder("sh", f.path).redirectErrorStream(true).start().inputStream.bufferedReader().readText()
+        f.delete()
+        assertTrue(out, "rc=0" in out)
+        val r = java.io.File(dir, "list").readText().trim() to java.io.File(dir, "en").readText().trim()
+        dir.deleteRecursively()
+        return r
+    }
+
+    @Test fun theButtonLostToOlderVersionsComesBackOnce() {
+        // Lost: added back after the other entries, accessibility on.
+        assertEquals("$ours:$button" to "1", repair(ours))
+        assertEquals(button to "1", repair("null"))
+        // Already there, or Home has no such service on this firmware: nothing written.
+        assertEquals("$button:$ours" to "0", repair("$button:$ours"))
+        assertEquals(ours to "0", repair(ours, homeHasIt = false))
+        assertEquals(button, AyaModeClocks.BUTTON)
+    }
+
+    @Test fun theRepairRunsOnlyWhereAnEarlierVersionRestartedHome() {
+        // The prefs file as 0.9.0 to 0.9.12 leave it: after caps were handed back ("applied" empty), with caps on, never used.
+        assertTrue(AyaModeClocks.restartedHome(mapOf("applied" to "", "boot" to 12)))
+        assertTrue(AyaModeClocks.restartedHome(mapOf("applied" to "0:1800000,4:2000000", "boot" to 12)))
+        assertFalse(AyaModeClocks.restartedHome(emptyMap<String, Any>()))
+        // Done only once the settings read again show the button listed, or the firmware has none.
+        assertTrue(AyaModeClocks.repaired("repaired_list=$ours:$button\nrepaired_enabled=1"))
+        assertTrue(AyaModeClocks.repaired("repaired=absent"))
+        assertFalse(AyaModeClocks.repaired("repaired_list=$ours\nrepaired_enabled=1"))
+        assertFalse(AyaModeClocks.repaired(""))
+    }
+
+    @Test fun aFreshInstallIsMarkedDoneWithoutAccessBeforeItsOwnCapsCount() {
+        val step = AyaModeClocks.Companion::repairStep
+        var asked = false
+        // Never restarted by an earlier version: done at once, the shell not even asked.
+        assertEquals(AyaModeClocks.Companion.Repair.MARK_DONE, step(false, false) { asked = true; false })
+        assertFalse(asked)
+        // Restarted before: runs when the shell answers, else waits (no flag) for the next chance.
+        assertEquals(AyaModeClocks.Companion.Repair.RUN, step(false, true) { true })
+        assertEquals(AyaModeClocks.Companion.Repair.WAIT, step(false, true) { false })
+        // Done: nothing, ever again.
+        assertEquals(AyaModeClocks.Companion.Repair.SKIP, step(true, true) { true })
     }
 }
