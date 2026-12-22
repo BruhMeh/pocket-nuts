@@ -1,7 +1,7 @@
 # Pocket Nuts user guide
 
 How to use each part of the app, from the first start to AutoTDP. Names in **bold** are what the
-app shows on screen. The app is in English or Portuguese, following your system language.
+app shows on screen. The app is in English, Portuguese or Spanish, following your system language.
 
 ## 1. First start: system access
 
