@@ -149,10 +149,11 @@ class DeviceReport(
             return IssueLink(url(chosen), leftOut)
         }
 
-        // Where the user's own files start: internal storage, a card (its volume id hidden too), and
-        // folder-grant URIs. /storage/emulated/0 and the volume roots stay readable.
+        // Where the user's own files start: internal storage of any user (also as FUSE shows it under
+        // /mnt/user, /mnt/pass_through or /mnt/runtime/<mode>), a card (its volume id hidden too), and
+        // folder-grant URIs. The storage roots themselves stay readable.
         private val USER_ROOT = Regex(
-            """/storage/(?:emulated/0|self/primary)(?=/)|/sdcard(?=/)|/data/media/0(?=/)|/storage/(?!emulated\b|self\b)[^/\s:'"]+|/mnt/media_rw/[^/\s:'"]+|content://[^/\s]+/(?:tree|document)/[^/\s%]+%3A""",
+            """/storage/(?:emulated/\d+|self/primary)(?=/)|/sdcard(?=/)|/data/media/\d+(?=/)|/mnt/[a-z_]+/(?:[a-z_]+/|\d+/)?emulated/\d+(?=/)|/storage/(?!emulated\b|self\b)[^/\s:'"]+|/mnt/media_rw/[^/\s:'"]+|content://[^/\s]+/(?:tree|document)/[^/\s%]+%3A""",
             RegexOption.IGNORE_CASE,
         )
         private val APP_FOLDER = Regex("""^/Android/(?:data|obb)/[A-Za-z0-9._]+""")
