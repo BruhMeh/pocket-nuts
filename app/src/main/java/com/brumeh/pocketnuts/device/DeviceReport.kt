@@ -149,11 +149,11 @@ class DeviceReport(
             return IssueLink(url(chosen), leftOut)
         }
 
-        // Where the user's own files start: internal storage of any user (also as FUSE shows it under
-        // /mnt/user, /mnt/pass_through or /mnt/runtime/<mode>), a card (its volume id hidden too), and
-        // folder-grant URIs. The storage roots themselves stay readable.
+        // Where the user's own files start: internal storage of any user and a card (its volume id hidden
+        // too), also as FUSE shows them under /mnt/user, /mnt/pass_through, /mnt/installer,
+        // /mnt/androidwritable or /mnt/runtime/<mode>, and folder-grant URIs. The storage roots stay readable.
         private val USER_ROOT = Regex(
-            """/storage/(?:emulated/\d+|self/primary)(?=/)|/sdcard(?=/)|/data/media/\d+(?=/)|/mnt/[a-z_]+/(?:[a-z_]+/|\d+/)?emulated/\d+(?=/)|/storage/(?!emulated\b|self\b)[^/\s:'"]+|/mnt/media_rw/[^/\s:'"]+|content://[^/\s]+/(?:tree|document)/[^/\s%]+%3A""",
+            """/storage/(?:emulated/\d+|self/primary)(?=/)|/sdcard(?=/)|/data/media/\d+(?=/)|/mnt/[a-z_]+/(?:[a-z_]+/|\d+/)?emulated/\d+(?=/)|/storage/(?!emulated\b|self\b)[^/\s:'"]+|/mnt/(?:(?:user|pass_through|installer|androidwritable)/\d+|runtime/[a-z_]+)/(?!emulated\b|self\b)[^/\s:'"]+|/mnt/media_rw/[^/\s:'"]+|content://[^/\s]+/(?:tree|document)/[^/\s%]+%3A""",
             RegexOption.IGNORE_CASE,
         )
         private val APP_FOLDER = Regex("""^/Android/(?:data|obb)/[A-Za-z0-9._]+""")
@@ -178,6 +178,8 @@ class DeviceReport(
                         root.startsWith("/storage/emulated/", true) || root.startsWith("/storage/self/", true) -> root
                         root.startsWith("/storage/", true) -> "/storage/<card>"
                         root.startsWith("/mnt/media_rw/", true) -> "/mnt/media_rw/<card>"
+                        // A card as FUSE shows it: /mnt/user/0/<card>, /mnt/runtime/write/<card>...
+                        root.startsWith("/mnt/", true) && !root.contains("/emulated/", true) -> root.substringBeforeLast('/') + "/<card>"
                         else -> root
                     },
                 )
