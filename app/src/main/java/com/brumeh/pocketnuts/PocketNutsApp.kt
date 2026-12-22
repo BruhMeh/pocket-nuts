@@ -56,10 +56,14 @@ class PocketNutsApp : Application() {
         }
         telemetry = Telemetry(shell)
         val watchdog = Watchdog(shell)
-        tdp = TdpRepository(
-            this, shell, hardware, telemetry, watchdog, devices.profile?.presets?.get("gaming"),
-            devices.profile?.takeIf { it.clocksViaAyaneoMode }?.let { com.brumeh.pocketnuts.tdp.AyaModeClocks(this, shell) },
-        )
+        val ayaMode = devices.profile?.takeIf { it.clocksViaAyaneoMode }?.let { com.brumeh.pocketnuts.tdp.AyaModeClocks(this, shell) }
+        tdp = TdpRepository(this, shell, hardware, telemetry, watchdog, devices.profile?.presets?.get("gaming"), ayaMode)
+        // The AYANEO/Konkr button older versions switched off with Home's restarts: once, when the shell answers.
+        ayaMode?.let { a ->
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
+                if (shell.refresh().hasShell) runCatching { a.repairButtonOnce() }
+            }
+        }
         val held = getSharedPreferences("charge", MODE_PRIVATE)
         // Versions before this did not keep it: with the limit on, a stop found could be one of theirs.
         if (!held.contains("stopped_at")) held.edit().putInt("stopped_at", tdp.settings.value.charge.run { if (enabled) limit else 0 }).commit()

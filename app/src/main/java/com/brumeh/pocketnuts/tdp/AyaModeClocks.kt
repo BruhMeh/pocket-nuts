@@ -67,7 +67,20 @@ class AyaModeClocks(context: Context, private val shell: ShellManager) {
         return true
     }
 
-    /** For the watchdog: Home started again reads the user's own mode. */
+    /**
+     * Versions up to 0.9.12 restarted Home without putting its accessibility service back, so the
+     * AYANEO/Konkr button stopped. Once per install, if this install ever applied caps here (the
+     * [KEY_APPLIED] pref is written only after Home was restarted for caps), the button's service goes
+     * back into the list where Home has it and it is missing, other entries kept. Done once, so a user
+     * who turns it off afterwards keeps it off; not marked done while the shell is not there.
+     */
+    suspend fun repairButtonOnce() {
+        if (prefs.getBoolean(KEY_REPAIRED, false)) return
+        if (prefs.contains(KEY_APPLIED) && !shell.exec(Privilege.SHELL, REPAIR_BUTTON).ok) return
+        prefs.edit { putBoolean(KEY_REPAIRED, true) }
+    }
+
+    /** For the watchdog: Home started again reads the user's own mode. Self-contained (the app is gone then). */
     fun releaseScript(): String? = RESTART_HOME.takeIf { applied.isNotEmpty() }
 
     private suspend fun read(): Pair<String, String>? {
@@ -117,6 +130,20 @@ class AyaModeClocks(context: Context, private val shell: ShellManager) {
             fi
             true
         """.trimIndent()
+        /** AYANEO's accessibility service: the AYANEO/Konkr button and the side panel. */
+        const val BUTTON = "$HOME/com.ayaneo.gamewindow.service.WindowKeyEventService"
+
+        /** [BUTTON] back into the list, if Home has it and the list lacks it; accessibility on. A subshell: `exit` ends only it. */
+        val REPAIR_BUTTON = """
+            (
+              dumpsys package $HOME 2>/dev/null | grep -q '${BUTTON.substringAfter('/')}' || exit 0
+              l=${'$'}(settings get secure enabled_accessibility_services 2>/dev/null); [ "${'$'}l" = null ] && l=
+              case ":${'$'}l:" in *":$BUTTON:"*) exit 0 ;; esac
+              settings put secure enabled_accessibility_services "${'$'}{l:+${'$'}l:}$BUTTON"
+              settings put secure accessibility_enabled 1
+            )
+        """.trimIndent()
+        private const val KEY_REPAIRED = "button_repaired"
         private const val KEY_APPLIED = "applied"
         private const val KEY_BOOT = "boot"
     }

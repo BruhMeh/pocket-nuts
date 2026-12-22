@@ -119,4 +119,42 @@ class AyaModeTest {
         assertTrue("am startservice -n com.ayaneo.home/com.ayaneo.gamewindow.service.NotificationService" in s)
         assertTrue(s.trimEnd().endsWith("true"))
     }
+
+    /** [AyaModeClocks.REPAIR_BUTTON] against stubs: the list and whether Home declares the service. */
+    private fun repair(before: String, homeHasIt: Boolean = true): Pair<String, String> {
+        org.junit.Assume.assumeTrue("needs sh", runCatching { ProcessBuilder("sh", "-c", "true").start().waitFor() == 0 }.getOrDefault(false))
+        val dir = java.nio.file.Files.createTempDirectory("repair").toFile()
+        val d = dir.path.replace('\\', '/')
+        java.io.File(dir, "list").writeText(before)
+        java.io.File(dir, "en").writeText("0")
+        val script = """
+            settings() {
+              case "${'$'}1 ${'$'}3" in
+                "get enabled_accessibility_services") cat $d/list ;;
+                "put enabled_accessibility_services") echo "${'$'}4" > $d/list ;;
+                "put accessibility_enabled") echo "${'$'}4" > $d/en ;;
+              esac
+            }
+            dumpsys() { ${if (homeHasIt) "echo '  com.ayaneo.gamewindow.service.WindowKeyEventService'" else "echo '  something else'"}; }
+            ${AyaModeClocks.REPAIR_BUTTON}
+            echo rc=${'$'}?
+        """.trimIndent()
+        val f = java.io.File.createTempFile("repair", ".sh").apply { writeText(script) }
+        val out = ProcessBuilder("sh", f.path).redirectErrorStream(true).start().inputStream.bufferedReader().readText()
+        f.delete()
+        assertTrue(out, "rc=0" in out)
+        val r = java.io.File(dir, "list").readText().trim() to java.io.File(dir, "en").readText().trim()
+        dir.deleteRecursively()
+        return r
+    }
+
+    @Test fun theButtonLostToOlderVersionsComesBackOnce() {
+        // Lost: added back after the other entries, accessibility on.
+        assertEquals("$ours:$button" to "1", repair(ours))
+        assertEquals(button to "1", repair("null"))
+        // Already there, or Home has no such service on this firmware: nothing written.
+        assertEquals("$button:$ours" to "0", repair("$button:$ours"))
+        assertEquals(ours to "0", repair(ours, homeHasIt = false))
+        assertEquals(button, AyaModeClocks.BUTTON)
+    }
 }
