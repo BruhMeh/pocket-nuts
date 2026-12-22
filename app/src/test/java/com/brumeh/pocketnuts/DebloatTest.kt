@@ -127,17 +127,19 @@ class TranslationsTest {
 
     private fun placeholders(s: String) = Regex("%\\d\\$[sd]").findAll(s).map { it.value }.sorted().toList()
 
-    @Test fun portugueseMatchesEnglish() {
+    @Test fun translationsMatchEnglish() {
         val en = load("src/main/res/values/strings.xml")
-        val pt = load("src/main/res/values-pt/strings.xml")
-        assertEquals("missing in pt", emptySet<String>(), en.keys - pt.keys)
-        assertEquals("only in pt", emptySet<String>(), pt.keys - en.keys)
-        en.forEach { (k, v) -> assertEquals("placeholders of $k", placeholders(v), placeholders(pt.getValue(k))) }
+        for (lang in listOf("pt", "es")) {
+            val t = load("src/main/res/values-$lang/strings.xml")
+            assertEquals("missing in $lang", emptySet<String>(), en.keys - t.keys)
+            assertEquals("only in $lang", emptySet<String>(), t.keys - en.keys)
+            en.forEach { (k, v) -> assertEquals("placeholders of $k in $lang", placeholders(v), placeholders(t.getValue(k))) }
+        }
     }
 
     /** Android silently drops unescaped double quotes from string resources. */
     @Test fun noUnescapedQuotes() {
-        listOf("src/main/res/values/strings.xml", "src/main/res/values-pt/strings.xml").forEach { path ->
+        listOf("values", "values-pt", "values-es").map { "src/main/res/$it/strings.xml" }.forEach { path ->
             Regex("<(string|item)[^>]*>(.*?)</(string|item)>").findAll(File(path).readText()).forEach { m ->
                 // A quote pair around the whole value is aapt's way to keep its spaces.
                 val text = m.groupValues[2].removeSurrounding("\"")
@@ -154,5 +156,6 @@ class TranslationsTest {
             return (0 until nodes.length).map { nodes.item(it).attributes.getNamedItem("name").nodeValue }.toSet()
         }
         assertEquals(plurals("src/main/res/values/strings.xml"), plurals("src/main/res/values-pt/strings.xml"))
+        assertEquals(plurals("src/main/res/values/strings.xml"), plurals("src/main/res/values-es/strings.xml"))
     }
 }

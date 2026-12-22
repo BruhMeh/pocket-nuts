@@ -64,7 +64,7 @@ class TextBudgetTest {
             "maint_caches_desc" to 423f,
         )
         val over = mutableListOf<String>()
-        for (dir in listOf("values", "values-pt")) {
+        for (dir in listOf("values", "values-pt", "values-es")) {
             val t = strings(dir)
             for ((key, w) in widths) {
                 val n = lines(t.getValue(key), w, body, 0.25f)
@@ -75,7 +75,7 @@ class TextBudgetTest {
     }
 
     @Test fun moveHintKeepsItsGapsAndSizesDoNotSplit() {
-        for (dir in listOf("values", "values-pt")) {
+        for (dir in listOf("values", "values-pt", "values-es")) {
             val t = strings(dir)
             // MoveView wraps the hint at em spaces; aapt would fold repeated plain spaces into one.
             assertEquals(dir, 5, t.getValue("ov_move_hint").split("\\u2003").size)
@@ -96,7 +96,7 @@ class TextBudgetTest {
 
     @Test fun rowDescriptionsFitTwoLinesOnTheDmg() {
         val over = mutableListOf<String>()
-        for (dir in listOf("values", "values-pt")) {
+        for (dir in listOf("values", "values-pt", "values-es")) {
             for ((key, text) in strings(dir)) {
                 if (!(key.startsWith("opt_") || key.startsWith("fix_")) || !key.endsWith("_desc")) continue
                 val n = lines(text.replace("%1\$d", "35").replace("%1\$s", "Pocket DMG"), 300f)

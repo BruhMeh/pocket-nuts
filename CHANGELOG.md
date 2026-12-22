@@ -16,6 +16,8 @@
   main button. The buttons say the issue is public, and the report never names your files or folders.
 - **Device report**: also lists the accessibility services that are on (other apps' only counted),
   the home screen app, and the input devices (Bluetooth ones without their name).
+- **Spanish**: Pocket Nuts is now also in Spanish, following the system language or the per-app
+  language setting (Android 13 and later).
 
 ## 0.9.11
 
