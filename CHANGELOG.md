@@ -1,16 +1,7 @@
 # Changelog
 
-## Unreleased
+## 0.9.12
 
-- **About**: Pocket Nuts is part of Pocket Hardware, with buttons that open Pocket Bolts and Pocket
-  Hinge on GitHub; the notice also names Konkr.
-- **Updates in the app**: Pocket Nuts opens again after it updates itself. Before, it sometimes
-  stayed closed, because the install result cleared the reopen mark just before Android reported the
-  replaced app.
-- **Pocket DS with Pocket Hinge**: Pocket Hinge can see when a game profile holds the screen's
-  refresh rate, so the two apps no longer undo each other's rate (it could end at 60 Hz instead of
-  120); needs Pocket Hinge 0.9.6 or newer. A rate left held by a Pocket Nuts that was stopped or
-  crashed is put back the next time it starts.
 - **Reports on GitHub**: the issue form now opens with the report's main parts filled in (model,
   system, display, CPU and GPU first; for a bug, the app's own log right after the system), where
   before a real report never fit and the form opened empty. The full report is copied and the field
@@ -20,6 +11,15 @@
   the home screen app, and the input devices (Bluetooth ones without their name).
 - **Spanish**: Pocket Nuts is now also in Spanish, following the system language or the per-app
   language setting (Android 13 and later).
+- **Pocket DS with Pocket Hinge**: Pocket Hinge can see when a game profile holds the screen's
+  refresh rate, so the two apps no longer undo each other's rate (it could end at 60 Hz instead of
+  120); needs Pocket Hinge 0.9.6 or newer. A rate left held by a Pocket Nuts that was stopped or
+  crashed is put back the next time it starts.
+- **Updates in the app**: Pocket Nuts opens again after it updates itself. Before, it sometimes
+  stayed closed, because the install result cleared the reopen mark just before Android reported the
+  replaced app.
+- **About**: Pocket Nuts is part of Pocket Hardware, with buttons that open Pocket Bolts and Pocket
+  Hinge on GitHub; the notice also names Konkr.
 
 ## 0.9.11
 
