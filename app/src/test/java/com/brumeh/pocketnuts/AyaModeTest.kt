@@ -183,4 +183,20 @@ class AyaModeTest {
         // Done: nothing, ever again.
         assertEquals(AyaModeClocks.Companion.Repair.SKIP, step(true, true) { true })
     }
+
+    @Test fun theRepairCountsOnlyOnceItOutlivesTheOldWatchdog() = kotlinx.coroutines.runBlocking {
+        // An in-app update with a cap held: the old version's watchdog drops the entry again just after the repair.
+        var listed = false
+        var runs = 0
+        val run: suspend () -> Boolean = { runs++; listed = true; listed }
+        assertTrue(AyaModeClocks.repairSettled(run) { listed = false })
+        assertEquals(2, runs)
+        assertTrue("put back after the old restart", listed)
+        // The repair itself failing: not done, and no second try in this round.
+        runs = 0
+        assertFalse(AyaModeClocks.repairSettled({ runs++; false }) { })
+        assertEquals(1, runs)
+        // Listed first, but the second check cannot list it (no shell any more): not done.
+        assertFalse(AyaModeClocks.repairSettled({ runs++ == 1 }) { })
+    }
 }

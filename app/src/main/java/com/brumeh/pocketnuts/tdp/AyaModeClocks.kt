@@ -84,20 +84,32 @@ class AyaModeClocks(context: Context, private val shell: ShellManager) {
      * settings, read again, show it listed (or Home has no such service), so a user who turns it off
      * afterwards keeps it off; with no shell yet it is tried again at the next chance.
      */
-    suspend fun repairButtonOnce() = lock.withLock {
-        val step = repairStep(
-            done = prefs.getBoolean(KEY_REPAIRED, false),
-            restartedBefore = restartedBefore,
-            // Only asked when the repair may run: a fresh install is marked done without any access.
-            hasShell = { shell.status.value.hasShell || runCatching { shell.refresh().hasShell }.getOrDefault(false) },
-        )
-        val done = when (step) {
-            Repair.SKIP, Repair.WAIT -> false
-            Repair.MARK_DONE -> true
-            Repair.RUN -> runCatching { shell.exec(Privilege.SHELL, REPAIR_BUTTON) }.getOrNull()?.takeIf { it.ok }?.let { repaired(it.output) } == true
+    suspend fun repairButtonOnce() {
+        // The app start and Home's refresh can both ask: one at a time.
+        if (!repairing.compareAndSet(false, true)) return
+        try {
+            val step = repairStep(
+                done = prefs.getBoolean(KEY_REPAIRED, false),
+                restartedBefore = restartedBefore,
+                // Only asked when the repair may run: a fresh install is marked done without any access.
+                hasShell = { shell.status.value.hasShell || runCatching { shell.refresh().hasShell }.getOrDefault(false) },
+            )
+            val done = when (step) {
+                Repair.SKIP, Repair.WAIT -> false
+                Repair.MARK_DONE -> true
+                // Each run under the caps lock, the wait between them outside it: a cap change is not held up.
+                Repair.RUN -> repairSettled({ lock.withLock { runRepair() } }, { kotlinx.coroutines.delay(SETTLE_MS) })
+            }
+            if (done) prefs.edit { putBoolean(KEY_REPAIRED, true) }
+        } finally {
+            repairing.set(false)
         }
-        if (done) prefs.edit { putBoolean(KEY_REPAIRED, true) }
     }
+
+    private val repairing = java.util.concurrent.atomic.AtomicBoolean()
+
+    private suspend fun runRepair(): Boolean =
+        runCatching { shell.exec(Privilege.SHELL, REPAIR_BUTTON) }.getOrNull()?.takeIf { it.ok }?.let { repaired(it.output) } == true
 
     /** For the watchdog: Home started again reads the user's own mode. Self-contained (the app is gone then). */
     fun releaseScript(): String? = RESTART_HOME.takeIf { applied.isNotEmpty() }
@@ -183,6 +195,22 @@ class AyaModeClocks(context: Context, private val shell: ShellManager) {
             hasShell() -> Repair.RUN
             else -> Repair.WAIT
         }
+
+        /**
+         * The repair counts once it holds past [settle]: right after an in-app update from an older version
+         * with a cap held, that version's watchdog (outside the app, looking every 2 s for the old process)
+         * still restarts Home the old way and drops the entry again. [run] adds it back if missing and says
+         * whether it is listed; a cap change between the two runs keeps whatever is listed, the second run
+         * adds what is not.
+         */
+        suspend fun repairSettled(run: suspend () -> Boolean, settle: suspend () -> Unit): Boolean {
+            if (!run()) return false
+            settle()
+            return run()
+        }
+
+        /** Past the old watchdog's 2 s look and its restart of Home. */
+        const val SETTLE_MS = 8_000L
 
         /** An earlier version restarted Home: the "applied" pref exists (since 0.9.0, written only after a restart, never removed). */
         fun restartedHome(prefs: Map<String, *>) = KEY_APPLIED in prefs
