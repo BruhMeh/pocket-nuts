@@ -48,6 +48,8 @@ data class HomeState(
     val reportIntent: Intent? = null,
     /** What the last report action did, shown under the report buttons. */
     @StringRes val reportMessage: Int? = null,
+    /** Where the report action started, so its note shows there: the Help card, or the hero's button. */
+    val reportInHelp: Boolean = true,
     /** GitHub issue form to open, consumed by the screen. */
     val issueUrl: String? = null,
     val tools: ToolStatus = ToolStatus(),
@@ -239,6 +241,9 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         }
         openShizuku()
     }
+
+    /** Remembers where the next report action starts (see [HomeState.reportInHelp]). */
+    fun reportFrom(help: Boolean) = _state.update { it.copy(reportInHelp = help) }
 
     fun shareReport() {
         if (_state.value.reportBusy) return

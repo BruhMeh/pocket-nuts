@@ -105,4 +105,49 @@ class TextBudgetTest {
         }
         assertEquals("Over budget:\n" + over.joinToString("\n"), emptyList<String>(), over)
     }
+
+    /**
+     * Performance's profile list is 176 dp on the DMG: 120 dp of text once the column (8 dp), the item
+     * (12 dp) and the in-use dot (16 dp) are taken. Compose breaks a word longer than that inside it
+     * ("Predeterminad / o" in Spanish), so no single word of a title or summary shown there may be.
+     * Titles are titleSmall (14 sp, medium): 4 % wider than the regular face measured here.
+     */
+
+    /** titleSmall in this app: Inter SemiBold 16 sp; measured on the regular face, +6 % for the weight. */
+    private val title = fontClass.getMethod("deriveFont", java.lang.Float.TYPE).invoke(
+        fontClass.getMethod("createFont", Integer.TYPE, File::class.java).invoke(null, 0, File(res, "font/inter.ttf")),
+        16f,
+    )
+
+    /**
+     * Performance's profile list is 176 dp on the DMG: 120 dp of text once the column (8 dp), the item
+     * (12 dp) and the in-use dot (16 dp) are taken. Compose breaks a word longer than that inside it
+     * ("Predeterminad / o" in Spanish on the DMG: 120 and 130 dp by this measure), so no single word of a
+     * title or summary shown there may be.
+     */
+    @Test fun profileListWordsFitTheDmgColumn() {
+        val titles = listOf("tdp_default", "tdp_add_game", "ov_title", "tdp_live", "tdp_rec_auto")
+        val summaries = listOf(
+            "tdp_preset_max", "tdp_preset_gaming", "tdp_preset_balanced", "tdp_preset_economy", "tdp_preset_custom",
+            "ov_fan", "tdp_fan_auto", "tdp_fan_ayaneo", "tdp_fan_balanced", "tdp_fan_cool", "tdp_fan_quiet",
+            "ov_mode_off", "ov_mode_mini", "ov_mode_compact", "ov_mode_full", "ov_custom_spot",
+            "ov_top_left", "ov_top_middle", "ov_top_right", "ov_left_middle", "ov_right_middle",
+            "ov_bottom_left", "ov_bottom_middle", "ov_bottom_right", "ov_top_screen", "ov_bottom_screen",
+            "rec_on", "rec_off", "rec_auto_on", "rec_auto_off",
+        )
+        fun words(text: String) = text.replace(Regex("%\\d\\$[sd]|%%"), "").split(' ', '\u00A0').filter { it.isNotBlank() }
+        val over = mutableListOf<String>()
+        for (dir in listOf("values", "values-pt", "values-es")) {
+            val t = strings(dir)
+            for (key in titles + summaries) {
+                for (word in words(t[key] ?: continue)) {
+                    val w = if (key in titles) width(word, title, 0.1f) * 1.06f else width(word)
+                    if (w > 120f) over += "$dir/$key: \"$word\" ${w.toInt()} dp"
+                }
+            }
+        }
+        assertEquals("Words wider than the column:\n" + over.joinToString("\n"), emptyList<String>(), over)
+        // The measure itself: the break QA saw.
+        assertEquals(true, width("Predeterminado", title, 0.1f) * 1.06f > 120f && width("Predeterminad", title, 0.1f) * 1.06f <= 120f)
+    }
 }
