@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import androidx.core.content.edit
 import com.brumeh.pocketnuts.BuildConfig
 import com.brumeh.pocketnuts.MainActivity
+import com.brumeh.pocketnuts.R
 import com.brumeh.pocketnuts.shell.Apk
 import com.brumeh.pocketnuts.shell.Privilege
 import com.brumeh.pocketnuts.shell.ShellManager
@@ -15,6 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -125,16 +127,56 @@ class AppUpdater(private val context: Context, private val shell: ShellManager) 
         }
     }
 
-    /** After the update replaced the app: open it again if the user started the update here. */
-    fun onReplaced() {
+    /**
+     * After the update replaced the app: whether to open it again ([reopen]), true only if the user
+     * started the update here for this version. The mark goes either way, so it happens once.
+     */
+    fun onReplaced(): Boolean {
         apkFile.delete()
         prefs.edit { remove(KEY_RELEASE) }
         val marked = prefs.getString(KEY_REOPEN, null)
         val old = runCatching { prefs.getBoolean(KEY_REOPEN_OLD, false) }.getOrDefault(false)
         prefs.edit { remove(KEY_REOPEN); remove(KEY_REOPEN_OLD) }
-        if (!reopens(marked, BuildConfig.VERSION_NAME, old)) return
-        // Allowed from the background because the overlay permission is granted; else the user opens it.
-        runCatching { context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        return reopens(marked, BuildConfig.VERSION_NAME, old)
+    }
+
+    /**
+     * Opens the app again from the package-replaced broadcast. Android 10+ refuses an activity start
+     * from a background receiver unless "display over other apps" is allowed (Pocket S, Android 13:
+     * "Abort background activity starts"); a shell's `am start` is not refused, so with root or Shizuku
+     * that opens it; else a notification to tap. Takes a few seconds at most (the shell is checked).
+     */
+    suspend fun reopen() {
+        val overlay = android.provider.Settings.canDrawOverlays(context)
+        val notify = androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()
+        val hasShell = !overlay && withTimeoutOrNull(SHELL_WAIT_MS) { shell.refresh().hasShell } == true
+        var way = reopenWay(overlay, hasShell, notify)
+        if (way == Reopen.OVERLAY) runCatching { context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        if (way == Reopen.SHELL) {
+            val r = runCatching { shell.exec(Privilege.SHELL, "am start -n ${context.packageName}/${MainActivity::class.java.name}") }.getOrNull()
+            if (r?.ok != true || "Error" in r.output) way = reopenWay(overlay = false, shell = false, notifications = notify)
+        }
+        if (way == Reopen.NOTIFY) runCatching { notifyUpdated() }
+    }
+
+    private fun notifyUpdated() {
+        val nm = context.getSystemService(android.app.NotificationManager::class.java)
+        nm.createNotificationChannel(
+            android.app.NotificationChannel(UPDATE_CHANNEL, context.getString(R.string.update_channel), android.app.NotificationManager.IMPORTANCE_DEFAULT),
+        )
+        val open = android.app.PendingIntent.getActivity(
+            context, 0, Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        nm.notify(
+            UPDATE_NOTIFICATION,
+            androidx.core.app.NotificationCompat.Builder(context, UPDATE_CHANNEL)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentText(context.getString(R.string.update_reopen_notice, BuildConfig.VERSION_NAME))
+                .setContentIntent(open)
+                .setAutoCancel(true)
+                .build(),
+        )
     }
 
     private fun cached(): Release? = prefs.getString(KEY_RELEASE, null)
@@ -161,6 +203,22 @@ class AppUpdater(private val context: Context, private val shell: ShellManager) 
         private const val KEY_REOPEN = "reopen_version"
         /** Up to 0.9.11 a plain flag: honoured once, by the update from such a version, then cleared. */
         private const val KEY_REOPEN_OLD = "reopen"
+
+        /** How [reopen] opens the app again after an in-app update. */
+        enum class Reopen { OVERLAY, SHELL, NOTIFY, NONE }
+
+        /** The first way that can work: our own start ([overlay] allowed), a shell's `am start`, a notification, else nothing. */
+        fun reopenWay(overlay: Boolean, shell: Boolean, notifications: Boolean): Reopen = when {
+            overlay -> Reopen.OVERLAY
+            shell -> Reopen.SHELL
+            notifications -> Reopen.NOTIFY
+            else -> Reopen.NONE
+        }
+
+        /** A fresh process inside a receiver: how long the shell may take to answer. */
+        private const val SHELL_WAIT_MS = 5_000L
+        private const val UPDATE_CHANNEL = "updates"
+        private const val UPDATE_NOTIFICATION = 3
 
         /** Whether an install result leaves the reopen mark for the package-replaced broadcast: only success. */
         fun keepsReopen(status: Int) = status == PackageInstaller.STATUS_SUCCESS

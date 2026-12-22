@@ -70,4 +70,15 @@ class AppUpdaterTest {
         // The update from 0.9.11, which set a plain flag: honoured (onReplaced clears it either way).
         assertTrue(AppUpdater.reopens(null, "0.9.12", oldFlag = true))
     }
+
+    @Test fun reopensTheFirstWayAndroidAllows() {
+        val way = AppUpdater.Companion::reopenWay
+        // "Display over other apps" allowed: our own start works from the background (as on the PAM).
+        assertEquals(AppUpdater.Companion.Reopen.OVERLAY, way(true, true, true))
+        // Not allowed (Pocket S, Android 13): root's or Shizuku's am start.
+        assertEquals(AppUpdater.Companion.Reopen.SHELL, way(false, true, true))
+        // Neither: a notification to tap, if notifications are allowed; else nothing.
+        assertEquals(AppUpdater.Companion.Reopen.NOTIFY, way(false, false, true))
+        assertEquals(AppUpdater.Companion.Reopen.NONE, way(false, false, false))
+    }
 }

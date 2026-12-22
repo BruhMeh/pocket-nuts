@@ -250,6 +250,8 @@
     <string name="save_report">Salvar em arquivo</string>
     <string name="open_issue">Relatar no GitHub (público)</string>
     <string name="report_bug">Relatar um bug (público)</string>
+    <string name="update_channel">Atualizações do app</string>
+    <string name="update_reopen_notice">Pocket Nuts atualizado para a %1$s. Toque para abrir.</string>
     <string name="report_in_clipboard">Só parte do relatório cabe no link; o relatório completo foi copiado: cole no campo Device report.</string>
     <string name="report_saved">Relatório salvo. Abra uma issue no GitHub com o formulário Device report e anexe o arquivo.</string>
     <string name="report_save_failed">Não foi possível salvar o relatório.</string>
