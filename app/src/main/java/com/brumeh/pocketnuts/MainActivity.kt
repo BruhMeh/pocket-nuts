@@ -352,7 +352,8 @@ class MainActivity : ComponentActivity() {
                                 asked = { railAsked[0] },
                                 enterPage = {
                                     if (!focusPage()) {
-                                        ourFocus { runCatching { page.requestFocus() } }
+                                        // Not while the start is still to come: the top bar's Refresh is all there is then.
+                                        if (!loading.value && pageStart.value == null) ourFocus { runCatching { page.requestFocus() } }
                                         // Nothing in the page takes focus yet (a section still loading): the rail would keep it
                                         // and stay open, and no start is placed while it is open. It lets go, no control takes
                                         // the ring meanwhile (railGap), and the start follows.
