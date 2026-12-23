@@ -221,8 +221,12 @@ class PageControls {
     private class Entry(val requester: FocusRequester) { var at: LayoutCoordinates? = null }
     private val entries = LinkedHashMap<Any, Entry>()
     private var start: Any? = null
+    /** Where each control a page can name as its start ([startable]) is, by its requester. */
+    private val startsAt = HashMap<FocusRequester, LayoutCoordinates>()
 
     internal fun add(key: Any, requester: FocusRequester) { entries[key] = Entry(requester) }
+    internal fun startPlaced(requester: FocusRequester, at: LayoutCoordinates) { startsAt[requester] = at }
+    internal fun startGone(requester: FocusRequester) { startsAt.remove(requester) }
     internal fun remove(key: Any) { entries.remove(key); if (start === key) start = null }
     internal fun placed(key: Any, at: LayoutCoordinates) { entries[key]?.at = at }
 
@@ -261,20 +265,35 @@ class PageControls {
     }
 
     /**
-     * After a touch: the page's start if it is whole inside [page] (window px), else the topmost control
-     * that is, below the page's top [bar]. False when none takes focus.
+     * After a touch: the page's start ([named], where it is known, else the last start focused) if it is whole
+     * inside [page] (window px), else the topmost control that is, below the page's top [bar]. False when none
+     * takes focus. The named start counts even when it never had focus: back by B in touch mode, Home's tile.
      */
-    fun focusOnScreen(page: Rect, bar: Float): Boolean {
+    fun focusOnScreen(page: Rect, bar: Float, named: FocusRequester? = null): Boolean {
         val keys = entries.keys.toList()
-        val coords = keys.map { k -> entries.getValue(k).at?.takeIf { it.isAttached } }
+        val namedAt = named?.let { startsAt[it] }?.takeIf { it.isAttached }
+        val requesters = keys.map { entries.getValue(it).requester } + listOfNotNull(named.takeIf { namedAt != null })
+        val coords = keys.map { k -> entries.getValue(k).at?.takeIf { it.isAttached } } + listOfNotNull(namedAt)
         val shown = coords.map { it?.boundsInWindow() ?: Rect.Zero }
         val full = coords.map { c -> c?.let { Size(it.size.width.toFloat(), it.size.height.toFloat()) } ?: Size(1f, 1f) }
-        return onScreenOrder(shown, full, page, bar, keys.indexOf(start).takeIf { it >= 0 }).any { i ->
-            val r = entries.getValue(keys[i]).requester
+        val first = if (namedAt != null) keys.size else keys.indexOf(start).takeIf { it >= 0 }
+        return onScreenOrder(shown, full, page, bar, first).any { i ->
+            val r = requesters[i]
             runCatching { r.requestFocus() }
             r.holdsFocus()
         }
     }
+}
+
+/**
+ * [focusRequester] for a control (or group) a page may name as its start: its place is noted too, so the
+ * first key after a touch can tell whether the start is whole on screen before asking it for focus (a
+ * focused control scrolls itself into view).
+ */
+fun Modifier.startable(requester: FocusRequester): Modifier = composed {
+    val controls = LocalPageControls.current
+    if (controls != null) DisposableEffect(controls, requester) { onDispose { controls.startGone(requester) } }
+    focusRequester(requester).then(if (controls != null) Modifier.onGloballyPositioned { controls.startPlaced(requester, it) } else Modifier)
 }
 
 /**

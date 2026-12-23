@@ -9,6 +9,7 @@ import com.brumeh.pocketnuts.ui.RingGap
 import com.brumeh.pocketnuts.ui.Gap
 import com.brumeh.pocketnuts.ui.WarnLine
 import com.brumeh.pocketnuts.ui.focusRing
+import com.brumeh.pocketnuts.ui.startable
 import com.brumeh.pocketnuts.ui.PaneEnd
 import com.brumeh.pocketnuts.ui.BackArrow
 import com.brumeh.pocketnuts.ui.dpadScrollKeys
@@ -167,7 +168,7 @@ fun BatteryScreen(onBack: () -> Unit, vm: BatteryViewModel = viewModel()) {
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
             Column(
                 Modifier.widthIn(max = 900.dp).fillMaxWidth().dpadScrollPane(scroll)
-                    .then(if (paneStop) Modifier.focusRequester(pane).focusable() else Modifier)
+                    .then(if (paneStop) Modifier.startable(pane).focusable() else Modifier)
                     .verticalScroll(scroll.state).padding(bottom = PaneEnd).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {

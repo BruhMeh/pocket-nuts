@@ -46,6 +46,7 @@ import com.brumeh.pocketnuts.ui.AppChip
 import com.brumeh.pocketnuts.ui.ChoiceChips
 import com.brumeh.pocketnuts.ui.control
 import com.brumeh.pocketnuts.ui.focusRing
+import com.brumeh.pocketnuts.ui.startable
 import com.brumeh.pocketnuts.ui.PaneEnd
 import com.brumeh.pocketnuts.ui.BackArrow
 import com.brumeh.pocketnuts.ui.dpadScrollKeys
@@ -363,7 +364,7 @@ private fun ListTile(title: String, summary: String?, selected: Boolean, inUse: 
                 true
             }
             .focusRing(12, inset = true)
-            .focusRequester(requester)
+            .startable(requester)
             .fillMaxWidth()
             .heightIn(min = 56.dp)
             .clip(MaterialTheme.shapes.small)

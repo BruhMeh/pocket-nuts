@@ -1,6 +1,7 @@
 package com.brumeh.pocketnuts
 
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalInputModeManager
@@ -62,6 +63,7 @@ import androidx.compose.ui.platform.LocalView
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
@@ -104,6 +106,7 @@ import com.brumeh.pocketnuts.ui.LocalPageControls
 import com.brumeh.pocketnuts.ui.PressTracker
 import com.brumeh.pocketnuts.ui.PageControls
 import com.brumeh.pocketnuts.ui.Arrival
+import com.brumeh.pocketnuts.ui.holdsFocus
 import com.brumeh.pocketnuts.ui.LocalPageStart
 import com.brumeh.pocketnuts.ui.LocalRailShown
 import com.brumeh.pocketnuts.ui.HomeState
@@ -189,6 +192,7 @@ class MainActivity : ComponentActivity() {
                         // Set while the page sends focus into the rail on purpose (see leftGoesToRail).
                         val railAsked = remember { booleanArrayOf(false) }
                         val focusManager = LocalFocusManager.current
+                        val scope = rememberCoroutineScope()
                         // The focused control in the page, from its own focus events (null outside the page).
                         val focusedInPage = remember { arrayOfNulls<LayoutCoordinates>(1) }
                         val pageCoords = remember { arrayOfNulls<LayoutCoordinates>(1) }
@@ -262,7 +266,7 @@ class MainActivity : ComponentActivity() {
                                 if (afterTouch && !railOpen) {
                                     view.post {
                                         val shown = pageCoords[0]?.takeIf { it.isAttached }?.boundsInWindow()
-                                        if (railOpen || (shown != null && controls.focusOnScreen(shown, bar))) placed[0] = false
+                                        if (railOpen || (shown != null && controls.focusOnScreen(shown, bar, pageStart.value))) placed[0] = false
                                         else { focusPage(); placed[0] = true }
                                     }
                                     return@OnTouchModeChangeListener
@@ -336,7 +340,17 @@ class MainActivity : ComponentActivity() {
                                 page = page,
                                 requesters = railItems,
                                 asked = { railAsked[0] },
-                                enterPage = { if (!focusPage()) runCatching { page.requestFocus() } },
+                                enterPage = {
+                                    if (!focusPage()) {
+                                        runCatching { page.requestFocus() }
+                                        // Nothing in the page takes focus yet (a section still loading): the rail would keep it
+                                        // and stay open, and no start is placed while it is open. It lets go; the start follows.
+                                        if (!page.holdsFocus()) {
+                                            focusManager.clearFocus()
+                                            scope.launch { placeStart { placed[0] = true; true } }
+                                        }
+                                    }
+                                },
                                 modifier = Modifier.zIndex(1f).onFocusChanged { railOpen = it.hasFocus },
                             )
                         }

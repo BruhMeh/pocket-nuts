@@ -534,7 +534,7 @@ private fun BackendsCard(
         setup()
         // 16 dp under the Install Shizuku button when that is above it.
         // Without access it is the page's primary control and its first focus (homeStart).
-        if (!b.hasShell) Button(modifier = Modifier.padding(top = RingGap - Gap).control().focusRequester(start), onClick = onGuide) { Text(stringResource(R.string.access_guide)) }
+        if (!b.hasShell) Button(modifier = Modifier.padding(top = RingGap - Gap).control().startable(start), onClick = onGuide) { Text(stringResource(R.string.access_guide)) }
         val summary = when {
             b.hasRoot -> R.string.access_full
             b.hasShell -> R.string.access_shell
@@ -719,7 +719,7 @@ private fun ToolTiles(
     Column(verticalArrangement = Arrangement.spacedBy(RingGap)) {
         tools.chunked(columns).forEach { row ->
             CardRow(row, columns) { tool, m ->
-                val tm = if (tool === first) m.focusRequester(start).onFocusChanged { onStartFocused(it.isFocused) } else m
+                val tm = if (tool === first) m.startable(start).onFocusChanged { onStartFocused(it.isFocused) } else m
                 ToolTile(tool, tm, selected = tool.onClick == onBackup && backupOpen)
             }
         }
