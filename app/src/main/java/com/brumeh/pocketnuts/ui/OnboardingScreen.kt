@@ -445,8 +445,9 @@ private fun Access(s: HomeState, vm: HomeViewModel, action: FocusRequester, onDo
             }
         }
     }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Muted(stringResource(R.string.ob_root_hint))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(RingGap), verticalAlignment = Alignment.CenterVertically) {
+        // The text wraps, not the button: on a small screen it squeezed the button and touched its ring.
+        Box(Modifier.weight(1f)) { Muted(stringResource(R.string.ob_root_hint)) }
         TextButton(onClick = onDone, modifier = Modifier.control().testTag("ob_skip")) { Text(stringResource(R.string.ob_skip)) }
     }
 }
