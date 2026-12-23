@@ -314,6 +314,11 @@ fun ConfirmBlock(c: Confirm, ask: String, detail: String, action: String, onConf
     LaunchedEffect(Unit) { cancel.placeFocus() }
     DisposableEffect(Unit) {
         openConfirms.intValue++
-        onDispose { openConfirms.intValue-- }
+        onDispose {
+            openConfirms.intValue--
+            // Closed in place (either button or B): its focused button leaves, a second A must not act on what comes
+            // next. Not when it leaves with its section (still open): the new page's own placing counts then.
+            if (!c.open) FocusPlaced.now()
+        }
     }
 }
