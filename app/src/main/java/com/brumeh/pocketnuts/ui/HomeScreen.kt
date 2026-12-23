@@ -265,11 +265,13 @@ private fun BackupCard(state: HomeState, vm: HomeViewModel) {
     ) { uri -> uri?.let(vm::importSettings) }
     SectionCard(stringResource(R.string.backup_title)) {
         Text(stringResource(R.string.backup_desc), style = MaterialTheme.typography.bodySmall)
+        val exportRing = busyRing(state.backupBusy)
+        val importRing = busyRing(state.backupBusy)
         ButtonGroup {
-            OutlinedButton(modifier = Modifier.control().weight(1f).ringWhileBusy(state.backupBusy), onClick = { export.launch(vm.backupName) }, enabled = !state.backupBusy) {
+            OutlinedButton(modifier = Modifier.control().weight(1f).then(exportRing.modifier), onClick = { if (!state.backupBusy) export.launch(vm.backupName) }, enabled = exportRing.enabled) {
                 Text(stringResource(R.string.backup_export))
             }
-            OutlinedButton(modifier = Modifier.control().weight(1f).ringWhileBusy(state.backupBusy), onClick = { import.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }, enabled = !state.backupBusy) {
+            OutlinedButton(modifier = Modifier.control().weight(1f).then(importRing.modifier), onClick = { if (!state.backupBusy) import.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }, enabled = importRing.enabled) {
                 Text(stringResource(R.string.backup_import))
             }
         }
@@ -321,8 +323,9 @@ private fun UpdateCard(update: UpdateState, onInstall: () -> Unit) {
             else -> Muted(stringResource(R.string.update_desc, BuildConfig.VERSION_NAME))
         }
         val busy = update is UpdateState.Downloading || update is UpdateState.Installing
+        val installRing = busyRing(busy)
         ButtonGroup {
-            Button(modifier = Modifier.control().weight(1f).ringWhileBusy(busy), onClick = onInstall, enabled = !busy) { Text(stringResource(R.string.update_install)) }
+            Button(modifier = Modifier.control().weight(1f).then(installRing.modifier), onClick = onInstall, enabled = installRing.enabled) { Text(stringResource(R.string.update_install)) }
             OutlinedButton(modifier = Modifier.control().weight(1f), onClick = {
                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(release.page))) }
             }) { Text(stringResource(R.string.update_notes)) }
@@ -441,7 +444,8 @@ private fun DeviceHero(state: HomeState, send: SendActions) {
                 // sharing or saving the file stays second.
                 if (p == null) {
                     Muted(stringResource(R.string.share_report_hint))
-                    Button(onClick = send.github, enabled = !state.reportBusy, modifier = Modifier.control().ringWhileBusy(state.reportBusy)) { Text(stringResource(R.string.open_issue)) }
+                    val issueRing = busyRing(state.reportBusy)
+                    Button(onClick = send.github, enabled = issueRing.enabled, modifier = Modifier.control().then(issueRing.modifier)) { Text(stringResource(R.string.open_issue)) }
                     SendReport(state, send, github = false)
                 }
             }
@@ -452,7 +456,7 @@ private fun DeviceHero(state: HomeState, send: SendActions) {
 /**
  * Send device report: the button, then in place where to send it ([github]: GitHub among them). Any of them or B closes
  * them and the ring goes back to the button, as a placing: their focused button left and nothing else asked for it (a
- * second A opened a Home tile). While the report is made the disabled button keeps it ([ringWhileBusy]).
+ * second A opened a Home tile). While the report is made the disabled button keeps it ([busyRing]).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -461,7 +465,8 @@ private fun SendReport(state: HomeState, send: SendActions, modifier: Modifier =
     val back = remember { booleanArrayOf(false) }
     fun close() { asking = false; back[0] = true; FocusPlaced.now() }
     if (!asking) {
-        OutlinedButton(onClick = { asking = true }, enabled = !state.reportBusy, modifier = modifier.control().ringWhileBusy(state.reportBusy, back)) { Text(stringResource(R.string.send_report)) }
+        val ring = busyRing(state.reportBusy, back)
+        OutlinedButton(onClick = { if (!state.reportBusy) asking = true }, enabled = ring.enabled, modifier = modifier.control().then(ring.modifier)) { Text(stringResource(R.string.send_report)) }
         return
     }
     androidx.activity.compose.BackHandler { close() }
@@ -480,8 +485,9 @@ private fun SendReport(state: HomeState, send: SendActions, modifier: Modifier =
 @Composable
 private fun HelpCard(state: HomeState, vm: HomeViewModel, send: SendActions) {
     SectionCard(stringResource(R.string.help_title)) {
+        val bugRing = busyRing(state.reportBusy)
         ButtonGroup {
-            OutlinedButton(onClick = { vm.reportFrom(true); vm.openIssue(bug = true) }, enabled = !state.reportBusy, modifier = Modifier.control().weight(1f).ringWhileBusy(state.reportBusy)) {
+            OutlinedButton(onClick = { if (!state.reportBusy) { vm.reportFrom(true); vm.openIssue(bug = true) } }, enabled = bugRing.enabled, modifier = Modifier.control().weight(1f).then(bugRing.modifier)) {
                 Text(stringResource(R.string.report_bug))
             }
             SendReport(state, send, Modifier.weight(1f))

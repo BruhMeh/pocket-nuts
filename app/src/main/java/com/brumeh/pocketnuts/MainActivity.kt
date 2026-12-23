@@ -314,7 +314,10 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                             val windowFocus = ViewTreeObserver.OnWindowFocusChangeListener { focused ->
-                                if (focused && !view.isInTouchMode && !railOpen && !pageHasFocus[0]) view.post { focusPage() }
+                                if (focused && !view.isInTouchMode && !railOpen && !pageHasFocus[0]) view.post {
+                                    if (BuildConfig.DEBUG) android.util.Log.d("NutsKeys", "window focus back with none in the page: start placed")
+                                    focusPage()
+                                }
                             }
                             view.viewTreeObserver.addOnTouchModeChangeListener(listener)
                             view.viewTreeObserver.addOnWindowFocusChangeListener(windowFocus)
