@@ -16,6 +16,10 @@
   only along its row; on an item of the Performance list it opens that item.
 - **Controller**: on Battery without a charge limit (Pocket Micro Classic, Konkr Pocket Block), the first
   D-pad press now scrolls the page or opens the side menu instead of doing nothing.
+- **Profiles**: a game without a profile now runs on Default instead of taking the profile of AYANEO
+  Home, a launcher, Pocket Hinge or Pocket Nuts on the other screen, and its FPS is read for the game.
+  A game in picture-in-picture keeps its profile and FPS while a launcher is in front. A Windows game
+  keeps its own profile on the Pocket DS while the other screen has focus.
 
 ## 0.9.13
 

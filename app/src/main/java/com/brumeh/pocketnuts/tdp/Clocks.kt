@@ -396,6 +396,50 @@ object ClockPlan {
         output.lineSequence().filter { it.startsWith("fg|") }.mapNotNull(::parseForeground).distinct().toList()
 
     /**
+     * Packages in picture-in-picture, from the `pip|` lines (`* Task{` and `* Hist` lines after a
+     * `mode=pinned`): the top activity of each visible pinned task. A PiP app is paused, so it is
+     * never the resumed one [inFront] reads, though it still runs.
+     */
+    fun inPip(output: String): List<String> {
+        var pinned = false
+        return output.lineSequence().filter { it.startsWith("pip|") }.mapNotNull { line ->
+            if ("Task{" in line) {
+                pinned = "mode=pinned" in line && "visible=true" in line
+                null
+            } else if (pinned) {
+                pinned = false
+                parseForeground(line)
+            } else null
+        }.distinct().toList()
+    }
+
+    /** Pocket Nuts or Pocket Hinge (release or .debug), or a launcher ([launcher]). */
+    fun quiet(pkg: String, own: String, launcher: (String) -> Boolean) =
+        pkg.removeSuffix(".debug") == own.removeSuffix(".debug") || pkg in HingeApi.PACKAGES || launcher(pkg)
+
+    /** The app [active] would follow before any profile counts, probed for a PC game; [host] already runs one. */
+    fun followed(front: List<String>, host: String?, quiet: (String) -> Boolean): String? =
+        front.firstOrNull { it == host || !quiet(it) } ?: front.firstOrNull()
+
+    /** What the cycle follows: [key] for frames, /live and sessions; [profile] the key whose caps apply, null = Default. */
+    data class Active(val key: String?, val profile: String?)
+
+    /**
+     * [front]: apps in front, focused screen first, then those in PiP. [quiet]: Pocket Nuts, launchers and
+     * Pocket Hinge, which count only when nothing else is in front. The first app with a profile wins;
+     * none: the first app, with Default (a game without a profile never takes another screen's).
+     * [pcKey]: the PC game's `pkg/exe` key, tried before its package; that host is never quiet (a
+     * frontend that declares HOME can run the game in its own package).
+     */
+    fun active(front: List<String>, pcKey: String?, profiles: Set<String>, quiet: (String) -> Boolean): Active {
+        val host = pcKey?.let { PcGames.split(it).first }
+        val apps = front.filter { it == host || !quiet(it) }.ifEmpty { front }
+        val keys = apps.flatMap { if (pcKey != null && it == host) listOf(pcKey, it) else listOf(it) }
+        val profile = keys.firstOrNull { it in profiles }
+        return Active(profile ?: keys.firstOrNull(), profile)
+    }
+
+    /**
      * The app under the quick panel: the first activity in the window stack (`* Hist  #0:` lines,
      * top first; one space on Android 11) that is not Pocket Nuts. None when that is one of [skip]
      * (the launcher): apps further down are in the background.
