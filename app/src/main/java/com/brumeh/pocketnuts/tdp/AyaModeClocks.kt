@@ -60,20 +60,19 @@ class AyaModeClocks(context: Context, private val shell: ShellManager, private v
         // Our values left in the file by a process killed mid-change: back to the user's before anything reads it.
         if (!undoLocked { homeInFront }) return@withLock false
         // The pref outlives the process, and a watchdog may have handed the clocks back since (crash,
-        // force-stop, update), or may still do so: caps equal to it count only if the clocks show them,
-        // checked every cycle until the process is old enough that an earlier one's watchdog has run.
-        val (again, done) = recheck(checked, caps, applied, android.os.SystemClock.elapsedRealtime() - startedAt) { readMaxFreqs(caps.keys) }
+        // force-stop, update), or a Home start may have applied the user's values after ours: caps equal to
+        // it count only if the clocks show them, checked every cycle until SETTLE_MS after the last restart.
+        val again = capCheck.force(caps, applied, now()) { readMaxFreqs(caps.keys) }
         val ok = applyLocked(caps, homeInFront, force = again)
-        if (ok && done) checked = true
+        capCheck.done(ok, now())
         syncWatchdog()
         ok
     }
 
-    /** Whether [applied] is known to hold for the rest of this process (see [apply]). */
-    private var checked = false
+    /** The app builds this in its onCreate: the process's start, near enough. */
+    private val capCheck = CapCheck(now())
 
-    /** This process's start, near enough: the app builds this in its onCreate. */
-    private val startedAt = android.os.SystemClock.elapsedRealtime()
+    private fun now() = android.os.SystemClock.elapsedRealtime()
 
     /** cpu → scaling_max_freq now, for the cpus listed; missing ones left out. */
     private suspend fun readMaxFreqs(cpus: Set<Int>): Map<Int, Int> {
@@ -102,7 +101,7 @@ class AyaModeClocks(context: Context, private val shell: ShellManager, private v
         if (!shell.exec(Privilege.SHELL, noteAndWrite(path, edit.text)).ok) return false
         // Home reads the file while it starts: wait until the clocks show it, then put the file back.
         // Up to ~10 s for the accessibility checks when everything goes wrong, then up to 5 s for the clocks.
-        restartHome(capsRestart(AyaMode.waitScript(edit.wrote)), timeoutMs = 25_000)
+        restartHome(capsRestart(AyaMode.clockCheck(edit.wrote)), timeoutMs = 25_000)
         applied = caps
         // Where Home rewrote the file so the copy no longer matches: the user's values put back one by one.
         undoLocked { true }
@@ -130,7 +129,6 @@ class AyaModeClocks(context: Context, private val shell: ShellManager, private v
         if (note.caps != applied && homeHolds(edit, readMaxFreqs(edit.wrote.keys))) {
             if (homeInFront() || !restartHome(RELEASE)) return false
             applied = emptyMap()
-            checked = false
         }
         prefs.edit(commit = true) { remove(KEY_UNDO) }
         runCatching { shell.exec(Privilege.SHELL, "rm -rf $NOTE_DIR") }
@@ -167,6 +165,7 @@ class AyaModeClocks(context: Context, private val shell: ShellManager, private v
         val noted = (pending + home).distinct()
         if (noted.isNotEmpty()) prefs.edit(commit = true) { putString(KEY_RESTARTING, noted.joinToString(":")) }
         val ok = shell.exec(Privilege.SHELL, "NOTED='${pending.joinToString(":")}'\n$script", timeoutMs).ok
+        capCheck.restarted(now())
         if (ok && pending.isEmpty() && home.isNotEmpty()) prefs.edit { remove(KEY_RESTARTING) }
         return ok
     }
@@ -336,6 +335,33 @@ class AyaModeClocks(context: Context, private val shell: ShellManager, private v
             return again to (checked || ageMs >= SETTLE_MS)
         }
 
+        /**
+         * [recheck] across restarts: the window starts again with every Home restart, so a cap lost late (a
+         * Home start that applied the user's values after ours) is seen; one forced write per change, so a
+         * cap that never takes does not restart Home over and over. Times: ms since boot.
+         */
+        class CapCheck(startedAt: Long) {
+            private var checked = false
+            private var settleFrom = startedAt
+            private var retried: Map<Int, Int>? = null
+
+            /** Whether to write [caps] again this cycle. */
+            suspend fun force(caps: Map<Int, Int>, applied: Map<Int, Int>, now: Long, current: suspend () -> Map<Int, Int>): Boolean {
+                if (caps != applied) retried = null
+                val stale = recheck(checked, caps, applied, now - settleFrom) { current() }.first
+                return (stale && retried != caps).also { if (it) retried = caps }
+            }
+
+            fun restarted(now: Long) {
+                settleFrom = now
+                checked = false
+            }
+
+            fun done(ok: Boolean, now: Long) {
+                if (ok && now - settleFrom >= SETTLE_MS) checked = true
+            }
+        }
+
         /** What [repairButtonOnce] does now. */
         enum class Repair { SKIP, MARK_DONE, WAIT, RUN }
 
@@ -381,19 +407,34 @@ class AyaModeClocks(context: Context, private val shell: ShellManager, private v
         const val NOTE_DIR = "/data/local/tmp/pocketnuts_aya"
 
         /** `undo`: the file back as it was if it is still exactly what we wrote, or empty (`U` overrides [NOTE_DIR]). */
-        val UNDO_FN = "undo() { u=\${U:-$NOTE_DIR}; f=\$(cat \"\$u/path\" 2>/dev/null); [ -n \"\$f\" ] && { [ ! -s \"\$f\" ] || cmp -s \"\$u/ours\" \"\$f\"; } && cat \"\$u/orig\" > \"\$f\"; true; }"
+        val UNDO_FN = "undo() { u=\${U:-$NOTE_DIR}; f=\$(cat \"\$u/path\" 2>/dev/null); [ -n \"\$f\" ] && { [ ! -s \"\$f\" ] || cmp -s \"\$u/ours\" \"\$f\"; } && cp \"\$u/orig\" \"\$f\"; true; }"
         val UNDO = "(\n$UNDO_FN\nundo\n)"
 
         /** The watchdog's release, and a restart with no caps wanted: the file put back first, then Home started. */
         val RELEASE get() = "$UNDO\n$RESTART_HOME"
 
         /** A restart with our values in the file: Home started, [wait] for the clocks, the file back (also on a signal). */
-        fun capsRestart(wait: String) = "(\n$UNDO_FN\ntrap 'undo; exit 1' HUP INT TERM\n$RESTART_HOME\n$wait\nundo\n)\ntrue"
+        fun capsRestart(check: String, holdS: String = HOLD_S) = listOf(
+            "(", UNDO_FN, "trap 'undo; exit 1' HUP INT TERM",
+            // Clocks already at our values (the caps before were the same): they cannot show that Home read
+            // the file, so it stays ours a fixed time after Home started; otherwise up to ~5 s until they do.
+            "pre=0; { $check; } && pre=1",
+            RESTART_HOME,
+            "if [ \$pre = 1 ]; then sleep $holdS; else for i in \$(seq 1 25); do { $check; } && break; sleep 0.2; done; fi",
+            "undo", ")", "true",
+        ).joinToString("\n")
 
-        /** The file copied as it is, what we write noted beside it, then written (`>` keeps owner and mode). */
+        /** How long our file stays after Home started when the clocks cannot tell (traces: about 5 s from write to put-back). */
+        const val HOLD_S = "5"
+
+        /**
+         * The file copied as it is, what we write noted beside it, then written. `cp` onto the existing file
+         * (and in `undo`): truncated and written by one process, the file is empty only for an instant (left
+         * empty, Home replaces it with its default), and owner, mode and inode stay.
+         */
         fun noteAndWrite(path: String, text: String): String {
             val b64 = java.util.Base64.getEncoder().encodeToString(text.toByteArray())
-            return "u=\${U:-$NOTE_DIR}; f='$path'; mkdir -p \"\$u\" && cp \"\$f\" \"\$u/orig\" && echo $b64 | base64 -d > \"\$u/ours\" && echo \"\$f\" > \"\$u/path\" && cat \"\$u/ours\" > \"\$f\""
+            return "u=\${U:-$NOTE_DIR}; f='$path'; mkdir -p \"\$u\" && cp \"\$f\" \"\$u/orig\" && echo $b64 | base64 -d > \"\$u/ours\" && echo \"\$f\" > \"\$u/path\" && cp \"\$u/ours\" \"\$f\""
         }
 
         /** What undoing [edit] takes, given the file's text now (null: not readable). Never a write on a file that does not parse. */
@@ -466,12 +507,9 @@ object AyaMode {
         cpus(cfg).any { (cpu, f) -> f == edit.wrote[cpu] && f != edit.original[cpu] }
     }.getOrNull()
 
-    /** Waits (up to ~5 s) until every capped cpu's limit reads what was written. */
-    fun waitScript(wrote: Map<Int, Int>): String {
-        val checks = wrote.entries.joinToString(" && ") { (cpu, f) ->
-            "[ \"\$(cat /sys/devices/system/cpu/cpu$cpu/cpufreq/scaling_max_freq 2>/dev/null)\" = $f ]"
-        }
-        return "for i in \$(seq 1 25); do { $checks; } && break; sleep 0.2; done; true"
+    /** True when every capped cpu's limit reads what was written. */
+    fun clockCheck(wrote: Map<Int, Int>): String = wrote.entries.joinToString(" && ") { (cpu, f) ->
+        "[ \"\$(cat /sys/devices/system/cpu/cpu$cpu/cpufreq/scaling_max_freq 2>/dev/null)\" = $f ]"
     }
 
     fun encodeCaps(caps: Map<Int, Int>) = caps.entries.joinToString(",") { "${it.key}:${it.value}" }
