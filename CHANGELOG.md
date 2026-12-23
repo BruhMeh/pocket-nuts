@@ -9,12 +9,13 @@
   in force (the limit is then handed back), the next start with the same profile did not set it again,
   so the CPU ran at your own mode until the profile changed. Pocket Nuts now checks the clocks once
   after it starts and sets the limit again when it is not in force.
-- **Pocket Air Mini, Konkr Pocket Advance**: changing the CPU limits restarts AYANEO Home, and Android
-  then switched off AYANEO's accessibility service, which handles the AYANEO/Konkr button. Pocket Nuts
-  now switches that service off before each restart and back on right after, without touching the
-  others, and only if it was on before; on Android 11 this also keeps Android from leaving it listed but
-  not running. Where an earlier version had already switched it off, Pocket Nuts turns it on again
-  once; if you turn it off yourself afterwards, it stays off.
+- **Pocket Air Mini, Konkr Pocket Advance**: changing the CPU limits restarts AYANEO Home, and
+  Android then switched off AYANEO's accessibility service, so the AYANEO/Konkr button no longer
+  opened the side panel outside AYANEO's launcher. Pocket Nuts now switches that service off before
+  each restart and back on right after, without touching the others, and only if it was on before;
+  on Android 11 this also keeps Android from leaving it listed but not running. Where an earlier
+  version had already switched it off, Pocket Nuts turns it on again once; if you turn it off
+  yourself afterwards, it stays off.
 - **Updates in the app**: without "Display over other apps", Android 10 and later keep Pocket Nuts
   from opening itself after an update. It now opens through root or Shizuku when one of them runs,
   and otherwise shows a notification to tap.
