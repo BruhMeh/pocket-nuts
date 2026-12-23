@@ -226,11 +226,17 @@ class PageControls {
     internal fun remove(key: Any) { entries.remove(key); if (start === key) start = null }
     internal fun placed(key: Any, at: LayoutCoordinates) { entries[key]?.at = at }
 
-    /** Focuses the page's start ([requester]) and notes which control took it; false when none did. */
+    /**
+     * Focuses the page's start ([requester]: a control, a group or the page) and notes which control took it.
+     * True only when the start itself took it (or a control inside it): another control that holds focus,
+     * such as the top bar's, says nothing about the start.
+     */
     fun focusStart(requester: FocusRequester): Boolean {
         runCatching { requester.requestFocus() }
-        start = entries.entries.firstOrNull { it.value.requester.holdsFocus() }?.key
-        return start != null
+        if (!requester.holdsFocus()) return false
+        // The control itself, not a row around it.
+        start = entries.entries.firstOrNull { e -> runCatching { e.value.requester.captureFocus().also { if (it) e.value.requester.freeFocus() } }.getOrDefault(false) }?.key
+        return true
     }
 
     /**
@@ -251,12 +257,19 @@ class PageControls {
 }
 
 /**
- * True when this requester's control has focus now. Compose sends focus callbacks later, so a
- * request's result is read from the focus state itself: only a focused control can be captured.
+ * True when this requester's control, or a control inside it (a group), has focus now. Compose sends
+ * focus callbacks later, so a request's result is read from the focus state itself: only a focused
+ * control can be captured, and a focused child can be saved only where one is inside.
  */
-fun FocusRequester.holdsFocus(): Boolean = runCatching { captureFocus().also { if (it) freeFocus() } }.getOrDefault(false)
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+fun FocusRequester.holdsFocus(): Boolean =
+    runCatching { captureFocus().also { if (it) freeFocus() } || saveFocusedChild() }.getOrDefault(false)
 
-/** Focuses this requester's control once it is composed (an item just added): tried each frame, for up to [frames]. */
+/**
+ * Focuses this requester's control once it is composed (an item just added, a pane whose list is still
+ * loading): tried each frame, for up to [frames], and never again once it, or a control inside it, took
+ * focus: asking a group once more would pull back a key that already moved focus inside it.
+ */
 suspend fun FocusRequester.focusWhenThere(frames: Int = 30) {
     repeat(frames) {
         withFrameNanos { }
