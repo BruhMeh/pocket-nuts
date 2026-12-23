@@ -140,7 +140,7 @@ fun OnboardingScreen(vm: HomeViewModel, startAtAccess: Boolean, onFinish: (Scree
     val focusIn = remember { booleanArrayOf(false) }
     val dotsFocused = remember { booleanArrayOf(false) }
     LaunchedEffect(step) {
-        if (inputMode.inputMode == InputMode.Keyboard) runCatching { start.requestFocus() }
+        if (inputMode.inputMode == InputMode.Keyboard) start.placeFocus()
         scroll.scrollTo(0)
     }
     // The app opens in touch mode, where a focus request is dropped: focus on the first D-pad press.
@@ -328,7 +328,7 @@ private fun Access(s: HomeState, vm: HomeViewModel, action: FocusRequester, onDo
     val inputMode = LocalInputModeManager.current
     // The action appears with the check: it takes the first focus then, a frame after it is composed.
     LaunchedEffect(b.checked) {
-        if (b.checked && inputMode.inputMode == InputMode.Keyboard) { withFrameNanos { }; runCatching { action.requestFocus() } }
+        if (b.checked && inputMode.inputMode == InputMode.Keyboard) { withFrameNanos { }; action.placeFocus() }
     }
     // Root (xsu or su) or a ready Shizuku: nothing to set up.
     LaunchedEffect(b.checked, b.hasShell) { if (b.checked && b.hasShell) onDone() }

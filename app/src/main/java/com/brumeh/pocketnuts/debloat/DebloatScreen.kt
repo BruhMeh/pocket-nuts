@@ -1,5 +1,6 @@
 package com.brumeh.pocketnuts.debloat
 
+import com.brumeh.pocketnuts.ui.placeFocus
 import com.brumeh.pocketnuts.ui.PageLoading
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -341,7 +342,7 @@ private fun SafeCard(s: DebloatUiState, vm: DebloatViewModel) {
                 LaunchedEffect(Unit) {
                     if (asked) {
                         asked = false
-                        runCatching { start.requestFocus() }
+                        start.placeFocus()
                     }
                 }
                 // Focus stays on the button while the card shrinks (confirm closed) and the outcome grows, but

@@ -470,6 +470,24 @@ fun tooSoon(code: Int, action: Int, repeat: Int, downTime: Long, placedAt: Long?
 const val TOO_SOON_MS = 350L
 
 /**
+ * When the app itself last placed focus after something changed under a click (a section's start, a confirm
+ * or notice opened in place, focus handed back when one closed): [tooSoon] measures from here. Not for the
+ * user's own moves, nor the first key after a touch. One window has the keys at a time, so one value.
+ */
+object FocusPlaced {
+    @Volatile var at: Long? = null
+        private set
+
+    fun now() { at = android.os.SystemClock.uptimeMillis() }
+}
+
+/** Asks this requester for focus as the app's own placing ([FocusPlaced]): once it holds it, a click key right after is dead. */
+fun FocusRequester.placeFocus() {
+    runCatching { requestFocus() }
+    if (holdsFocus()) FocusPlaced.now()
+}
+
+/**
  * Keeps the rest of a press whose first down never reached the window: Android spends the first D-pad
  * or A press after a touch on leaving touch mode, and that press's held repeats then moved focus or
  * pressed the control. A down with repeats, or an up, of a key whose first down was not seen is

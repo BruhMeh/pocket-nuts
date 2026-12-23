@@ -1,5 +1,6 @@
 package com.brumeh.pocketnuts.optimize
 
+import com.brumeh.pocketnuts.ui.placeFocus
 import com.brumeh.pocketnuts.ui.PageLoading
 import com.brumeh.pocketnuts.ui.RingGap
 import com.brumeh.pocketnuts.ui.Gap
@@ -601,7 +602,7 @@ private fun GuideSteps(item: OptimizationItem, turnOn: Boolean, onDone: () -> Un
             OutlinedButton(onClick = onDone, modifier = Modifier.control().weight(1f)) { Text(stringResource(R.string.cancel)) }
         }
     }
-    LaunchedEffect(item) { runCatching { open.requestFocus() } }
+    LaunchedEffect(item) { open.placeFocus() }
 }
 
 @Composable
@@ -626,7 +627,7 @@ private fun MaintenanceCard(s: OptimizeUiState, vm: OptimizeViewModel) {
             // The Run button that had the focus is gone: focus goes to Cancel, not to the top bar.
             val cancel = remember { FocusRequester() }
             OutlinedButton(modifier = Modifier.control().focusRequester(cancel), onClick = vm::cancelMaintenance) { Text(stringResource(R.string.cancel)) }
-            LaunchedEffect(running) { runCatching { cancel.requestFocus() } }
+            LaunchedEffect(running) { cancel.placeFocus() }
             return@SectionCard
         }
         // The last run's outcome, until the section is left.

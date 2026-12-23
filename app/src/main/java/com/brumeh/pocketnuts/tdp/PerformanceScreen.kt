@@ -5,6 +5,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.onKeyEvent
+import com.brumeh.pocketnuts.ui.placeFocus
 import com.brumeh.pocketnuts.ui.PageLoading
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.focusGroup
@@ -881,7 +882,7 @@ private fun SessionsCard(s: PerformanceUiState, vm: PerformanceViewModel) {
         if (delete.open) {
             // With the sessions goes everything below the switch in this card: focus moves to it first, not to Default.
             ConfirmBlock(delete, stringResource(R.string.rec_delete_ask), stringResource(R.string.rec_delete_detail), stringResource(R.string.rec_delete_action)) {
-                runCatching { record.requestFocus() }
+                record.placeFocus()
                 vm.deleteSessions()
             }
         } else {
