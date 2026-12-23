@@ -320,9 +320,8 @@ class TdpRepository(
         val fan = fanDriver?.let { d -> FanPlan.release(fanState)?.let { FanPlan.writeScript(d, it) } }
         val refresh = prefs.getString(KEY_REFRESH_ORIGINAL, null)?.let(::refreshBack)
         val rooted = listOfNotNull(clocks, fan, refresh)
-        // AYANEO Home started again applies the user's own mode: a shell command is enough.
-        val mode = ayaMode?.releaseScript()
-        watchdog.set("tdp", if (rooted.isEmpty()) Privilege.SHELL else Privilege.ROOT, (rooted + listOfNotNull(mode)).joinToString("\n"))
+        // AYANEO's mode file sets its own part (AyaModeClocks): it changes inside an apply, not only per cycle.
+        watchdog.set("tdp", if (rooted.isEmpty()) Privilege.SHELL else Privilege.ROOT, rooted.joinToString("\n"))
     }
 
     /** First lines of a recorded session: what it ran on, and the clock tables to replay it with. */

@@ -61,7 +61,7 @@ class PocketNutsApp : Application() {
         telemetry = Telemetry(shell)
         val watchdog = Watchdog(shell)
         // Before anything else touches its prefs: the repair below reads what earlier versions left.
-        ayaMode = devices.profile?.takeIf { it.clocksViaAyaneoMode }?.let { com.brumeh.pocketnuts.tdp.AyaModeClocks(this, shell) }
+        ayaMode = devices.profile?.takeIf { it.clocksViaAyaneoMode }?.let { com.brumeh.pocketnuts.tdp.AyaModeClocks(this, shell, watchdog) }
         tdp = TdpRepository(this, shell, hardware, telemetry, watchdog, devices.profile?.presets?.get("gaming"), ayaMode)
         // AYANEO's accessibility service older versions switched off with Home's restarts: once. Called
         // without access too, so a fresh install is marked done before its own caps write the evidence;
