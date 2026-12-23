@@ -1,5 +1,10 @@
 package com.brumeh.pocketnuts.tdp
 
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onKeyEvent
 import com.brumeh.pocketnuts.ui.PageLoading
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.focusGroup
@@ -350,6 +355,13 @@ private fun ListTile(title: String, summary: String?, selected: Boolean, inUse: 
     val inputMode = LocalInputModeManager.current
     NoFocusFill { Row(
         Modifier
+            // Right goes into the pane beside the list, at its top as A does, whatever the rows' heights: the page's
+            // Right moves only along a row.
+            .onKeyEvent { e ->
+                if (e.key != Key.DirectionRight) return@onKeyEvent false
+                if (e.type == KeyEventType.KeyDown) enterPane()
+                true
+            }
             .focusRing(12, inset = true)
             .focusRequester(requester)
             .fillMaxWidth()

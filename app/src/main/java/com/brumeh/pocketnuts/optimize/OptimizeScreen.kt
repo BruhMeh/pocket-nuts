@@ -329,15 +329,16 @@ private fun ItemRow(state: ItemState, busy: Boolean, failed: Boolean, enabled: B
 enum class InfoStep { INFO, ROW, ROW_THEN_MOVE, NONE }
 
 /**
- * Right on the row reaches its info button; on the button, Left goes back to the row and the other
- * keys move from the row, as if it had stayed there (Right from the button itself picked a control far
- * down the page). A row that cannot take focus (unavailable) leaves its button to Compose's search.
+ * Right on the row reaches its info button; on the button, Left goes back to the row and Up/Down move
+ * from the row, as if it had stayed there. Right on the button is left to the page, which moves only along
+ * the row (nothing there: no move). A row that cannot take focus (unavailable) leaves its button to Compose.
  */
 fun infoStep(dir: FocusDirection, onInfo: Boolean, rowFocusable: Boolean, hasInfo: Boolean): InfoStep = when {
     !hasInfo -> InfoStep.NONE
     !onInfo -> if (dir == FocusDirection.Right && rowFocusable) InfoStep.INFO else InfoStep.NONE
     !rowFocusable -> InfoStep.NONE
     dir == FocusDirection.Left -> InfoStep.ROW
+    dir == FocusDirection.Right -> InfoStep.NONE
     else -> InfoStep.ROW_THEN_MOVE
 }
 

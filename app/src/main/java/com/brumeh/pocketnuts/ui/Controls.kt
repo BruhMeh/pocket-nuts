@@ -2,6 +2,16 @@ package com.brumeh.pocketnuts.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.FlowRowScope
@@ -242,10 +252,18 @@ fun ConfirmTrigger(c: Confirm, text: String, enabled: Boolean, modifier: Modifie
 }
 
 /**
+ * Whether an open confirm uses a D-pad key itself: a move to its other button, and Left/Right always (focus
+ * never leaves it). Up/Down that found no button go on to the page, whose scroll rule shows the rest of a
+ * long confirm; focus still stays (its exit is cancelled).
+ */
+fun confirmKeyUsed(dir: FocusDirection, moved: Boolean): Boolean =
+    moved || dir == FocusDirection.Left || dir == FocusDirection.Right
+
+/**
  * The question (amber), what is lost, then Cancel, focused, and the action in the error colour. B
  * cancels. Either button brings the question into view with it.
  */
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 fun ConfirmBlock(c: Confirm, ask: String, detail: String, action: String, onConfirm: () -> Unit) {
     BackHandler { c.cancel() }
@@ -264,7 +282,25 @@ fun ConfirmBlock(c: Confirm, ask: String, detail: String, action: String, onConf
             listOf(cancelText, action).forEach { OutlinedButton({}, Modifier.clearAndSetSemantics { }, enabled = false) { Text(it, maxLines = 1) } }
         }) { widest, width ->
         val two = with(density) { sideBySide(widest, width, RingGap.toPx()) }
-        CompositionLocalProvider(LocalFocusBand provides band) { ButtonGroup(if (two) 2 else 1) {
+        // An open confirm keeps the focus in every direction: B or one of its buttons closes it. Left/Right are used
+        // here; Up/Down with no button that way go on to the page, which scrolls a long confirm so it can be read.
+        val focus = LocalFocusManager.current
+        CompositionLocalProvider(LocalFocusBand provides band) { Box(
+            Modifier
+                .onKeyEvent { e ->
+                    val dir = when (e.key) {
+                        Key.DirectionUp -> FocusDirection.Up
+                        Key.DirectionDown -> FocusDirection.Down
+                        Key.DirectionLeft -> FocusDirection.Left
+                        Key.DirectionRight -> FocusDirection.Right
+                        else -> return@onKeyEvent false
+                    }
+                    if (e.type != KeyEventType.KeyDown) return@onKeyEvent true
+                    confirmKeyUsed(dir, moved = focus.moveFocus(dir))
+                }
+                .focusProperties { exit = { FocusRequester.Cancel } }
+                .focusGroup(),
+        ) { ButtonGroup(if (two) 2 else 1) {
             OutlinedButton(c::cancel, Modifier.control().weight(1f).focusRequester(cancel)) { Text(cancelText) }
             OutlinedButton(
                 { c.confirm(onConfirm) },
@@ -272,7 +308,7 @@ fun ConfirmBlock(c: Confirm, ask: String, detail: String, action: String, onConf
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = error),
                 border = BorderStroke(1.dp, error),
             ) { Text(action) }
-        } }
+        } } }
         }
     }
     LaunchedEffect(Unit) { runCatching { cancel.requestFocus() } }

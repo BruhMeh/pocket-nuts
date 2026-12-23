@@ -239,6 +239,20 @@ class PageControls {
         return true
     }
 
+    /**
+     * D-pad Right from the control at [from] (window px): the nearest control to its right on the same row
+     * takes focus. False when there is none: then Right does nothing (Compose's own search picked a far
+     * control instead, the top bar's Refresh or a switch that changes the clocks).
+     */
+    fun focusRightOnRow(from: Rect): Boolean {
+        val list = entries.values.toList()
+        val shown = list.map { e -> e.at?.takeIf { it.isAttached }?.boundsInWindow() ?: Rect.Zero }
+        return rightOnRow(from, shown).any { i ->
+            runCatching { list[i].requester.requestFocus() }
+            list[i].requester.holdsFocus()
+        }
+    }
+
     /** True when a control in the page's top [bar] (window px, from [page]'s top) has focus: Compose's own pick, not a start. */
     fun barFocused(page: Rect, bar: Float): Boolean = entries.values.any { e ->
         val at = e.at?.takeIf { it.isAttached } ?: return@any false
@@ -293,6 +307,16 @@ fun <T> neighbourAfterRemoval(items: List<T>, removed: T): T? {
 }
 
 val LocalPageControls = compositionLocalOf<PageControls?> { null }
+
+/**
+ * The controls ([shown], window px, empty when not on screen) to the right of [from] on its row, nearest
+ * first: they overlap it vertically and start at or past its right edge.
+ */
+fun rightOnRow(from: Rect, shown: List<Rect>): List<Int> =
+    shown.indices.filter { i ->
+        val r = shown[i]
+        r.width > 0 && r.height > 0 && r.left >= from.right - 1 && r.top < from.bottom && r.bottom > from.top
+    }.sortedWith(compareBy<Int>({ shown[it].left - from.right }, { kotlin.math.abs(shown[it].center.y - from.center.y) }))
 
 /** True while the shown page is still loading its content: only then are D-pad keys held for its start. */
 val LocalPageLoading = compositionLocalOf { mutableStateOf(false) }
