@@ -165,16 +165,16 @@ class TdpRepository(
         val nodes = ClockPlan.nodes(hw)
         val zones = if (readsTelemetry(_settings.value, HingeWatch.active())) telemetry.zones() else null
         // A ps costs ~70 ms with a game running (ACE): look for a Windows game every few cycles, and
-        // right after the app in front changes.
-        val probe = probeIn <= 0 || lastFocused != pcGameFor
+        // right after the app the cycle follows changes.
+        val probe = probeIn <= 0 || lastFollowed != pcGameFor
         // Reads only: as shell without root, so the overlay works with Shizuku too.
         val r = shell.exec(shell.readPrivilege, readScript(nodes, zones, probe, fanDriver.takeIf { fanInUse || _settings.value.record }, _settings.value.enabled, latencyLayer?.takeIf { latencyAsk }), timeoutMs = 10_000)
         if (!r.ok) return
-        // One app in front per display, focused one first. On the Pocket DS the game keeps running on
-        // the top screen while the bottom one has focus, so a game with a profile wins over focus.
-        // The quick panel covers the game: it keeps the game's profile, not Pocket Nuts'. A dialog or
-        // menu over the game for a few seconds keeps it too (see FrontGrace).
-        val seen = ClockPlan.inFront(r.output)
+        // One app in front per display, focused one first, then any app in picture-in-picture (it still
+        // runs). On the Pocket DS the game keeps running on the top screen while the bottom one has focus,
+        // so a game with a profile wins over focus. The quick panel covers the game: it keeps the game's
+        // profile, not Pocket Nuts'. A dialog or menu over the game for a few seconds keeps it too (see FrontGrace).
+        val seen = (ClockPlan.inFront(r.output) + ClockPlan.inPip(r.output)).distinct()
         val inFront = if (holdProfile && lastInFront.isNotEmpty()) lastInFront
         else frontGrace.apply(seen, android.os.SystemClock.elapsedRealtime(), ::launchable, ::ownOrHome)
         lastInFront = inFront
@@ -184,23 +184,23 @@ class TdpRepository(
         val governor = read[governorPath(hw)]
 
         val settings = _settings.value
-        val focused = inFront.firstOrNull()
-        lastFocused = focused
+        // The app the choice would follow (a game above Hinge or the home on the DS), probed for a Windows game.
+        val followed = ClockPlan.followed(inFront, pcGameFor.takeIf { pcGame != null }, ::quiet)
+        lastFollowed = followed
         if (probe) {
-            pcGame = focused?.let(::uidOf)?.let { PcGames.parse(r.output, it) }
-            pcGameFor = focused
+            pcGame = followed?.let(::uidOf)?.let { PcGames.parse(r.output, it) }
+            pcGameFor = followed
             probeIn = PROBE_EVERY
         } else {
             probeIn--
         }
         // A Windows game inside GameNative, DroidDeck or Winlator has a key of its own.
-        val game = pcGame?.takeIf { focused != null && focused == pcGameFor }?.let { g ->
-            PcGames.key(focused!!, g).also { rememberPcGame(it, g.title) }
+        val game = pcGame?.takeIf { followed != null && followed == pcGameFor }?.let { g ->
+            PcGames.key(followed!!, g).also { rememberPcGame(it, g.title) }
         }
-        val profile = (listOfNotNull(game) + inFront).firstOrNull { it in settings.games }
-        // The package in front (frames are read by package); the key (profile, learning, sessions).
-        val fg = profile?.let { PcGames.split(it).first } ?: focused
-        val key = if (fg == focused) game ?: fg else fg
+        // The key (profile, learning, sessions, /live) and the package in front (frames are read by package).
+        val (key, profile) = ClockPlan.active(inFront, game, settings.games.keys, ::quiet)
+        val fg = key?.let { PcGames.split(it).first }
         val floor = if (settings.enabled) modeFloor(hw, governor, AyaMode.index(r.output)) else emptyMap()
         val before = ClockPlan.sanitized(state.takeIf { it.system.isNotEmpty() } ?: ClockPlan.initialState(hw, current, resolveGaming()), floor)
         val caps = settings.effectiveCaps(profile, plugged)
@@ -253,7 +253,7 @@ class TdpRepository(
         // consecutive misses are rare: count them over the last few cycles.
         val limit = AutoTdp.shownLimit(recentLimits.add(key, auto?.limit))
         // While the grace holds a game that left the front, its out-of-reach is not carried onto the next one.
-        val reach = recentReach.add(key?.takeIf { focused in seen }, auto?.outOfReach == true)
+        val reach = recentReach.add(key?.takeIf { fg in seen }, auto?.outOfReach == true)
         val now = System.currentTimeMillis()
         // Play time: a trip to the launcher keeps it, another game starts over; a gap (screen off) does not count.
         val tick = android.os.SystemClock.elapsedRealtime()
@@ -485,7 +485,7 @@ class TdpRepository(
     /** The Windows game [pcGameFor] ran at the last look, and cycles until the next look. */
     private var pcGame: PcGames.PcGame? = null
     private var pcGameFor: String? = null
-    private var lastFocused: String? = null
+    private var lastFollowed: String? = null
     private var probeIn = 0
     private var rootCheckIn = 0
 
@@ -736,6 +736,21 @@ class TdpRepository(
     /** Pocket Nuts (either of its debug and release builds) or a home screen. */
     private fun ownOrHome(pkg: String) = pkg.removeSuffix(".debug") == ownPackage.removeSuffix(".debug") || pkg in homes
 
+    /** Pocket Nuts, launchers and Pocket Hinge: they give the active profile only when nothing else is in front. */
+    private fun quiet(pkg: String) = ClockPlan.quiet(pkg, ownPackage) { it in homes || launcher(it) }
+
+    /**
+     * Any app declaring a HOME or SECONDARY_HOME activity, default or not, plus AYANEO's home; asked once
+     * per package, so a frontend installed later counts without a restart. Settings counts too (its
+     * FallbackHome), on purpose: a game behind Settings stays the one followed.
+     */
+    private val launchers = mutableMapOf<String, Boolean>()
+    private fun launcher(pkg: String) = pkg == AyaModeClocks.HOME || launchers.getOrPut(pkg) {
+        listOf(android.content.Intent.CATEGORY_HOME, android.content.Intent.CATEGORY_SECONDARY_HOME).any { c ->
+            runCatching { packages.queryIntentActivities(android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(c).setPackage(pkg), 0).isNotEmpty() }.getOrDefault(false)
+        }
+    }
+
     /** Packages with a launcher activity (QUERY_ALL_PACKAGES makes them visible), asked once each. */
     private val launchables = mutableMapOf<String, Boolean>()
     private fun launchable(pkg: String) = launchables.getOrPut(pkg) { runCatching { packages.getLaunchIntentForPackage(pkg) != null }.getOrDefault(false) }
@@ -822,7 +837,9 @@ class TdpRepository(
      */
     private fun readScript(nodes: List<String>, zones: List<ThermalZone>?, probe: Boolean, fan: FanDriver?, mode: Boolean, latency: String?) = buildString {
         // Android 11 has no topResumedActivity line: its ResumedActivity is the one in front.
-        appendLine("{ a=\"\$(dumpsys activity activities)\"; echo \"\$a\" | grep topResumedActivity || echo \"\$a\" | grep -E '^ *ResumedActivity:'; } | sed 's/^/fg|/'")
+        appendLine("a=\"\$(dumpsys activity activities)\"; { echo \"\$a\" | grep topResumedActivity || echo \"\$a\" | grep -E '^ *ResumedActivity:'; } | sed 's/^/fg|/'")
+        // Picture-in-picture: the pinned task's line and the activity lines after it (Android 11 prints ~20 task fields first).
+        appendLine("echo \"\$a\" | grep -A60 'mode=pinned' | grep -F -e '* Task{' -e '* Hist' | sed 's/^/pip|/'")
         if (probe) appendLine(PcGames.SCRIPT)
         appendLine("grep -H . ${nodes.joinToString(" ")} ${hw?.let(::governorPath).orEmpty()} 2>/dev/null")
         if (fan != null) appendLine(FanPlan.readScript(fan))

@@ -11,6 +11,10 @@
   starts on its button; in Performance, A on a list item starts at the top of its page, a game you add
   gets the focus, and removing a game or deleting the sessions keeps focus nearby; in Tweaks, Back to
   stock returns focus to its slider.
+- **Profiles**: a game without a profile now runs on Default instead of taking the profile of AYANEO
+  Home, a launcher, Pocket Hinge or Pocket Nuts on the other screen, and its FPS is read for the game.
+  A game in picture-in-picture keeps its profile and FPS while a launcher is in front. A Windows game
+  keeps its own profile on the Pocket DS while the other screen has focus.
 
 ## 0.9.13
 
