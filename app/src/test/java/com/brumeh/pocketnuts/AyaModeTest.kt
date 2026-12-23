@@ -314,15 +314,15 @@ class AyaModeTest {
      * The file side on the device: [steps] run in order on a mode file holding the user's [file], with the
      * note in its own folder (`U`); returns the file's text after them.
      */
-    private fun onDevice(vararg steps: String, userEdit: Boolean = false): String {
+    private fun onDevice(vararg steps: String, userEdit: Boolean = false, noted: Boolean = true): String {
         org.junit.Assume.assumeTrue("needs sh", runCatching { ProcessBuilder("sh", "-c", "true").start().waitFor() == 0 }.getOrDefault(false))
         val dir = java.nio.file.Files.createTempDirectory("aya").toFile()
         val d = dir.path.replace('\\', '/')
         val mode = java.io.File(dir, "mode.config").apply { writeText(file) }
         val e = AyaMode.withCaps(file, economy)!!
-        val write = AyaModeClocks.noteAndWrite("$d/mode.config", e.text)
+        val write = if (noted) AyaModeClocks.noteAndWrite("$d/mode.config", e.text) else ":"
         val user = if (userEdit) "sed -i 's/1169000/1400000/' $d/mode.config" else ":"
-        val body = listOf("export U=$d/note", write, user, *steps).joinToString("\n")
+        val body = listOf("export U=$d/note M=$d/mode.config", write, user, *steps).joinToString("\n")
         a11yScript(body)
         val out = mode.readText()
         dir.deleteRecursively()
@@ -349,5 +349,31 @@ class AyaModeTest {
         assertEquals(file, onDevice("( $survivor ) & ( $watchdog ) & wait"))
         // The user changed the file meanwhile: not ours any more, left alone (the note's values fix it later).
         assertEquals(e.text.replace("1169000", "1400000"), onDevice(watchdog, userEdit = true))
+    }
+
+    @Test fun aFileLeftEmptyByAKillIsMendedOnlyWithANote() {
+        // Killed while the put-back had the file open for writing: empty, never parses; the copy goes back.
+        assertEquals(file, onDevice(": > ${'$'}M", watchdog))
+        // No note: an empty file is not ours to touch.
+        assertEquals("", onDevice(": > ${'$'}M", watchdog, noted = false))
+    }
+
+    @Test fun aRestartWithANotePendingPutsTheNotedEntriesBack() {
+        // An earlier restart emptied the list and was killed: this one finds nothing of Home's listed, but the
+        // note's entries go back, accessibility on.
+        assertEquals(A11y(button, "1", 2), a11y("NOTED='$button'\n${AyaModeClocks.RESTART_HOME}", "null", enabled = "0", removes = false))
+        assertEquals(A11y("$ours:$button", "1", 2), a11y("NOTED='$button'\n${AyaModeClocks.RESTART_HOME}", ours, removes = false))
+        // No note: as before, nothing turned on.
+        assertEquals(A11y("null", "0", 0), a11y("NOTED=''\n${AyaModeClocks.RESTART_HOME}", "null", enabled = "0", removes = false))
+    }
+
+    @Test fun aResumedRestartIsDoneOnlyOnceTheEntryOutlivesAndroidsRemoval() = kotlinx.coroutines.runBlocking {
+        // Put back, then Android's removal for the killed restart's force-stop drops it: the second look adds it again.
+        var listed = false
+        var looks = 0
+        assertTrue(AyaModeClocks.repairSettled({ looks++; listed = true; listed }) { listed = false })
+        assertEquals(2, looks)
+        // Gone at the second look and not listable then: the note stays for the next start.
+        assertFalse(AyaModeClocks.repairSettled({ looks++ == 2 }) { })
     }
 }
