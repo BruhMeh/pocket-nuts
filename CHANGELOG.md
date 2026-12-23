@@ -1,14 +1,15 @@
 # Changelog
 
-## Unreleased
+## 0.9.13
 
 - **Pocket Air Mini, Konkr Pocket Advance**: if Pocket Nuts was closed or crashed while it changed the
   CPU limits, its limits could stay in your own AYANEO mode, even with Clock control off. Your values
   now go back right away, or at the next start at the latest.
 - **Pocket Air Mini, Konkr Pocket Advance**: after Pocket Nuts was stopped or crashed with a CPU limit
   in force (the limit is then handed back), the next start with the same profile did not set it again,
-  so the CPU ran at your own mode until the profile changed. Pocket Nuts now checks the clocks once
-  after it starts and sets the limit again when it is not in force.
+  so the CPU ran at your own mode until the profile changed. The same could happen when Clock control
+  was turned off and on again quickly. Pocket Nuts now checks the clocks for a few seconds after it
+  starts and after each change, and sets the limit again when it is not in force.
 - **Pocket Air Mini, Konkr Pocket Advance**: changing the CPU limits restarts AYANEO Home, and
   Android then switched off AYANEO's accessibility service, so the AYANEO/Konkr button no longer
   opened the side panel outside AYANEO's launcher. Pocket Nuts now switches that service off before
