@@ -86,7 +86,7 @@ class AyaModeClocks(context: Context, private val shell: ShellManager) {
         if (caps == applied && !force) return true
         if (homeInFront) return false
         if (caps.isEmpty()) {
-            if (!shell.exec(Privilege.SHELL, RESTART_HOME).ok) return false
+            if (!restartHome(RESTART_HOME)) return false
             applied = emptyMap()
             return true
         }
@@ -94,10 +94,31 @@ class AyaModeClocks(context: Context, private val shell: ShellManager) {
         val edit = AyaMode.withCaps(text, caps) ?: return false
         if (!write(path, edit.text)) return false
         // Home reads the file while it starts: wait until the clocks show it, then put the user's values back.
-        shell.exec(Privilege.SHELL, "$RESTART_HOME\n${AyaMode.waitScript(edit.wrote)}", timeoutMs = 15_000)
+        // Up to ~10 s for the accessibility checks when everything goes wrong, then up to 5 s for the clocks.
+        restartHome("$RESTART_HOME\n${AyaMode.waitScript(edit.wrote)}", timeoutMs = 25_000)
         read()?.let { (p, now) -> AyaMode.restore(now, edit)?.let { write(p, it) } }
         applied = caps
         return true
+    }
+
+    /**
+     * [script] (a Home restart) with Home's accessibility entries noted first: the script puts them back
+     * itself, even when stopped by a signal, but not when killed with this process; then the next start
+     * does ([resumeRestart]). A note left by an earlier restart that did not finish is kept.
+     */
+    private suspend fun restartHome(script: String, timeoutMs: Long = com.brumeh.pocketnuts.shell.PrivilegedShell.DEFAULT_TIMEOUT_MS): Boolean {
+        val home = homeEntries(runCatching { Settings.Secure.getString(resolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) }.getOrNull())
+        if (home.isNotEmpty()) prefs.edit(commit = true) { putString(KEY_RESTARTING, home.joinToString(":")) }
+        val ok = shell.exec(Privilege.SHELL, script, timeoutMs).ok
+        if (ok && home.isNotEmpty()) prefs.edit { remove(KEY_RESTARTING) }
+        return ok
+    }
+
+    /** Home's entries a restart took out and did not get to put back (the process was killed then): back in. */
+    private suspend fun resumeRestart() {
+        val pending = homeEntries(prefs.getString(KEY_RESTARTING, null)).ifEmpty { return }
+        val r = lock.withLock { runCatching { shell.exec(Privilege.SHELL, putBack(pending)) }.getOrNull() } ?: return
+        if (r.ok && repaired(r.output, pending)) prefs.edit { remove(KEY_RESTARTING) }
     }
 
     /**
@@ -112,6 +133,7 @@ class AyaModeClocks(context: Context, private val shell: ShellManager) {
         // The app start and Home's refresh can both ask: one at a time.
         if (!repairing.compareAndSet(false, true)) return
         try {
+            resumeRestart()
             val step = repairStep(
                 done = prefs.getBoolean(KEY_REPAIRED, false),
                 restartedBefore = restartedBefore,
@@ -155,56 +177,78 @@ class AyaModeClocks(context: Context, private val shell: ShellManager) {
     companion object {
         const val HOME = "com.ayaneo.home"
         private const val DIR = "/sdcard/.aya"
+        /** A component name as the list holds it, safe inside single quotes. */
+        private val SAFE = Regex("""[\w.$/]+""")
+
+        /** Shell functions for Home's accessibility entries `h` (enabled before: `e`), checked against `dumpsys accessibility`. */
+        private val A11Y = """
+            cur() { c=${'$'}(settings get secure enabled_accessibility_services 2>/dev/null); [ "${'$'}c" = null ] && c=; echo "${'$'}c"; }
+            # Whether dumpsys accessibility's "<${'$'}1> services:{...}" line holds entry ${'$'}2: 0 yes, 1 no, 2 no such line (dump not readable).
+            inl() { l=${'$'}(echo "${'$'}D" | grep "${'$'}1 services:" | head -1); [ -n "${'$'}l" ] || return 2; case "${'$'}l" in *[./]"${'$'}{2##*.}"[},]*) return 0 ;; esac; return 1; }
+            without() { o=; for y in ${'$'}(cur | tr ':' ' '); do k=1; for x in ${'$'}h; do [ "${'$'}y" = "${'$'}x" ] && k=0; done; [ ${'$'}k = 1 ] && o=${'$'}{o:+${'$'}o:}${'$'}y; done; echo "${'$'}o"; }
+            # Out of the list, then up to ~1 s until Android has read that (it unbinds in the same step).
+            drop() { settings put secure enabled_accessibility_services "${'$'}(without)"; i=0; while [ ${'$'}i -lt 5 ]; do D=${'$'}(dumpsys accessibility 2>/dev/null | grep ' services:'); n=0; for x in ${'$'}h; do inl Enabled "${'$'}x" && n=1; done; [ ${'$'}n = 0 ] && return 0; sleep 0.2; i=${'$'}((i+1)); done; }
+            put_back() { c=${'$'}(cur); m=0; for x in ${'$'}h; do case ":${'$'}c:" in *":${'$'}x:"*) ;; *) c=${'$'}{c:+${'$'}c:}${'$'}x; m=1 ;; esac; done; [ ${'$'}m = 1 ] || return 0; settings put secure enabled_accessibility_services "${'$'}c"; [ "${'$'}e" = 1 ] && settings put secure accessibility_enabled 1; true; }
+            # Listed, read by Android, neither binding nor crashed (so bound); without a readable dump, listed is enough.
+            fine() { c=${'$'}(cur); D=${'$'}(dumpsys accessibility 2>/dev/null | grep ' services:'); for x in ${'$'}h; do case ":${'$'}c:" in *":${'$'}x:"*) ;; *) return 1 ;; esac; inl Enabled "${'$'}x"; [ ${'$'}? = 1 ] && return 1; inl Binding "${'$'}x" && return 1; inl Crashed "${'$'}x" && return 1; done; return 0; }
+            settle() { i=0; while [ ${'$'}i -lt 5 ]; do sleep 0.25; fine && return 0; i=${'$'}((i+1)); done; return 1; }
+            # A crashed service is not bound again by being listed: taking it out and adding it again clears the mark.
+            restore() { put_back; settle && return 0; drop; put_back; settle; }
+        """.trimIndent()
+
         /**
          * Home stopped and started again through an exported service, not the launcher, so nothing comes
-         * to the front. A force-stop makes Android drop the package's accessibility services from the
-         * enabled list (and turn accessibility off when the list empties); AYANEO's runs the AYANEO/Konkr
-         * button and side panel. So the list is read first and, once Android has removed Home's entries
-         * (up to ~3 s), exactly those are added back to whatever the list holds then, and accessibility is
-         * turned on again if it was on: our own service and other apps' stay, and if Home's service was
-         * off before nothing is turned on. Checked once more after a moment, with one retry.
+         * to the front. A force-stop kills Home with its accessibility service (AYANEO's, which handles the
+         * AYANEO/Konkr button) bound: Android removes it from the list, and on Android 11 also marks it
+         * crashed, and a crashed service is not bound again just by being listed. So Home's entries are
+         * taken out first (Android unbinds them), Home is restarted, and once Android's own removal has come
+         * they go back into whatever the list holds then, accessibility on again if it was: our own service
+         * and other apps' stay, and if Home's was off before nothing is turned on. Then checked listed and
+         * bound (not binding, not crashed), else taken out and added once more; without a readable dump,
+         * listed is enough. Stopped by a signal in between, they are put back first. A subshell: the
+         * trap and `exit` stay in it.
          */
-        val RESTART_HOME = """
-            a=${'$'}(settings get secure enabled_accessibility_services 2>/dev/null)
-            e=${'$'}(settings get secure accessibility_enabled 2>/dev/null)
-            am force-stop $HOME
-            am startservice -n $HOME/com.ayaneo.gamewindow.service.NotificationService >/dev/null 2>&1
-            h=${'$'}(echo "${'$'}a" | tr ':' '\n' | grep '^$HOME/')
-            if [ -n "${'$'}h" ]; then
-              # How many of Home's entries the list holds now.
-              held() { c=${'$'}(settings get secure enabled_accessibility_services 2>/dev/null); n=0; for x in ${'$'}h; do case ":${'$'}c:" in *":${'$'}x:"*) n=${'$'}((n+1)) ;; esac; done; echo ${'$'}n; }
-              all=${'$'}(echo "${'$'}h" | grep -c .)
-              i=0; while [ ${'$'}i -lt 15 ] && [ "${'$'}(held)" != 0 ]; do sleep 0.2; i=${'$'}((i+1)); done
-              for t in 1 2; do
-                c=${'$'}(settings get secure enabled_accessibility_services 2>/dev/null); [ "${'$'}c" = null ] && c=
-                for x in ${'$'}h; do case ":${'$'}c:" in *":${'$'}x:"*) ;; *) c=${'$'}{c:+${'$'}c:}${'$'}x ;; esac; done
-                settings put secure enabled_accessibility_services "${'$'}c"
-                [ "${'$'}e" = 1 ] && settings put secure accessibility_enabled 1
-                sleep 0.5; [ "${'$'}(held)" = "${'$'}all" ] && break
-              done
-            fi
-            true
-        """.trimIndent()
+        val RESTART_HOME = "(\n$A11Y\n" + """
+              e=${'$'}(settings get secure accessibility_enabled 2>/dev/null)
+              h=${'$'}(cur | tr ':' '\n' | grep '^$HOME/')
+              if [ -n "${'$'}h" ]; then
+                trap 'put_back; exit 1' HUP INT TERM
+                drop
+              fi
+              am force-stop $HOME
+              am startservice -n $HOME/com.ayaneo.gamewindow.service.NotificationService >/dev/null 2>&1
+              if [ -n "${'$'}h" ]; then
+                # Android drops the package's entries when the force-stop broadcast comes (seen 0.4-0.9 s): back after it.
+                sleep 1
+                restore
+                trap - HUP INT TERM
+              fi
+        """.trimIndent() + "\n)\ntrue"
         /** AYANEO's accessibility service: the AYANEO/Konkr button and the side panel. */
         const val BUTTON = "$HOME/com.ayaneo.gamewindow.service.WindowKeyEventService"
 
         /**
-         * [BUTTON] back into the list, if Home has it and the list lacks it, and accessibility on; then both
-         * settings read again (`repaired_list=`, `repaired_enabled=`), or `repaired=absent` when Home has no
-         * such service. A subshell: `exit` ends only it.
+         * [entries] (Home's) back into the list where missing, accessibility on, checked bound (not crashed)
+         * with one take-out-and-add; then both settings read again (`repaired_list=`, `repaired_enabled=`).
+         * [check] runs first and may end it. A subshell: `exit` ends only it.
          */
-        val REPAIR_BUTTON = """
-            (
-              dumpsys package $HOME 2>/dev/null | grep -q '${BUTTON.substringAfter('/')}' || { echo repaired=absent; exit 0; }
-              l=${'$'}(settings get secure enabled_accessibility_services 2>/dev/null); [ "${'$'}l" = null ] && l=
-              case ":${'$'}l:" in
-                *":$BUTTON:"*) ;;
-                *) settings put secure enabled_accessibility_services "${'$'}{l:+${'$'}l:}$BUTTON"; settings put secure accessibility_enabled 1 ;;
-              esac
-              echo "repaired_list=${'$'}(settings get secure enabled_accessibility_services 2>/dev/null)"
-              echo "repaired_enabled=${'$'}(settings get secure accessibility_enabled 2>/dev/null)"
-            )
-        """.trimIndent()
+        fun putBack(entries: List<String>, check: String = ""): String = listOf(
+            "(", check, A11Y,
+            "h='${entries.filter { SAFE.matches(it) }.joinToString("\n")}'; e=1",
+            "restore",
+            "echo \"repaired_list=\$(settings get secure enabled_accessibility_services 2>/dev/null)\"",
+            "echo \"repaired_enabled=\$(settings get secure accessibility_enabled 2>/dev/null)\"",
+            ")",
+        ).filter { it.isNotEmpty() }.joinToString("\n")
+
+        /** [BUTTON] back ([putBack]), or `repaired=absent` when Home has no such service. */
+        val REPAIR_BUTTON = putBack(
+            listOf(BUTTON),
+            "dumpsys package $HOME 2>/dev/null | grep -q '${BUTTON.substringAfter('/')}' || { echo repaired=absent; exit 0; }",
+        )
+
+        /** Home's entries in an `enabled_accessibility_services` value. */
+        fun homeEntries(list: String?): List<String> = list.orEmpty().split(':').filter { it.startsWith("$HOME/") && SAFE.matches(it) }
 
         /**
          * [caps] still in force as [applied] says: the same caps, and every capped cpu's limit now ([current],
@@ -258,11 +302,12 @@ class AyaModeClocks(context: Context, private val shell: ShellManager) {
         /** An earlier version restarted Home: the "applied" pref exists (since 0.9.0, written only after a restart, never removed). */
         fun restartedHome(prefs: Map<String, *>) = KEY_APPLIED in prefs
 
-        /** [REPAIR_BUTTON]'s output: the button listed again (or nothing to repair on this firmware). */
-        fun repaired(output: String): Boolean =
+        /** [putBack]'s output: [entries] listed again (or, for the button, nothing to repair on this firmware). */
+        fun repaired(output: String, entries: List<String> = listOf(BUTTON)): Boolean =
             "repaired=absent" in output ||
-                output.lineSequence().firstOrNull { it.startsWith("repaired_list=") }?.removePrefix("repaired_list=")?.split(':')?.contains(BUTTON) == true
+                output.lineSequence().firstOrNull { it.startsWith("repaired_list=") }?.removePrefix("repaired_list=")?.split(':')?.containsAll(entries) == true
         private const val KEY_REPAIRED = "button_repaired"
+        private const val KEY_RESTARTING = "home_restarting"
         private const val KEY_APPLIED = "applied"
         private const val KEY_BOOT = "boot"
     }
