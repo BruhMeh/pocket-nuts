@@ -16,6 +16,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.geometry.Rect
+import android.os.SystemClock
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.input.key.onKeyEvent
@@ -95,6 +97,12 @@ fun Modifier.focusRing(radius: Int = 24, inset: Boolean = false, self: Boolean =
         band.claim(key)
         onDispose { band.release(key) }
     }
+    val controls = LocalPageControls.current
+    val own = remember { FocusRequester() }
+    if (controls != null) DisposableEffect(controls) {
+        controls.add(key, own)
+        onDispose { controls.remove(key) }
+    }
     this
         .zIndex(if (focused) 1f else 0f)
         .onFocusChanged {
@@ -105,7 +113,9 @@ fun Modifier.focusRing(radius: Int = 24, inset: Boolean = false, self: Boolean =
             }
             focused = on
         }
-        .then(if (band != null) Modifier.bringIntoViewRequester(requester).onGloballyPositioned { at[0] = it } else Modifier)
+        .then(if (band != null) Modifier.bringIntoViewRequester(requester) else Modifier)
+        .then(if (controls != null) Modifier.focusRequester(own) else Modifier)
+        .then(if (band != null || controls != null) Modifier.onGloballyPositioned { at[0] = it; controls?.placed(key, it) } else Modifier)
         .graphicsLayer { val s = 1f + (focusScale(size.width, RingDp.GROW.dp.toPx()) - 1f) * grow; scaleX = s; scaleY = s }
         .drawWithContent {
             drawContent()
@@ -187,8 +197,80 @@ val LocalPageStart = compositionLocalOf { mutableStateOf<FocusRequester?>(null) 
 @OptIn(ExperimentalFoundationApi::class)
 class FocusMarginSpec(private val margin: Float) : BringIntoViewSpec {
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
-        marginScroll(offset, size, containerSize, margin)
+        marginScroll(offset, size, containerSize, if (Arrival.now()) 0f else margin)
 }
+
+/**
+ * A page that just opened stays at its top when its first focus (and the card title brought in with
+ * it) is already whole on screen, and otherwise scrolls only until it is: no focus margin while it
+ * arrives. Ends with the first key or after [MS].
+ */
+object Arrival {
+    private const val MS = 600L
+    @Volatile private var until = 0L
+    fun start() { until = SystemClock.uptimeMillis() + MS }
+    fun end() { until = 0L }
+    fun now() = SystemClock.uptimeMillis() < until
+}
+
+/**
+ * The focusable controls of the shown page (every [focusRing]) and where they are, so the first D-pad
+ * press after a touch can focus one that is on screen instead of scrolling back to the page's start.
+ */
+class PageControls {
+    private class Entry(val requester: FocusRequester) { var at: LayoutCoordinates? = null }
+    private val entries = LinkedHashMap<Any, Entry>()
+    private var start: Any? = null
+
+    internal fun add(key: Any, requester: FocusRequester) { entries[key] = Entry(requester) }
+    internal fun remove(key: Any) { entries.remove(key); if (start === key) start = null }
+    internal fun placed(key: Any, at: LayoutCoordinates) { entries[key]?.at = at }
+
+    /** Focuses the page's start ([requester]) and notes which control took it; false when none did. */
+    fun focusStart(requester: FocusRequester): Boolean {
+        runCatching { requester.requestFocus() }
+        start = entries.entries.firstOrNull { it.value.requester.holdsFocus() }?.key
+        return start != null
+    }
+
+    /**
+     * After a touch: the page's start if it is whole inside [page] (window px), else the topmost control
+     * that is, below the page's top [bar]. False when none takes focus.
+     */
+    fun focusOnScreen(page: Rect, bar: Float): Boolean {
+        val keys = entries.keys.toList()
+        val coords = keys.map { k -> entries.getValue(k).at?.takeIf { it.isAttached } }
+        val shown = coords.map { it?.boundsInWindow() ?: Rect.Zero }
+        val full = coords.map { c -> c?.let { Size(it.size.width.toFloat(), it.size.height.toFloat()) } ?: Size(1f, 1f) }
+        return onScreenOrder(shown, full, page, bar, keys.indexOf(start).takeIf { it >= 0 }).any { i ->
+            val r = entries.getValue(keys[i]).requester
+            runCatching { r.requestFocus() }
+            r.holdsFocus()
+        }
+    }
+}
+
+/**
+ * True when this requester's control has focus now. Compose sends focus callbacks later, so a
+ * request's result is read from the focus state itself: only a focused control can be captured.
+ */
+private fun FocusRequester.holdsFocus(): Boolean = runCatching { captureFocus().also { if (it) freeFocus() } }.getOrDefault(false)
+
+val LocalPageControls = compositionLocalOf<PageControls?> { null }
+
+/**
+ * Which controls are whole on screen, best first: [start] (the page's primary control), then top to
+ * bottom and left to right. [shown] is each one's clipped bounds in the window and [full] its size;
+ * whole means not clipped, inside [page], and reaching below the page's top [bar] (the top bar's own
+ * buttons never count: they are always on screen and the page's content is wanted).
+ */
+fun onScreenOrder(shown: List<Rect>, full: List<Size>, page: Rect, bar: Float, start: Int?): List<Int> =
+    shown.indices.filter { i ->
+        val r = shown[i]
+        r.width >= full[i].width - 1 && r.height >= full[i].height - 1 &&
+            r.left >= page.left - 1 && r.right <= page.right + 1 && r.top >= page.top - 1 && r.bottom <= page.bottom + 1 &&
+            r.bottom > page.top + bar
+    }.sortedWith(compareBy<Int>({ it != start }, { shown[it].top }, { shown[it].left }))
 
 /** How far to scroll so [offset]..[offset]+[size] shows with [margin] on both sides, as far as it fits. */
 fun marginScroll(offset: Float, size: Float, containerSize: Float, margin: Float): Float {
