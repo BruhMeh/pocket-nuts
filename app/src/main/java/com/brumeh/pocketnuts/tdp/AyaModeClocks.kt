@@ -100,8 +100,9 @@ class AyaModeClocks(context: Context, private val shell: ShellManager, private v
         syncWatchdog()
         if (!shell.exec(Privilege.SHELL, noteAndWrite(path, edit.text)).ok) return false
         // Home reads the file while it starts: wait until the clocks show it, then put the file back.
-        // Up to ~10 s for the accessibility checks when everything goes wrong, then up to 5 s for the clocks.
-        restartHome(capsRestart(AyaMode.clockCheck(edit.wrote)), timeoutMs = 25_000)
+        // Worst case: ~10-15 s for the accessibility checks when everything goes wrong, ~1 s for the force-stop
+        // and start, then 8 s of sleeps (plus the clock reads) for the clocks: under 30 s.
+        restartHome(capsRestart(AyaMode.clockCheck(edit.wrote)), timeoutMs = 30_000)
         applied = caps
         // Where Home rewrote the file so the copy no longer matches: the user's values put back one by one.
         undoLocked { true }
@@ -421,15 +422,18 @@ class AyaModeClocks(context: Context, private val shell: ShellManager, private v
         fun capsRestart(check: String, holdS: String = HOLD_S) = listOf(
             "(", UNDO_FN, "trap 'undo; exit 1' HUP INT TERM",
             // Clocks already at our values (the caps before were the same): they cannot show that Home read
-            // the file, so it stays ours a fixed time after Home started; otherwise up to ~5 s until they do.
+            // the file, so it stays ours a fixed time after Home started; otherwise up to ~8 s until they do.
             "pre=0; { $check; } && pre=1",
             RESTART_HOME,
-            "if [ \$pre = 1 ]; then sleep $holdS; else for i in \$(seq 1 25); do { $check; } && break; sleep 0.2; done; fi",
+            "if [ \$pre = 1 ]; then sleep $holdS; else for i in \$(seq 1 40); do { $check; } && break; sleep 0.2; done; fi",
             "undo", ")", "true",
         ).joinToString("\n")
 
-        /** How long our file stays after Home started when the clocks cannot tell (traces: about 5 s from write to put-back). */
-        const val HOLD_S = "5"
+        /**
+         * How long our file stays after Home started when the clocks cannot tell: Home's start to the cap in
+         * the clocks measured up to 5.4 s (loaded CPU), so 8 s. The clock wait allows the same.
+         */
+        const val HOLD_S = "8"
 
         /**
          * The file copied as it is, what we write noted beside it, then written. `cp` onto the existing file
