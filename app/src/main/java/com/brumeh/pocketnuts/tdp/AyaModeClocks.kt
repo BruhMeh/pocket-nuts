@@ -533,12 +533,12 @@ object AyaMode {
         cpus(cfg).any { (cpu, f) -> f == edit.wrote[cpu] && f != edit.original[cpu] }
     }.getOrNull()
 
-    /** True when every capped cpu's limit reads what was written. */
     /** True when every capped cpu's limit can be read (0660 system on some models: not through Shizuku). */
     fun clocksReadable(wrote: Map<Int, Int>): String = wrote.keys.joinToString(" && ") { cpu ->
         "[ -n \"\$(cat /sys/devices/system/cpu/cpu$cpu/cpufreq/scaling_max_freq 2>/dev/null)\" ]"
     }
 
+    /** True when every capped cpu's limit reads what was written. */
     fun clockCheck(wrote: Map<Int, Int>): String = wrote.entries.joinToString(" && ") { (cpu, f) ->
         "[ \"\$(cat /sys/devices/system/cpu/cpu$cpu/cpufreq/scaling_max_freq 2>/dev/null)\" = $f ]"
     }
