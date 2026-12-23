@@ -430,7 +430,7 @@ class MainActivity : ComponentActivity() {
         // Every key that moves or clicks, also A before its fallback, and also the repeats of a press begun before
         // the placing: once held, a press is dead to its end, so even held past the 5 s nothing is pressed.
         if (holdDpad(event.keyCode)) { presses.forget(event.keyCode); return true to "held-placing" }
-        if (tooSoon(event.keyCode, event.action, event.repeatCount, event.downTime, FocusPlaced.at)) { presses.forget(event.keyCode); return true to "too-soon" }
+        if (tooSoon(event.keyCode, event.downTime, FocusPlaced.at)) { presses.forget(event.keyCode); return true to "too-soon" }
         // Start has no action here. Unhandled, Android sends its key map's fallback, DPAD_CENTER, which clicked
         // the focused control; consumed (down and up), after a touch it only shows the focus, like the D-pad.
         if (event.keyCode == KeyEvent.KEYCODE_BUTTON_START) {

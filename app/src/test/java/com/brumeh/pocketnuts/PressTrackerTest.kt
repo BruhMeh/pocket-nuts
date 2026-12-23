@@ -80,40 +80,85 @@ class PressTrackerTest {
         assertTrue(p.swallow(KeyEvent.KEYCODE_BUTTON_A, up, 0))
     }
 
-    @Test fun aClickRightAfterASectionsStartIsPlacedIsTooSoon() {
+    /** What route() does with a key before the page: an unseen press's rest, then a press too soon after a placing. */
+    private fun PressTracker.eats(code: Int, action: Int, repeat: Int, downTime: Long, placedAt: Long?): Boolean {
+        if (swallow(code, action, repeat)) return true
+        if (tooSoon(code, downTime, placedAt)) { forget(code); return true }
+        return false
+    }
+
+    @Test fun aClickPressedBeforeOrRightAfterAPlacingIsTooSoon() {
         val a = KeyEvent.KEYCODE_BUTTON_A
         val placed = 10_000L
-        // Before the placement: not this rule's (the held one keeps a press begun while placing).
-        assertFalse(tooSoon(a, down, 0, placed - 1, placed))
+        // Pressed before the placement: too soon as well (its down was pressed before the section was composed).
+        assertTrue(tooSoon(a, placed - 1, placed))
+        assertTrue(tooSoon(a, placed - 5_000, placed))
         // Inside the window, for every click key.
-        assertTrue(tooSoon(a, down, 0, placed, placed))
-        assertTrue(tooSoon(a, down, 0, placed + 250, placed))
-        assertTrue(tooSoon(center, down, 0, placed + 349, placed))
-        assertTrue(tooSoon(KeyEvent.KEYCODE_ENTER, down, 0, placed + 100, placed))
+        assertTrue(tooSoon(a, placed, placed))
+        assertTrue(tooSoon(a, placed + 250, placed))
+        assertTrue(tooSoon(center, placed + 349, placed))
+        assertTrue(tooSoon(KeyEvent.KEYCODE_ENTER, placed + 100, placed))
         // At its end the press acts.
-        assertFalse(tooSoon(a, down, 0, placed + 350, placed))
+        assertFalse(tooSoon(a, placed + 350, placed))
         // Moves and B act at once; nothing placed yet: nothing is too soon.
-        assertFalse(tooSoon(dpadDown, down, 0, placed + 10, placed))
-        assertFalse(tooSoon(KeyEvent.KEYCODE_BUTTON_B, down, 0, placed + 10, placed))
-        assertFalse(tooSoon(a, down, 0, placed + 10, null))
-        // Only a new press's first down decides; its up alone is not a press.
-        assertFalse(tooSoon(a, up, 0, placed + 10, placed))
+        assertFalse(tooSoon(dpadDown, placed + 10, placed))
+        assertFalse(tooSoon(KeyEvent.KEYCODE_BUTTON_B, placed - 10, placed))
+        assertFalse(tooSoon(a, placed + 10, null))
     }
 
     @Test fun aTooSoonPressIsDeadToItsEnd() {
         val p = PressTracker()
         val a = KeyEvent.KEYCODE_BUTTON_A
-        // The window consumes the down and forgets the press, as route() does.
-        assertFalse(p.swallow(a, down, 0))
-        assertTrue(tooSoon(a, down, 0, 10_100L, 10_000L))
-        p.forget(a)
+        // The window consumes the down and forgets the press.
+        assertTrue(p.eats(a, down, 0, 10_100L, 10_000L))
         // Its repeats and its up go nowhere, even once the window is over.
-        assertTrue(p.swallow(a, down, 1))
-        assertFalse(tooSoon(a, down, 1, 10_100L, 10_000L))
-        assertTrue(p.swallow(a, up, 0))
+        assertTrue(p.eats(a, down, 1, 10_100L, 10_000L))
+        assertTrue(p.eats(a, up, 0, 10_100L, 10_000L))
         // The next press acts.
-        assertFalse(p.swallow(a, down, 0))
-        assertFalse(tooSoon(a, down, 0, 10_600L, 10_000L))
+        assertFalse(p.eats(a, down, 0, 10_600L, 10_000L))
+        assertFalse(p.eats(a, up, 0, 10_600L, 10_000L))
+    }
+
+    @Test fun theUpOfASecondAPressedOnTheRailIsTooSoon() {
+        val p = PressTracker()
+        val a = KeyEvent.KEYCODE_BUTTON_A
+        // The first A opens the section on its up; the start is placed after it.
+        assertFalse(p.eats(a, down, 0, 1_000L, null))
+        assertFalse(p.eats(center, down, 0, 1_000L, null))
+        assertFalse(p.eats(a, up, 0, 1_000L, null))
+        assertFalse(p.eats(center, up, 0, 1_000L, null))
+        // The second A's down reaches the rail item (A unhandled, then its DPAD_CENTER fallback, same down time).
+        assertFalse(p.eats(a, down, 0, 1_080L, null))
+        assertFalse(p.eats(center, down, 0, 1_080L, null))
+        val placed = 1_100L
+        // Its up comes once the start is placed: A's up is eaten, so Android cancels the fallback with an up
+        // that keeps the down time, and that one is eaten too.
+        assertTrue(p.eats(a, up, 0, 1_080L, placed))
+        assertTrue(p.eats(center, up, 0, 1_080L, placed))
+        // A fresh press 350 ms after the placing acts, down and up.
+        assertFalse(p.eats(a, down, 0, placed + 350, placed))
+        assertFalse(p.eats(center, down, 0, placed + 350, placed))
+        assertFalse(p.eats(a, up, 0, placed + 350, placed))
+        assertFalse(p.eats(center, up, 0, placed + 350, placed))
+    }
+
+    @Test fun aSecondAPressedWhileTheSectionWasComposingIsDeadToItsEnd() {
+        val p = PressTracker()
+        val a = KeyEvent.KEYCODE_BUTTON_A
+        val placed = 2_000L
+        // Pressed at 1 950, dispatched after the placing: eaten whole, so Android sends no fallback.
+        assertTrue(p.eats(a, down, 0, 1_950L, placed))
+        assertTrue(p.eats(a, down, 1, 1_950L, placed))
+        assertTrue(p.eats(a, up, 0, 1_950L, placed))
+    }
+
+    @Test fun aPressWithNoPlacingInBetweenIsNeverEaten() {
+        val p = PressTracker()
+        val placed = 1_000L
+        // Held for seconds on a control placed long before: down, repeats and up all act.
+        assertFalse(p.eats(center, down, 0, 5_000L, placed))
+        for (r in 1..40) assertFalse(p.eats(center, down, r, 5_000L, placed))
+        assertFalse(p.eats(center, up, 0, 5_000L, placed))
     }
 
     @Test fun aClickIsHeldForTheWholePlacingAMoveOnlyWhileTheStartIsOnItsWay() {
