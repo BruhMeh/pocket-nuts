@@ -193,18 +193,27 @@ class MainActivity : ComponentActivity() {
                         // names later (with its data) move it; a reload that names it again must not move a user's focus.
                         val placed = remember { booleanArrayOf(false) }
                         val pageHasFocus = remember { booleanArrayOf(false) }
+                        // A start whose control is not composed yet (Home's tiles while the device is read, slow after an
+                        // update) takes no focus, silently: tried again until it does, while no key moved focus; then the page.
+                        suspend fun placeStart() {
+                            Arrival.start()
+                            repeat(START_TRIES) {
+                                if (!placed[0] || railOpen || focusPage()) return
+                                delay(100)
+                            }
+                            runCatching { page.requestFocus() }
+                        }
                         LaunchedEffect(screen) {
                             if (!railOpen) {
                                 delay(120)
-                                Arrival.start()
-                                focusPage()
                                 placed[0] = true
+                                placeStart()
                             }
                         }
                         LaunchedEffect(pageStart.value) {
                             if (pageStart.value != null && placed[0] && !railOpen) {
                                 delay(120)
-                                if (placed[0]) { Arrival.start(); focusPage() }
+                                if (placed[0]) placeStart()
                             }
                         }
                         val view = LocalView.current
@@ -352,6 +361,9 @@ class MainActivity : ComponentActivity() {
 }
 
 private val RAIL_WIDTH = 64.dp
+
+/** How many times (100 ms apart) a page's first focus is tried while its start control is not there yet. */
+private const val START_TRIES = 50
 
 /** Material's small top app bar: its buttons are not where focus goes after a touch. */
 private val TOP_BAR = 64.dp
