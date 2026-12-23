@@ -58,7 +58,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.platform.LocalView
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
@@ -67,6 +66,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusTarget
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -103,6 +103,7 @@ import com.brumeh.pocketnuts.ui.tooSoon
 import com.brumeh.pocketnuts.ui.heldWhilePlacing
 import com.brumeh.pocketnuts.ui.FocusPlaced
 import com.brumeh.pocketnuts.ui.placeFocus
+import com.brumeh.pocketnuts.ui.RingHold
 import com.brumeh.pocketnuts.ui.LocalPageLoading
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.platform.LocalDensity
@@ -275,7 +276,14 @@ class MainActivity : ComponentActivity() {
                                 heldWhilePlacing(code, busy, railOpen, loading.value, pageStart.value != null, busy && pageStart.value?.holdsFocus() == true)
                             }
                             railHasFocus = { railOpen }
-                            onDispose { holdDpad = { false }; railHasFocus = { false } }
+                            RingHold.page = page
+                            RingHold.keys = { !view.isInTouchMode }
+                            RingHold.scope = scope
+                            RingHold.onScreen = { shownPage()?.let { shown -> ourFocus { controls.focusOnScreen(shown, bar, pageStart.value) } } }
+                            onDispose {
+                                holdDpad = { false }; railHasFocus = { false }
+                                RingHold.page = null; RingHold.on = false; RingHold.scope = null; RingHold.onScreen = {}
+                            }
                         }
                         LaunchedEffect(screen) {
                             if (!railOpen) placeStart { placed[0] = true; true }
@@ -331,7 +339,7 @@ class MainActivity : ComponentActivity() {
                                 Spacer(Modifier.width(RAIL_WIDTH))
                                 Column(Modifier.weight(1f)) {
                                     Box(
-                                        Modifier.weight(1f).focusRequester(page).onFocusChanged { pageHasFocus[0] = it.hasFocus }
+                                        Modifier.weight(1f).focusRequester(page).onFocusChanged { pageHasFocus[0] = it.hasFocus; if (!it.isFocused) RingHold.on = false }
                                             .onGloballyPositioned { pageCoords[0] = it }
                                             // Only a key that moves focus or clicks takes it from where it was placed: a held A, a
                                             // trigger or a stick click must not end the placing (A's fallback then pressed a control).
@@ -360,8 +368,12 @@ class MainActivity : ComponentActivity() {
                                                 }
                                                 true
                                             }
-                                            .focusProperties { enter = { if ((railGap[0] || leavingTouch[0]) && !ours[0]) FocusRequester.Cancel else FocusRequester.Default } }
-                                            .focusGroup(),
+                                            // A group, which takes focus itself only while it holds the ring ([RingHold]).
+                                            .focusProperties {
+                                                canFocus = RingHold.on
+                                                enter = { if ((railGap[0] || leavingTouch[0]) && !ours[0]) FocusRequester.Cancel else FocusRequester.Default }
+                                            }
+                                            .focusTarget(),
                                     ) { CompositionLocalProvider(LocalPageStart provides pageStart, LocalRailShown provides true, LocalPageControls provides controls, LocalPageLoading provides loading, content = content) }
                                     HintBar(stringResource(hintBar(openConfirms.intValue > 0, screen, setupAtAccess)))
                                 }

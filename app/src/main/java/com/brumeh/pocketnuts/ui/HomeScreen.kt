@@ -463,7 +463,8 @@ private fun DeviceHero(state: HomeState, send: SendActions) {
 private fun SendReport(state: HomeState, send: SendActions, modifier: Modifier = Modifier, github: Boolean = true) {
     var asking by remember { mutableStateOf(false) }
     val back = remember { booleanArrayOf(false) }
-    fun close() { asking = false; back[0] = true; FocusPlaced.now() }
+    // The page takes the ring before the focused choice leaves ([RingHold]); the button takes it from there.
+    fun close() { RingHold.take(); asking = false; back[0] = true; FocusPlaced.now() }
     if (!asking) {
         val ring = busyRing(state.reportBusy, back)
         OutlinedButton(onClick = { if (!state.reportBusy) asking = true }, enabled = ring.enabled, modifier = modifier.control().then(ring.modifier)) { Text(stringResource(R.string.send_report)) }
@@ -735,7 +736,10 @@ private fun ToolTiles(
     Column(verticalArrangement = Arrangement.spacedBy(RingGap)) {
         tools.chunked(columns).forEach { row ->
             CardRow(row, columns) { tool, m ->
-                val tm = if (tool === first) m.startable(start).onFocusChanged { onStartFocused(it.isFocused) } else m
+                val tm = if (tool === first) m.startable(start).onFocusChanged {
+                    onStartFocused(it.isFocused)
+                    if (BuildConfig.DEBUG && it.isFocused) android.util.Log.d("NutsKeys", "home start focused at=${android.os.SystemClock.uptimeMillis()}")
+                } else m
                 ToolTile(tool, tm, selected = tool.onClick == onBackup && backupOpen)
             }
         }
