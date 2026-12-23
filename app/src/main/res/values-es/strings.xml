@@ -532,6 +532,7 @@
     <string name="ds_screens_desc">Una app abre en la pantalla donde se inició. Iniciada desde el launcher de abajo, sigue abajo hasta que la cierres (apps recientes) y la abras desde arriba.</string>
     <string name="hint_bar">"Ⓐ Seleccionar    Ⓑ Atrás    L1/R1 Secciones"</string>
     <string name="hint_bar_setup">Ⓐ Seleccionar</string>
+    <string name="hint_bar_setup_back">"Ⓐ Seleccionar    Ⓑ Atrás"</string>
     <string name="hint_bar_confirm">"Ⓐ Seleccionar    Ⓑ Cancelar    L1/R1 Secciones"</string>
     <string name="btn_title">Reenviar los ajustes de botones al mando</string>
     <string name="btn_desc">Para cuando el cambio de Start/Select o Home/Turbo deja de funcionar, por ejemplo tras cargar o la suspensión. Envía lo guardado en AyaSettings; no cambia ningún ajuste.</string>
