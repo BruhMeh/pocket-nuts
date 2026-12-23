@@ -252,6 +252,14 @@ fun ConfirmTrigger(c: Confirm, text: String, enabled: Boolean, modifier: Modifie
 }
 
 /**
+ * Whether an open confirm uses a D-pad key itself: a move to its other button, and Left/Right always (focus
+ * never leaves it). Up/Down that found no button go on to the page, whose scroll rule shows the rest of a
+ * long confirm; focus still stays (its exit is cancelled).
+ */
+fun confirmKeyUsed(dir: FocusDirection, moved: Boolean): Boolean =
+    moved || dir == FocusDirection.Left || dir == FocusDirection.Right
+
+/**
  * The question (amber), what is lost, then Cancel, focused, and the action in the error colour. B
  * cancels. Either button brings the question into view with it.
  */
@@ -274,8 +282,8 @@ fun ConfirmBlock(c: Confirm, ask: String, detail: String, action: String, onConf
             listOf(cancelText, action).forEach { OutlinedButton({}, Modifier.clearAndSetSemantics { }, enabled = false) { Text(it, maxLines = 1) } }
         }) { widest, width ->
         val two = with(density) { sideBySide(widest, width, RingGap.toPx()) }
-        // An open confirm keeps the focus in every direction: B or one of its buttons closes it. The keys are used
-        // here, so the page does not scroll on with nothing that way.
+        // An open confirm keeps the focus in every direction: B or one of its buttons closes it. Left/Right are used
+        // here; Up/Down with no button that way go on to the page, which scrolls a long confirm so it can be read.
         val focus = LocalFocusManager.current
         CompositionLocalProvider(LocalFocusBand provides band) { Box(
             Modifier
@@ -287,8 +295,8 @@ fun ConfirmBlock(c: Confirm, ask: String, detail: String, action: String, onConf
                         Key.DirectionRight -> FocusDirection.Right
                         else -> return@onKeyEvent false
                     }
-                    if (e.type == KeyEventType.KeyDown) focus.moveFocus(dir)
-                    true
+                    if (e.type != KeyEventType.KeyDown) return@onKeyEvent true
+                    confirmKeyUsed(dir, moved = focus.moveFocus(dir))
                 }
                 .focusProperties { exit = { FocusRequester.Cancel } }
                 .focusGroup(),
