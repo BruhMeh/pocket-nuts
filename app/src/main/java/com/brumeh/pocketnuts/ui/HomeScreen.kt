@@ -183,10 +183,13 @@ fun HomeScreen(onOpen: (Screen) -> Unit, vm: HomeViewModel = viewModel()) {
                     }
                 }
                 var backup by rememberSaveable { mutableStateOf(false) }
-                val scope = rememberCoroutineScope()
+                var startFocused by remember { mutableStateOf(false) }
                 // The first tile row fits on every screen: with it focused, Home shows from the top (a cold start
-                // on the DS left the hero half scrolled away).
-                ToolTiles(state, tdp, columns = columns, onOpen = onOpen, backupOpen = backup, onStartFocused = { scope.launch { scroll.state.animateScrollTo(0) } }) { backup = !backup }
+                // on the DS left the hero half scrolled away). Again when the page's height changes meanwhile: a card
+                // above the tiles that shows while the device is read pushed the focused tile down, the pane followed
+                // it, and when the card went the tile was left cut at the top (first start after an install or update).
+                LaunchedEffect(startFocused, scroll.state.maxValue) { if (startFocused) scroll.state.animateScrollTo(0) }
+                ToolTiles(state, tdp, columns = columns, onOpen = onOpen, backupOpen = backup, onStartFocused = { startFocused = it }) { backup = !backup }
                 if (backup) BackupCard(state, vm)
                 HelpCard(state, vm, send)
                 AboutCard()
@@ -615,7 +618,7 @@ internal fun chargeMark(enabled: Boolean, issue: ChargeIssue?) = when {
 
 /** The tools as equal-height tiles: name, state line, state icon. A tool without access is disabled with its reason. */
 @Composable
-private fun ToolTiles(state: HomeState, tdp: TdpSettings, columns: Int, onOpen: (Screen) -> Unit, backupOpen: Boolean, onStartFocused: () -> Unit, onBackup: () -> Unit) {
+private fun ToolTiles(state: HomeState, tdp: TdpSettings, columns: Int, onOpen: (Screen) -> Unit, backupOpen: Boolean, onStartFocused: (Boolean) -> Unit, onBackup: () -> Unit) {
     val t = state.tools
     val charge = tdp.charge
     val fixes = t.fixesTotal ?: state.profile?.fixes.orEmpty().size
@@ -691,7 +694,7 @@ private fun ToolTiles(state: HomeState, tdp: TdpSettings, columns: Int, onOpen: 
     Column(verticalArrangement = Arrangement.spacedBy(RingGap)) {
         tools.chunked(columns).forEach { row ->
             CardRow(row, columns) { tool, m ->
-                val tm = if (tool === first) m.focusRequester(start).onFocusChanged { if (it.isFocused) onStartFocused() } else m
+                val tm = if (tool === first) m.focusRequester(start).onFocusChanged { onStartFocused(it.isFocused) } else m
                 ToolTile(tool, tm, selected = tool.onClick == onBackup && backupOpen)
             }
         }
