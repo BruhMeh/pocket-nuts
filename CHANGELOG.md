@@ -11,6 +11,11 @@
   starts on its button; in Performance, A on a list item starts at the top of its page, a game you add
   gets the focus, and removing a game or deleting the sessions keeps focus nearby; in Tweaks, Back to
   stock returns focus to its slider.
+- **Controller**: an open confirmation keeps the focus until you choose or press B. Right from Cancel
+  could land on the Clock control switch, where the next A changed the clocks. Elsewhere, Right moves
+  only along its row; on an item of the Performance list it opens that item.
+- **Controller**: on Battery without a charge limit (Pocket Micro Classic, Konkr Pocket Block), the first
+  D-pad press now scrolls the page or opens the side menu instead of doing nothing.
 
 ## 0.9.13
 
