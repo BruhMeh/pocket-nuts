@@ -1,6 +1,10 @@
 package com.brumeh.pocketnuts.battery
 
 import com.brumeh.pocketnuts.ui.PageLoading
+import com.brumeh.pocketnuts.ui.LocalPageStart
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import com.brumeh.pocketnuts.ui.RingGap
 import com.brumeh.pocketnuts.ui.Gap
 import com.brumeh.pocketnuts.ui.WarnLine
@@ -140,6 +144,16 @@ fun BatteryScreen(onBack: () -> Unit, vm: BatteryViewModel = viewModel()) {
         onPauseOrDispose { }
     }
     val scroll = rememberDpadScroll()
+    // Without a charge limit (Micro Classic, Block) nothing here takes focus, so no key reached the
+    // D-pad scroll: then the pane itself is the focus stop, and the page's start: the first key was
+    // spent on finding it.
+    val paneStop = !s.loading && s.chargeBackend == null
+    val pane = remember { FocusRequester() }
+    val pageStart = LocalPageStart.current
+    if (paneStop) DisposableEffect(pane) {
+        pageStart.value = pane
+        onDispose { if (pageStart.value === pane) pageStart.value = null }
+    }
     Scaffold(
         modifier = Modifier.dpadScrollKeys(scroll),
         topBar = {
@@ -153,9 +167,7 @@ fun BatteryScreen(onBack: () -> Unit, vm: BatteryViewModel = viewModel()) {
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
             Column(
                 Modifier.widthIn(max = 900.dp).fillMaxWidth().dpadScrollPane(scroll)
-                    // Without a charge limit (Micro Classic, Block) nothing here takes focus, so no key reached the
-                    // D-pad scroll: then the pane itself is the focus stop.
-                    .then(if (s.chargeBackend == null) Modifier.focusable() else Modifier)
+                    .then(if (paneStop) Modifier.focusRequester(pane).focusable() else Modifier)
                     .verticalScroll(scroll.state).padding(bottom = PaneEnd).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
