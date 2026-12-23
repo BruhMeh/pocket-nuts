@@ -211,9 +211,18 @@ class MainActivity : ComponentActivity() {
                         val shownPage = { pageCoords[0]?.takeIf { it.isAttached }?.boundsInWindow() }
                         // The page's start; with none named yet (still loading), a control of the page's content on screen,
                         // never the top bar's buttons, which were the only ones there and took the ring meanwhile.
+                        // A rail pick that found nothing to focus lets the rail go: until the page's start is placed, focus
+                        // coming from outside the page is refused (the view handed it to the first control, the top bar's
+                        // Refresh). Only focus this activity asks for ([ourFocus]) goes in meanwhile.
+                        val railGap = remember { booleanArrayOf(false) }
+                        val ours = remember { booleanArrayOf(false) }
+                        fun <T> ourFocus(ask: () -> T): T {
+                            ours[0] = true
+                            try { return ask() } finally { ours[0] = false }
+                        }
                         val focusPage = {
                             val start = pageStart.value
-                            if (start != null) controls.focusStart(start) else shownPage()?.let { controls.focusOnScreen(it, bar) } ?: false
+                            ourFocus { if (start != null) controls.focusStart(start) else shownPage()?.let { controls.focusOnScreen(it, bar) } ?: false }
                         }
                         // Focus that no control of the page holds (its control went, a list opened in its place) or that only
                         // Compose put on the top bar: a start named now may take it even after a key.
@@ -238,7 +247,7 @@ class MainActivity : ComponentActivity() {
                                     delay(100)
                                 }
                                 // A start named that never took focus; not while the page still loads (it places its start then).
-                                if (!view.isInTouchMode && !loading.value) runCatching { page.requestFocus() }
+                                if (!view.isInTouchMode && !loading.value) ourFocus { runCatching { page.requestFocus() } }
                             } finally { placing[0]-- }
                         }
                         // While the page's start is on its way (loading, or named and not composed yet), no D-pad or center
@@ -266,7 +275,7 @@ class MainActivity : ComponentActivity() {
                                 if (afterTouch && !railOpen) {
                                     view.post {
                                         val shown = pageCoords[0]?.takeIf { it.isAttached }?.boundsInWindow()
-                                        if (railOpen || (shown != null && controls.focusOnScreen(shown, bar, pageStart.value))) placed[0] = false
+                                        if (railOpen || (shown != null && ourFocus { controls.focusOnScreen(shown, bar, pageStart.value) })) placed[0] = false
                                         else { focusPage(); placed[0] = true }
                                     }
                                     return@OnTouchModeChangeListener
@@ -325,6 +334,7 @@ class MainActivity : ComponentActivity() {
                                                 }
                                                 true
                                             }
+                                            .focusProperties { enter = { if (railGap[0] && !ours[0]) FocusRequester.Cancel else FocusRequester.Default } }
                                             .focusGroup(),
                                     ) { CompositionLocalProvider(LocalPageStart provides pageStart, LocalRailShown provides true, LocalPageControls provides controls, LocalPageLoading provides loading, content = content) }
                                     HintBar(stringResource(if (openConfirms.intValue > 0) R.string.hint_bar_confirm else R.string.hint_bar))
@@ -342,12 +352,16 @@ class MainActivity : ComponentActivity() {
                                 asked = { railAsked[0] },
                                 enterPage = {
                                     if (!focusPage()) {
-                                        runCatching { page.requestFocus() }
+                                        ourFocus { runCatching { page.requestFocus() } }
                                         // Nothing in the page takes focus yet (a section still loading): the rail would keep it
-                                        // and stay open, and no start is placed while it is open. It lets go; the start follows.
+                                        // and stay open, and no start is placed while it is open. It lets go, no control takes
+                                        // the ring meanwhile (railGap), and the start follows.
                                         if (!page.holdsFocus()) {
+                                            railGap[0] = true
                                             focusManager.clearFocus()
-                                            scope.launch { placeStart { placed[0] = true; true } }
+                                            scope.launch {
+                                                try { placeStart { placed[0] = true; true } } finally { railGap[0] = false }
+                                            }
                                         }
                                     }
                                 },
