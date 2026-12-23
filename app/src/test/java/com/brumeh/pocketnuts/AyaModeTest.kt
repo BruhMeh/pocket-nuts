@@ -325,15 +325,20 @@ class AyaModeTest {
         val body = listOf("export U=$d/note M=$d/mode.config", write, user, *steps).joinToString("\n")
         a11yScript(body)
         val out = mode.readText()
+        held = java.io.File(dir, "mode.config.hold").takeIf { it.exists() }?.readText()
         dir.deleteRecursively()
         return out
     }
+
+    /** The mode file as the fixed wait of [AyaModeClocks.capsRestart] began, when a step records it. */
+    private var held: String? = null
+    private val recordHold = "sleep() { [ \"${'$'}1\" = 0.3 ] && cp \"${'$'}M\" \"${'$'}M.hold\"; command sleep \"${'$'}1\"; }"
 
     private fun a11yScript(body: String) = a11y(body, "$button:$ours", removes = false)
 
     private val killed = ""
     private val watchdog get() = AyaModeClocks.RELEASE
-    private val survivor get() = AyaModeClocks.capsRestart("true")
+    private val survivor get() = AyaModeClocks.capsRestart("true", "0.3")
 
     @Test fun killedAfterTheWriteTheRestartsPutTheFileBack() {
         val e = AyaMode.withCaps(file, economy)!!
@@ -375,5 +380,52 @@ class AyaModeTest {
         assertEquals(2, looks)
         // Gone at the second look and not listable then: the note stays for the next start.
         assertFalse(AyaModeClocks.repairSettled({ looks++ == 2 }) { })
+    }
+
+    @Test fun clocksAlreadyAtOurValuesKeepOurFileAFixedTime() {
+        val e = AyaMode.withCaps(file, economy)!!
+        // The caps before were the same: the clocks pass before Home restarts, so our file stays through the
+        // fixed wait after Home started, then the user's comes back.
+        assertEquals(file, onDevice(recordHold, survivor))
+        assertEquals(e.text, held)
+        // The clocks change only once Home read the file: no fixed wait, the file back as soon as they show it.
+        val clocksFollowHome = "am() { [ \"${'$'}1\" = startservice ] && : > \"${'$'}M.clock\"; true; }"
+        assertEquals(file, onDevice(recordHold, clocksFollowHome, AyaModeClocks.capsRestart("[ -f \"${'$'}M.clock\" ]", "0.3")))
+        assertNull(held)
+    }
+
+    @Test fun aCapLostAfterARestartIsSeenAndWrittenAgainOnce() = kotlinx.coroutines.runBlocking {
+        val c = AyaModeClocks.Companion.CapCheck(0)
+        val cap = economy
+        val stock = mapOf(0 to 2_000_000, 6 to 2_050_000)
+        var reads = 0
+        suspend fun force(t: Long, clocks: Map<Int, Int>) = c.force(cap, cap, t * 1000) { reads++; clocks }
+        // Applied, the clocks showed the cap before the restart; Home then applied the user's values.
+        c.restarted(2_000)
+        assertFalse(force(3, cap))
+        assertTrue("lost after the restart: written again", force(5, stock))
+        // Nothing written (AYANEO Home in front, or the write failed): asked again, and again.
+        c.done(false, 5_000)
+        assertTrue(force(5, stock))
+        c.done(false, 5_000)
+        assertTrue(force(6, stock))
+        // Written this time.
+        c.restarted(6_000)
+        c.done(true, 6_000)
+        // Still not taking: no second forced write, the window still open.
+        assertFalse(force(7, stock))
+        c.done(true, 7_000)
+        assertFalse(force(13, stock))
+        c.done(true, 14_000)
+        // Past SETTLE_MS after the last restart: done, nothing read any more.
+        val before = reads
+        assertFalse(force(15, stock))
+        assertEquals(before, reads)
+        // A later change of caps starts a new window, with its own retry.
+        val balanced = mapOf(0 to 1_500_000, 6 to 1_530_000)
+        assertFalse(c.force(balanced, cap, 20_000) { stock })
+        c.restarted(21_000)
+        c.done(true, 21_000)
+        assertTrue(c.force(balanced, balanced, 30_000 - 2_000) { stock })
     }
 }
