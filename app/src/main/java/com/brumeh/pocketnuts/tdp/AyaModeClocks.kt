@@ -119,6 +119,8 @@ class AyaModeClocks(context: Context, private val shell: ShellManager, private v
     private suspend fun undoLocked(homeInFront: suspend () -> Boolean): Boolean {
         val note = Undo.decode(prefs.getString(KEY_UNDO, null)) ?: return true
         val edit = note.edit()
+        // The device copy first: it also mends a file left empty by a kill during its own put-back.
+        runCatching { shell.exec(Privilege.SHELL, UNDO) }
         val file = read()
         when (val step = undoStep(file?.second, edit)) {
             Undo.Step.KEEP -> return false
@@ -159,17 +161,27 @@ class AyaModeClocks(context: Context, private val shell: ShellManager, private v
      */
     private suspend fun restartHome(script: String, timeoutMs: Long = com.brumeh.pocketnuts.shell.PrivilegedShell.DEFAULT_TIMEOUT_MS): Boolean {
         val home = homeEntries(runCatching { Settings.Secure.getString(resolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) }.getOrNull())
-        if (home.isNotEmpty()) prefs.edit(commit = true) { putString(KEY_RESTARTING, home.joinToString(":")) }
-        val ok = shell.exec(Privilege.SHELL, script, timeoutMs).ok
-        if (ok && home.isNotEmpty()) prefs.edit { remove(KEY_RESTARTING) }
+        // A note an earlier restart left: its entries go back with this one too (the list may already lack
+        // them), and only resumeRestart clears it.
+        val pending = homeEntries(prefs.getString(KEY_RESTARTING, null))
+        val noted = (pending + home).distinct()
+        if (noted.isNotEmpty()) prefs.edit(commit = true) { putString(KEY_RESTARTING, noted.joinToString(":")) }
+        val ok = shell.exec(Privilege.SHELL, "NOTED='${pending.joinToString(":")}'\n$script", timeoutMs).ok
+        if (ok && pending.isEmpty() && home.isNotEmpty()) prefs.edit { remove(KEY_RESTARTING) }
         return ok
     }
 
-    /** Home's entries a restart took out and did not get to put back (the process was killed then): back in. */
+    /**
+     * Home's entries a restart took out and did not get to put back (the process was killed then): back in.
+     * Done once they still hold past [SETTLE_MS]: Android's own removal for that restart's force-stop can
+     * come after the first put-back.
+     */
     private suspend fun resumeRestart() {
         val pending = homeEntries(prefs.getString(KEY_RESTARTING, null)).ifEmpty { return }
-        val r = lock.withLock { runCatching { shell.exec(Privilege.SHELL, putBack(pending)) }.getOrNull() } ?: return
-        if (r.ok && repaired(r.output, pending)) prefs.edit { remove(KEY_RESTARTING) }
+        val run: suspend () -> Boolean = {
+            lock.withLock { runCatching { shell.exec(Privilege.SHELL, putBack(pending)) }.getOrNull() }?.let { it.ok && repaired(it.output, pending) } == true
+        }
+        if (repairSettled(run) { kotlinx.coroutines.delay(SETTLE_MS) }) prefs.edit { remove(KEY_RESTARTING) }
     }
 
     /**
@@ -263,7 +275,9 @@ class AyaModeClocks(context: Context, private val shell: ShellManager, private v
          */
         val RESTART_HOME = "(\n$A11Y\n" + """
               e=${'$'}(settings get secure accessibility_enabled 2>/dev/null)
-              h=${'$'}(cur | tr ':' '\n' | grep '^$HOME/')
+              # NOTED: entries an earlier restart of this app took out and may not have put back.
+              h=${'$'}( (cur; echo "${'$'}{NOTED:-}") | tr ':' '\n' | grep '^$HOME/' | sort -u)
+              [ -n "${'$'}{NOTED:-}" ] && e=1
               if [ -n "${'$'}h" ]; then
                 trap 'put_back; exit 1' HUP INT TERM
                 drop
@@ -366,8 +380,8 @@ class AyaModeClocks(context: Context, private val shell: ShellManager, private v
         /** Where the file as it was before our write is kept on the device, with what we wrote and its path. */
         const val NOTE_DIR = "/data/local/tmp/pocketnuts_aya"
 
-        /** `undo`: the file back as it was if it is still exactly what we wrote (`U` overrides [NOTE_DIR]). */
-        val UNDO_FN = "undo() { u=\${U:-$NOTE_DIR}; f=\$(cat \"\$u/path\" 2>/dev/null); [ -n \"\$f\" ] && cmp -s \"\$u/ours\" \"\$f\" && cat \"\$u/orig\" > \"\$f\"; true; }"
+        /** `undo`: the file back as it was if it is still exactly what we wrote, or empty (`U` overrides [NOTE_DIR]). */
+        val UNDO_FN = "undo() { u=\${U:-$NOTE_DIR}; f=\$(cat \"\$u/path\" 2>/dev/null); [ -n \"\$f\" ] && { [ ! -s \"\$f\" ] || cmp -s \"\$u/ours\" \"\$f\"; } && cat \"\$u/orig\" > \"\$f\"; true; }"
         val UNDO = "(\n$UNDO_FN\nundo\n)"
 
         /** The watchdog's release, and a restart with no caps wanted: the file put back first, then Home started. */
