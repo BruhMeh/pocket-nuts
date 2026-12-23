@@ -102,6 +102,7 @@ import com.brumeh.pocketnuts.R
 import com.brumeh.pocketnuts.ui.SectionCard
 import com.brumeh.pocketnuts.ui.topBarHeight
 import com.brumeh.pocketnuts.ui.focusRing
+import com.brumeh.pocketnuts.ui.startable
 import com.brumeh.pocketnuts.ui.PaneEnd
 import com.brumeh.pocketnuts.ui.BackArrow
 import com.brumeh.pocketnuts.ui.dpadScrollKeys
@@ -222,7 +223,7 @@ private fun SummaryCard(s: OptimizeUiState, vm: OptimizeViewModel, fixes: Boolea
     SectionCard(pluralStringResource(if (fixes) R.plurals.fix_summary else R.plurals.opt_summary, s.applicableCount, s.appliedCount, s.applicableCount)) {
         ButtonGroup {
             // Kept enabled while running (focus stays on them); a press then does nothing.
-            Button(modifier = Modifier.control().weight(1f).focusRequester(applyAll), onClick = { if (!s.anyRunning) vm.applyAll(true) }) { Text(stringResource(R.string.opt_apply_all)) }
+            Button(modifier = Modifier.control().weight(1f).startable(applyAll), onClick = { if (!s.anyRunning) vm.applyAll(true) }) { Text(stringResource(R.string.opt_apply_all)) }
             OutlinedButton(modifier = Modifier.control().weight(1f), onClick = { if (!s.anyRunning) vm.applyAll(false) }) { Text(stringResource(R.string.opt_undo_all)) }
         }
         SwitchRow(s.reapplyAtBoot, vm::setReapplyAtBoot, modifier = Modifier.padding(top = RingGap - Gap)) {
@@ -359,7 +360,7 @@ private fun Badge(text: String, color: Color) {
 private fun ButtonsCard(s: OptimizeUiState, vm: OptimizeViewModel, start: FocusRequester) {
     SectionCard(stringResource(R.string.btn_title)) {
         Text(stringResource(R.string.btn_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        OutlinedButton(modifier = Modifier.control().focusRequester(start), onClick = vm::resendButtons) { Text(stringResource(R.string.btn_send)) }
+        OutlinedButton(modifier = Modifier.control().startable(start), onClick = vm::resendButtons) { Text(stringResource(R.string.btn_send)) }
         s.buttonsSent?.let { StatusLine(it, stringResource(if (it) R.string.btn_sent else R.string.btn_failed), small = true) }
     }
 }
@@ -368,7 +369,7 @@ private fun ButtonsCard(s: OptimizeUiState, vm: OptimizeViewModel, start: FocusR
 private fun VolumeCard(s: OptimizeUiState, vm: OptimizeViewModel, start: FocusRequester) {
     SectionCard(stringResource(R.string.vol_title)) {
         Text(stringResource(R.string.vol_desc), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Box(Modifier.focusRequester(start).focusGroup()) {
+        Box(Modifier.startable(start).focusGroup()) {
         ChoiceChips(
             listOf(0, 2, 3, 4).map { n -> n to if (n == 0) stringResource(R.string.vol_off) else stringResource(R.string.vol_steps, 15 * n) },
             if (s.fineVolume < 2) 0 else s.fineVolume,
@@ -492,7 +493,7 @@ private fun WarmTone(s: OptimizeUiState, vm: OptimizeViewModel, start: FocusRequ
         checked = s.warmTone,
         onCheckedChange = { vm.setWarm(it) },
         enabled = usable,
-        modifier = if (usable) Modifier.focusRequester(start) else Modifier,
+        modifier = if (usable) Modifier.startable(start) else Modifier,
         busy = s.warmFading,
     ) {
         Text(stringResource(R.string.warm_title), style = MaterialTheme.typography.titleSmall)

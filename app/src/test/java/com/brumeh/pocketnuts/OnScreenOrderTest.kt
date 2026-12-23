@@ -26,6 +26,16 @@ class OnScreenOrderTest {
         assertEquals(listOf(2), onScreenOrder(listOf(refresh, startScrolledOff, row), full, page, bar, start = 1))
     }
 
+    @Test fun aNamedStartThatNeverHadFocusWinsWhenWholeOnScreen() {
+        // Back by B after a tap on Tweaks: the tiles, then the named start (Tweaks' place) added last.
+        val debloat = Rect(200f, 300f, 700f, 400f)
+        val tweaks = Rect(200f, 700f, 700f, 800f)
+        assertEquals(listOf(2, 0, 1), order(listOf(debloat, tweaks, tweaks), start = 2))
+        // Cut by the hint bar: the topmost whole control instead.
+        val cut = Rect(200f, 990f, 700f, 1026f)
+        assertEquals(listOf(0), onScreenOrder(listOf(debloat, cut), listOf(Size(500f, 100f), Size(500f, 100f)), page, bar, start = 1))
+    }
+
     @Test fun topToBottomThenLeftToRight() {
         val right = Rect(700f, 300f, 1200f, 400f)
         val left = Rect(200f, 300f, 650f, 400f)

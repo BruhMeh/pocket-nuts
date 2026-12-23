@@ -108,6 +108,7 @@ import com.brumeh.pocketnuts.ui.StatusLine
 import com.brumeh.pocketnuts.ui.WarnLine
 import com.brumeh.pocketnuts.ui.control
 import com.brumeh.pocketnuts.ui.focusRing
+import com.brumeh.pocketnuts.ui.startable
 import com.brumeh.pocketnuts.ui.PaneEnd
 import com.brumeh.pocketnuts.ui.BackArrow
 import com.brumeh.pocketnuts.ui.rememberConfirm
@@ -244,7 +245,7 @@ private fun Overview(s: DebloatUiState, vm: DebloatViewModel, rows: Boolean, bac
     if (rows) {
         val caution = remember { FocusRequester() }
         if (s.cautionCount > 0) {
-            NavRow(stringResource(R.string.debloat_caution_title, s.cautionCount), stringResource(R.string.debloat_caution_sub), Modifier.focusRequester(caution)) { onOpen(DebloatFilter.CAUTION) }
+            NavRow(stringResource(R.string.debloat_caution_title, s.cautionCount), stringResource(R.string.debloat_caution_sub), Modifier.startable(caution)) { onOpen(DebloatFilter.CAUTION) }
         }
         // Back from the list: the row that opened it is the page's start. Everything removed: "All N apps",
         // not the card's Restore all. Named after the card's, so it wins.
@@ -261,7 +262,7 @@ private fun Overview(s: DebloatUiState, vm: DebloatViewModel, rows: Boolean, bac
             onDispose { if (start != null && pageStart.value === start) pageStart.value = null }
         }
         // 16 dp under the caution row (the column's 12 dp + 4).
-        NavRow(stringResource(R.string.debloat_all_title, s.entries.size), stringResource(R.string.debloat_all_sub), Modifier.padding(top = RingGap - 12.dp).focusRequester(all)) { onOpen(DebloatFilter.ALL) }
+        NavRow(stringResource(R.string.debloat_all_title, s.entries.size), stringResource(R.string.debloat_all_sub), Modifier.padding(top = RingGap - 12.dp).startable(all)) { onOpen(DebloatFilter.ALL) }
     }
 }
 
@@ -327,7 +328,7 @@ private fun SafeCard(s: DebloatUiState, vm: DebloatViewModel) {
                 Column(Modifier.bringIntoViewRequester(inView), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = { if (s.running == null) ask.ask() },
-                        modifier = Modifier.control().fillMaxWidth().focusRequester(start).onFocusChanged { focused = it.isFocused },
+                        modifier = Modifier.control().fillMaxWidth().startable(start).onFocusChanged { focused = it.isFocused },
                         colors = if (allRemoved) ButtonDefaults.outlinedButtonColors() else ButtonDefaults.buttonColors(),
                         border = if (allRemoved) BorderStroke(1.dp, outline) else null,
                     ) {
@@ -575,7 +576,7 @@ private fun PickedBar(s: DebloatUiState, vm: DebloatViewModel, entry: FocusReque
     if (s.selected.isEmpty() && !running && !(s.from == DebloatFrom.LIST && s.results != null)) return
     Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(
-            Modifier.fillMaxWidth().focusRequester(entry).focusGroup().padding(horizontal = 16.dp, vertical = 10.dp),
+            Modifier.fillMaxWidth().startable(entry).focusGroup().padding(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (s.from == DebloatFrom.LIST) Outcome(s)
