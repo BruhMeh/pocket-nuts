@@ -118,6 +118,8 @@ fun HomeScreen(onOpen: (Screen) -> Unit, vm: HomeViewModel = viewModel()) {
     val setup by vm.shizukuSetup.collectAsStateWithLifecycle()
     // The page's first focus (homeStart): the access guide without access, else a tile. Home opens unscrolled (DS: the hero was cut).
     val start = remember { FocusRequester() }
+    // Until the device is read, the tiles and the access card (where the start is) are not final.
+    PageLoading(!state.backends.checked)
     val pageStart = LocalPageStart.current
     DisposableEffect(start) {
         pageStart.value = start

@@ -1,5 +1,6 @@
 package com.brumeh.pocketnuts.optimize
 
+import com.brumeh.pocketnuts.ui.PageLoading
 import com.brumeh.pocketnuts.ui.RingGap
 import com.brumeh.pocketnuts.ui.Gap
 import com.brumeh.pocketnuts.ui.WarnLine
@@ -120,6 +121,8 @@ fun FixesScreen(onBack: () -> Unit, vm: FixesViewModel = viewModel()) = Optimize
 @Composable
 private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Boolean) {
     val s by vm.state.collectAsStateWithLifecycle()
+    // As long as "Loading…" shows.
+    PageLoading(s.items.isEmpty() && (s.loading || !fixes))
     // The D-pad starts on Apply all, not on the top bar's refresh.
     val applyAll = remember { FocusRequester() }
     val pageStart = LocalPageStart.current

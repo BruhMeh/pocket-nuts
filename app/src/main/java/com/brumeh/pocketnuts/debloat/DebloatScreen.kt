@@ -1,5 +1,6 @@
 package com.brumeh.pocketnuts.debloat
 
+import com.brumeh.pocketnuts.ui.PageLoading
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
@@ -124,6 +125,7 @@ import com.brumeh.pocketnuts.ui.topBarHeight
 @Composable
 fun DebloatScreen(onBack: () -> Unit, vm: DebloatViewModel = viewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
+    PageLoading(s.loading && s.entries.isEmpty())
     // Back on this screen (Optimization may have disabled some apps): re-read the device.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (s.running == null && s.entries.isNotEmpty()) vm.load() }
 
@@ -396,7 +398,7 @@ private fun NavRow(title: String, sub: String, modifier: Modifier = Modifier, on
 }
 
 /** The full list: filter chips with a search icon, the packages, and the picked apps' actions. */
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 private fun ListPane(s: DebloatUiState, vm: DebloatViewModel, modifier: Modifier, entry: FocusRequester = remember { FocusRequester() }) {
     var query by rememberSaveable { mutableStateOf("") }
@@ -404,18 +406,22 @@ private fun ListPane(s: DebloatUiState, vm: DebloatViewModel, modifier: Modifier
     val searchIcon = remember { FocusRequester() }
     Column(modifier) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RingGap)) {
-            Box(Modifier.weight(1f).focusRequester(entry).focusGroup()) {
+            val filters = listOf(
+                DebloatFilter.ALL to R.string.filter_all_count,
+                DebloatFilter.CAUTION to R.string.filter_caution,
+                DebloatFilter.SAFE to R.string.filter_safe,
+                DebloatFilter.REMOVED to R.string.filter_removed_count,
+            ).filter { (f, _) -> f != DebloatFilter.CAUTION || s.cautionCount > 0 }
+            // The list starts on the filter in use ([entry] is on its chip), also when focus comes into the chips from
+            // elsewhere. Only while that chip is shown: a requester attached to nothing would throw.
+            val shown = filters.any { it.first == s.filter }
+            Box(Modifier.weight(1f).focusProperties { if (shown) enter = { entry } }.focusGroup()) {
                 ChoiceChips(
-                    listOf(
-                        DebloatFilter.ALL to R.string.filter_all_count,
-                        DebloatFilter.CAUTION to R.string.filter_caution,
-                        DebloatFilter.SAFE to R.string.filter_safe,
-                        DebloatFilter.REMOVED to R.string.filter_removed_count,
-                    ).filter { (f, _) -> f != DebloatFilter.CAUTION || s.cautionCount > 0 }
-                        .map { (f, label) -> f to stringResource(label, s.count(f)) },
+                    filters.map { (f, label) -> f to stringResource(label, s.count(f)) },
                     s.filter,
                     vm::setFilter,
                     minWidth = 120.dp,
+                    selectedFocus = entry.takeIf { shown },
                 )
             }
             IconButton(onClick = { searching = true }, modifier = Modifier.focusRing().focusRequester(searchIcon)) {

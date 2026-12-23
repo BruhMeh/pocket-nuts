@@ -1,5 +1,6 @@
 package com.brumeh.pocketnuts.battery
 
+import com.brumeh.pocketnuts.ui.PageLoading
 import com.brumeh.pocketnuts.ui.RingGap
 import com.brumeh.pocketnuts.ui.Gap
 import com.brumeh.pocketnuts.ui.WarnLine
@@ -133,6 +134,7 @@ class BatteryViewModel(app: Application) : AndroidViewModel(app) {
 @Composable
 fun BatteryScreen(onBack: () -> Unit, vm: BatteryViewModel = viewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
+    PageLoading(s.loading)
     LifecycleResumeEffect(Unit) {
         vm.load()
         onPauseOrDispose { }

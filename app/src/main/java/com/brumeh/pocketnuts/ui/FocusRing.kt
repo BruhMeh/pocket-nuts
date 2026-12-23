@@ -294,6 +294,19 @@ fun <T> neighbourAfterRemoval(items: List<T>, removed: T): T? {
 
 val LocalPageControls = compositionLocalOf<PageControls?> { null }
 
+/** True while the shown page is still loading its content: only then are D-pad keys held for its start. */
+val LocalPageLoading = compositionLocalOf { mutableStateOf(false) }
+
+/** Tells MainActivity the page is still [loading] (its start, or its content, is still to come). */
+@Composable
+fun PageLoading(loading: Boolean) {
+    val state = LocalPageLoading.current
+    DisposableEffect(state, loading) {
+        state.value = loading
+        onDispose { state.value = false }
+    }
+}
+
 /**
  * Which controls are whole on screen, best first: [start] (the page's primary control), then top to
  * bottom and left to right. [shown] is each one's clipped bounds in the window and [full] its size;
@@ -392,6 +405,9 @@ fun BackArrow(onBack: () -> Unit) {
  */
 class PressTracker {
     private val down = mutableSetOf<Int>()
+
+    /** The rest of this key's press (its repeats and its up) is swallowed: its down was consumed elsewhere. */
+    fun forget(code: Int) { down -= code }
 
     /** True when the event belongs to an unseen press and must be consumed. */
     fun swallow(code: Int, action: Int, repeat: Int): Boolean = when (action) {

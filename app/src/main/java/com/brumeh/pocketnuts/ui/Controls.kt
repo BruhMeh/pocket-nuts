@@ -133,10 +133,11 @@ fun chipsPerRow(width: Float, count: Int, minWidth: Float, gap: Float): Int {
 /**
  * One choice out of a few, as equal-width chips. As many per row as fit at [minWidth] each, and
  * the rows balanced (four that fit three a row become two and two), so no label is cut.
+ * [selectedFocus] goes on the selected chip, where focus starts (the item in use).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun <T> ChoiceChips(options: List<Pair<T, String>>, selected: T?, onSelect: (T) -> Unit, minWidth: Dp = 104.dp) {
+fun <T> ChoiceChips(options: List<Pair<T, String>>, selected: T?, onSelect: (T) -> Unit, minWidth: Dp = 104.dp, selectedFocus: FocusRequester? = null) {
     if (options.isEmpty()) return
     val density = LocalDensity.current
     // Any chip may be the selected one: every label is measured as a selected chip, check included.
@@ -155,7 +156,8 @@ fun <T> ChoiceChips(options: List<Pair<T, String>>, selected: T?, onSelect: (T) 
             maxItemsInEachRow = perRow,
         ) {
             options.forEach { (value, label) ->
-                RingChip(selected == value, { onSelect(value) }, Modifier.weight(1f), null) {
+                val focus = if (selected == value && selectedFocus != null) Modifier.focusRequester(selectedFocus) else Modifier
+                RingChip(selected == value, { onSelect(value) }, Modifier.weight(1f).then(focus), null) {
                     Text(label, Modifier.fillMaxWidth(), textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
