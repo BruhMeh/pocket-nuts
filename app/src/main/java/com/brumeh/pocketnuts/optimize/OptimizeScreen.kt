@@ -60,6 +60,14 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.geometry.Offset
@@ -230,9 +238,32 @@ private fun ItemRow(state: ItemState, busy: Boolean, failed: Boolean, enabled: B
     val available = state.status != ItemStatus.UNAVAILABLE
     val checked = state.status == ItemStatus.APPLIED
     var expanded by rememberSaveable(item.id) { mutableStateOf(false) }
+    val row = remember { FocusRequester() }
+    val info = remember { FocusRequester() }
+    var onInfo by remember { mutableStateOf(false) }
+    val focus = LocalFocusManager.current
     Row(
         Modifier
+            // Before the row's own focus: it also gets the keys of its info button.
+            .onKeyEvent { e ->
+                if (e.type != KeyEventType.KeyDown) return@onKeyEvent false
+                val dir = when (e.key) {
+                    Key.DirectionRight -> FocusDirection.Right
+                    Key.DirectionLeft -> FocusDirection.Left
+                    Key.DirectionUp -> FocusDirection.Up
+                    Key.DirectionDown -> FocusDirection.Down
+                    else -> return@onKeyEvent false
+                }
+                when (infoStep(dir, onInfo, rowFocusable = available, hasInfo = item.moreRes != null)) {
+                    InfoStep.INFO -> runCatching { info.requestFocus() }.isSuccess
+                    InfoStep.ROW -> runCatching { row.requestFocus() }.isSuccess
+                    // Unhandled after all: Compose moves from the row, and the page's scroll rule still sees it.
+                    InfoStep.ROW_THEN_MOVE -> runCatching { row.requestFocus() }.isSuccess && focus.moveFocus(dir)
+                    InfoStep.NONE -> false
+                }
+            }
             .rowFocus()
+            .focusRequester(row)
             .fillMaxWidth()
             .heightIn(min = 64.dp)
             .toggleable(
@@ -271,7 +302,10 @@ private fun ItemRow(state: ItemState, busy: Boolean, failed: Boolean, enabled: B
                 }
             }
         }
-        if (item.moreRes != null) IconButton(onClick = { expanded = !expanded }, modifier = Modifier.focusRing()) {
+        if (item.moreRes != null) IconButton(
+            onClick = { expanded = !expanded },
+            modifier = Modifier.focusRing().focusRequester(info).onFocusChanged { onInfo = it.isFocused },
+        ) {
             Icon(
                 if (expanded) Icons.Default.ExpandLess else Icons.Outlined.Info,
                 stringResource(if (expanded) R.string.opt_less else R.string.opt_more),
@@ -284,6 +318,22 @@ private fun ItemRow(state: ItemState, busy: Boolean, failed: Boolean, enabled: B
             else Switch(checked = checked, onCheckedChange = null, enabled = available && enabled)
         }
     }
+}
+
+/** Where a D-pad key on an optimization row goes in place of Compose's search, which never enters a focused row. */
+enum class InfoStep { INFO, ROW, ROW_THEN_MOVE, NONE }
+
+/**
+ * Right on the row reaches its info button; on the button, Left goes back to the row and the other
+ * keys move from the row, as if it had stayed there (Right from the button itself picked a control far
+ * down the page). A row that cannot take focus (unavailable) leaves its button to Compose's search.
+ */
+fun infoStep(dir: FocusDirection, onInfo: Boolean, rowFocusable: Boolean, hasInfo: Boolean): InfoStep = when {
+    !hasInfo -> InfoStep.NONE
+    !onInfo -> if (dir == FocusDirection.Right && rowFocusable) InfoStep.INFO else InfoStep.NONE
+    !rowFocusable -> InfoStep.NONE
+    dir == FocusDirection.Left -> InfoStep.ROW
+    else -> InfoStep.ROW_THEN_MOVE
 }
 
 @Composable

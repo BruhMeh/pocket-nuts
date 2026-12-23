@@ -79,8 +79,9 @@ fun focusScale(width: Float, side: Float): Float = 1f + minOf(0.04f, 2 * side / 
  * is the item's own). With [inset], for rows in a list and the side rail, a thinner ring sits 2 dp
  * inside the bounds, with no halo or growth, so it never reaches a neighbour.
  * Inside a [FocusBand] the control also brings the band's text into view when it gains focus.
+ * With [self], only the control's own focus draws it, not a control inside it (a row's info button).
  */
-fun Modifier.focusRing(radius: Int = 24, inset: Boolean = false): Modifier = composed {
+fun Modifier.focusRing(radius: Int = 24, inset: Boolean = false, self: Boolean = false): Modifier = composed {
     var focused by remember { mutableStateOf(false) }
     // Follows the system animator scale, so "Remove animations" leaves only the ring.
     val grow by animateFloatAsState(if (focused && !inset) 1f else 0f, tween(120), label = "focus")
@@ -88,7 +89,7 @@ fun Modifier.focusRing(radius: Int = 24, inset: Boolean = false): Modifier = com
     val band = LocalFocusBand.current
     val key = remember { Any() }
     val scope = rememberCoroutineScope()
-    val self = remember { BringIntoViewRequester() }
+    val requester = remember { BringIntoViewRequester() }
     val at = remember { arrayOfNulls<LayoutCoordinates>(1) }
     if (band != null) DisposableEffect(band) {
         band.claim(key)
@@ -97,13 +98,14 @@ fun Modifier.focusRing(radius: Int = 24, inset: Boolean = false): Modifier = com
     this
         .zIndex(if (focused) 1f else 0f)
         .onFocusChanged {
-            if (it.hasFocus && !focused && band != null && band.covers(key)) {
+            val on = if (self) it.isFocused else it.hasFocus
+            if (on && !focused && band != null && band.covers(key)) {
                 // One frame later, after the focus move's own scroll has started.
-                scope.launch { withFrameNanos { }; band.show(at[0], self) }
+                scope.launch { withFrameNanos { }; band.show(at[0], requester) }
             }
-            focused = it.hasFocus
+            focused = on
         }
-        .then(if (band != null) Modifier.bringIntoViewRequester(self).onGloballyPositioned { at[0] = it } else Modifier)
+        .then(if (band != null) Modifier.bringIntoViewRequester(requester).onGloballyPositioned { at[0] = it } else Modifier)
         .graphicsLayer { val s = 1f + (focusScale(size.width, RingDp.GROW.dp.toPx()) - 1f) * grow; scaleX = s; scaleY = s }
         .drawWithContent {
             drawContent()
