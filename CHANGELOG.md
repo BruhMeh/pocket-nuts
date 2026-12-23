@@ -14,8 +14,8 @@
   opened the side panel outside AYANEO's launcher. Pocket Nuts now switches that service off before
   each restart and back on right after, without touching the others, and only if it was on before;
   on Android 11 this also keeps Android from leaving it listed but not running. Where an earlier
-  version had already switched it off, Pocket Nuts turns it on again once; if you turn it off
-  yourself afterwards, it stays off.
+  version had already switched it off, Pocket Nuts turns it on again once, and leaves it alone if
+  you turn it off afterwards.
 - **Updates in the app**: without "Display over other apps", Android 10 and later keep Pocket Nuts
   from opening itself after an update. It now opens through root or Shizuku when one of them runs,
   and otherwise shows a notification to tap.
