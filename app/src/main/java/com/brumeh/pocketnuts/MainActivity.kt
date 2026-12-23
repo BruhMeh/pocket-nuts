@@ -96,6 +96,7 @@ import com.brumeh.pocketnuts.optimize.OptimizeScreen
 import com.brumeh.pocketnuts.tdp.PerformanceScreen
 import androidx.compose.runtime.CompositionLocalProvider
 import com.brumeh.pocketnuts.ui.HomeScreen
+import com.brumeh.pocketnuts.ui.movesOrClicks
 import com.brumeh.pocketnuts.ui.LocalPageLoading
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.platform.LocalDensity
@@ -286,7 +287,9 @@ class MainActivity : ComponentActivity() {
                                     Box(
                                         Modifier.weight(1f).focusRequester(page).onFocusChanged { pageHasFocus[0] = it.hasFocus }
                                             .onGloballyPositioned { pageCoords[0] = it }
-                                            .onPreviewKeyEvent { placed[0] = false; Arrival.end(); false }
+                                            // Only a key that moves focus or clicks takes it from where it was placed: a held A, a
+                                            // trigger or a stick click must not end the placing (A's fallback then pressed a control).
+                                            .onPreviewKeyEvent { if (movesOrClicks(it.nativeKeyEvent.keyCode)) { placed[0] = false; Arrival.end() }; false }
                                             .onFocusedBoundsChanged { focusedInPage[0] = it }
                                             // Only when no control used the key (a text field's cursor, a slider).
                                             .onKeyEvent { e ->
@@ -342,13 +345,15 @@ class MainActivity : ComponentActivity() {
 
     private val presses = PressTracker()
 
-    /** True while a page's start is still on its way (set by the page): D-pad keys are kept from every control. */
+    /** True while a page's start is still on its way (set by the page): keys that move or click are kept from every control. */
     private var holdDpad: () -> Boolean = { false }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (presses.swallow(event.keyCode, event.action, event.repeatCount)) return true
         // A held press is dead to its end: its up (A's DPAD_CENTER fallback) would click whatever got focus meanwhile.
-        if (event.keyCode in DPAD_KEYS && holdDpad()) { presses.forget(event.keyCode); return true }
+        // Every key that moves or clicks, also A before its fallback, and also the repeats of a press begun before
+        // the placing: once held, a press is dead to its end, so even held past the 5 s nothing is pressed.
+        if (movesOrClicks(event.keyCode) && holdDpad()) { presses.forget(event.keyCode); return true }
         // Start has no action here. Unhandled, Android sends its key map's fallback, DPAD_CENTER, which clicked
         // the focused control; consumed (down and up), after a touch it only shows the focus, like the D-pad.
         if (event.keyCode == KeyEvent.KEYCODE_BUTTON_START) {
@@ -392,10 +397,6 @@ class MainActivity : ComponentActivity() {
 }
 
 private val RAIL_WIDTH = 64.dp
-
-private val DPAD_KEYS = setOf(
-    KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_CENTER,
-)
 
 /** How many times (100 ms apart) a page's first focus is tried while its start control is not there yet. */
 private const val START_TRIES = 50
