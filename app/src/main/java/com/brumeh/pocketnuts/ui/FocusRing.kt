@@ -398,6 +398,23 @@ fun BackArrow(onBack: () -> Unit) {
 }
 
 /**
+ * Keys that move focus or click. They are held while a page's start is placed: a pad's A arrives as
+ * BUTTON_A first and Android makes its DPAD_CENTER fallback only when nothing used it, so A itself is
+ * held (consumed, the fallback is never made). Only they take focus from where it was placed (a click
+ * may open something). B, L1/R1, Select, triggers and stick clicks do neither.
+ */
+fun movesOrClicks(code: Int): Boolean = code in MOVE_KEYS || code in CLICK_KEYS
+
+private val MOVE_KEYS = setOf(
+    android.view.KeyEvent.KEYCODE_DPAD_UP, android.view.KeyEvent.KEYCODE_DPAD_DOWN,
+    android.view.KeyEvent.KEYCODE_DPAD_LEFT, android.view.KeyEvent.KEYCODE_DPAD_RIGHT, android.view.KeyEvent.KEYCODE_TAB,
+)
+private val CLICK_KEYS = setOf(
+    android.view.KeyEvent.KEYCODE_DPAD_CENTER, android.view.KeyEvent.KEYCODE_BUTTON_A, android.view.KeyEvent.KEYCODE_ENTER,
+    android.view.KeyEvent.KEYCODE_NUMPAD_ENTER, android.view.KeyEvent.KEYCODE_SPACE,
+)
+
+/**
  * Keeps the rest of a press whose first down never reached the window: Android spends the first D-pad
  * or A press after a touch on leaving touch mode, and that press's held repeats then moved focus or
  * pressed the control. A down with repeats, or an up, of a key whose first down was not seen is

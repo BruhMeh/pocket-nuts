@@ -25,4 +25,8 @@ class HomeStartTest {
         assertEquals(HomeStart(2, false), homeStart(hasShell = true, opens = listOf(false, false) + List(4) { true }, columns = 2))
         assertEquals(HomeStart(2, true), homeStart(hasShell = true, opens = listOf(false, false) + List(4) { true }, columns = 3))
     }
+
+    @Test fun aCardAboveTheTilesKeepsHomeFromScrollingToItsTop() =
+        // MICRO 2 without Shizuku: the access card sits between the hero and the tiles.
+        assertEquals(HomeStart(0, false), homeStart(hasShell = true, opens = all, columns = 2, cardsAbove = true))
 }
