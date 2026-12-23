@@ -85,6 +85,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.Image
@@ -178,7 +179,8 @@ fun HomeScreen(onOpen: (Screen) -> Unit, vm: HomeViewModel = viewModel()) {
                 // The hero already says which access works; the card is only for setting it up
                 // (also after a reboot, when Shizuku has stopped).
                 // Shizuku without root runs now: prepare the restart after the next reboot.
-                if (state.backends.shizuku == ShizukuState.READY && !state.backends.hasRoot && !state.rebootReady) {
+                val rebootCard = state.backends.shizuku == ShizukuState.READY && !state.backends.hasRoot && !state.rebootReady
+                if (rebootCard) {
                     SectionCard(stringResource(R.string.reboot_title)) {
                         Muted(stringResource(R.string.reboot_desc))
                         Button(modifier = Modifier.control(), onClick = vm::prepareForReboots) { Text(stringResource(R.string.reboot_prepare)) }
@@ -186,7 +188,8 @@ fun HomeScreen(onOpen: (Screen) -> Unit, vm: HomeViewModel = viewModel()) {
                 }
                 // Pocket MICRO 2: AYANEO's root works, but FPS and reports need Shizuku too.
                 val agentdNeedsShizuku = state.backends.agentd && state.backends.shizuku != ShizukuState.READY
-                if (state.backends.checked && (!state.backends.hasShell || agentdNeedsShizuku)) {
+                val backendsCard = state.backends.checked && (!state.backends.hasShell || agentdNeedsShizuku)
+                if (backendsCard) {
                     BackendsCard(state, start, onGrantShizuku = vm::requestShizukuPermission, onGuide = { onOpen(Screen.SETUP) }) {
                         ShizukuSetup(state, setup, vm)
                     }
@@ -197,8 +200,15 @@ fun HomeScreen(onOpen: (Screen) -> Unit, vm: HomeViewModel = viewModel()) {
                 // on the DS left the hero half scrolled away). Again when the page's height changes meanwhile: a card
                 // above the tiles that shows while the device is read pushed the focused tile down, the pane followed
                 // it, and when the card went the tile was left cut at the top (first start after an install or update).
-                LaunchedEffect(startFocused, scroll.state.maxValue) { if (startFocused) scroll.state.animateScrollTo(0) }
-                ToolTiles(state, tdp, columns = columns, start = start, onOpen = onOpen, backupOpen = backup, onStartFocused = { startFocused = it }) { backup = !backup }
+                // Not with a card between the hero and the tiles (the access card on the MICRO 2 without Shizuku): the
+                // tile is then not near the top, and the top left it off screen.
+                val cardsAbove = update != UpdateState.None || rebootCard || backendsCard
+                var scrollTop by remember { mutableStateOf(false) }
+                LaunchedEffect(startFocused, scrollTop, scroll.state.maxValue) { if (startFocused && scrollTop) scroll.state.animateScrollTo(0) }
+                ToolTiles(
+                    state, tdp, columns = columns, cardsAbove = cardsAbove, start = start, onOpen = onOpen, backupOpen = backup,
+                    onStartFocused = { startFocused = it }, onScrollTop = { scrollTop = it },
+                ) { backup = !backup }
                 if (backup) BackupCard(state, vm)
                 HelpCard(state, vm, send)
                 AboutCard()
@@ -629,7 +639,10 @@ internal fun chargeMark(enabled: Boolean, issue: ChargeIssue?) = when {
 
 /** The tools as equal-height tiles: name, state line, state icon. A tool without access is disabled with its reason. */
 @Composable
-private fun ToolTiles(state: HomeState, tdp: TdpSettings, columns: Int, start: FocusRequester, onOpen: (Screen) -> Unit, backupOpen: Boolean, onStartFocused: (Boolean) -> Unit, onBackup: () -> Unit) {
+private fun ToolTiles(
+    state: HomeState, tdp: TdpSettings, columns: Int, cardsAbove: Boolean, start: FocusRequester, onOpen: (Screen) -> Unit,
+    backupOpen: Boolean, onStartFocused: (Boolean) -> Unit, onScrollTop: (Boolean) -> Unit, onBackup: () -> Unit,
+) {
     val t = state.tools
     val charge = tdp.charge
     val fixes = t.fixesTotal ?: state.profile?.fixes.orEmpty().size
@@ -694,12 +707,14 @@ private fun ToolTiles(state: HomeState, tdp: TdpSettings, columns: Int, start: F
         ),
         Tool(Icons.Default.Save, stringResource(R.string.backup_title), stringResource(R.string.backup_short), Mark.NONE, onBackup),
     )
-    val choice = homeStart(state.backends.hasShell, tools.map { it.onClick != null }, columns)
+    val choice = homeStart(state.backends.hasShell, tools.map { it.onClick != null }, columns, cardsAbove)
     val first = choice.tile?.let { tools[it] }
+    // Read again on each change (a card above the tiles going away), not only when the tile's focus changes.
+    SideEffect { onScrollTop(choice.scrollTop) }
     Column(verticalArrangement = Arrangement.spacedBy(RingGap)) {
         tools.chunked(columns).forEach { row ->
             CardRow(row, columns) { tool, m ->
-                val tm = if (tool === first) m.focusRequester(start).onFocusChanged { onStartFocused(choice.scrollTop && it.isFocused) } else m
+                val tm = if (tool === first) m.focusRequester(start).onFocusChanged { onStartFocused(it.isFocused) } else m
                 ToolTile(tool, tm, selected = tool.onClick == onBackup && backupOpen)
             }
         }
@@ -712,12 +727,13 @@ internal data class HomeStart(val tile: Int?, val scrollTop: Boolean)
 /**
  * Without access the page's primary control is the guide to set it up (in the access card above the
  * tiles), not the one tile that still opens (Settings backup, the last). With access, the first tile
- * that opens; Home is held at its top for it only when it is in the first row, which fits every screen.
+ * that opens; Home is held at its top for it only when it is near the top: in the first row, with no
+ * card ([cardsAbove]: update, reboot, access) between the hero and the tiles.
  */
-internal fun homeStart(hasShell: Boolean, opens: List<Boolean>, columns: Int): HomeStart {
+internal fun homeStart(hasShell: Boolean, opens: List<Boolean>, columns: Int, cardsAbove: Boolean = false): HomeStart {
     if (!hasShell) return HomeStart(null, false)
     val i = opens.indexOfFirst { it }
-    return if (i < 0) HomeStart(null, false) else HomeStart(i, i < columns)
+    return if (i < 0) HomeStart(null, false) else HomeStart(i, i < columns && !cardsAbove)
 }
 
 @Composable
