@@ -306,8 +306,9 @@ class AyaModeTest {
         val e = AyaMode.withCaps(file, mapOf(0 to 1_175_000, 6 to 3_000_000))!!
         assertTrue(AyaModeClocks.homeHolds(e, mapOf(0 to 1_175_000, 6 to 2_050_000)))
         assertFalse(AyaModeClocks.homeHolds(e, mapOf(0 to 2_000_000, 6 to 2_050_000)))
-        // A cpu the cap did not lower says nothing; an unread one neither.
-        assertFalse(AyaModeClocks.homeHolds(e, mapOf(6 to 2_050_000)))
+        // A cpu the cap did not lower says nothing; one that cannot be read may hold ours: Home is restarted once.
+        assertTrue(AyaModeClocks.homeHolds(e, mapOf(6 to 2_050_000)))
+        assertTrue(AyaModeClocks.homeHolds(e, emptyMap()))
     }
 
     /**
@@ -431,5 +432,51 @@ class AyaModeTest {
         c.restarted(21_000)
         c.done(true, 21_000)
         assertTrue(c.force(balanced, balanced, 30_000 - 2_000) { stock })
+    }
+
+    /**
+     * Cycles of [AyaModeClocks.apply] where the clocks cannot be read (KPA: scaling_max_freq 0660 system):
+     * each pair is (second, caps wanted); returns how many times the file was written.
+     */
+    private fun writesWithUnreadClocks(startApplied: Map<Int, Int>, vararg cycles: Pair<Int, Map<Int, Int>>): Int = kotlinx.coroutines.runBlocking {
+        val c = AyaModeClocks.Companion.CapCheck(0)
+        var applied = startApplied
+        var writes = 0
+        for ((s, caps) in cycles) {
+            val t = s * 1000L
+            val force = c.force(caps, applied, t) { emptyMap() }
+            if (caps != applied || force) {
+                writes++
+                applied = caps
+                c.wrote(caps)
+                c.restarted(t)
+            }
+            c.done(true, t)
+        }
+        writes
+    }
+
+    @Test fun clocksThatCannotBeReadDoNotForceASecondWrite() {
+        val balanced = mapOf(0 to 1_500_000, 6 to 1_530_000)
+        val later = (1..20).map { it * 2 to economy }.toTypedArray()
+        // Process start, caps known only from the pref: one write (a watchdog may have released them), then none.
+        assertEquals(1, writesWithUnreadClocks(economy, 1 to economy, *later))
+        // A change made here: one write, none in the cycles after, past SETTLE_MS too.
+        assertEquals(1, writesWithUnreadClocks(emptyMap(), 1 to economy, *later))
+        // Two changes: two writes.
+        assertEquals(2, writesWithUnreadClocks(emptyMap(), 1 to economy, 3 to economy, 5 to balanced, 7 to balanced, 30 to balanced))
+        // A readable cpu above its cap is still lost, also for caps written here.
+        val stock = mapOf(0 to 2_000_000, 6 to 2_050_000)
+        assertFalse(AyaModeClocks.recheck(false, economy, economy, 0, trustUnread = true) { mapOf(0 to 1_175_000) }.first)
+        assertTrue(AyaModeClocks.recheck(false, economy, economy, 0, trustUnread = true) { stock }.first)
+        assertTrue(AyaModeClocks.recheck(false, economy, economy, 0) { emptyMap() }.first)
+    }
+
+    @Test fun clocksThatCannotBeReadKeepOurFileForTheHoldWithoutTheWait() {
+        val e = AyaMode.withCaps(file, economy)!!
+        // The check never passes (nothing to read): the fixed hold, not the 40 rounds.
+        assertEquals(file, onDevice(recordHold, AyaModeClocks.capsRestart("false", "0.3", readable = "false")))
+        assertEquals(e.text, held)
+        assertTrue("[ -n" in AyaMode.clocksReadable(economy))
     }
 }
