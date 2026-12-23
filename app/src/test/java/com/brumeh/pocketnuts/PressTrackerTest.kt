@@ -186,4 +186,19 @@ class PressTrackerTest {
         assertFalse(held(KeyEvent.KEYCODE_BUTTON_B, loading = true))
         assertFalse(held(KeyEvent.KEYCODE_BUTTON_R1, named = true))
     }
+
+    @Test fun aSecondPlacingThatFindsItsStartFocusedHoldsNothing() {
+        val a = KeyEvent.KEYCODE_BUTTON_A
+        fun held(code: Int, loading: Boolean = false, startFocused: Boolean) =
+            heldWhilePlacing(code, placing = true, railOpen = false, loading = loading, named = true, startFocused = startFocused)
+        // Loaded, the start named again and already focused (the ring shows): A and moves answer at once.
+        assertFalse(held(a, startFocused = true))
+        assertFalse(held(dpadDown, startFocused = true))
+        // A start swapped for one that has no focus yet: held as before.
+        assertTrue(held(a, startFocused = false))
+        assertTrue(held(dpadDown, startFocused = false))
+        // Still loading: held even with the old start focused, the page may swap it.
+        assertTrue(held(a, loading = true, startFocused = true))
+        assertTrue(held(dpadDown, loading = true, startFocused = true))
+    }
 }

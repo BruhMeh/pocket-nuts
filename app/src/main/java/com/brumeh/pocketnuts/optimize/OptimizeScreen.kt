@@ -409,7 +409,7 @@ private fun DisplayCard(s: OptimizeUiState, vm: OptimizeViewModel, start: FocusR
         val satSlider = remember { FocusRequester() }
         val blackSlider = remember { FocusRequester() }
         val contrastSlider = remember { FocusRequester() }
-        fun reset(slider: FocusRequester, set: () -> Unit) { if (keys) runCatching { slider.requestFocus() }; set() }
+        fun reset(slider: FocusRequester, set: () -> Unit) { if (keys) slider.placeFocus(); set() }
         // Without root and Android's Night Light, the one line above the switch already says it.
         if (!root && s.systemNightLight) WarnLine(stringResource(R.string.disp_needs_root))
         // Follows the finger; applied when it lets go.

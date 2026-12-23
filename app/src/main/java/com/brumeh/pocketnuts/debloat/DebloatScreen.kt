@@ -434,7 +434,7 @@ private fun ListPane(s: DebloatUiState, vm: DebloatViewModel, modifier: Modifier
             SearchField(query, { query = it }) {
                 searching = false
                 query = ""
-                runCatching { searchIcon.requestFocus() }
+                searchIcon.placeFocus()
             }
         }
         // Down reaches the bar only past the last row (126 on the MICRO 2): Right from any row goes there.

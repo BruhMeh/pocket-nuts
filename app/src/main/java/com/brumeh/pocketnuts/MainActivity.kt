@@ -102,6 +102,7 @@ import com.brumeh.pocketnuts.ui.movesOrClicks
 import com.brumeh.pocketnuts.ui.tooSoon
 import com.brumeh.pocketnuts.ui.heldWhilePlacing
 import com.brumeh.pocketnuts.ui.FocusPlaced
+import com.brumeh.pocketnuts.ui.placeFocus
 import com.brumeh.pocketnuts.ui.LocalPageLoading
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.platform.LocalDensity
@@ -242,13 +243,16 @@ class MainActivity : ComponentActivity() {
                         // places focus instead (the listener below). It waits rather than stops: the app starts in touch mode.
                         suspend fun placeStart(ready: () -> Boolean) {
                             placing[0]++
+                            if (BuildConfig.DEBUG) android.util.Log.d("NutsKeys", "placing ${placing[0]} begins at=${android.os.SystemClock.uptimeMillis()}")
                             try {
                                 delay(120)
                                 if (!ready()) return
                                 Arrival.start()
                                 repeat(START_TRIES) {
                                     if ((!placed[0] && !focusLost()) || railOpen) return
-                                    if (!view.isInTouchMode && focusPage()) { FocusPlaced.now(); return }
+                                    // A start that already has focus is not placed again: the guard counts from when it took it.
+                                    val had = pageStart.value?.holdsFocus() == true
+                                    if (!view.isInTouchMode && focusPage()) { if (!had) FocusPlaced.now(); return }
                                     // Loaded with no start and nothing of its content to focus (Battery without a charge limit,
                                     // Debloat without access): nothing is placed, the top bar gets no ring; the first key moves.
                                     if (!loading.value && pageStart.value == null) return
@@ -256,8 +260,7 @@ class MainActivity : ComponentActivity() {
                                 }
                                 // A start named that never took focus; not while the page still loads (it places its start then).
                                 if (!view.isInTouchMode && !loading.value) {
-                                    ourFocus { runCatching { page.requestFocus() } }
-                                    FocusPlaced.now()
+                                    ourFocus { page.placeFocus() }
                                 }
                             } finally { placing[0]-- }
                         }
@@ -267,8 +270,12 @@ class MainActivity : ComponentActivity() {
                         // 5 s at most. A loaded page that names no start answers a move at once; a click waits for the placing
                         // to end (heldWhilePlacing), so a double A never reaches a control placed by nobody yet.
                         DisposableEffect(Unit) {
-                            holdDpad = { code -> heldWhilePlacing(code, placing[0] > 0, railOpen, loading.value, pageStart.value != null) }
-                            onDispose { holdDpad = { false } }
+                            holdDpad = { code ->
+                                val busy = placing[0] > 0 && !railOpen
+                                heldWhilePlacing(code, busy, railOpen, loading.value, pageStart.value != null, busy && pageStart.value?.holdsFocus() == true)
+                            }
+                            railHasFocus = { railOpen }
+                            onDispose { holdDpad = { false }; railHasFocus = { false } }
                         }
                         LaunchedEffect(screen) {
                             if (!railOpen) placeStart { placed[0] = true; true }
@@ -369,7 +376,7 @@ class MainActivity : ComponentActivity() {
                                 enterPage = {
                                     if (focusPage()) FocusPlaced.now() else {
                                         // Not while the start is still to come: the top bar's Refresh is all there is then.
-                                        if (!loading.value && pageStart.value == null) ourFocus { runCatching { page.requestFocus() } }
+                                        if (!loading.value && pageStart.value == null) ourFocus { page.placeFocus() }
                                         // Nothing in the page takes focus yet (a section still loading): the rail would keep it
                                         // and stay open, and no start is placed while it is open. It lets go, no control takes
                                         // the ring meanwhile (railGap), and the start follows.
@@ -408,17 +415,22 @@ class MainActivity : ComponentActivity() {
     /** True while a page's start is still on its way (set by the page): keys that move or click are kept from every control. */
     private var holdDpad: (Int) -> Boolean = { false }
 
+    /** Whether the side rail has focus, for the debug key log only. */
+    private var railHasFocus: () -> Boolean = { false }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         // Debug builds log every key and what happened to it (tag NutsKeys), to see what reaches the window on a device.
         if (!BuildConfig.DEBUG) return route(event).first
         val touch = window.decorView.isInTouchMode
         val hold = holdDpad(event.keyCode)
+        val rail = railHasFocus()
+        val sincePlaced = FocusPlaced.at?.let { "${event.downTime - it}ms" } ?: "none"
         val (handled, why) = route(event)
         android.util.Log.d(
             "NutsKeys",
             "${KeyEvent.keyCodeToString(event.keyCode)} action=${event.action} rep=${event.repeatCount} " +
                 "src=0x${Integer.toHexString(event.source)} flags=0x${Integer.toHexString(event.flags)} dev=${event.deviceId} " +
-                "touch=$touch hold=$hold -> $why handled=$handled",
+                "touch=$touch hold=$hold rail=$rail sincePlaced=$sincePlaced -> $why handled=$handled",
         )
         return handled
     }
