@@ -195,14 +195,14 @@ val LocalPageStart = compositionLocalOf { mutableStateOf<FocusRequester?>(null) 
  * shows with its first row. Less when the control and both margins do not fit.
  */
 @OptIn(ExperimentalFoundationApi::class)
-class FocusMarginSpec(private val margin: Float) : BringIntoViewSpec {
+class FocusMarginSpec(private val margin: Float, private val ring: Float) : BringIntoViewSpec {
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
-        marginScroll(offset, size, containerSize, if (Arrival.now()) 0f else margin)
+        marginScroll(offset, size, containerSize, if (Arrival.now()) ring else margin)
 }
 
 /**
  * A page that just opened stays at its top when its first focus (and the card title brought in with
- * it) is already whole on screen, and otherwise scrolls only until it is: no focus margin while it
+ * it) is already whole on screen, and otherwise scrolls only until it is, ring included: no more margin while it
  * arrives. Ends with the first key or after [MS].
  */
 object Arrival {

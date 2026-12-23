@@ -23,6 +23,12 @@ class FocusMarginTest {
         assertEquals(52f, scroll(420f))
     }
 
+    @Test fun aPageThatOpensScrollsUntilTheRingShowsToo() {
+        // Its first control ends at the pane's edge: the ring outside it was drawn under the hint bar.
+        assertEquals(RingDp.REACH, marginScroll(432f, 48f, 480f, RingDp.REACH))
+        assertEquals(0f, marginScroll(420f, 48f, 480f, RingDp.REACH))
+    }
+
     @Test fun aTallControlGetsLessMarginAndKeepsItsTop() {
         // 400 px tall: only (480 - 400) / 2 = 40 px fit on each side.
         assertEquals(-30f, scroll(10f, 400f))

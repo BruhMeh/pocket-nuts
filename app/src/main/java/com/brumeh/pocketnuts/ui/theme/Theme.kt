@@ -13,6 +13,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.ui.platform.LocalDensity
 import com.brumeh.pocketnuts.ui.FocusMarginSpec
+import com.brumeh.pocketnuts.ui.RingDp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -145,7 +146,7 @@ fun PocketNutsTheme(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = DarkColors, typography = AppTypography, shapes = AppShapes) {
         CompositionLocalProvider(
             LocalRippleConfiguration provides DpadRipple,
-            LocalBringIntoViewSpec provides FocusMarginSpec(with(LocalDensity.current) { 64.dp.toPx() }),
+            LocalBringIntoViewSpec provides with(LocalDensity.current) { FocusMarginSpec(64.dp.toPx(), RingDp.REACH.dp.toPx()) },
             content = content,
         )
     }
