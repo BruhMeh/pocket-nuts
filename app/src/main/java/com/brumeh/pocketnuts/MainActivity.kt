@@ -131,6 +131,8 @@ class MainActivity : ComponentActivity() {
                 }
                 // Opened again from the home screen: straight to the access step.
                 var setupAtAccess by rememberSaveable { mutableStateOf(false) }
+                // The section a Home control opened: B back to Home starts on that control. L1/R1 and the rail forget it.
+                var openedFrom by rememberSaveable { mutableStateOf<Screen?>(null) }
                 LaunchedEffect(Unit) { if (!hs.backends.checked) home.refresh() }
                 val toHome = { screen = Screen.HOME }
                 BackHandler(enabled = screen != Screen.HOME && screen != Screen.SETUP) { toHome() }
@@ -148,8 +150,10 @@ class MainActivity : ComponentActivity() {
                         Screen.HOME -> HomeScreen(
                             onOpen = { target ->
                                 setupAtAccess = target == Screen.SETUP
+                                openedFrom = target
                                 screen = target
                             },
+                            back = openedFrom,
                             vm = home,
                         )
                         Screen.DEBLOAT -> DebloatScreen(onBack = toHome)
@@ -164,7 +168,10 @@ class MainActivity : ComponentActivity() {
                     sectionStep = { step ->
                         val open = SECTIONS.map { it.first }.filter { hs.canOpen(it) }
                         val i = open.indexOf(screen)
-                        if (i >= 0) screen = open[(i + step).mod(open.size)]
+                        if (i >= 0) {
+                            openedFrom = null
+                            screen = open[(i + step).mod(open.size)]
+                        }
                     }
                     onDispose { sectionStep = null }
                 }
@@ -325,7 +332,7 @@ class MainActivity : ComponentActivity() {
                                 screen,
                                 hs,
                                 expanded = railOpen,
-                                onSelect = { screen = it },
+                                onSelect = { openedFrom = null; screen = it },
                                 page = page,
                                 requesters = railItems,
                                 asked = { railAsked[0] },

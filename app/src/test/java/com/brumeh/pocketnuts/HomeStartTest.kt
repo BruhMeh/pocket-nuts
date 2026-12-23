@@ -26,6 +26,22 @@ class HomeStartTest {
         assertEquals(HomeStart(2, true), homeStart(hasShell = true, opens = listOf(false, false) + List(4) { true }, columns = 3))
     }
 
+    @Test fun backFromASectionStartsOnTheTileThatOpenedIt() {
+        // Battery (index 3) on two columns: second row, Home is not held at its top.
+        assertEquals(HomeStart(3, false), homeStart(hasShell = true, opens = all, columns = 2, back = 3))
+        // Optimize, first row: held at the top as the first tile is, unless a card sits above.
+        assertEquals(HomeStart(1, true), homeStart(hasShell = true, opens = all, columns = 2, back = 1))
+        assertEquals(HomeStart(1, false), homeStart(hasShell = true, opens = all, columns = 2, cardsAbove = true, back = 1))
+    }
+
+    @Test fun aTileThatNoLongerOpensGivesHomesStart() {
+        val batteryOff = listOf(true, true, true, false, true, true)
+        assertEquals(HomeStart(0, true), homeStart(hasShell = true, opens = batteryOff, columns = 2, back = 3))
+        assertEquals(HomeStart(0, true), homeStart(hasShell = true, opens = all, columns = 2, back = 9))
+        // Access lost meanwhile: the guide.
+        assertEquals(HomeStart(null, false), homeStart(hasShell = false, opens = noAccess, columns = 2, back = 3))
+    }
+
     @Test fun aCardAboveTheTilesKeepsHomeFromScrollingToItsTop() =
         // MICRO 2 without Shizuku: the access card sits between the hero and the tiles.
         assertEquals(HomeStart(0, false), homeStart(hasShell = true, opens = all, columns = 2, cardsAbove = true))
