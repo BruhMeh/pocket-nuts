@@ -293,7 +293,15 @@ class MainActivity : ComponentActivity() {
                                             .onFocusedBoundsChanged { focusedInPage[0] = it }
                                             // Only when no control used the key (a text field's cursor, a slider).
                                             .onKeyEvent { e ->
-                                                if (e.key != Key.DirectionLeft || e.type != KeyEventType.KeyDown) return@onKeyEvent false
+                                                if (e.type != KeyEventType.KeyDown) return@onKeyEvent false
+                                                // Right stays on the row: with nothing there it does nothing (Compose jumped to a far
+                                                // control, the top bar's Refresh or the Clock control switch).
+                                                if (e.key == Key.DirectionRight) {
+                                                    val at = focusedInPage[0]?.takeIf { it.isAttached }?.boundsInWindow() ?: return@onKeyEvent false
+                                                    controls.focusRightOnRow(at)
+                                                    return@onKeyEvent true
+                                                }
+                                                if (e.key != Key.DirectionLeft) return@onKeyEvent false
                                                 val from = focusedInPage[0]?.takeIf { it.isAttached }?.boundsInRoot() ?: return@onKeyEvent false
                                                 focusManager.moveFocus(FocusDirection.Left)
                                                 // Compose weighs distance and can pick a control far off: see leftGoesToRail.

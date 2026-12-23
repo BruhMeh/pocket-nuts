@@ -17,12 +17,12 @@ class InfoStepTest {
         }
     }
 
-    @Test fun fromTheInfoButtonLeftGoesBackAndTheOtherKeysMoveFromTheRow() {
+    @Test fun fromTheInfoButtonLeftGoesBackAndUpDownMoveFromTheRow() {
         assertEquals(InfoStep.ROW, infoStep(FocusDirection.Left, onInfo = true, rowFocusable = true, hasInfo = true))
         assertEquals(InfoStep.ROW_THEN_MOVE, infoStep(FocusDirection.Up, onInfo = true, rowFocusable = true, hasInfo = true))
         assertEquals(InfoStep.ROW_THEN_MOVE, infoStep(FocusDirection.Down, onInfo = true, rowFocusable = true, hasInfo = true))
-        // Right on the button: where Right on the row goes.
-        assertEquals(InfoStep.ROW_THEN_MOVE, infoStep(FocusDirection.Right, onInfo = true, rowFocusable = true, hasInfo = true))
+        // Right on the button: left to the page's row rule (nothing to its right on the row: no move).
+        assertEquals(InfoStep.NONE, infoStep(FocusDirection.Right, onInfo = true, rowFocusable = true, hasInfo = true))
     }
 
     @Test fun anUnavailableRowLeavesItsButtonToComposesSearch() {
