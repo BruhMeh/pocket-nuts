@@ -151,6 +151,8 @@ fun DebloatScreen(onBack: () -> Unit, vm: DebloatViewModel = viewModel()) {
                     // Side by side only with room for a 260 dp column and a list (Pocket S, not the DMG).
                     val wide = maxWidth >= 660.dp && maxWidth >= maxHeight * 0.85f
                     var listOpen by rememberSaveable { mutableStateOf(false) }
+                    // The row that opened the list (narrow): B back puts focus on it again.
+                    var opened by rememberSaveable { mutableStateOf<DebloatFilter?>(null) }
                     val list = remember { FocusRequester() }
                     // Everything removed: the list is the page's start (wide), not the card's Restore all.
                     val allRemoved = s.safe.isNotEmpty() && s.safeToRemove.isEmpty()
@@ -180,14 +182,21 @@ fun DebloatScreen(onBack: () -> Unit, vm: DebloatViewModel = viewModel()) {
                         }
                         listOpen -> {
                             BackHandler { listOpen = false }
-                            ListPane(s, vm, Modifier.fillMaxSize())
+                            // The list is the page now: its filter chips are its start (the row that opened it is gone).
+                            val entry = remember { FocusRequester() }
+                            DisposableEffect(entry) {
+                                pageStart.value = entry
+                                onDispose { if (pageStart.value === entry) pageStart.value = null }
+                            }
+                            ListPane(s, vm, Modifier.fillMaxSize(), entry)
                         }
                         else -> Column(
                             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = PaneEnd).padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            Overview(s, vm, rows = true) { f ->
+                            Overview(s, vm, rows = true, back = opened) { f ->
                                 vm.setFilter(f)
+                                opened = f
                                 listOpen = true
                             }
                         }
@@ -212,7 +221,7 @@ private fun CenterText(text: String, progress: Boolean = false) {
 
 /** The intro, the recommended card and (narrow screens) the rows that open the list. */
 @Composable
-private fun Overview(s: DebloatUiState, vm: DebloatViewModel, rows: Boolean, onOpen: (DebloatFilter) -> Unit) {
+private fun Overview(s: DebloatUiState, vm: DebloatViewModel, rows: Boolean, back: DebloatFilter? = null, onOpen: (DebloatFilter) -> Unit) {
     var more by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.Top) {
         // The 260 dp side column (wide) shows the first sentence only: the whole intro took 9 lines there.
@@ -231,20 +240,38 @@ private fun Overview(s: DebloatUiState, vm: DebloatViewModel, rows: Boolean, onO
     }
     SafeCard(s, vm)
     if (rows) {
+        val caution = remember { FocusRequester() }
         if (s.cautionCount > 0) {
-            NavRow(stringResource(R.string.debloat_caution_title, s.cautionCount), stringResource(R.string.debloat_caution_sub)) { onOpen(DebloatFilter.CAUTION) }
+            NavRow(stringResource(R.string.debloat_caution_title, s.cautionCount), stringResource(R.string.debloat_caution_sub), Modifier.focusRequester(caution)) { onOpen(DebloatFilter.CAUTION) }
         }
-        // Everything removed: "All N apps" is the page's start, not the card's Restore all.
+        // Back from the list: the row that opened it is the page's start. Everything removed: "All N apps",
+        // not the card's Restore all. Named after the card's, so it wins.
         val all = remember { FocusRequester() }
         val pageStart = LocalPageStart.current
         val allRemoved = s.safe.isNotEmpty() && s.safeToRemove.isEmpty()
-        DisposableEffect(allRemoved) {
-            if (allRemoved) pageStart.value = all
-            onDispose { if (pageStart.value === all) pageStart.value = null }
+        val start = when (overviewStart(back, s.cautionCount > 0, allRemoved)) {
+            DebloatFilter.CAUTION -> caution
+            DebloatFilter.ALL -> all
+            else -> null
+        }
+        DisposableEffect(start) {
+            if (start != null) pageStart.value = start
+            onDispose { if (start != null && pageStart.value === start) pageStart.value = null }
         }
         // 16 dp under the caution row (the column's 12 dp + 4).
         NavRow(stringResource(R.string.debloat_all_title, s.entries.size), stringResource(R.string.debloat_all_sub), Modifier.padding(top = RingGap - 12.dp).focusRequester(all)) { onOpen(DebloatFilter.ALL) }
     }
+}
+
+/**
+ * The narrow overview's start row, if it names one: the row that opened the list ([back]) when coming
+ * back from it (caution only while that row is shown), else "All N apps" once everything is removed;
+ * null leaves the start to the card's button.
+ */
+internal fun overviewStart(back: DebloatFilter?, cautionShown: Boolean, allRemoved: Boolean): DebloatFilter? = when {
+    back == DebloatFilter.CAUTION && cautionShown -> DebloatFilter.CAUTION
+    back != null || allRemoved -> DebloatFilter.ALL
+    else -> null
 }
 
 /** The one recommended action: remove the preset's apps without side effects, or restore them all once removed. */

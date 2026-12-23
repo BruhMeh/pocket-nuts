@@ -43,6 +43,7 @@ import com.brumeh.pocketnuts.ui.focusRing
 import com.brumeh.pocketnuts.ui.PaneEnd
 import com.brumeh.pocketnuts.ui.BackArrow
 import com.brumeh.pocketnuts.ui.dpadScrollKeys
+import com.brumeh.pocketnuts.ui.Arrival
 import com.brumeh.pocketnuts.ui.neighbourAfterRemoval
 import com.brumeh.pocketnuts.ui.focusWhenThere
 import com.brumeh.pocketnuts.ui.dpadScrollPane
@@ -209,8 +210,9 @@ fun PerformanceScreen(onBack: () -> Unit, vm: PerformanceViewModel = viewModel()
                     val enter = remember { FocusRequester() }
                     val scope = rememberCoroutineScope()
                     // A with the D-pad on a list item goes on into the pane, at its top: the pane's first control, not the
-                    // one nearest the item's line. A tap only picks the item.
-                    val enterPane = { scope.launch { enter.focusWhenThere() }; Unit }
+                    // one nearest the item's line. A tap only picks the item. Entered as a page arrives: a first control
+                    // already whole on screen leaves the pane at its top (the focus margin scrolled the heading away, S2 Pro).
+                    val enterPane = { Arrival.start(); scope.launch { enter.focusWhenThere() }; Unit }
                     val pane: @Composable (Modifier) -> Unit = { m ->
                         DetailPane(s, vm, hw, item, back = tile(picked), tile = ::tile, enter = enter, modifier = m) { picked = it.code() }
                     }
@@ -390,6 +392,8 @@ private fun DetailPane(
 ) {
     val scope = rememberCoroutineScope()
     val scroll = rememberDpadScroll()
+    // Each item's page opens at its top, not where the one before was left scrolled.
+    LaunchedEffect(item) { scroll.state.scrollTo(0) }
     // Picks [to] and puts focus on its list item once it is there (just added, or after a removal).
     fun pickAndFocus(to: PerfItem) {
         onPick(to)

@@ -239,6 +239,13 @@ class PageControls {
         return true
     }
 
+    /** True when a control in the page's top [bar] (window px, from [page]'s top) has focus: Compose's own pick, not a start. */
+    fun barFocused(page: Rect, bar: Float): Boolean = entries.values.any { e ->
+        val at = e.at?.takeIf { it.isAttached } ?: return@any false
+        at.boundsInWindow().bottom <= page.top + bar &&
+            runCatching { e.requester.captureFocus().also { if (it) e.requester.freeFocus() } }.getOrDefault(false)
+    }
+
     /**
      * After a touch: the page's start if it is whole inside [page] (window px), else the topmost control
      * that is, below the page's top [bar]. False when none takes focus.
