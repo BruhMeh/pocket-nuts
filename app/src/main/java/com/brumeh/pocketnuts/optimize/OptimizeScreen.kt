@@ -68,6 +68,8 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.geometry.Offset
@@ -396,6 +398,12 @@ private fun DisplayCard(s: OptimizeUiState, vm: OptimizeViewModel, start: FocusR
         WarmTone(s, vm, start)
         HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerHigh)
         val root = s.hasRoot
+        // "Back to stock" goes away once it has acted: focus goes back to the slider it reset, not to the top.
+        val keys = LocalInputModeManager.current.inputMode == InputMode.Keyboard
+        val satSlider = remember { FocusRequester() }
+        val blackSlider = remember { FocusRequester() }
+        val contrastSlider = remember { FocusRequester() }
+        fun reset(slider: FocusRequester, set: () -> Unit) { if (keys) runCatching { slider.requestFocus() }; set() }
         // Without root and Android's Night Light, the one line above the switch already says it.
         if (!root && s.systemNightLight) WarnLine(stringResource(R.string.disp_needs_root))
         // Follows the finger; applied when it lets go.
@@ -412,13 +420,13 @@ private fun DisplayCard(s: OptimizeUiState, vm: OptimizeViewModel, start: FocusR
             steps = 19,
             track = { StockTrack(v, 0.5f..1.5f, stock = 1f) },
             enabled = root,
-            modifier = Modifier.focusRing(12).dpadSlider(v, 0.5f..1.5f, 0.05f) {
+            modifier = Modifier.focusRing(12).focusRequester(satSlider).dpadSlider(v, 0.5f..1.5f, 0.05f) {
                 v = (it * 20).roundToInt() / 20f
                 vm.setSaturation(v)
             },
         )
         DescWithMore(R.string.disp_saturation_desc, R.string.disp_saturation_more)
-        if (root && s.saturation != 1f) TextButton(onClick = { vm.setSaturation(1f) }, modifier = Modifier.padding(top = RingGap - Gap).control()) { Text(stringResource(R.string.disp_reset)) }
+        if (root && s.saturation != 1f) TextButton(onClick = { reset(satSlider) { vm.setSaturation(1f) } }, modifier = Modifier.padding(top = RingGap - Gap).control()) { Text(stringResource(R.string.disp_reset)) }
 
         var b by remember(s.blackLevel) { mutableFloatStateOf(s.blackLevel) }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -433,13 +441,13 @@ private fun DisplayCard(s: OptimizeUiState, vm: OptimizeViewModel, start: FocusR
             steps = 19,
             track = { StockTrack(b, 0f..BLACK_LEVEL_MAX, stock = 0f) },
             enabled = root,
-            modifier = Modifier.focusRing(12).dpadSlider(b, 0f..BLACK_LEVEL_MAX, 0.005f) {
+            modifier = Modifier.focusRing(12).focusRequester(blackSlider).dpadSlider(b, 0f..BLACK_LEVEL_MAX, 0.005f) {
                 b = (it * 200).roundToInt() / 200f
                 vm.setBlackLevel(b)
             },
         )
         DescWithMore(R.string.disp_black_level_desc, R.string.disp_black_level_more)
-        if (root && s.blackLevel != 0f) TextButton(onClick = { vm.setBlackLevel(0f) }, modifier = Modifier.padding(top = RingGap - Gap).control()) { Text(stringResource(R.string.disp_reset)) }
+        if (root && s.blackLevel != 0f) TextButton(onClick = { reset(blackSlider) { vm.setBlackLevel(0f) } }, modifier = Modifier.padding(top = RingGap - Gap).control()) { Text(stringResource(R.string.disp_reset)) }
 
         var g by remember(s.contrast) { mutableFloatStateOf(s.contrast) }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -454,13 +462,13 @@ private fun DisplayCard(s: OptimizeUiState, vm: OptimizeViewModel, start: FocusR
             steps = 19,
             track = { StockTrack(g, CONTRAST_MIN..CONTRAST_MAX, stock = 1f) },
             enabled = root,
-            modifier = Modifier.focusRing(12).dpadSlider(g, CONTRAST_MIN..CONTRAST_MAX, 0.01f) {
+            modifier = Modifier.focusRing(12).focusRequester(contrastSlider).dpadSlider(g, CONTRAST_MIN..CONTRAST_MAX, 0.01f) {
                 g = (it * 100).roundToInt() / 100f
                 vm.setContrast(g)
             },
         )
         DescWithMore(R.string.disp_contrast_desc, R.string.disp_contrast_more)
-        if (root && s.contrast != 1f) TextButton(onClick = { vm.setContrast(1f) }, modifier = Modifier.padding(top = RingGap - Gap).control()) { Text(stringResource(R.string.disp_reset)) }
+        if (root && s.contrast != 1f) TextButton(onClick = { reset(contrastSlider) { vm.setContrast(1f) } }, modifier = Modifier.padding(top = RingGap - Gap).control()) { Text(stringResource(R.string.disp_reset)) }
         if (s.displayFailed) StatusLine(false, stringResource(R.string.disp_failed), small = true)
         if (root && s.display?.colorOverride == true) WarnLine(stringResource(R.string.warm_inversion))
     }
