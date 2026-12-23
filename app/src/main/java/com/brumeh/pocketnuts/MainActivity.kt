@@ -96,6 +96,7 @@ import com.brumeh.pocketnuts.optimize.OptimizeScreen
 import com.brumeh.pocketnuts.tdp.PerformanceScreen
 import androidx.compose.runtime.CompositionLocalProvider
 import com.brumeh.pocketnuts.ui.HomeScreen
+import com.brumeh.pocketnuts.ui.PressTracker
 import com.brumeh.pocketnuts.ui.LocalPageStart
 import com.brumeh.pocketnuts.ui.LocalRailShown
 import com.brumeh.pocketnuts.ui.HomeState
@@ -280,7 +281,18 @@ class MainActivity : ComponentActivity() {
         if (app.tdp.settings.value.serviceNeeded) runCatching { com.brumeh.pocketnuts.tdp.TdpService.start(this) }
     }
 
+    private val presses = PressTracker()
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (presses.swallow(event.keyCode, event.action, event.repeatCount)) return true
+        // Start has no action here. Unhandled, Android sends its key map's fallback, DPAD_CENTER, which clicked
+        // the focused control; consumed (down and up), after a touch it only shows the focus, like the D-pad.
+        if (event.keyCode == KeyEvent.KEYCODE_BUTTON_START) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && window.decorView.isInTouchMode) {
+                findViewById<ViewGroup>(android.R.id.content).getChildAt(0)?.requestFocusFromTouch()
+            }
+            return true
+        }
         val step = when (event.keyCode) {
             KeyEvent.KEYCODE_BUTTON_L1 -> -1
             KeyEvent.KEYCODE_BUTTON_R1 -> 1

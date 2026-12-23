@@ -265,3 +265,20 @@ fun BackArrow(onBack: () -> Unit) {
         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
     }
 }
+
+/**
+ * Keeps the rest of a press whose first down never reached the window: Android spends the first D-pad
+ * or A press after a touch on leaving touch mode, and that press's held repeats then moved focus or
+ * pressed the control. A down with repeats, or an up, of a key whose first down was not seen is
+ * swallowed.
+ */
+class PressTracker {
+    private val down = mutableSetOf<Int>()
+
+    /** True when the event belongs to an unseen press and must be consumed. */
+    fun swallow(code: Int, action: Int, repeat: Int): Boolean = when (action) {
+        android.view.KeyEvent.ACTION_DOWN -> if (repeat == 0) { down += code; false } else code !in down
+        android.view.KeyEvent.ACTION_UP -> !down.remove(code)
+        else -> false
+    }
+}

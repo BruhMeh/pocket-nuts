@@ -1,5 +1,6 @@
 package com.brumeh.pocketnuts.tdp
 
+import com.brumeh.pocketnuts.ui.PressTracker
 import com.brumeh.pocketnuts.ui.control
 import com.brumeh.pocketnuts.ui.RingGap
 import android.app.PendingIntent
@@ -111,7 +112,18 @@ class QuickPanelActivity : ComponentActivity() {
      * not in Compose: when the panel opens nothing has focus yet, and Compose sends a key only
      * through the focused node's parents.
      */
+    private val presses = PressTracker()
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (presses.swallow(event.keyCode, event.action, event.repeatCount)) return true
+        // Start has no action here: unhandled, its DPAD_CENTER fallback clicked the focused control.
+        // Consumed (down and up); opened by a touch it only shows the focus, like the D-pad.
+        if (event.keyCode == KeyEvent.KEYCODE_BUTTON_START) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && window.decorView.isInTouchMode) {
+                findViewById<ViewGroup>(android.R.id.content).getChildAt(0)?.requestFocusFromTouch()
+            }
+            return true
+        }
         val step = when (event.keyCode) {
             KeyEvent.KEYCODE_BUTTON_R1 -> 1
             KeyEvent.KEYCODE_BUTTON_L1 -> -1
