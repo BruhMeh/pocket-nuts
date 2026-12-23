@@ -458,6 +458,18 @@ private val CLICK_KEYS = setOf(
 )
 
 /**
+ * The second press of a double A: a new press of a click key whose down ([downTime], uptime ms) comes
+ * less than [TOO_SOON_MS] after a start was placed by a section change ([placedAt]) would click a control
+ * nobody has seen yet (Limit charging, Apply all). Dead to its end like a held one. Moves and B act at once;
+ * a press begun before the placement is the held rule's.
+ */
+fun tooSoon(code: Int, action: Int, repeat: Int, downTime: Long, placedAt: Long?): Boolean =
+    code in CLICK_KEYS && action == android.view.KeyEvent.ACTION_DOWN && repeat == 0 &&
+        placedAt != null && downTime >= placedAt && downTime - placedAt < TOO_SOON_MS
+
+const val TOO_SOON_MS = 350L
+
+/**
  * Keeps the rest of a press whose first down never reached the window: Android spends the first D-pad
  * or A press after a touch on leaving touch mode, and that press's held repeats then moved focus or
  * pressed the control. A down with repeats, or an up, of a key whose first down was not seen is
