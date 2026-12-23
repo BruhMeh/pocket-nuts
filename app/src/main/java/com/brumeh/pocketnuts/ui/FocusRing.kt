@@ -520,24 +520,55 @@ fun ringOwed(owed: Boolean, busy: Boolean, wasBusy: Boolean, focused: Boolean): 
 }
 
 /**
+ * Whether a control owed the ring while its work runs ([owedHere]) is still enabled: until its holder has the ring
+ * ([held]). Disabling it first dropped its focus, and in that gap Home placed its start (the window got focus back
+ * from the file picker) and scrolled to it.
+ */
+fun busyEnabled(busy: Boolean, owedHere: Boolean, held: Boolean): Boolean = !busy || (owedHere && !held)
+
+/** A control disabled while its own work runs that keeps the ring ([busyRing]): pass [enabled] and add [modifier]. */
+class BusyRing internal constructor(val enabled: Boolean, val modifier: Modifier)
+
+/**
  * Keeps the ring on a control that is disabled while [busy] (a disabled clickable drops its focus, and the next key
- * found nothing focused: Compose put the ring on a Home tile). While owed ([ringOwed]) it holds the ring, inert, and
- * takes it back once enabled, both as placings. Goes after [control], so the ring shows on it.
+ * found nothing focused: Compose put the ring on a Home tile). While owed ([ringOwed]) an inert holder over it takes
+ * the ring before the control is disabled, and gives it back to the control once it is enabled, both as placings, so
+ * focus is never left without a control. Its [BusyRing.modifier] goes after [control], so the ring shows on it.
  */
 @Composable
-fun Modifier.ringWhileBusy(busy: Boolean, owed: BooleanArray = remember { booleanArrayOf(false) }): Modifier {
-    val target = remember { FocusRequester() }
+fun busyRing(busy: Boolean, owed: BooleanArray = remember { booleanArrayOf(false) }): BusyRing {
+    val holder = remember { FocusRequester() }
+    val control = remember { FocusRequester() }
     val focused = remember { booleanArrayOf(false) }
     val wasBusy = remember { booleanArrayOf(false) }
-    // Read before this composition's changes take the disabled control's focus away.
+    var held by remember { mutableStateOf(false) }
+    // Read before this composition's changes move the control's focus.
     owed[0] = ringOwed(owed[0], busy, wasBusy[0], focused[0])
     wasBusy[0] = busy
     val keys = LocalInputModeManager.current.inputMode == InputMode.Keyboard
+    val owedHere = owed[0] && keys
     LaunchedEffect(busy) {
-        if (owed[0] && keys) target.placeFocus()
-        if (!busy) owed[0] = false
+        if (busy) {
+            if (owedHere) { holder.placeFocus(); held = true }
+        } else {
+            if (owedHere) control.placeFocus()
+            held = false
+            owed[0] = false
+        }
+        if (com.brumeh.pocketnuts.BuildConfig.DEBUG && owedHere) android.util.Log.d("NutsKeys", "busy ring ${if (busy) "held" else "back"}")
     }
-    return onFocusChanged { focused[0] = it.hasFocus }.focusRequester(target).focusable(busy && owed[0] && keys)
+    // Should the holder, put around the focused control, not take the ring at once, it takes it once the control is disabled.
+    // Itself, not through the control inside it (holdsFocus counts that too).
+    LaunchedEffect(held) {
+        @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+        val has = runCatching { holder.captureFocus().also { if (it) holder.freeFocus() } }.getOrDefault(false)
+        if (held && owed[0] && !has) holder.placeFocus()
+    }
+    return BusyRing(
+        busyEnabled(busy, owedHere, held),
+        Modifier.onFocusChanged { focused[0] = it.hasFocus }.focusRequester(holder)
+            .focusable(keys && (held || (busy && owed[0]))).focusRequester(control),
+    )
 }
 
 /**
