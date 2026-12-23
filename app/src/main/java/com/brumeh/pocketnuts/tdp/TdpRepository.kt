@@ -839,7 +839,8 @@ class TdpRepository(
         // Android 11 has no topResumedActivity line: its ResumedActivity is the one in front.
         appendLine("a=\"\$(dumpsys activity activities)\"; { echo \"\$a\" | grep topResumedActivity || echo \"\$a\" | grep -E '^ *ResumedActivity:'; } | sed 's/^/fg|/'")
         // Picture-in-picture: the pinned task's line and the activity lines after it (Android 11 prints ~20 task fields first).
-        appendLine("echo \"\$a\" | grep -A60 'mode=pinned' | grep -F -e '* Task{' -e '* Hist' | sed 's/^/pip|/'")
+        // Only with one there: the extra greps over the dump cost ~15 ms a cycle (S2 Pro).
+        appendLine("case \"\$a\" in *mode=pinned*) echo \"\$a\" | grep -A60 'mode=pinned' | grep -F -e '* Task{' -e '* Hist' | sed 's/^/pip|/';; esac")
         if (probe) appendLine(PcGames.SCRIPT)
         appendLine("grep -H . ${nodes.joinToString(" ")} ${hw?.let(::governorPath).orEmpty()} 2>/dev/null")
         if (fan != null) appendLine(FanPlan.readScript(fan))
