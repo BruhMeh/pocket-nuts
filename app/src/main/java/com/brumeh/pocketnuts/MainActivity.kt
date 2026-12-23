@@ -193,7 +193,8 @@ class MainActivity : ComponentActivity() {
                         // names later (with its data) move it; a reload that names it again must not move a user's focus.
                         val placed = remember { booleanArrayOf(false) }
                         val pageHasFocus = remember { booleanArrayOf(false) }
-                        val placing = remember { booleanArrayOf(false) }
+                        // How many placings run (a section's and a start named later may overlap).
+                        val placing = remember { intArrayOf(0) }
                         val loading = remember { mutableStateOf(false) }
                         val shownPage = { pageCoords[0]?.takeIf { it.isAttached }?.boundsInWindow() }
                         // The page's start; with none named yet (still loading), a control of the page's content on screen,
@@ -211,10 +212,12 @@ class MainActivity : ComponentActivity() {
                         // Never in touch mode (a page opened by a tap): clickables refuse focus there and a text field in use
                         // would lose it, and a soft keyboard sends no key that would stop this; the first key after the touch
                         // places focus instead (the listener below). It waits rather than stops: the app starts in touch mode.
-                        suspend fun placeStart() {
-                            Arrival.start()
-                            placing[0] = true
+                        suspend fun placeStart(ready: () -> Boolean) {
+                            placing[0]++
                             try {
+                                delay(120)
+                                if (!ready()) return
+                                Arrival.start()
                                 repeat(START_TRIES) {
                                     if ((!placed[0] && !focusLost()) || railOpen || (!view.isInTouchMode && focusPage())) return
                                     // Loaded with no start and nothing of its content to focus (Battery without a charge limit,
@@ -224,26 +227,21 @@ class MainActivity : ComponentActivity() {
                                 }
                                 // A start named that never took focus; not while the page still loads (it places its start then).
                                 if (!view.isInTouchMode && !loading.value) runCatching { page.requestFocus() }
-                            } finally { placing[0] = false }
+                            } finally { placing[0]-- }
                         }
-                        // While the page still loads its start and nothing in it has focus, a D-pad key could only reach the
-                        // top bar: kept until the start is placed, 5 s at most. A loaded page answers at once.
+                        // While the page's start is on its way (loading, or named and not composed yet), no D-pad or center
+                        // key reaches any control, whichever one Compose focused meanwhile: a center down pressed the hero's
+                        // button and stayed drawn pressed once the start took focus (S2 Pro). Kept until the start is placed,
+                        // 5 s at most. A loaded page that names no start answers at once.
                         DisposableEffect(Unit) {
-                            holdDpad = { placing[0] && loading.value && !pageHasFocus[0] && !railOpen }
+                            holdDpad = { placing[0] > 0 && !railOpen && (loading.value || pageStart.value != null) }
                             onDispose { holdDpad = { false } }
                         }
                         LaunchedEffect(screen) {
-                            if (!railOpen) {
-                                delay(120)
-                                placed[0] = true
-                                placeStart()
-                            }
+                            if (!railOpen) placeStart { placed[0] = true; true }
                         }
                         LaunchedEffect(pageStart.value) {
-                            if (pageStart.value != null && (placed[0] || focusLost()) && !railOpen) {
-                                delay(120)
-                                if (placed[0] || focusLost()) placeStart()
-                            }
+                            if (pageStart.value != null && (placed[0] || focusLost()) && !railOpen) placeStart { placed[0] || focusLost() }
                         }
                         DisposableEffect(view) {
                             val listener = ViewTreeObserver.OnTouchModeChangeListener { touch ->
@@ -344,7 +342,7 @@ class MainActivity : ComponentActivity() {
 
     private val presses = PressTracker()
 
-    /** True while a page's first focus is still being placed and nothing in it has focus (set by the page). */
+    /** True while a page's start is still on its way (set by the page): D-pad keys are kept from every control. */
     private var holdDpad: () -> Boolean = { false }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
