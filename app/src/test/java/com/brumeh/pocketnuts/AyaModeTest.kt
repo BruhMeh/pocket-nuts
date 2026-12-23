@@ -267,4 +267,87 @@ class AyaModeTest {
         // In force at 1 s, released at 2 s and written again by that cycle, checked from 8 s on, then no reads.
         assertEquals(listOf("1:held", "2:again", "3:held", "5:held", "7:held", "9:held,checked", "11:-,checked"), log)
     }
+
+    // Killed in the middle of a change: the user's file back.
+
+    private val economy = mapOf(0 to 1_175_000, 6 to 1_169_000)
+
+    @Test fun anUndoNoteSurvivesItsStoredForm() {
+        val n = com.brumeh.pocketnuts.tdp.Undo("4", economy, mapOf(0 to 2_000_000, 6 to 2_050_000), economy)
+        assertEquals(n, com.brumeh.pocketnuts.tdp.Undo.decode(n.encode()))
+        assertNull(com.brumeh.pocketnuts.tdp.Undo.decode(null))
+        assertNull(com.brumeh.pocketnuts.tdp.Undo.decode("garbage"))
+    }
+
+    @Test fun theNextStartPutsTheUsersValuesBackWhereOursAreLeft() {
+        val e = AyaMode.withCaps(file, economy)!!
+        val step = AyaModeClocks.Companion::undoStep
+        // Killed after the write: ours are in the file; the user's go back, then nothing is left.
+        val back = step(e.text, e).back!!
+        assertEquals(file, back)
+        assertTrue(step(back, e) === com.brumeh.pocketnuts.tdp.Undo.Step.CLEAN)
+        // The write back failed: the file still holds ours, so the note stays and it is tried again.
+        assertEquals(file, step(e.text, e).back)
+        // The user changed a value meanwhile: kept, only ours go back.
+        val userCpu6 = e.text.replace("""{"cpuId":6,"selectedFrequency":1169000}""", """{"cpuId":6,"selectedFrequency":1400000}""")
+        assertTrue(step(userCpu6, e).back!!.contains("""{"cpuId":6,"selectedFrequency":1400000}"""))
+        assertTrue(step(userCpu6, e).back!!.contains("""{"cpuId":0,"selectedFrequency":2000000}"""))
+        // The user switched to another mode meanwhile: the noted mode is still fixed, the other left alone.
+        val otherMode = e.text.replace(""""currentMode":1""", """"currentMode":0""")
+        assertEquals(file.replace(""""currentMode":1""", """"currentMode":0"""), step(otherMode, e).back)
+        // No access yet, or a file that does not parse: kept, never written.
+        assertTrue(step(null, e) === com.brumeh.pocketnuts.tdp.Undo.Step.KEEP)
+        assertTrue(step("{not json", e) === com.brumeh.pocketnuts.tdp.Undo.Step.KEEP)
+        // The mode is gone from the file: nothing of ours can be left.
+        assertTrue(step(file.replace(""""1":{""", """"9":{"""), e) === com.brumeh.pocketnuts.tdp.Undo.Step.CLEAN)
+    }
+
+    @Test fun homeIsStartedAgainOnlyWhereItAppliedOurValues() {
+        val e = AyaMode.withCaps(file, mapOf(0 to 1_175_000, 6 to 3_000_000))!!
+        assertTrue(AyaModeClocks.homeHolds(e, mapOf(0 to 1_175_000, 6 to 2_050_000)))
+        assertFalse(AyaModeClocks.homeHolds(e, mapOf(0 to 2_000_000, 6 to 2_050_000)))
+        // A cpu the cap did not lower says nothing; an unread one neither.
+        assertFalse(AyaModeClocks.homeHolds(e, mapOf(6 to 2_050_000)))
+    }
+
+    /**
+     * The file side on the device: [steps] run in order on a mode file holding the user's [file], with the
+     * note in its own folder (`U`); returns the file's text after them.
+     */
+    private fun onDevice(vararg steps: String, userEdit: Boolean = false): String {
+        org.junit.Assume.assumeTrue("needs sh", runCatching { ProcessBuilder("sh", "-c", "true").start().waitFor() == 0 }.getOrDefault(false))
+        val dir = java.nio.file.Files.createTempDirectory("aya").toFile()
+        val d = dir.path.replace('\\', '/')
+        val mode = java.io.File(dir, "mode.config").apply { writeText(file) }
+        val e = AyaMode.withCaps(file, economy)!!
+        val write = AyaModeClocks.noteAndWrite("$d/mode.config", e.text)
+        val user = if (userEdit) "sed -i 's/1169000/1400000/' $d/mode.config" else ":"
+        val body = listOf("export U=$d/note", write, user, *steps).joinToString("\n")
+        a11yScript(body)
+        val out = mode.readText()
+        dir.deleteRecursively()
+        return out
+    }
+
+    private fun a11yScript(body: String) = a11y(body, "$button:$ours", removes = false)
+
+    private val killed = ""
+    private val watchdog get() = AyaModeClocks.RELEASE
+    private val survivor get() = AyaModeClocks.capsRestart("true")
+
+    @Test fun killedAfterTheWriteTheRestartsPutTheFileBack() {
+        val e = AyaMode.withCaps(file, economy)!!
+        // Nothing ran after the write: the file holds ours (what the next start's note then fixes).
+        assertEquals(e.text, onDevice(killed))
+        // The watchdog's release, seconds after the kill: the file back byte for byte before Home starts.
+        assertEquals(file, onDevice(watchdog))
+        // The restart already running finishes on its own.
+        assertEquals(file, onDevice(survivor))
+        // Both, in either order, and at once.
+        assertEquals(file, onDevice(survivor, watchdog))
+        assertEquals(file, onDevice(watchdog, survivor))
+        assertEquals(file, onDevice("( $survivor ) & ( $watchdog ) & wait"))
+        // The user changed the file meanwhile: not ours any more, left alone (the note's values fix it later).
+        assertEquals(e.text.replace("1169000", "1400000"), onDevice(watchdog, userEdit = true))
+    }
 }

@@ -29,7 +29,7 @@ import kotlinx.serialization.json.jsonPrimitive
  *
  * Home is never restarted while it is in front (launcher, AYANEO Settings, AYASpace): the change waits.
  */
-class AyaModeClocks(context: Context, private val shell: ShellManager) {
+class AyaModeClocks(context: Context, private val shell: ShellManager, private val watchdog: Watchdog) {
     private val prefs = context.getSharedPreferences("aya_mode_clocks", Context.MODE_PRIVATE)
     private val resolver = context.contentResolver
 
@@ -57,12 +57,15 @@ class AyaModeClocks(context: Context, private val shell: ShellManager) {
      * done this time (Home in front, or the file could not be read) so the next cycle tries again.
      */
     suspend fun apply(caps: Map<Int, Int>, homeInFront: Boolean): Boolean = lock.withLock {
+        // Our values left in the file by a process killed mid-change: back to the user's before anything reads it.
+        if (!undoLocked { homeInFront }) return@withLock false
         // The pref outlives the process, and a watchdog may have handed the clocks back since (crash,
         // force-stop, update), or may still do so: caps equal to it count only if the clocks show them,
         // checked every cycle until the process is old enough that an earlier one's watchdog has run.
         val (again, done) = recheck(checked, caps, applied, android.os.SystemClock.elapsedRealtime() - startedAt) { readMaxFreqs(caps.keys) }
         val ok = applyLocked(caps, homeInFront, force = again)
         if (ok && done) checked = true
+        syncWatchdog()
         ok
     }
 
@@ -92,13 +95,61 @@ class AyaModeClocks(context: Context, private val shell: ShellManager) {
         }
         val (path, text) = read() ?: return false
         val edit = AyaMode.withCaps(text, caps) ?: return false
-        if (!write(path, edit.text)) return false
-        // Home reads the file while it starts: wait until the clocks show it, then put the user's values back.
+        // What undoes the write, noted before it: here for the next start, and on the device (the file as it
+        // was) for the restart script, its trap and the watchdog, which run on if this process is killed.
+        prefs.edit(commit = true) { putString(KEY_UNDO, Undo(edit.mode, caps, edit.original, edit.wrote).encode()) }
+        syncWatchdog()
+        if (!shell.exec(Privilege.SHELL, noteAndWrite(path, edit.text)).ok) return false
+        // Home reads the file while it starts: wait until the clocks show it, then put the file back.
         // Up to ~10 s for the accessibility checks when everything goes wrong, then up to 5 s for the clocks.
-        restartHome("$RESTART_HOME\n${AyaMode.waitScript(edit.wrote)}", timeoutMs = 25_000)
-        read()?.let { (p, now) -> AyaMode.restore(now, edit)?.let { write(p, it) } }
+        restartHome(capsRestart(AyaMode.waitScript(edit.wrote)), timeoutMs = 25_000)
         applied = caps
+        // Where Home rewrote the file so the copy no longer matches: the user's values put back one by one.
+        undoLocked { true }
         return true
+    }
+
+    /**
+     * Finishes an undo [apply] noted and did not get to (killed after the write): the user's values back
+     * where the file still holds ours ([AyaMode.restore]), read again, and if Home already applied ours
+     * while they are not what is wanted ([applied]), Home started again once (not while [homeInFront]).
+     * True when no note is left; false keeps it for the next chance (no access, unreadable file, Home in
+     * front) and holds up any apply until then.
+     */
+    private suspend fun undoLocked(homeInFront: suspend () -> Boolean): Boolean {
+        val note = Undo.decode(prefs.getString(KEY_UNDO, null)) ?: return true
+        val edit = note.edit()
+        val file = read()
+        when (val step = undoStep(file?.second, edit)) {
+            Undo.Step.KEEP -> return false
+            Undo.Step.CLEAN -> {}
+            else -> if (!write(file!!.first, step.back!!) || undoStep(read()?.second, edit) != Undo.Step.CLEAN) return false
+        }
+        if (note.caps != applied && homeHolds(edit, readMaxFreqs(edit.wrote.keys))) {
+            if (homeInFront() || !restartHome(RELEASE)) return false
+            applied = emptyMap()
+            checked = false
+        }
+        prefs.edit(commit = true) { remove(KEY_UNDO) }
+        runCatching { shell.exec(Privilege.SHELL, "rm -rf $NOTE_DIR") }
+        syncWatchdog()
+        return true
+    }
+
+    /** A note left by a killed process: finished at the start, with any access and with Clock control off too. */
+    private suspend fun recover() {
+        if (prefs.getString(KEY_UNDO, null) == null) return
+        lock.withLock { undoLocked { homeInFrontNow() } }
+    }
+
+    /** Unknown counts as in front: Home is then restarted later, never over it. */
+    private suspend fun homeInFrontNow(): Boolean =
+        runCatching { shell.exec(Privilege.SHELL, "dumpsys activity activities 2>/dev/null | grep ResumedActivity | head -3") }.getOrNull()
+            ?.takeIf { it.ok && "ResumedActivity" in it.output }?.let { "$HOME/" in it.output } ?: true
+
+    /** The watchdog's part: put the file back if it still holds ours, then Home started again reads the user's mode. */
+    private suspend fun syncWatchdog() {
+        runCatching { watchdog.set("aya_mode", Privilege.SHELL, releaseScript()) }
     }
 
     /**
@@ -134,6 +185,7 @@ class AyaModeClocks(context: Context, private val shell: ShellManager) {
         if (!repairing.compareAndSet(false, true)) return
         try {
             resumeRestart()
+            recover()
             val step = repairStep(
                 done = prefs.getBoolean(KEY_REPAIRED, false),
                 restartedBefore = restartedBefore,
@@ -157,8 +209,9 @@ class AyaModeClocks(context: Context, private val shell: ShellManager) {
     private suspend fun runRepair(): Boolean =
         runCatching { shell.exec(Privilege.SHELL, REPAIR_BUTTON) }.getOrNull()?.takeIf { it.ok }?.let { repaired(it.output) } == true
 
-    /** For the watchdog: Home started again reads the user's own mode. Self-contained (the app is gone then). */
-    fun releaseScript(): String? = RESTART_HOME.takeIf { applied.isNotEmpty() }
+    /** For the watchdog: self-contained (the app is gone then). */
+    private fun releaseScript(): String? =
+        RELEASE.takeIf { applied.isNotEmpty() || prefs.getString(KEY_UNDO, null) != null }
 
     private suspend fun read(): Pair<String, String>? {
         val r = shell.exec(Privilege.SHELL, "f=\$(ls -t $DIR/aya_performance_mode_v*.config 2>/dev/null | head -1); [ -n \"\$f\" ] && echo \"\$f\" && cat \"\$f\"")
@@ -308,8 +361,60 @@ class AyaModeClocks(context: Context, private val shell: ShellManager) {
                 output.lineSequence().firstOrNull { it.startsWith("repaired_list=") }?.removePrefix("repaired_list=")?.split(':')?.containsAll(entries) == true
         private const val KEY_REPAIRED = "button_repaired"
         private const val KEY_RESTARTING = "home_restarting"
+        private const val KEY_UNDO = "undo"
+
+        /** Where the file as it was before our write is kept on the device, with what we wrote and its path. */
+        const val NOTE_DIR = "/data/local/tmp/pocketnuts_aya"
+
+        /** `undo`: the file back as it was if it is still exactly what we wrote (`U` overrides [NOTE_DIR]). */
+        val UNDO_FN = "undo() { u=\${U:-$NOTE_DIR}; f=\$(cat \"\$u/path\" 2>/dev/null); [ -n \"\$f\" ] && cmp -s \"\$u/ours\" \"\$f\" && cat \"\$u/orig\" > \"\$f\"; true; }"
+        val UNDO = "(\n$UNDO_FN\nundo\n)"
+
+        /** The watchdog's release, and a restart with no caps wanted: the file put back first, then Home started. */
+        val RELEASE get() = "$UNDO\n$RESTART_HOME"
+
+        /** A restart with our values in the file: Home started, [wait] for the clocks, the file back (also on a signal). */
+        fun capsRestart(wait: String) = "(\n$UNDO_FN\ntrap 'undo; exit 1' HUP INT TERM\n$RESTART_HOME\n$wait\nundo\n)\ntrue"
+
+        /** The file copied as it is, what we write noted beside it, then written (`>` keeps owner and mode). */
+        fun noteAndWrite(path: String, text: String): String {
+            val b64 = java.util.Base64.getEncoder().encodeToString(text.toByteArray())
+            return "u=\${U:-$NOTE_DIR}; f='$path'; mkdir -p \"\$u\" && cp \"\$f\" \"\$u/orig\" && echo $b64 | base64 -d > \"\$u/ours\" && echo \"\$f\" > \"\$u/path\" && cat \"\$u/ours\" > \"\$f\""
+        }
+
+        /** What undoing [edit] takes, given the file's text now (null: not readable). Never a write on a file that does not parse. */
+        fun undoStep(text: String?, edit: AyaMode.Edit): Undo.Step = when (text?.let { AyaMode.leftover(it, edit) }) {
+            null -> Undo.Step.KEEP
+            false -> Undo.Step.CLEAN
+            true -> AyaMode.restore(text, edit)?.let { Undo.Step.write(it) } ?: Undo.Step.KEEP
+        }
+
+        /** Home applied our values: a capped cpu's limit reads what we wrote (below the user's value). */
+        fun homeHolds(edit: AyaMode.Edit, clocks: Map<Int, Int>): Boolean =
+            edit.wrote.any { (cpu, f) -> f < (edit.original[cpu] ?: f) && clocks[cpu] == f }
         private const val KEY_APPLIED = "applied"
         private const val KEY_BOOT = "boot"
+    }
+}
+
+/** An [AyaModeClocks.apply] in progress, as noted before its write: enough to undo it. */
+data class Undo(val mode: String, val caps: Map<Int, Int>, val original: Map<Int, Int>, val wrote: Map<Int, Int>) {
+    fun edit() = AyaMode.Edit("", mode, original, wrote)
+    fun encode() = listOf(mode, AyaMode.encodeCaps(caps), AyaMode.encodeCaps(original), AyaMode.encodeCaps(wrote)).joinToString(";")
+
+    /** KEEP: try again later; CLEAN: nothing of ours left; else write [back]. */
+    class Step private constructor(val back: String?) {
+        companion object {
+            val KEEP = Step(null)
+            val CLEAN = Step(null)
+            fun write(back: String) = Step(back)
+        }
+    }
+
+    companion object {
+        fun decode(s: String?): Undo? = s?.split(';')?.takeIf { it.size == 4 && it[0].isNotEmpty() }?.let {
+            Undo(it[0], AyaMode.decodeCaps(it[1]), AyaMode.decodeCaps(it[2]), AyaMode.decodeCaps(it[3]))
+        }
     }
 }
 
@@ -335,6 +440,16 @@ object AyaMode {
         val now = cpus(root, edit.mode)
         val back = now.mapValues { (cpu, f) -> if (f == edit.wrote[cpu]) edit.original[cpu] ?: f else f }
         if (back == now) null else json.encodeToString(JsonObject.serializer(), setCpus(root, edit.mode, back))
+    }.getOrNull()
+
+    /**
+     * Whether [edit]'s mode still holds one of our values (one that differs from the user's): null when the
+     * file does not parse, false when the mode is gone.
+     */
+    fun leftover(text: String, edit: Edit): Boolean? = runCatching {
+        val root = json.parseToJsonElement(text).jsonObject
+        val cfg = root.getValue("modeConfigurations").jsonObject[edit.mode]?.jsonObject ?: return@runCatching false
+        cpus(cfg).any { (cpu, f) -> f == edit.wrote[cpu] && f != edit.original[cpu] }
     }.getOrNull()
 
     /** Waits (up to ~5 s) until every capped cpu's limit reads what was written. */

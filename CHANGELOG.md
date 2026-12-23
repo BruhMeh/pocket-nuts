@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Pocket Air Mini, Konkr Pocket Advance**: if Pocket Nuts was closed or crashed while it changed the
+  CPU limits, its limits could stay in your own AYANEO mode, even with Clock control off. Your values
+  now go back right away, or at the next start at the latest.
 - **Pocket Air Mini, Konkr Pocket Advance**: after Pocket Nuts was stopped or crashed with a CPU limit
   in force (the limit is then handed back), the next start with the same profile did not set it again,
   so the CPU ran at your own mode until the profile changed. Pocket Nuts now checks the clocks once
