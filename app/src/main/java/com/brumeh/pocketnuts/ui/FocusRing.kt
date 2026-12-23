@@ -467,14 +467,16 @@ private val CLICK_KEYS = setOf(
 )
 
 /**
- * The second press of a double A: a new press of a click key whose down ([downTime], uptime ms) comes
- * less than [TOO_SOON_MS] after a start was placed by a section change ([placedAt]) would click a control
- * nobody has seen yet (Limit charging, Apply all). Dead to its end like a held one. Moves and B act at once;
- * a press begun before the placement is the held rule's.
+ * The second press of a double A: every event of a click key's press whose down ([downTime], uptime ms) comes
+ * before the app last placed focus ([placedAt]), or less than [TOO_SOON_MS] after it, would click a control
+ * nobody has seen yet (Limit charging, Apply all). Judged by the press's down for its repeats and its up too:
+ * Compose clicks on an up alone, so the up of a press begun on the rail, or pressed while the main thread was
+ * still composing the section, would click the page. A's DPAD_CENTER fallback, and the canceled up Android
+ * sends for it once A's up is consumed, keep A's down time. Moves and B act at once.
+ * A key with no down time (0: `KeyEvent(action, code)`, sent so by some on-screen keyboards) is not judged.
  */
-fun tooSoon(code: Int, action: Int, repeat: Int, downTime: Long, placedAt: Long?): Boolean =
-    code in CLICK_KEYS && action == android.view.KeyEvent.ACTION_DOWN && repeat == 0 &&
-        placedAt != null && downTime >= placedAt && downTime - placedAt < TOO_SOON_MS
+fun tooSoon(code: Int, downTime: Long, placedAt: Long?): Boolean =
+    code in CLICK_KEYS && downTime != 0L && placedAt != null && downTime - placedAt < TOO_SOON_MS
 
 const val TOO_SOON_MS = 350L
 
