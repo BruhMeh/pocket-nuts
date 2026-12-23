@@ -185,7 +185,6 @@ class MainActivity : ComponentActivity() {
                         val pageCoords = remember { arrayOfNulls<LayoutCoordinates>(1) }
                         val pageStart = remember { mutableStateOf<FocusRequester?>(null) }
                         val controls = remember { PageControls() }
-                        val focusPage = { controls.focusStart(pageStart.value ?: page) }
                         // Set by a touch; the next leaving of touch mode is the first key after it.
                         val touched = remember { booleanArrayOf(false) }
                         val bar = with(LocalDensity.current) { TOP_BAR.toPx() }
@@ -193,6 +192,17 @@ class MainActivity : ComponentActivity() {
                         // names later (with its data) move it; a reload that names it again must not move a user's focus.
                         val placed = remember { booleanArrayOf(false) }
                         val pageHasFocus = remember { booleanArrayOf(false) }
+                        val placing = remember { booleanArrayOf(false) }
+                        val shownPage = { pageCoords[0]?.takeIf { it.isAttached }?.boundsInWindow() }
+                        // The page's start; with none named yet (still loading), a control of the page's content on screen,
+                        // never the top bar's buttons, which were the only ones there and took the ring meanwhile.
+                        val focusPage = {
+                            val start = pageStart.value
+                            if (start != null) controls.focusStart(start) else shownPage()?.let { controls.focusOnScreen(it, bar) } ?: false
+                        }
+                        // Focus that no control of the page holds (its control went, a list opened in its place) or that only
+                        // Compose put on the top bar: a start named now may take it even after a key.
+                        val focusLost = { !pageHasFocus[0] || shownPage()?.let { controls.barFocused(it, bar) } == true }
                         // A start whose control is not composed yet (Home's tiles while the device is read, slow after an
                         // update) takes no focus, silently: tried again until it does, while no key moved focus; then the page.
                         val view = LocalView.current
@@ -201,11 +211,20 @@ class MainActivity : ComponentActivity() {
                         // places focus instead (the listener below). It waits rather than stops: the app starts in touch mode.
                         suspend fun placeStart() {
                             Arrival.start()
-                            repeat(START_TRIES) {
-                                if (!placed[0] || railOpen || (!view.isInTouchMode && focusPage())) return
-                                delay(100)
-                            }
-                            if (!view.isInTouchMode) runCatching { page.requestFocus() }
+                            placing[0] = true
+                            try {
+                                repeat(START_TRIES) {
+                                    if ((!placed[0] && !focusLost()) || railOpen || (!view.isInTouchMode && focusPage())) return
+                                    delay(100)
+                                }
+                                if (!view.isInTouchMode) runCatching { page.requestFocus() }
+                            } finally { placing[0] = false }
+                        }
+                        // While the start is on its way and nothing in the page has focus, a D-pad key could only reach the
+                        // top bar (the page still loading): kept until the start is placed, 5 s at most.
+                        DisposableEffect(Unit) {
+                            holdDpad = { placing[0] && !pageHasFocus[0] && !railOpen }
+                            onDispose { holdDpad = { false } }
                         }
                         LaunchedEffect(screen) {
                             if (!railOpen) {
@@ -215,9 +234,9 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                         LaunchedEffect(pageStart.value) {
-                            if (pageStart.value != null && placed[0] && !railOpen) {
+                            if (pageStart.value != null && (placed[0] || focusLost()) && !railOpen) {
                                 delay(120)
-                                if (placed[0]) placeStart()
+                                if (placed[0] || focusLost()) placeStart()
                             }
                         }
                         DisposableEffect(view) {
@@ -295,7 +314,7 @@ class MainActivity : ComponentActivity() {
                                 page = page,
                                 requesters = railItems,
                                 asked = { railAsked[0] },
-                                enterPage = { focusPage() },
+                                enterPage = { if (!focusPage()) runCatching { page.requestFocus() } },
                                 modifier = Modifier.zIndex(1f).onFocusChanged { railOpen = it.hasFocus },
                             )
                         }
@@ -319,8 +338,12 @@ class MainActivity : ComponentActivity() {
 
     private val presses = PressTracker()
 
+    /** True while a page's first focus is still being placed and nothing in it has focus (set by the page). */
+    private var holdDpad: () -> Boolean = { false }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (presses.swallow(event.keyCode, event.action, event.repeatCount)) return true
+        if (event.keyCode in DPAD_KEYS && holdDpad()) return true
         // Start has no action here. Unhandled, Android sends its key map's fallback, DPAD_CENTER, which clicked
         // the focused control; consumed (down and up), after a touch it only shows the focus, like the D-pad.
         if (event.keyCode == KeyEvent.KEYCODE_BUTTON_START) {
@@ -364,6 +387,10 @@ class MainActivity : ComponentActivity() {
 }
 
 private val RAIL_WIDTH = 64.dp
+
+private val DPAD_KEYS = setOf(
+    KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_CENTER,
+)
 
 /** How many times (100 ms apart) a page's first focus is tried while its start control is not there yet. */
 private const val START_TRIES = 50
