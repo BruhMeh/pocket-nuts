@@ -404,7 +404,14 @@ class AyaModeTest {
         c.restarted(2_000)
         assertFalse(force(3, cap))
         assertTrue("lost after the restart: written again", force(5, stock))
+        // Nothing written (AYANEO Home in front, or the write failed): asked again, and again.
+        c.done(false, 5_000)
+        assertTrue(force(5, stock))
+        c.done(false, 5_000)
+        assertTrue(force(6, stock))
+        // Written this time.
         c.restarted(6_000)
+        c.done(true, 6_000)
         // Still not taking: no second forced write, the window still open.
         assertFalse(force(7, stock))
         c.done(true, 7_000)
@@ -418,6 +425,7 @@ class AyaModeTest {
         val balanced = mapOf(0 to 1_500_000, 6 to 1_530_000)
         assertFalse(c.force(balanced, cap, 20_000) { stock })
         c.restarted(21_000)
+        c.done(true, 21_000)
         assertTrue(c.force(balanced, balanced, 30_000 - 2_000) { stock })
     }
 }

@@ -344,12 +344,13 @@ class AyaModeClocks(context: Context, private val shell: ShellManager, private v
             private var checked = false
             private var settleFrom = startedAt
             private var retried: Map<Int, Int>? = null
+            private var forcing: Map<Int, Int>? = null
 
             /** Whether to write [caps] again this cycle. */
             suspend fun force(caps: Map<Int, Int>, applied: Map<Int, Int>, now: Long, current: suspend () -> Map<Int, Int>): Boolean {
                 if (caps != applied) retried = null
                 val stale = recheck(checked, caps, applied, now - settleFrom) { current() }.first
-                return (stale && retried != caps).also { if (it) retried = caps }
+                return (stale && retried != caps).also { forcing = caps.takeIf { _ -> it } }
             }
 
             fun restarted(now: Long) {
@@ -357,7 +358,10 @@ class AyaModeClocks(context: Context, private val shell: ShellManager, private v
                 checked = false
             }
 
+            /** The retry counts only once its write happened: Home in front or a failed write asks again next cycle. */
             fun done(ok: Boolean, now: Long) {
+                if (ok) forcing?.let { retried = it }
+                forcing = null
                 if (ok && now - settleFrom >= SETTLE_MS) checked = true
             }
         }
