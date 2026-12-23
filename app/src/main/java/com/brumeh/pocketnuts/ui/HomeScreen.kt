@@ -114,10 +114,10 @@ import com.brumeh.pocketnuts.ui.theme.WarnColor
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun HomeScreen(onOpen: (Screen) -> Unit, vm: HomeViewModel = viewModel()) {
+fun HomeScreen(onOpen: (Screen) -> Unit, back: Screen? = null, vm: HomeViewModel = viewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
     val setup by vm.shizukuSetup.collectAsStateWithLifecycle()
-    // The page's first focus (homeStart): the access guide without access, else a tile. Home opens unscrolled (DS: the hero was cut).
+    // The page's first focus (homeStart): the access guide without access, else a tile ([back]: the one that opened the section B left). Home opens unscrolled (DS: the hero was cut).
     val start = remember { FocusRequester() }
     // Until the device is read, the tiles and the access card (where the start is) are not final.
     PageLoading(!state.backends.checked)
@@ -206,7 +206,7 @@ fun HomeScreen(onOpen: (Screen) -> Unit, vm: HomeViewModel = viewModel()) {
                 var scrollTop by remember { mutableStateOf(false) }
                 LaunchedEffect(startFocused, scrollTop, scroll.state.maxValue) { if (startFocused && scrollTop) scroll.state.animateScrollTo(0) }
                 ToolTiles(
-                    state, tdp, columns = columns, cardsAbove = cardsAbove, start = start, onOpen = onOpen, backupOpen = backup,
+                    state, tdp, columns = columns, cardsAbove = cardsAbove, start = start, onOpen = onOpen, back = back, backupOpen = backup,
                     onStartFocused = { startFocused = it }, onScrollTop = { scrollTop = it },
                 ) { backup = !backup }
                 if (backup) BackupCard(state, vm)
@@ -620,7 +620,7 @@ private fun Muted(text: String) =
 /** How far a tool's job is done, as the icon at its tile's right edge. */
 internal enum class Mark { DONE, PARTLY, OFF, NONE }
 
-private class Tool(val icon: ImageVector, val title: String, val state: String, val mark: Mark, val onClick: (() -> Unit)?)
+private class Tool(val icon: ImageVector, val title: String, val state: String, val mark: Mark, val onClick: (() -> Unit)?, val opens: Screen? = null)
 
 internal fun mark(done: Int?, total: Int?) = when {
     done == null || total == null || total == 0 -> Mark.NONE
@@ -640,7 +640,7 @@ internal fun chargeMark(enabled: Boolean, issue: ChargeIssue?) = when {
 /** The tools as equal-height tiles: name, state line, state icon. A tool without access is disabled with its reason. */
 @Composable
 private fun ToolTiles(
-    state: HomeState, tdp: TdpSettings, columns: Int, cardsAbove: Boolean, start: FocusRequester, onOpen: (Screen) -> Unit,
+    state: HomeState, tdp: TdpSettings, columns: Int, cardsAbove: Boolean, start: FocusRequester, onOpen: (Screen) -> Unit, back: Screen?,
     backupOpen: Boolean, onStartFocused: (Boolean) -> Unit, onScrollTop: (Boolean) -> Unit, onBackup: () -> Unit,
 ) {
     val t = state.tools
@@ -657,6 +657,7 @@ private fun ToolTiles(
             },
             mark(t.debloatRemoved, state.debloatCount),
             if (state.canDebloat) ({ onOpen(Screen.DEBLOAT) }) else null,
+            Screen.DEBLOAT,
         ),
         Tool(
             Icons.Default.Speed,
@@ -665,6 +666,7 @@ private fun ToolTiles(
             else stringResource(R.string.tool_optimize_sub),
             mark(t.optApplied, t.optTotal),
             if (state.canOptimize) ({ onOpen(Screen.OPTIMIZE) }) else null,
+            Screen.OPTIMIZE,
         ),
         Tool(
             Icons.Default.Tune,
@@ -676,6 +678,7 @@ private fun ToolTiles(
             },
             if (!state.canPerformance) Mark.NONE else if (tdp.enabled) Mark.DONE else Mark.OFF,
             if (state.canPerformance) ({ onOpen(Screen.PERFORMANCE) }) else null,
+            Screen.PERFORMANCE,
         ),
         Tool(
             Icons.Default.BatteryChargingFull,
@@ -691,6 +694,7 @@ private fun ToolTiles(
             },
             chargeMark(charge.enabled, state.chargeIssue),
             if (state.canBattery) ({ onOpen(Screen.BATTERY) }) else null,
+            Screen.BATTERY,
         ),
         Tool(
             Icons.Default.Build,
@@ -704,10 +708,11 @@ private fun ToolTiles(
             },
             mark(t.fixesApplied, fixes),
             if (state.canDevice) ({ onOpen(Screen.DEVICE) }) else null,
+            Screen.DEVICE,
         ),
         Tool(Icons.Default.Save, stringResource(R.string.backup_title), stringResource(R.string.backup_short), Mark.NONE, onBackup),
     )
-    val choice = homeStart(state.backends.hasShell, tools.map { it.onClick != null }, columns, cardsAbove)
+    val choice = homeStart(state.backends.hasShell, tools.map { it.onClick != null }, columns, cardsAbove, tools.indexOfFirst { it.opens != null && it.opens == back }.takeIf { it >= 0 })
     val first = choice.tile?.let { tools[it] }
     // Read again on each change (a card above the tiles going away), not only when the tile's focus changes.
     SideEffect { onScrollTop(choice.scrollTop) }
@@ -728,11 +733,12 @@ internal data class HomeStart(val tile: Int?, val scrollTop: Boolean)
  * Without access the page's primary control is the guide to set it up (in the access card above the
  * tiles), not the one tile that still opens (Settings backup, the last). With access, the first tile
  * that opens; Home is held at its top for it only when it is near the top: in the first row, with no
- * card ([cardsAbove]: update, reboot, access) between the hero and the tiles.
+ * card ([cardsAbove]: update, reboot, access) between the hero and the tiles. [back]: the tile that opened
+ * the section B came back from, while it still opens.
  */
-internal fun homeStart(hasShell: Boolean, opens: List<Boolean>, columns: Int, cardsAbove: Boolean = false): HomeStart {
+internal fun homeStart(hasShell: Boolean, opens: List<Boolean>, columns: Int, cardsAbove: Boolean = false, back: Int? = null): HomeStart {
     if (!hasShell) return HomeStart(null, false)
-    val i = opens.indexOfFirst { it }
+    val i = back?.takeIf { opens.getOrNull(it) == true } ?: opens.indexOfFirst { it }
     return if (i < 0) HomeStart(null, false) else HomeStart(i, i < columns && !cardsAbove)
 }
 

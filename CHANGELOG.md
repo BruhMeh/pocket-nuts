@@ -10,7 +10,7 @@
   scrolled, with the tile cut off, on the first start after an update); the Access step of the setup
   starts on its button; in Performance, A on a list item starts at the top of its page, a game you add
   gets the focus, and removing a game or deleting the sessions keeps focus nearby; in Tweaks, Back to
-  stock returns focus to its slider.
+  stock returns focus to its slider; B from a section opened on Home returns to the tile that opened it.
 - **Controller**: an open confirmation keeps the focus until you choose or press B. Right from Cancel
   could land on the Clock control switch, where the next A changed the clocks. Elsewhere, Right moves
   only along its row; on an item of the Performance list it opens that item.
