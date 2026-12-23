@@ -448,6 +448,15 @@ fun BackArrow(onBack: () -> Unit) {
  */
 fun movesOrClicks(code: Int): Boolean = code in MOVE_KEYS || code in CLICK_KEYS
 
+/**
+ * Whether [code] is held while a page's start is placed ([placing], the rail closed). A click is held for the
+ * whole placing, named start or not: a loaded page that names none (Battery with a charge limit) dropped the
+ * hold while the placing still waited, and the second A of a double one clicked its first control. A move is
+ * held only while the page loads or a start is named: on a loaded page with none, the first key answers.
+ */
+fun heldWhilePlacing(code: Int, placing: Boolean, railOpen: Boolean, loading: Boolean, named: Boolean): Boolean =
+    placing && !railOpen && (code in CLICK_KEYS || (code in MOVE_KEYS && (loading || named)))
+
 private val MOVE_KEYS = setOf(
     android.view.KeyEvent.KEYCODE_DPAD_UP, android.view.KeyEvent.KEYCODE_DPAD_DOWN,
     android.view.KeyEvent.KEYCODE_DPAD_LEFT, android.view.KeyEvent.KEYCODE_DPAD_RIGHT, android.view.KeyEvent.KEYCODE_TAB,

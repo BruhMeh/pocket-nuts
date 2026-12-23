@@ -4,6 +4,7 @@ import android.view.KeyEvent
 import com.brumeh.pocketnuts.ui.PressTracker
 import com.brumeh.pocketnuts.ui.movesOrClicks
 import com.brumeh.pocketnuts.ui.tooSoon
+import com.brumeh.pocketnuts.ui.heldWhilePlacing
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -113,5 +114,27 @@ class PressTrackerTest {
         // The next press acts.
         assertFalse(p.swallow(a, down, 0))
         assertFalse(tooSoon(a, down, 0, 10_600L, 10_000L))
+    }
+
+    @Test fun aClickIsHeldForTheWholePlacingAMoveOnlyWhileTheStartIsOnItsWay() {
+        val a = KeyEvent.KEYCODE_BUTTON_A
+        fun held(code: Int, placing: Boolean = true, railOpen: Boolean = false, loading: Boolean = false, named: Boolean = false) =
+            heldWhilePlacing(code, placing, railOpen, loading, named)
+        // Loading: both held.
+        assertTrue(held(a, loading = true))
+        assertTrue(held(dpadDown, loading = true))
+        // Loaded, no start named, placing still waiting (Battery with a charge limit): the click held, the move answers.
+        assertTrue(held(a))
+        assertTrue(held(center))
+        assertFalse(held(dpadDown))
+        // Loaded with a start named: both held.
+        assertTrue(held(a, named = true))
+        assertTrue(held(dpadDown, named = true))
+        // The rail open, or the placing over: nothing held.
+        assertFalse(held(a, railOpen = true, loading = true))
+        assertFalse(held(a, placing = false, loading = true, named = true))
+        // B, L1/R1 are never held.
+        assertFalse(held(KeyEvent.KEYCODE_BUTTON_B, loading = true))
+        assertFalse(held(KeyEvent.KEYCODE_BUTTON_R1, named = true))
     }
 }
