@@ -30,6 +30,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CoroutineScope
 import androidx.compose.runtime.compositionLocalOf
 import com.brumeh.pocketnuts.R
 import androidx.compose.ui.res.stringResource
@@ -502,6 +503,41 @@ object FocusPlaced {
         if (com.brumeh.pocketnuts.BuildConfig.DEBUG) android.util.Log.d("NutsKeys", "focus placed at=$at")
     }
 }
+
+/**
+ * The page holds the ring for a moment while something closes in place: taken before its focused control leaves
+ * (the report choices), so focus never passes through no control. In that gap the page's start took the
+ * ring and Home scrolled to it, and the control that followed took it back from a page left part way. The control
+ * that follows takes it from the page; if none has within a few frames, a control already on screen gets it.
+ * Only the page with the side rail has one ([page] null otherwise: no hold).
+ */
+object RingHold {
+    @Volatile internal var on = false
+    internal var page: FocusRequester? = null
+    internal var keys: () -> Boolean = { false }
+    internal var onScreen: () -> Unit = {}
+    internal var scope: CoroutineScope? = null
+
+    fun take() {
+        val p = page ?: return
+        if (!keys()) return
+        on = true
+        runCatching { p.requestFocus() }
+        if (!p.focusedItself()) { on = false; return }
+        if (com.brumeh.pocketnuts.BuildConfig.DEBUG) android.util.Log.d("NutsKeys", "ring held by the page")
+        scope?.launch {
+            repeat(5) { withFrameNanos { } }
+            if (page === p && p.focusedItself()) {
+                if (com.brumeh.pocketnuts.BuildConfig.DEBUG) android.util.Log.d("NutsKeys", "no control took the ring: one on screen")
+                onScreen()
+            }
+        }
+    }
+}
+
+/** True when this requester's own control has focus (not one inside it): only that one can be captured. */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+private fun FocusRequester.focusedItself(): Boolean = runCatching { captureFocus().also { if (it) freeFocus() } }.getOrDefault(false)
 
 /** Asks this requester for focus as the app's own placing ([FocusPlaced]): once it holds it, a click key right after is dead. */
 fun FocusRequester.placeFocus() {
