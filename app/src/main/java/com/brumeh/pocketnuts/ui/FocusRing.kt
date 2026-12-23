@@ -506,7 +506,7 @@ object FocusPlaced {
 
 /**
  * The page holds the ring for a moment while something closes in place: taken before its focused control leaves
- * (report choices, a confirm), so focus never passes through no control. In that gap the page's start took the
+ * (the report choices), so focus never passes through no control. In that gap the page's start took the
  * ring and Home scrolled to it, and the control that followed took it back from a page left part way. The control
  * that follows takes it from the page; if none has within a few frames, a control already on screen gets it.
  * Only the page with the side rail has one ([page] null otherwise: no hold).

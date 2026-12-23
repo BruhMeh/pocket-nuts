@@ -234,9 +234,8 @@ class Confirm {
     internal var refocus = false
     val origin = FocusRequester()
     fun ask() { open = true }
-    // The page takes the ring before the focused button leaves with the block ([RingHold]).
-    fun cancel() { RingHold.take(); open = false; refocus = true }
-    fun confirm(action: () -> Unit) { RingHold.take(); open = false; action() }
+    fun cancel() { open = false; refocus = true }
+    fun confirm(action: () -> Unit) { open = false; action() }
 }
 
 @Composable

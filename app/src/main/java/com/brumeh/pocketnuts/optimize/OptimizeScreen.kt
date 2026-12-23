@@ -1,7 +1,6 @@
 package com.brumeh.pocketnuts.optimize
 
 import com.brumeh.pocketnuts.ui.placeFocus
-import com.brumeh.pocketnuts.ui.RingHold
 import com.brumeh.pocketnuts.ui.PageLoading
 import com.brumeh.pocketnuts.ui.RingGap
 import com.brumeh.pocketnuts.ui.Gap
@@ -654,8 +653,7 @@ private fun MaintenanceCard(s: OptimizeUiState, vm: OptimizeViewModel) {
                 Spacer(Modifier.width(12.dp))
                 // Clearing caches has no way back; the others only cost time.
                 if (action != MaintenanceAction.TRIM_CACHES) {
-                    // The list leaves for the running block with this button focused: the page holds the ring until its Cancel takes it.
-                    OutlinedButton(modifier = Modifier.control(), onClick = { RingHold.take(); vm.runMaintenance(action) }, enabled = !s.anyRunning) {
+                    OutlinedButton(modifier = Modifier.control(), onClick = { vm.runMaintenance(action) }, enabled = !s.anyRunning) {
                         Text(stringResource(R.string.maint_run))
                     }
                 } else if (!clear.open) ConfirmTrigger(clear, stringResource(R.string.maint_run), enabled = !s.anyRunning)
