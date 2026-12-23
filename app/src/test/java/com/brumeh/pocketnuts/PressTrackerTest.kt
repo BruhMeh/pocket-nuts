@@ -104,6 +104,10 @@ class PressTrackerTest {
         assertFalse(tooSoon(dpadDown, placed + 10, placed))
         assertFalse(tooSoon(KeyEvent.KEYCODE_BUTTON_B, placed - 10, placed))
         assertFalse(tooSoon(a, placed + 10, null))
+        // A key with no down time (an on-screen keyboard's Enter or Space) is not judged.
+        assertFalse(tooSoon(KeyEvent.KEYCODE_ENTER, 0L, placed))
+        assertFalse(tooSoon(KeyEvent.KEYCODE_SPACE, 0L, placed))
+        assertFalse(tooSoon(center, 0L, placed))
     }
 
     @Test fun aTooSoonPressIsDeadToItsEnd() {

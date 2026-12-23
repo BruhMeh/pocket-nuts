@@ -473,9 +473,10 @@ private val CLICK_KEYS = setOf(
  * Compose clicks on an up alone, so the up of a press begun on the rail, or pressed while the main thread was
  * still composing the section, would click the page. A's DPAD_CENTER fallback, and the canceled up Android
  * sends for it once A's up is consumed, keep A's down time. Moves and B act at once.
+ * A key with no down time (0: `KeyEvent(action, code)`, sent so by some on-screen keyboards) is not judged.
  */
 fun tooSoon(code: Int, downTime: Long, placedAt: Long?): Boolean =
-    code in CLICK_KEYS && placedAt != null && downTime - placedAt < TOO_SOON_MS
+    code in CLICK_KEYS && downTime != 0L && placedAt != null && downTime - placedAt < TOO_SOON_MS
 
 const val TOO_SOON_MS = 350L
 
