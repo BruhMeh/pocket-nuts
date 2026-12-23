@@ -1,5 +1,6 @@
 package com.brumeh.pocketnuts.tdp
 
+import com.brumeh.pocketnuts.ui.PageLoading
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.PaddingValues
@@ -163,6 +164,7 @@ internal fun perfItem(code: String): PerfItem = when {
 @Composable
 fun PerformanceScreen(onBack: () -> Unit, vm: PerformanceViewModel = viewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
+    PageLoading(s.loading)
     LifecycleResumeEffect(Unit) {
         vm.startLive()
         vm.refreshOverlayAllowed()

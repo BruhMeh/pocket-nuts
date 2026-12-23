@@ -1,5 +1,6 @@
 package com.brumeh.pocketnuts.debloat
 
+import com.brumeh.pocketnuts.ui.PageLoading
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
@@ -124,6 +125,7 @@ import com.brumeh.pocketnuts.ui.topBarHeight
 @Composable
 fun DebloatScreen(onBack: () -> Unit, vm: DebloatViewModel = viewModel()) {
     val s by vm.state.collectAsStateWithLifecycle()
+    PageLoading(s.loading && s.entries.isEmpty())
     // Back on this screen (Optimization may have disabled some apps): re-read the device.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (s.running == null && s.entries.isNotEmpty()) vm.load() }
 
