@@ -463,7 +463,7 @@ private fun SendReport(state: HomeState, send: SendActions, modifier: Modifier =
         if (github) OutlinedButton(onClick = { asking = false; send.github() }, enabled = !state.reportBusy, modifier = Modifier.control().weight(1f)) { Text(stringResource(R.string.open_issue)) }
         OutlinedButton(onClick = { asking = false }, modifier = Modifier.control().weight(1f)) { Text(stringResource(R.string.cancel)) }
     }
-    LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
+    LaunchedEffect(Unit) { first.placeFocus() }
 }
 
 /** Report a bug and Send device report, the links the hero carried on every visit. */

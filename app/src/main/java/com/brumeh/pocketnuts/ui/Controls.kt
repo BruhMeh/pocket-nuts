@@ -248,7 +248,7 @@ val openConfirms = mutableIntStateOf(0)
 @Composable
 fun ConfirmTrigger(c: Confirm, text: String, enabled: Boolean, modifier: Modifier = Modifier) {
     OutlinedButton(c::ask, modifier.control().focusRequester(c.origin), enabled) { Text(text) }
-    LaunchedEffect(Unit) { if (c.refocus) { c.refocus = false; runCatching { c.origin.requestFocus() } } }
+    LaunchedEffect(Unit) { if (c.refocus) { c.refocus = false; c.origin.placeFocus() } }
 }
 
 /**
@@ -311,7 +311,7 @@ fun ConfirmBlock(c: Confirm, ask: String, detail: String, action: String, onConf
         } } }
         }
     }
-    LaunchedEffect(Unit) { runCatching { cancel.requestFocus() } }
+    LaunchedEffect(Unit) { cancel.placeFocus() }
     DisposableEffect(Unit) {
         openConfirms.intValue++
         onDispose { openConfirms.intValue-- }

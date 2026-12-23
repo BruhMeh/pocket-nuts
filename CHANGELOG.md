@@ -5,8 +5,8 @@
 - **Controller**: Start no longer presses the focused control, in the app and in the quick panel.
   After a touch, the first D-pad, A or Start press only shows where focus is, also when the button is
   held, and after scrolling by touch it picks a control you can see instead of jumping back to the top.
-  A quick second A right after a section opens no longer presses its first control before you see it
-  (it could turn on Limit charging or run Apply all).
+  A quick second A right after a section, a confirmation or a choice opens no longer presses its first
+  control before you see it (it could turn on Limit charging, run Apply all or share the device report).
 - **Controller**: the info button of each optimization and fix row can be reached with Right.
 - **Controller**: focus lands where you expect: Home opens at its top on the first tile (it could open
   scrolled, with the tile cut off, on the first start after an update); the Access step of the setup

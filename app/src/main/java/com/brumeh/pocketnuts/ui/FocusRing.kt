@@ -448,6 +448,15 @@ fun BackArrow(onBack: () -> Unit) {
  */
 fun movesOrClicks(code: Int): Boolean = code in MOVE_KEYS || code in CLICK_KEYS
 
+/**
+ * Whether [code] is held while a page's start is placed ([placing], the rail closed). A click is held for the
+ * whole placing, named start or not: a loaded page that names none (Battery with a charge limit) dropped the
+ * hold while the placing still waited, and the second A of a double one clicked its first control. A move is
+ * held only while the page loads or a start is named: on a loaded page with none, the first key answers.
+ */
+fun heldWhilePlacing(code: Int, placing: Boolean, railOpen: Boolean, loading: Boolean, named: Boolean): Boolean =
+    placing && !railOpen && (code in CLICK_KEYS || (code in MOVE_KEYS && (loading || named)))
+
 private val MOVE_KEYS = setOf(
     android.view.KeyEvent.KEYCODE_DPAD_UP, android.view.KeyEvent.KEYCODE_DPAD_DOWN,
     android.view.KeyEvent.KEYCODE_DPAD_LEFT, android.view.KeyEvent.KEYCODE_DPAD_RIGHT, android.view.KeyEvent.KEYCODE_TAB,
@@ -468,6 +477,24 @@ fun tooSoon(code: Int, action: Int, repeat: Int, downTime: Long, placedAt: Long?
         placedAt != null && downTime >= placedAt && downTime - placedAt < TOO_SOON_MS
 
 const val TOO_SOON_MS = 350L
+
+/**
+ * When the app itself last placed focus after something changed under a click (a section's start, a confirm
+ * or notice opened in place, focus handed back when one closed): [tooSoon] measures from here. Not for the
+ * user's own moves, nor the first key after a touch. One window has the keys at a time, so one value.
+ */
+object FocusPlaced {
+    @Volatile var at: Long? = null
+        private set
+
+    fun now() { at = android.os.SystemClock.uptimeMillis() }
+}
+
+/** Asks this requester for focus as the app's own placing ([FocusPlaced]): once it holds it, a click key right after is dead. */
+fun FocusRequester.placeFocus() {
+    runCatching { requestFocus() }
+    if (holdsFocus()) FocusPlaced.now()
+}
 
 /**
  * Keeps the rest of a press whose first down never reached the window: Android spends the first D-pad

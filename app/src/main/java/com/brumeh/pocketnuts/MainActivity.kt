@@ -7,7 +7,6 @@ import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalInputModeManager
 import android.content.Context
 import android.os.Bundle
-import android.os.SystemClock
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.input.key.type
@@ -101,6 +100,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import com.brumeh.pocketnuts.ui.HomeScreen
 import com.brumeh.pocketnuts.ui.movesOrClicks
 import com.brumeh.pocketnuts.ui.tooSoon
+import com.brumeh.pocketnuts.ui.heldWhilePlacing
+import com.brumeh.pocketnuts.ui.FocusPlaced
 import com.brumeh.pocketnuts.ui.LocalPageLoading
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.platform.LocalDensity
@@ -247,7 +248,7 @@ class MainActivity : ComponentActivity() {
                                 Arrival.start()
                                 repeat(START_TRIES) {
                                     if ((!placed[0] && !focusLost()) || railOpen) return
-                                    if (!view.isInTouchMode && focusPage()) { startPlacedAt = SystemClock.uptimeMillis(); return }
+                                    if (!view.isInTouchMode && focusPage()) { FocusPlaced.now(); return }
                                     // Loaded with no start and nothing of its content to focus (Battery without a charge limit,
                                     // Debloat without access): nothing is placed, the top bar gets no ring; the first key moves.
                                     if (!loading.value && pageStart.value == null) return
@@ -256,16 +257,17 @@ class MainActivity : ComponentActivity() {
                                 // A start named that never took focus; not while the page still loads (it places its start then).
                                 if (!view.isInTouchMode && !loading.value) {
                                     ourFocus { runCatching { page.requestFocus() } }
-                                    startPlacedAt = SystemClock.uptimeMillis()
+                                    FocusPlaced.now()
                                 }
                             } finally { placing[0]-- }
                         }
                         // While the page's start is on its way (loading, or named and not composed yet), no D-pad or center
                         // key reaches any control, whichever one Compose focused meanwhile: a center down pressed the hero's
                         // button and stayed drawn pressed once the start took focus (S2 Pro). Kept until the start is placed,
-                        // 5 s at most. A loaded page that names no start answers at once.
+                        // 5 s at most. A loaded page that names no start answers a move at once; a click waits for the placing
+                        // to end (heldWhilePlacing), so a double A never reaches a control placed by nobody yet.
                         DisposableEffect(Unit) {
-                            holdDpad = { placing[0] > 0 && !railOpen && (loading.value || pageStart.value != null) }
+                            holdDpad = { code -> heldWhilePlacing(code, placing[0] > 0, railOpen, loading.value, pageStart.value != null) }
                             onDispose { holdDpad = { false } }
                         }
                         LaunchedEffect(screen) {
@@ -365,7 +367,7 @@ class MainActivity : ComponentActivity() {
                                 requesters = railItems,
                                 asked = { railAsked[0] },
                                 enterPage = {
-                                    if (focusPage()) startPlacedAt = SystemClock.uptimeMillis() else {
+                                    if (focusPage()) FocusPlaced.now() else {
                                         // Not while the start is still to come: the top bar's Refresh is all there is then.
                                         if (!loading.value && pageStart.value == null) ourFocus { runCatching { page.requestFocus() } }
                                         // Nothing in the page takes focus yet (a section still loading): the rail would keep it
@@ -404,16 +406,13 @@ class MainActivity : ComponentActivity() {
     private val presses = PressTracker()
 
     /** True while a page's start is still on its way (set by the page): keys that move or click are kept from every control. */
-    private var holdDpad: () -> Boolean = { false }
-
-    /** When a section change last placed a page's start (uptime ms): a click key pressed right after is dead ([tooSoon]). */
-    private var startPlacedAt: Long? = null
+    private var holdDpad: (Int) -> Boolean = { false }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         // Debug builds log every key and what happened to it (tag NutsKeys), to see what reaches the window on a device.
         if (!BuildConfig.DEBUG) return route(event).first
         val touch = window.decorView.isInTouchMode
-        val hold = holdDpad()
+        val hold = holdDpad(event.keyCode)
         val (handled, why) = route(event)
         android.util.Log.d(
             "NutsKeys",
@@ -430,8 +429,8 @@ class MainActivity : ComponentActivity() {
         // A held press is dead to its end: its up (A's DPAD_CENTER fallback) would click whatever got focus meanwhile.
         // Every key that moves or clicks, also A before its fallback, and also the repeats of a press begun before
         // the placing: once held, a press is dead to its end, so even held past the 5 s nothing is pressed.
-        if (movesOrClicks(event.keyCode) && holdDpad()) { presses.forget(event.keyCode); return true to "held-placing" }
-        if (tooSoon(event.keyCode, event.action, event.repeatCount, event.downTime, startPlacedAt)) { presses.forget(event.keyCode); return true to "too-soon" }
+        if (holdDpad(event.keyCode)) { presses.forget(event.keyCode); return true to "held-placing" }
+        if (tooSoon(event.keyCode, event.action, event.repeatCount, event.downTime, FocusPlaced.at)) { presses.forget(event.keyCode); return true to "too-soon" }
         // Start has no action here. Unhandled, Android sends its key map's fallback, DPAD_CENTER, which clicked
         // the focused control; consumed (down and up), after a touch it only shows the focus, like the D-pad.
         if (event.keyCode == KeyEvent.KEYCODE_BUTTON_START) {
