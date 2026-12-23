@@ -198,11 +198,11 @@ class MainActivity : ComponentActivity() {
                         val view = LocalView.current
                         // Never in touch mode (a page opened by a tap): clickables refuse focus there and a text field in use
                         // would lose it, and a soft keyboard sends no key that would stop this; the first key after the touch
-                        // places focus instead (the listener below).
+                        // places focus instead (the listener below). It waits rather than stops: the app starts in touch mode.
                         suspend fun placeStart() {
                             Arrival.start()
                             repeat(START_TRIES) {
-                                if (!placed[0] || railOpen || view.isInTouchMode || focusPage()) return
+                                if (!placed[0] || railOpen || (!view.isInTouchMode && focusPage())) return
                                 delay(100)
                             }
                             if (!view.isInTouchMode) runCatching { page.requestFocus() }
