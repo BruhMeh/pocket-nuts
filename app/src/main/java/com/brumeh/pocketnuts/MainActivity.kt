@@ -243,13 +243,16 @@ class MainActivity : ComponentActivity() {
                         // places focus instead (the listener below). It waits rather than stops: the app starts in touch mode.
                         suspend fun placeStart(ready: () -> Boolean) {
                             placing[0]++
+                            if (BuildConfig.DEBUG) android.util.Log.d("NutsKeys", "placing ${placing[0]} begins at=${android.os.SystemClock.uptimeMillis()}")
                             try {
                                 delay(120)
                                 if (!ready()) return
                                 Arrival.start()
                                 repeat(START_TRIES) {
                                     if ((!placed[0] && !focusLost()) || railOpen) return
-                                    if (!view.isInTouchMode && focusPage()) { FocusPlaced.now(); return }
+                                    // A start that already has focus is not placed again: the guard counts from when it took it.
+                                    val had = pageStart.value?.holdsFocus() == true
+                                    if (!view.isInTouchMode && focusPage()) { if (!had) FocusPlaced.now(); return }
                                     // Loaded with no start and nothing of its content to focus (Battery without a charge limit,
                                     // Debloat without access): nothing is placed, the top bar gets no ring; the first key moves.
                                     if (!loading.value && pageStart.value == null) return
@@ -267,7 +270,10 @@ class MainActivity : ComponentActivity() {
                         // 5 s at most. A loaded page that names no start answers a move at once; a click waits for the placing
                         // to end (heldWhilePlacing), so a double A never reaches a control placed by nobody yet.
                         DisposableEffect(Unit) {
-                            holdDpad = { code -> heldWhilePlacing(code, placing[0] > 0, railOpen, loading.value, pageStart.value != null) }
+                            holdDpad = { code ->
+                                val busy = placing[0] > 0 && !railOpen
+                                heldWhilePlacing(code, busy, railOpen, loading.value, pageStart.value != null, busy && pageStart.value?.holdsFocus() == true)
+                            }
                             railHasFocus = { railOpen }
                             onDispose { holdDpad = { false }; railHasFocus = { false } }
                         }
