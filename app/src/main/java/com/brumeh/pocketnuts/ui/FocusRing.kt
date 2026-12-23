@@ -308,13 +308,14 @@ fun FocusRequester.holdsFocus(): Boolean =
 /**
  * Focuses this requester's control once it is composed (an item just added, a pane whose list is still
  * loading): tried each frame, for up to [frames], and never again once it, or a control inside it, took
- * focus: asking a group once more would pull back a key that already moved focus inside it.
+ * focus: asking a group once more would pull back a key that already moved focus inside it. Marked as
+ * the app's own placing ([FocusPlaced]): it follows an A (a list item into its pane, a game added).
  */
 suspend fun FocusRequester.focusWhenThere(frames: Int = 30) {
     repeat(frames) {
         withFrameNanos { }
         runCatching { requestFocus() }
-        if (holdsFocus()) return
+        if (holdsFocus()) { FocusPlaced.now(); return }
     }
 }
 
@@ -489,7 +490,10 @@ object FocusPlaced {
     @Volatile var at: Long? = null
         private set
 
-    fun now() { at = android.os.SystemClock.uptimeMillis() }
+    fun now() {
+        at = android.os.SystemClock.uptimeMillis()
+        if (com.brumeh.pocketnuts.BuildConfig.DEBUG) android.util.Log.d("NutsKeys", "focus placed at=$at")
+    }
 }
 
 /** Asks this requester for focus as the app's own placing ([FocusPlaced]): once it holds it, a click key right after is dead. */

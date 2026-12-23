@@ -102,6 +102,7 @@ import com.brumeh.pocketnuts.ui.movesOrClicks
 import com.brumeh.pocketnuts.ui.tooSoon
 import com.brumeh.pocketnuts.ui.heldWhilePlacing
 import com.brumeh.pocketnuts.ui.FocusPlaced
+import com.brumeh.pocketnuts.ui.placeFocus
 import com.brumeh.pocketnuts.ui.LocalPageLoading
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.platform.LocalDensity
@@ -256,8 +257,7 @@ class MainActivity : ComponentActivity() {
                                 }
                                 // A start named that never took focus; not while the page still loads (it places its start then).
                                 if (!view.isInTouchMode && !loading.value) {
-                                    ourFocus { runCatching { page.requestFocus() } }
-                                    FocusPlaced.now()
+                                    ourFocus { page.placeFocus() }
                                 }
                             } finally { placing[0]-- }
                         }
@@ -268,7 +268,8 @@ class MainActivity : ComponentActivity() {
                         // to end (heldWhilePlacing), so a double A never reaches a control placed by nobody yet.
                         DisposableEffect(Unit) {
                             holdDpad = { code -> heldWhilePlacing(code, placing[0] > 0, railOpen, loading.value, pageStart.value != null) }
-                            onDispose { holdDpad = { false } }
+                            railHasFocus = { railOpen }
+                            onDispose { holdDpad = { false }; railHasFocus = { false } }
                         }
                         LaunchedEffect(screen) {
                             if (!railOpen) placeStart { placed[0] = true; true }
@@ -369,7 +370,7 @@ class MainActivity : ComponentActivity() {
                                 enterPage = {
                                     if (focusPage()) FocusPlaced.now() else {
                                         // Not while the start is still to come: the top bar's Refresh is all there is then.
-                                        if (!loading.value && pageStart.value == null) ourFocus { runCatching { page.requestFocus() } }
+                                        if (!loading.value && pageStart.value == null) ourFocus { page.placeFocus() }
                                         // Nothing in the page takes focus yet (a section still loading): the rail would keep it
                                         // and stay open, and no start is placed while it is open. It lets go, no control takes
                                         // the ring meanwhile (railGap), and the start follows.
@@ -408,17 +409,22 @@ class MainActivity : ComponentActivity() {
     /** True while a page's start is still on its way (set by the page): keys that move or click are kept from every control. */
     private var holdDpad: (Int) -> Boolean = { false }
 
+    /** Whether the side rail has focus, for the debug key log only. */
+    private var railHasFocus: () -> Boolean = { false }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         // Debug builds log every key and what happened to it (tag NutsKeys), to see what reaches the window on a device.
         if (!BuildConfig.DEBUG) return route(event).first
         val touch = window.decorView.isInTouchMode
         val hold = holdDpad(event.keyCode)
+        val rail = railHasFocus()
+        val sincePlaced = FocusPlaced.at?.let { "${event.downTime - it}ms" } ?: "none"
         val (handled, why) = route(event)
         android.util.Log.d(
             "NutsKeys",
             "${KeyEvent.keyCodeToString(event.keyCode)} action=${event.action} rep=${event.repeatCount} " +
                 "src=0x${Integer.toHexString(event.source)} flags=0x${Integer.toHexString(event.flags)} dev=${event.deviceId} " +
-                "touch=$touch hold=$hold -> $why handled=$handled",
+                "touch=$touch hold=$hold rail=$rail sincePlaced=$sincePlaced -> $why handled=$handled",
         )
         return handled
     }
