@@ -14,6 +14,11 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.input.InputMode
+import androidx.compose.ui.platform.LocalInputModeManager
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.geometry.Rect
 import android.os.SystemClock
@@ -502,6 +507,49 @@ object FocusPlaced {
 fun FocusRequester.placeFocus() {
     runCatching { requestFocus() }
     if (holdsFocus()) FocusPlaced.now()
+}
+
+/**
+ * Whether a control disabled while its own work runs is owed the ring: it was ([owed], it just closed what stood in its
+ * place), it had it as the work began ([busy], [focused]), and, once the work ends ([wasBusy]), only if it kept it.
+ */
+fun ringOwed(owed: Boolean, busy: Boolean, wasBusy: Boolean, focused: Boolean): Boolean = when {
+    busy -> owed || focused
+    wasBusy -> owed && focused
+    else -> owed
+}
+
+/**
+ * Keeps the ring on a control that is disabled while [busy] (a disabled clickable drops its focus, and the next key
+ * found nothing focused: Compose put the ring on a Home tile). While owed ([ringOwed]) it holds the ring, inert, and
+ * takes it back once enabled, both as placings. Goes after [control], so the ring shows on it.
+ */
+@Composable
+fun Modifier.ringWhileBusy(busy: Boolean, owed: BooleanArray = remember { booleanArrayOf(false) }): Modifier {
+    val target = remember { FocusRequester() }
+    val focused = remember { booleanArrayOf(false) }
+    val wasBusy = remember { booleanArrayOf(false) }
+    // Read before this composition's changes take the disabled control's focus away.
+    owed[0] = ringOwed(owed[0], busy, wasBusy[0], focused[0])
+    wasBusy[0] = busy
+    val keys = LocalInputModeManager.current.inputMode == InputMode.Keyboard
+    LaunchedEffect(busy) {
+        if (owed[0] && keys) target.placeFocus()
+        if (!busy) owed[0] = false
+    }
+    return onFocusChanged { focused[0] = it.hasFocus }.focusRequester(target).focusable(busy && owed[0] && keys)
+}
+
+/**
+ * Runs [onLeave] when this control leaves holding focus (its card went with its own A): nothing else asks for the
+ * ring then, and the next key found nothing focused.
+ */
+@Composable
+fun Modifier.ringOnLeave(onLeave: () -> Unit): Modifier {
+    val focused = remember { booleanArrayOf(false) }
+    val leave by rememberUpdatedState(onLeave)
+    DisposableEffect(Unit) { onDispose { if (focused[0]) leave() } }
+    return onFocusChanged { focused[0] = it.hasFocus }
 }
 
 /**
