@@ -254,7 +254,23 @@ class PageControls {
  * True when this requester's control has focus now. Compose sends focus callbacks later, so a
  * request's result is read from the focus state itself: only a focused control can be captured.
  */
-private fun FocusRequester.holdsFocus(): Boolean = runCatching { captureFocus().also { if (it) freeFocus() } }.getOrDefault(false)
+fun FocusRequester.holdsFocus(): Boolean = runCatching { captureFocus().also { if (it) freeFocus() } }.getOrDefault(false)
+
+/** Focuses this requester's control once it is composed (an item just added): tried each frame, for up to [frames]. */
+suspend fun FocusRequester.focusWhenThere(frames: Int = 30) {
+    repeat(frames) {
+        withFrameNanos { }
+        runCatching { requestFocus() }
+        if (holdsFocus()) return
+    }
+}
+
+/** Where focus goes when [removed] leaves [items]: the next item, else the previous one; null when none is left. */
+fun <T> neighbourAfterRemoval(items: List<T>, removed: T): T? {
+    val i = items.indexOf(removed)
+    if (i < 0) return null
+    return items.getOrNull(i + 1) ?: items.getOrNull(i - 1)
+}
 
 val LocalPageControls = compositionLocalOf<PageControls?> { null }
 
