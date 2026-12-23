@@ -102,8 +102,9 @@ class AyaModeClocks(context: Context, private val shell: ShellManager, private v
         // Home reads the file while it starts: wait until the clocks show it, then put the file back.
         // Worst case: ~10-15 s for the accessibility checks when everything goes wrong, ~1 s for the force-stop
         // and start, then 8 s of sleeps (plus the clock reads) for the clocks: under 30 s.
-        restartHome(capsRestart(AyaMode.clockCheck(edit.wrote)), timeoutMs = 30_000)
+        restartHome(capsRestart(AyaMode.clockCheck(edit.wrote), readable = AyaMode.clocksReadable(edit.wrote)), timeoutMs = 30_000)
         applied = caps
+        capCheck.wrote(caps)
         // Where Home rewrote the file so the copy no longer matches: the user's values put back one by one.
         undoLocked { true }
         return true
@@ -331,8 +332,14 @@ class AyaModeClocks(context: Context, private val shell: ShellManager, private v
          * [SETTLE_MS] old, since an earlier process's watchdog looks every 2 s and may release the cap
          * after a first cycle found it in force. [current] is read only while the check runs.
          */
-        inline fun recheck(checked: Boolean, caps: Map<Int, Int>, applied: Map<Int, Int>, ageMs: Long, current: () -> Map<Int, Int>): Pair<Boolean, Boolean> {
-            val again = !checked && caps == applied && caps.isNotEmpty() && !stillApplied(caps, applied, current())
+        inline fun recheck(
+            checked: Boolean, caps: Map<Int, Int>, applied: Map<Int, Int>, ageMs: Long,
+            trustUnread: Boolean = false, current: () -> Map<Int, Int>,
+        ): Pair<Boolean, Boolean> {
+            val again = !checked && caps == applied && caps.isNotEmpty() && current().let { now ->
+                // [trustUnread]: a cpu whose limit cannot be read (0660 system on some models) holds unless shown above it.
+                !stillApplied(caps, applied, now) && !(trustUnread && caps.none { (cpu, cap) -> now[cpu]?.let { it > cap } == true })
+            }
             return again to (checked || ageMs >= SETTLE_MS)
         }
 
@@ -346,17 +353,27 @@ class AyaModeClocks(context: Context, private val shell: ShellManager, private v
             private var settleFrom = startedAt
             private var retried: Map<Int, Int>? = null
             private var forcing: Map<Int, Int>? = null
+            private var made: Map<Int, Int>? = null
 
-            /** Whether to write [caps] again this cycle. */
+            /**
+             * Whether to write [caps] again this cycle. Clocks that cannot be read prove nothing: trusted for caps
+             * this process wrote ([wrote]), but caps known only from the pref (a watchdog may have released
+             * them) get the one write.
+             */
             suspend fun force(caps: Map<Int, Int>, applied: Map<Int, Int>, now: Long, current: suspend () -> Map<Int, Int>): Boolean {
                 if (caps != applied) retried = null
-                val stale = recheck(checked, caps, applied, now - settleFrom) { current() }.first
+                val stale = recheck(checked, caps, applied, now - settleFrom, trustUnread = made == caps) { current() }.first
                 return (stale && retried != caps).also { forcing = caps.takeIf { _ -> it } }
             }
 
             fun restarted(now: Long) {
                 settleFrom = now
                 checked = false
+            }
+
+            /** This process wrote [caps] into the file and restarted Home. */
+            fun wrote(caps: Map<Int, Int>) {
+                made = caps
             }
 
             /** The retry counts only once its write happened: Home in front or a failed write asks again next cycle. */
@@ -419,11 +436,12 @@ class AyaModeClocks(context: Context, private val shell: ShellManager, private v
         val RELEASE get() = "$UNDO\n$RESTART_HOME"
 
         /** A restart with our values in the file: Home started, [wait] for the clocks, the file back (also on a signal). */
-        fun capsRestart(check: String, holdS: String = HOLD_S) = listOf(
+        fun capsRestart(check: String, holdS: String = HOLD_S, readable: String = "true") = listOf(
             "(", UNDO_FN, "trap 'undo; exit 1' HUP INT TERM",
-            // Clocks already at our values (the caps before were the same): they cannot show that Home read
-            // the file, so it stays ours a fixed time after Home started; otherwise up to ~8 s until they do.
-            "pre=0; { $check; } && pre=1",
+            // Clocks already at our values (the caps before were the same), or not readable: they cannot show
+            // that Home read the file, so it stays ours a fixed time after Home started; otherwise up to ~8 s
+            // until they do.
+            "pre=0; { $check; } && pre=1; { $readable; } || pre=1",
             RESTART_HOME,
             "if [ \$pre = 1 ]; then sleep $holdS; else for i in \$(seq 1 40); do { $check; } && break; sleep 0.2; done; fi",
             "undo", ")", "true",
@@ -452,9 +470,9 @@ class AyaModeClocks(context: Context, private val shell: ShellManager, private v
             true -> AyaMode.restore(text, edit)?.let { Undo.Step.write(it) } ?: Undo.Step.KEEP
         }
 
-        /** Home applied our values: a capped cpu's limit reads what we wrote (below the user's value). */
+        /** Home may hold our values: a capped cpu's limit reads what we wrote (below the user's value), or cannot be read. */
         fun homeHolds(edit: AyaMode.Edit, clocks: Map<Int, Int>): Boolean =
-            edit.wrote.any { (cpu, f) -> f < (edit.original[cpu] ?: f) && clocks[cpu] == f }
+            edit.wrote.any { (cpu, f) -> f < (edit.original[cpu] ?: f) && (clocks[cpu] ?: f) == f }
         private const val KEY_APPLIED = "applied"
         private const val KEY_BOOT = "boot"
     }
@@ -516,6 +534,11 @@ object AyaMode {
     }.getOrNull()
 
     /** True when every capped cpu's limit reads what was written. */
+    /** True when every capped cpu's limit can be read (0660 system on some models: not through Shizuku). */
+    fun clocksReadable(wrote: Map<Int, Int>): String = wrote.keys.joinToString(" && ") { cpu ->
+        "[ -n \"\$(cat /sys/devices/system/cpu/cpu$cpu/cpufreq/scaling_max_freq 2>/dev/null)\" ]"
+    }
+
     fun clockCheck(wrote: Map<Int, Int>): String = wrote.entries.joinToString(" && ") { (cpu, f) ->
         "[ \"\$(cat /sys/devices/system/cpu/cpu$cpu/cpufreq/scaling_max_freq 2>/dev/null)\" = $f ]"
     }
