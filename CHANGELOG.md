@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- **Controller**: Start no longer presses the focused control, in the app and in the quick panel.
+  After a touch, the first D-pad, A or Start press only shows where focus is, also when the button is
+  held, and after scrolling by touch it picks a control you can see instead of jumping back to the top.
+- **Controller**: the info button of each optimization and fix row can be reached with Right.
+- **Controller**: focus lands where you expect: Home opens at its top on the first tile (it could open
+  scrolled, with the tile cut off, on the first start after an update); the Access step of the setup
+  starts on its button; in Performance, A on a list item starts at the top of its page, a game you add
+  gets the focus, and removing a game or deleting the sessions keeps focus nearby; in Tweaks, Back to
+  stock returns focus to its slider.
+
 ## 0.9.13
 
 - **Pocket Air Mini, Konkr Pocket Advance**: if Pocket Nuts was closed or crashed while it changed the

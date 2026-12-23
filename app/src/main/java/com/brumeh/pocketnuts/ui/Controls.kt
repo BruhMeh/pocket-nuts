@@ -67,8 +67,11 @@ val RingGap = 16.dp
 /** A button's focus ring and its 48 dp floor (Material's default is 40). */
 fun Modifier.control(radius: Int = 24): Modifier = focusRing(radius).heightIn(min = ControlHeight)
 
-/** A row inside a card: the whole row takes focus; the card's 16 dp padding leaves room for the ring. */
-fun Modifier.rowFocus(): Modifier = focusRing(12)
+/**
+ * A row inside a card: the whole row takes focus; the card's 16 dp padding leaves room for the ring.
+ * The ring is the row's own: a button inside it (an info button) shows only its own.
+ */
+fun Modifier.rowFocus(): Modifier = focusRing(12, self = true)
 
 /** A stadium chip, 48 dp tall, with the focus ring; selected, it shows the check in place of [leadingIcon]. */
 @Composable

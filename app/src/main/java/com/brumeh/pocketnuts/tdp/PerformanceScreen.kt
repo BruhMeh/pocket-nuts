@@ -43,6 +43,8 @@ import com.brumeh.pocketnuts.ui.focusRing
 import com.brumeh.pocketnuts.ui.PaneEnd
 import com.brumeh.pocketnuts.ui.BackArrow
 import com.brumeh.pocketnuts.ui.dpadScrollKeys
+import com.brumeh.pocketnuts.ui.neighbourAfterRemoval
+import com.brumeh.pocketnuts.ui.focusWhenThere
 import com.brumeh.pocketnuts.ui.dpadScrollPane
 import com.brumeh.pocketnuts.ui.rememberDpadScroll
 import androidx.compose.ui.platform.LocalConfiguration
@@ -204,8 +206,13 @@ fun PerformanceScreen(onBack: () -> Unit, vm: PerformanceViewModel = viewModel()
                 else -> {
                     val tiles = remember { mutableMapOf<String, FocusRequester>() }
                     fun tile(code: String) = tiles.getOrPut(code) { FocusRequester() }
+                    val enter = remember { FocusRequester() }
+                    val scope = rememberCoroutineScope()
+                    // A with the D-pad on a list item goes on into the pane, at its top: the pane's first control, not the
+                    // one nearest the item's line. A tap only picks the item.
+                    val enterPane = { scope.launch { enter.focusWhenThere() }; Unit }
                     val pane: @Composable (Modifier) -> Unit = { m ->
-                        DetailPane(s, vm, hw, item, back = tile(picked), defaultTile = tile(PerfItem.Profile(null).code()), modifier = m) { picked = it.code() }
+                        DetailPane(s, vm, hw, item, back = tile(picked), tile = ::tile, enter = enter, modifier = m) { picked = it.code() }
                     }
                     if (maxWidth < maxHeight) {
                         var open by rememberSaveable { mutableStateOf(false) }
@@ -213,7 +220,7 @@ fun PerformanceScreen(onBack: () -> Unit, vm: PerformanceViewModel = viewModel()
                             BackHandler { open = false }
                             pane(Modifier.fillMaxSize())
                         } else {
-                            MasterList(s, vm, picked, ::tile, start = PerfItem.Profile(inUse).code(), Modifier.fillMaxSize()) {
+                            MasterList(s, vm, picked, ::tile, start = PerfItem.Profile(inUse).code(), Modifier.fillMaxSize(), enterPane) {
                                 picked = it
                                 open = true
                             }
@@ -221,7 +228,7 @@ fun PerformanceScreen(onBack: () -> Unit, vm: PerformanceViewModel = viewModel()
                     } else {
                         val listWidth = if (maxWidth >= 760.dp) 236.dp else 176.dp
                         Row(Modifier.fillMaxSize()) {
-                            MasterList(s, vm, picked, ::tile, start = PerfItem.Profile(inUse).code(), Modifier.width(listWidth).fillMaxHeight()) { picked = it }
+                            MasterList(s, vm, picked, ::tile, start = PerfItem.Profile(inUse).code(), Modifier.width(listWidth).fillMaxHeight(), enterPane) { picked = it }
                             pane(Modifier.weight(1f).fillMaxHeight())
                         }
                     }
@@ -266,6 +273,7 @@ private fun MasterList(
     tile: (String) -> FocusRequester,
     start: String,
     modifier: Modifier,
+    enterPane: () -> Unit,
     onPick: (String) -> Unit,
 ) {
     // The page's first D-pad stop is the profile in use.
@@ -280,8 +288,7 @@ private fun MasterList(
         modifier.verticalScroll(rememberScrollState()).padding(bottom = PaneEnd).padding(8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        val profiles = listOf<String?>(null) + s.settings.games.keys.sortedBy { s.labels[it]?.lowercase() ?: it }
-        profiles.forEach { key ->
+        profileOrder(s).forEach { key ->
             val code = PerfItem.Profile(key).code()
             val caps = s.settings.games[key] ?: s.settings.default
             val preset = vm.presetOf(s, caps)?.let { stringResource(presetLabel(it)) } ?: stringResource(R.string.tdp_preset_custom)
@@ -292,9 +299,10 @@ private fun MasterList(
                 selected = picked == code,
                 inUse = running && s.runtime.activeProfile == key,
                 requester = tile(code),
+                enterPane = enterPane,
             ) { onPick(code) }
         }
-        ListTile(stringResource(R.string.tdp_add_game), null, picked == PerfItem.AddGame.code(), false, tile(PerfItem.AddGame.code())) { onPick(PerfItem.AddGame.code()) }
+        ListTile(stringResource(R.string.tdp_add_game), null, picked == PerfItem.AddGame.code(), false, tile(PerfItem.AddGame.code()), enterPane) { onPick(PerfItem.AddGame.code()) }
         Text(
             stringResource(R.string.tdp_on_every_game).uppercase(),
             style = MaterialTheme.typography.labelMedium,
@@ -308,21 +316,25 @@ private fun MasterList(
         ListTile(
             stringResource(R.string.ov_title),
             stringResource(overlayLabel(s.settings.overlay)) + if (s.settings.overlay != OverlayMode.OFF) " · $where$size" else "",
-            picked == PerfItem.Overlay.code(), false, tile(PerfItem.Overlay.code()),
+            picked == PerfItem.Overlay.code(), false, tile(PerfItem.Overlay.code()), enterPane,
         ) { onPick(PerfItem.Overlay.code()) }
         ListTile(
             stringResource(R.string.tdp_live),
             s.live?.let { t -> listOfNotNull(t.cpuTemp?.let { "CPU ${temp(it)}" }, t.watts?.let { "%.1f W".format(it) }).joinToString(" · ") },
-            picked == PerfItem.Live.code(), false, tile(PerfItem.Live.code()),
+            picked == PerfItem.Live.code(), false, tile(PerfItem.Live.code()), enterPane,
         ) { onPick(PerfItem.Live.code()) }
         ListTile(
             stringResource(R.string.tdp_rec_auto),
             stringResource(if (s.settings.record) R.string.rec_on else R.string.rec_off) + " · " +
                 stringResource(if (s.automationToken != null) R.string.rec_auto_on else R.string.rec_auto_off),
-            picked == PerfItem.Rec.code(), false, tile(PerfItem.Rec.code()),
+            picked == PerfItem.Rec.code(), false, tile(PerfItem.Rec.code()), enterPane,
         ) { onPick(PerfItem.Rec.code()) }
     }
 }
+
+/** The profiles in list order: Default, then the games by name. */
+internal fun profileOrder(s: PerformanceUiState): List<String?> =
+    listOf<String?>(null) + s.settings.games.keys.sortedBy { s.labels[it]?.lowercase() ?: it }
 
 /** A profile in the list: its preset, the FPS AutoTDP holds and the fan mode it sets ("Max · 60 FPS · fan Cool"). */
 internal fun profileSummary(preset: String, autoFps: Int?, fan: String?) =
@@ -330,10 +342,8 @@ internal fun profileSummary(preset: String, autoFps: Int?, fan: String?) =
 
 /** A two-line list item, 56 dp: picked = the accent's dim fill; a green dot while the profile is in use. */
 @Composable
-private fun ListTile(title: String, summary: String?, selected: Boolean, inUse: Boolean, requester: FocusRequester, onClick: () -> Unit) {
-    val focus = LocalFocusManager.current
+private fun ListTile(title: String, summary: String?, selected: Boolean, inUse: Boolean, requester: FocusRequester, enterPane: () -> Unit, onClick: () -> Unit) {
     val inputMode = LocalInputModeManager.current
-    val scope = rememberCoroutineScope()
     NoFocusFill { Row(
         Modifier
             .focusRing(12, inset = true)
@@ -345,10 +355,7 @@ private fun ListTile(title: String, summary: String?, selected: Boolean, inUse: 
             .clickable {
                 onClick()
                 // A with the D-pad goes on into the pane; a tap only picks the item.
-                if (inputMode.inputMode == InputMode.Keyboard) scope.launch {
-                    withFrameNanos { }
-                    focus.moveFocus(FocusDirection.Right)
-                }
+                if (inputMode.inputMode == InputMode.Keyboard) enterPane()
             }
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -376,20 +383,27 @@ private fun DetailPane(
     hw: HardwareSnapshot,
     item: PerfItem,
     back: FocusRequester,
-    defaultTile: FocusRequester,
+    tile: (String) -> FocusRequester,
+    enter: FocusRequester,
     modifier: Modifier,
     onPick: (PerfItem) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val scroll = rememberDpadScroll()
+    // Picks [to] and puts focus on its list item once it is there (just added, or after a removal).
+    fun pickAndFocus(to: PerfItem) {
+        onPick(to)
+        scope.launch { tile(to.code()).focusWhenThere() }
+    }
     Box(
         modifier
+            .focusRequester(enter)
             .focusProperties { exit = { dir -> if (dir == FocusDirection.Left) back else FocusRequester.Default } }
             .focusGroup()
             .dpadScrollKeys(scroll),
     ) {
         if (item == PerfItem.AddGame) {
-            AddGamePane(s, vm) { pkg -> onPick(PerfItem.Profile(pkg)) }
+            AddGamePane(s, vm) { pkg -> pickAndFocus(PerfItem.Profile(pkg)) }
             return@Box
         }
         Column(
@@ -399,13 +413,11 @@ private fun DetailPane(
             when (item) {
                 // Keyed by the profile: an open confirm (Remove) must not carry over to the next one picked.
                 is PerfItem.Profile -> key(item.key) {
+                    // Read before the removal: the next profile in the list, else the one before (Default at least).
+                    val after = neighbourAfterRemoval(profileOrder(s), item.key)
                     ProfilePane(s, vm, hw.cpu, hw.gpu) {
-                        onPick(PerfItem.Profile(null))
-                        // The removed game's tile is gone: focus lands on Default instead of nowhere.
-                        scope.launch {
-                            withFrameNanos { }
-                            runCatching { defaultTile.requestFocus() }
-                        }
+                        // The removed game's tile is gone: focus goes to its neighbour instead of nowhere.
+                        pickAndFocus(PerfItem.Profile(after))
                     }
                 }
                 PerfItem.Overlay -> {
@@ -811,8 +823,9 @@ private fun AutomationCard(s: PerformanceUiState, vm: PerformanceViewModel) {
 @Composable
 private fun SessionsCard(s: PerformanceUiState, vm: PerformanceViewModel) {
     val context = LocalContext.current
+    val record = remember { FocusRequester() }
     SectionCard(stringResource(R.string.rec_title)) {
-        SwitchRow(s.settings.record, vm::setRecord) {
+        SwitchRow(s.settings.record, vm::setRecord, modifier = Modifier.focusRequester(record)) {
             Text(stringResource(R.string.rec_switch))
             Muted(stringResource(R.string.rec_desc))
         }
@@ -847,7 +860,11 @@ private fun SessionsCard(s: PerformanceUiState, vm: PerformanceViewModel) {
         Muted(stringResource(R.string.rec_privacy))
         val delete = rememberConfirm()
         if (delete.open) {
-            ConfirmBlock(delete, stringResource(R.string.rec_delete_ask), stringResource(R.string.rec_delete_detail), stringResource(R.string.rec_delete_action), vm::deleteSessions)
+            // With the sessions goes everything below the switch in this card: focus moves to it first, not to Default.
+            ConfirmBlock(delete, stringResource(R.string.rec_delete_ask), stringResource(R.string.rec_delete_detail), stringResource(R.string.rec_delete_action)) {
+                runCatching { record.requestFocus() }
+                vm.deleteSessions()
+            }
         } else {
             ConfirmTrigger(delete, stringResource(R.string.rec_delete_all), enabled = true)
         }

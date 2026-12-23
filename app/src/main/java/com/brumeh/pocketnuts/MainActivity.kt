@@ -96,6 +96,12 @@ import com.brumeh.pocketnuts.optimize.OptimizeScreen
 import com.brumeh.pocketnuts.tdp.PerformanceScreen
 import androidx.compose.runtime.CompositionLocalProvider
 import com.brumeh.pocketnuts.ui.HomeScreen
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.platform.LocalDensity
+import com.brumeh.pocketnuts.ui.LocalPageControls
+import com.brumeh.pocketnuts.ui.PressTracker
+import com.brumeh.pocketnuts.ui.PageControls
+import com.brumeh.pocketnuts.ui.Arrival
 import com.brumeh.pocketnuts.ui.LocalPageStart
 import com.brumeh.pocketnuts.ui.LocalRailShown
 import com.brumeh.pocketnuts.ui.HomeState
@@ -178,27 +184,58 @@ class MainActivity : ComponentActivity() {
                         val focusedInPage = remember { arrayOfNulls<LayoutCoordinates>(1) }
                         val pageCoords = remember { arrayOfNulls<LayoutCoordinates>(1) }
                         val pageStart = remember { mutableStateOf<FocusRequester?>(null) }
-                        val focusPage = { runCatching { (pageStart.value ?: page).requestFocus() } }
+                        val controls = remember { PageControls() }
+                        val focusPage = { controls.focusStart(pageStart.value ?: page) }
+                        // Set by a touch; the next leaving of touch mode is the first key after it.
+                        val touched = remember { booleanArrayOf(false) }
+                        val bar = with(LocalDensity.current) { TOP_BAR.toPx() }
                         // Focus is still where it was placed: no key pressed since. Only then may a start the page
                         // names later (with its data) move it; a reload that names it again must not move a user's focus.
                         val placed = remember { booleanArrayOf(false) }
                         val pageHasFocus = remember { booleanArrayOf(false) }
+                        // A start whose control is not composed yet (Home's tiles while the device is read, slow after an
+                        // update) takes no focus, silently: tried again until it does, while no key moved focus; then the page.
+                        val view = LocalView.current
+                        // Never in touch mode (a page opened by a tap): clickables refuse focus there and a text field in use
+                        // would lose it, and a soft keyboard sends no key that would stop this; the first key after the touch
+                        // places focus instead (the listener below).
+                        suspend fun placeStart() {
+                            Arrival.start()
+                            repeat(START_TRIES) {
+                                if (!placed[0] || railOpen || view.isInTouchMode || focusPage()) return
+                                delay(100)
+                            }
+                            if (!view.isInTouchMode) runCatching { page.requestFocus() }
+                        }
                         LaunchedEffect(screen) {
                             if (!railOpen) {
                                 delay(120)
-                                focusPage()
                                 placed[0] = true
+                                placeStart()
                             }
                         }
                         LaunchedEffect(pageStart.value) {
                             if (pageStart.value != null && placed[0] && !railOpen) {
                                 delay(120)
-                                if (placed[0]) focusPage()
+                                if (placed[0]) placeStart()
                             }
                         }
-                        val view = LocalView.current
                         DisposableEffect(view) {
                             val listener = ViewTreeObserver.OnTouchModeChangeListener { touch ->
+                                if (touch) touched[0] = true
+                                val afterTouch = !touch && touched[0]
+                                if (!touch) touched[0] = false
+                                // The first key after a touch only shows the focus: on the page's start if it is whole on
+                                // screen, else on a control that is; with none, the page goes back to its start. Posted:
+                                // until Compose has seen the mode change, its clickables refuse focus.
+                                if (afterTouch && !railOpen) {
+                                    view.post {
+                                        val shown = pageCoords[0]?.takeIf { it.isAttached }?.boundsInWindow()
+                                        if (railOpen || (shown != null && controls.focusOnScreen(shown, bar))) placed[0] = false
+                                        else { focusPage(); placed[0] = true }
+                                    }
+                                    return@OnTouchModeChangeListener
+                                }
                                 // Compose's own first focus may have taken the top bar already: the page's start wins.
                                 // Again a frame later: on Android 12 the first request can come before the window has focus.
                                 if (!touch && !railOpen) {
@@ -226,7 +263,7 @@ class MainActivity : ComponentActivity() {
                                     Box(
                                         Modifier.weight(1f).focusRequester(page).onFocusChanged { pageHasFocus[0] = it.hasFocus }
                                             .onGloballyPositioned { pageCoords[0] = it }
-                                            .onPreviewKeyEvent { placed[0] = false; false }
+                                            .onPreviewKeyEvent { placed[0] = false; Arrival.end(); false }
                                             .onFocusedBoundsChanged { focusedInPage[0] = it }
                                             // Only when no control used the key (a text field's cursor, a slider).
                                             .onKeyEvent { e ->
@@ -244,7 +281,7 @@ class MainActivity : ComponentActivity() {
                                                 true
                                             }
                                             .focusGroup(),
-                                    ) { CompositionLocalProvider(LocalPageStart provides pageStart, LocalRailShown provides true, content = content) }
+                                    ) { CompositionLocalProvider(LocalPageStart provides pageStart, LocalRailShown provides true, LocalPageControls provides controls, content = content) }
                                     HintBar(stringResource(if (openConfirms.intValue > 0) R.string.hint_bar_confirm else R.string.hint_bar))
                                 }
                             }
@@ -280,7 +317,18 @@ class MainActivity : ComponentActivity() {
         if (app.tdp.settings.value.serviceNeeded) runCatching { com.brumeh.pocketnuts.tdp.TdpService.start(this) }
     }
 
+    private val presses = PressTracker()
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (presses.swallow(event.keyCode, event.action, event.repeatCount)) return true
+        // Start has no action here. Unhandled, Android sends its key map's fallback, DPAD_CENTER, which clicked
+        // the focused control; consumed (down and up), after a touch it only shows the focus, like the D-pad.
+        if (event.keyCode == KeyEvent.KEYCODE_BUTTON_START) {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && window.decorView.isInTouchMode) {
+                findViewById<ViewGroup>(android.R.id.content).getChildAt(0)?.requestFocusFromTouch()
+            }
+            return true
+        }
         val step = when (event.keyCode) {
             KeyEvent.KEYCODE_BUTTON_L1 -> -1
             KeyEvent.KEYCODE_BUTTON_R1 -> 1
@@ -316,6 +364,12 @@ class MainActivity : ComponentActivity() {
 }
 
 private val RAIL_WIDTH = 64.dp
+
+/** How many times (100 ms apart) a page's first focus is tried while its start control is not there yet. */
+private const val START_TRIES = 50
+
+/** Material's small top app bar: its buttons are not where focus goes after a touch. */
+private val TOP_BAR = 64.dp
 
 /** Sections without the access they need are dimmed in the rail and skipped by L1/R1. */
 private fun HomeState.canOpen(s: Screen) = when (s) {

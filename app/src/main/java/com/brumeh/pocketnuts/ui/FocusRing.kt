@@ -16,6 +16,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.geometry.Rect
+import android.os.SystemClock
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.input.key.onKeyEvent
@@ -79,8 +81,9 @@ fun focusScale(width: Float, side: Float): Float = 1f + minOf(0.04f, 2 * side / 
  * is the item's own). With [inset], for rows in a list and the side rail, a thinner ring sits 2 dp
  * inside the bounds, with no halo or growth, so it never reaches a neighbour.
  * Inside a [FocusBand] the control also brings the band's text into view when it gains focus.
+ * With [self], only the control's own focus draws it, not a control inside it (a row's info button).
  */
-fun Modifier.focusRing(radius: Int = 24, inset: Boolean = false): Modifier = composed {
+fun Modifier.focusRing(radius: Int = 24, inset: Boolean = false, self: Boolean = false): Modifier = composed {
     var focused by remember { mutableStateOf(false) }
     // Follows the system animator scale, so "Remove animations" leaves only the ring.
     val grow by animateFloatAsState(if (focused && !inset) 1f else 0f, tween(120), label = "focus")
@@ -88,22 +91,31 @@ fun Modifier.focusRing(radius: Int = 24, inset: Boolean = false): Modifier = com
     val band = LocalFocusBand.current
     val key = remember { Any() }
     val scope = rememberCoroutineScope()
-    val self = remember { BringIntoViewRequester() }
+    val requester = remember { BringIntoViewRequester() }
     val at = remember { arrayOfNulls<LayoutCoordinates>(1) }
     if (band != null) DisposableEffect(band) {
         band.claim(key)
         onDispose { band.release(key) }
     }
+    val controls = LocalPageControls.current
+    val own = remember { FocusRequester() }
+    if (controls != null) DisposableEffect(controls) {
+        controls.add(key, own)
+        onDispose { controls.remove(key) }
+    }
     this
         .zIndex(if (focused) 1f else 0f)
         .onFocusChanged {
-            if (it.hasFocus && !focused && band != null && band.covers(key)) {
+            val on = if (self) it.isFocused else it.hasFocus
+            if (on && !focused && band != null && band.covers(key)) {
                 // One frame later, after the focus move's own scroll has started.
-                scope.launch { withFrameNanos { }; band.show(at[0], self) }
+                scope.launch { withFrameNanos { }; band.show(at[0], requester) }
             }
-            focused = it.hasFocus
+            focused = on
         }
-        .then(if (band != null) Modifier.bringIntoViewRequester(self).onGloballyPositioned { at[0] = it } else Modifier)
+        .then(if (band != null) Modifier.bringIntoViewRequester(requester) else Modifier)
+        .then(if (controls != null) Modifier.focusRequester(own) else Modifier)
+        .then(if (band != null || controls != null) Modifier.onGloballyPositioned { at[0] = it; controls?.placed(key, it) } else Modifier)
         .graphicsLayer { val s = 1f + (focusScale(size.width, RingDp.GROW.dp.toPx()) - 1f) * grow; scaleX = s; scaleY = s }
         .drawWithContent {
             drawContent()
@@ -185,8 +197,109 @@ val LocalPageStart = compositionLocalOf { mutableStateOf<FocusRequester?>(null) 
 @OptIn(ExperimentalFoundationApi::class)
 class FocusMarginSpec(private val margin: Float) : BringIntoViewSpec {
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
-        marginScroll(offset, size, containerSize, margin)
+        marginScroll(offset, size, containerSize, if (Arrival.now()) 0f else margin)
 }
+
+/**
+ * A page that just opened stays at its top when its first focus (and the card title brought in with
+ * it) is already whole on screen, and otherwise scrolls only until it is: no focus margin while it
+ * arrives. Ends with the first key or after [MS].
+ */
+object Arrival {
+    private const val MS = 600L
+    @Volatile private var until = 0L
+    fun start() { until = SystemClock.uptimeMillis() + MS }
+    fun end() { until = 0L }
+    fun now() = SystemClock.uptimeMillis() < until
+}
+
+/**
+ * The focusable controls of the shown page (every [focusRing]) and where they are, so the first D-pad
+ * press after a touch can focus one that is on screen instead of scrolling back to the page's start.
+ */
+class PageControls {
+    private class Entry(val requester: FocusRequester) { var at: LayoutCoordinates? = null }
+    private val entries = LinkedHashMap<Any, Entry>()
+    private var start: Any? = null
+
+    internal fun add(key: Any, requester: FocusRequester) { entries[key] = Entry(requester) }
+    internal fun remove(key: Any) { entries.remove(key); if (start === key) start = null }
+    internal fun placed(key: Any, at: LayoutCoordinates) { entries[key]?.at = at }
+
+    /**
+     * Focuses the page's start ([requester]: a control, a group or the page) and notes which control took it.
+     * True only when the start itself took it (or a control inside it): another control that holds focus,
+     * such as the top bar's, says nothing about the start.
+     */
+    fun focusStart(requester: FocusRequester): Boolean {
+        runCatching { requester.requestFocus() }
+        if (!requester.holdsFocus()) return false
+        // The control itself, not a row around it.
+        start = entries.entries.firstOrNull { e -> runCatching { e.value.requester.captureFocus().also { if (it) e.value.requester.freeFocus() } }.getOrDefault(false) }?.key
+        return true
+    }
+
+    /**
+     * After a touch: the page's start if it is whole inside [page] (window px), else the topmost control
+     * that is, below the page's top [bar]. False when none takes focus.
+     */
+    fun focusOnScreen(page: Rect, bar: Float): Boolean {
+        val keys = entries.keys.toList()
+        val coords = keys.map { k -> entries.getValue(k).at?.takeIf { it.isAttached } }
+        val shown = coords.map { it?.boundsInWindow() ?: Rect.Zero }
+        val full = coords.map { c -> c?.let { Size(it.size.width.toFloat(), it.size.height.toFloat()) } ?: Size(1f, 1f) }
+        return onScreenOrder(shown, full, page, bar, keys.indexOf(start).takeIf { it >= 0 }).any { i ->
+            val r = entries.getValue(keys[i]).requester
+            runCatching { r.requestFocus() }
+            r.holdsFocus()
+        }
+    }
+}
+
+/**
+ * True when this requester's control, or a control inside it (a group), has focus now. Compose sends
+ * focus callbacks later, so a request's result is read from the focus state itself: only a focused
+ * control can be captured, and a focused child can be saved only where one is inside.
+ */
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+fun FocusRequester.holdsFocus(): Boolean =
+    runCatching { captureFocus().also { if (it) freeFocus() } || saveFocusedChild() }.getOrDefault(false)
+
+/**
+ * Focuses this requester's control once it is composed (an item just added, a pane whose list is still
+ * loading): tried each frame, for up to [frames], and never again once it, or a control inside it, took
+ * focus: asking a group once more would pull back a key that already moved focus inside it.
+ */
+suspend fun FocusRequester.focusWhenThere(frames: Int = 30) {
+    repeat(frames) {
+        withFrameNanos { }
+        runCatching { requestFocus() }
+        if (holdsFocus()) return
+    }
+}
+
+/** Where focus goes when [removed] leaves [items]: the next item, else the previous one; null when none is left. */
+fun <T> neighbourAfterRemoval(items: List<T>, removed: T): T? {
+    val i = items.indexOf(removed)
+    if (i < 0) return null
+    return items.getOrNull(i + 1) ?: items.getOrNull(i - 1)
+}
+
+val LocalPageControls = compositionLocalOf<PageControls?> { null }
+
+/**
+ * Which controls are whole on screen, best first: [start] (the page's primary control), then top to
+ * bottom and left to right. [shown] is each one's clipped bounds in the window and [full] its size;
+ * whole means not clipped, inside [page], and reaching below the page's top [bar] (the top bar's own
+ * buttons never count: they are always on screen and the page's content is wanted).
+ */
+fun onScreenOrder(shown: List<Rect>, full: List<Size>, page: Rect, bar: Float, start: Int?): List<Int> =
+    shown.indices.filter { i ->
+        val r = shown[i]
+        r.width >= full[i].width - 1 && r.height >= full[i].height - 1 &&
+            r.left >= page.left - 1 && r.right <= page.right + 1 && r.top >= page.top - 1 && r.bottom <= page.bottom + 1 &&
+            r.bottom > page.top + bar
+    }.sortedWith(compareBy<Int>({ it != start }, { shown[it].top }, { shown[it].left }))
 
 /** How far to scroll so [offset]..[offset]+[size] shows with [margin] on both sides, as far as it fits. */
 fun marginScroll(offset: Float, size: Float, containerSize: Float, margin: Float): Float {
@@ -261,5 +374,22 @@ fun BackArrow(onBack: () -> Unit) {
     if (LocalRailShown.current) return
     IconButton(onClick = onBack, modifier = Modifier.backArrow()) {
         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
+    }
+}
+
+/**
+ * Keeps the rest of a press whose first down never reached the window: Android spends the first D-pad
+ * or A press after a touch on leaving touch mode, and that press's held repeats then moved focus or
+ * pressed the control. A down with repeats, or an up, of a key whose first down was not seen is
+ * swallowed.
+ */
+class PressTracker {
+    private val down = mutableSetOf<Int>()
+
+    /** True when the event belongs to an unseen press and must be consumed. */
+    fun swallow(code: Int, action: Int, repeat: Int): Boolean = when (action) {
+        android.view.KeyEvent.ACTION_DOWN -> if (repeat == 0) { down += code; false } else code !in down
+        android.view.KeyEvent.ACTION_UP -> !down.remove(code)
+        else -> false
     }
 }

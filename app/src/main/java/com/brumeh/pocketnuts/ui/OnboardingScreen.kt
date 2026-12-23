@@ -53,6 +53,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -123,16 +124,17 @@ fun OnboardingScreen(vm: HomeViewModel, startAtAccess: Boolean, onFinish: (Scree
 
     // Each step starts at its title, not where the previous one was scrolled to.
     val scroll = rememberScrollState()
-    // With a D-pad, Android would hand focus to the last button and scroll the page down to it:
-    // start each step on the (invisible) step indicator at the top instead.
-    // Welcome starts on Continue, which stays on screen at the bottom, so the first A goes on.
+    // Each step starts on its primary control, so the first A goes on: Welcome's Continue, which stays on
+    // screen at the bottom, the Access step's action (it only exists once access is checked, so the step
+    // also asks for it then), Ready's Home. Left to Android, focus went to the last button, the page down.
     val top = remember { FocusRequester() }
     val next = remember { FocusRequester() }
     val home = remember { FocusRequester() }
+    val action = remember { FocusRequester() }
     val start = when (step) {
         Step.WELCOME -> next
         Step.READY -> home
-        else -> top
+        Step.ACCESS -> action
     }
     val inputMode = LocalInputModeManager.current
     val focusIn = remember { booleanArrayOf(false) }
@@ -189,7 +191,7 @@ fun OnboardingScreen(vm: HomeViewModel, startAtAccess: Boolean, onFinish: (Scree
                 Box(Modifier.focusRequester(top).onFocusChanged { dotsFocused[0] = it.isFocused }.focusable().semantics { contentDescription = dots }) { StepDots(step.ordinal) }
                 when (step) {
                     Step.WELCOME -> Welcome(s, vm, rememberReportSaver(vm))
-                    Step.ACCESS -> Access(s, vm, onDone = { step = Step.READY })
+                    Step.ACCESS -> Access(s, vm, action, onDone = { step = Step.READY })
                     Step.READY -> Ready(s, home, onFinish)
                 }
             }
@@ -321,8 +323,13 @@ private fun Welcome(s: HomeState, vm: HomeViewModel, onSave: () -> Unit) {
 }
 
 @Composable
-private fun Access(s: HomeState, vm: HomeViewModel, onDone: () -> Unit) {
+private fun Access(s: HomeState, vm: HomeViewModel, action: FocusRequester, onDone: () -> Unit) {
     val b = s.backends
+    val inputMode = LocalInputModeManager.current
+    // The action appears with the check: it takes the first focus then, a frame after it is composed.
+    LaunchedEffect(b.checked) {
+        if (b.checked && inputMode.inputMode == InputMode.Keyboard) { withFrameNanos { }; runCatching { action.requestFocus() } }
+    }
     // Root (xsu or su) or a ready Shizuku: nothing to set up.
     LaunchedEffect(b.checked, b.hasShell) { if (b.checked && b.hasShell) onDone() }
     val context = LocalContext.current
@@ -389,7 +396,7 @@ private fun Access(s: HomeState, vm: HomeViewModel, onDone: () -> Unit) {
                             }
                         },
                         enabled = !(current == 0 && busy),
-                        modifier = Modifier.control().testTag("ob_access_action"),
+                        modifier = Modifier.control().focusRequester(action).testTag("ob_access_action"),
                     ) {
                         Text(
                             stringResource(
