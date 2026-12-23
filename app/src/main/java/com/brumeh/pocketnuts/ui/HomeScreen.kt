@@ -119,6 +119,9 @@ fun HomeScreen(onOpen: (Screen) -> Unit, back: Screen? = null, vm: HomeViewModel
     val setup by vm.shizukuSetup.collectAsStateWithLifecycle()
     // The page's first focus (homeStart): the access guide without access, else a tile ([back]: the one that opened the section B left). Home opens unscrolled (DS: the hero was cut).
     val start = remember { FocusRequester() }
+    // A card that went with its own A (reboot prepared, Shizuku granted) took the ring with it: back to the start, as a placing.
+    var startAgain by remember { mutableStateOf(false) }
+    LaunchedEffect(startAgain) { if (startAgain) { start.focusWhenThere(); startAgain = false } }
     // Until the device is read, the tiles and the access card (where the start is) are not final.
     PageLoading(!state.backends.checked)
     val pageStart = LocalPageStart.current
@@ -183,14 +186,14 @@ fun HomeScreen(onOpen: (Screen) -> Unit, back: Screen? = null, vm: HomeViewModel
                 if (rebootCard) {
                     SectionCard(stringResource(R.string.reboot_title)) {
                         Muted(stringResource(R.string.reboot_desc))
-                        Button(modifier = Modifier.control(), onClick = vm::prepareForReboots) { Text(stringResource(R.string.reboot_prepare)) }
+                        Button(modifier = Modifier.control().ringOnLeave { startAgain = true }, onClick = vm::prepareForReboots) { Text(stringResource(R.string.reboot_prepare)) }
                     }
                 }
                 // Pocket MICRO 2: AYANEO's root works, but FPS and reports need Shizuku too.
                 val agentdNeedsShizuku = state.backends.agentd && state.backends.shizuku != ShizukuState.READY
                 val backendsCard = state.backends.checked && (!state.backends.hasShell || agentdNeedsShizuku)
                 if (backendsCard) {
-                    BackendsCard(state, start, onGrantShizuku = vm::requestShizukuPermission, onGuide = { onOpen(Screen.SETUP) }) {
+                    BackendsCard(state, start, onGrantShizuku = vm::requestShizukuPermission, onGuide = { onOpen(Screen.SETUP) }, onGranted = { startAgain = true }) {
                         ShizukuSetup(state, setup, vm)
                     }
                 }
@@ -263,10 +266,10 @@ private fun BackupCard(state: HomeState, vm: HomeViewModel) {
     SectionCard(stringResource(R.string.backup_title)) {
         Text(stringResource(R.string.backup_desc), style = MaterialTheme.typography.bodySmall)
         ButtonGroup {
-            OutlinedButton(modifier = Modifier.control().weight(1f), onClick = { export.launch(vm.backupName) }, enabled = !state.backupBusy) {
+            OutlinedButton(modifier = Modifier.control().weight(1f).ringWhileBusy(state.backupBusy), onClick = { export.launch(vm.backupName) }, enabled = !state.backupBusy) {
                 Text(stringResource(R.string.backup_export))
             }
-            OutlinedButton(modifier = Modifier.control().weight(1f), onClick = { import.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }, enabled = !state.backupBusy) {
+            OutlinedButton(modifier = Modifier.control().weight(1f).ringWhileBusy(state.backupBusy), onClick = { import.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }, enabled = !state.backupBusy) {
                 Text(stringResource(R.string.backup_import))
             }
         }
@@ -319,7 +322,7 @@ private fun UpdateCard(update: UpdateState, onInstall: () -> Unit) {
         }
         val busy = update is UpdateState.Downloading || update is UpdateState.Installing
         ButtonGroup {
-            Button(modifier = Modifier.control().weight(1f), onClick = onInstall, enabled = !busy) { Text(stringResource(R.string.update_install)) }
+            Button(modifier = Modifier.control().weight(1f).ringWhileBusy(busy), onClick = onInstall, enabled = !busy) { Text(stringResource(R.string.update_install)) }
             OutlinedButton(modifier = Modifier.control().weight(1f), onClick = {
                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(release.page))) }
             }) { Text(stringResource(R.string.update_notes)) }
@@ -438,7 +441,7 @@ private fun DeviceHero(state: HomeState, send: SendActions) {
                 // sharing or saving the file stays second.
                 if (p == null) {
                     Muted(stringResource(R.string.share_report_hint))
-                    Button(onClick = send.github, enabled = !state.reportBusy, modifier = Modifier.control()) { Text(stringResource(R.string.open_issue)) }
+                    Button(onClick = send.github, enabled = !state.reportBusy, modifier = Modifier.control().ringWhileBusy(state.reportBusy)) { Text(stringResource(R.string.open_issue)) }
                     SendReport(state, send, github = false)
                 }
             }
@@ -446,22 +449,28 @@ private fun DeviceHero(state: HomeState, send: SendActions) {
     }
 }
 
-/** Send device report: the button, then in place where to send it ([github]: GitHub among them). B goes back to the button. */
+/**
+ * Send device report: the button, then in place where to send it ([github]: GitHub among them). Any of them or B closes
+ * them and the ring goes back to the button, as a placing: their focused button left and nothing else asked for it (a
+ * second A opened a Home tile). While the report is made the disabled button keeps it ([ringWhileBusy]).
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SendReport(state: HomeState, send: SendActions, modifier: Modifier = Modifier, github: Boolean = true) {
     var asking by remember { mutableStateOf(false) }
+    val back = remember { booleanArrayOf(false) }
+    fun close() { asking = false; back[0] = true; FocusPlaced.now() }
     if (!asking) {
-        OutlinedButton(onClick = { asking = true }, enabled = !state.reportBusy, modifier = modifier.control()) { Text(stringResource(R.string.send_report)) }
+        OutlinedButton(onClick = { asking = true }, enabled = !state.reportBusy, modifier = modifier.control().ringWhileBusy(state.reportBusy, back)) { Text(stringResource(R.string.send_report)) }
         return
     }
-    androidx.activity.compose.BackHandler { asking = false }
+    androidx.activity.compose.BackHandler { close() }
     val first = remember { FocusRequester() }
     ButtonGroup {
-        OutlinedButton(onClick = { asking = false; send.share() }, enabled = !state.reportBusy, modifier = Modifier.control().weight(1f).focusRequester(first)) { Text(stringResource(R.string.share_report)) }
-        OutlinedButton(onClick = { asking = false; send.save() }, enabled = !state.reportBusy, modifier = Modifier.control().weight(1f)) { Text(stringResource(R.string.save_report)) }
-        if (github) OutlinedButton(onClick = { asking = false; send.github() }, enabled = !state.reportBusy, modifier = Modifier.control().weight(1f)) { Text(stringResource(R.string.open_issue)) }
-        OutlinedButton(onClick = { asking = false }, modifier = Modifier.control().weight(1f)) { Text(stringResource(R.string.cancel)) }
+        OutlinedButton(onClick = { close(); send.share() }, enabled = !state.reportBusy, modifier = Modifier.control().weight(1f).focusRequester(first)) { Text(stringResource(R.string.share_report)) }
+        OutlinedButton(onClick = { close(); send.save() }, enabled = !state.reportBusy, modifier = Modifier.control().weight(1f)) { Text(stringResource(R.string.save_report)) }
+        if (github) OutlinedButton(onClick = { close(); send.github() }, enabled = !state.reportBusy, modifier = Modifier.control().weight(1f)) { Text(stringResource(R.string.open_issue)) }
+        OutlinedButton(onClick = { close() }, modifier = Modifier.control().weight(1f)) { Text(stringResource(R.string.cancel)) }
     }
     LaunchedEffect(Unit) { first.placeFocus() }
 }
@@ -472,7 +481,7 @@ private fun SendReport(state: HomeState, send: SendActions, modifier: Modifier =
 private fun HelpCard(state: HomeState, vm: HomeViewModel, send: SendActions) {
     SectionCard(stringResource(R.string.help_title)) {
         ButtonGroup {
-            OutlinedButton(onClick = { vm.reportFrom(true); vm.openIssue(bug = true) }, enabled = !state.reportBusy, modifier = Modifier.control().weight(1f)) {
+            OutlinedButton(onClick = { vm.reportFrom(true); vm.openIssue(bug = true) }, enabled = !state.reportBusy, modifier = Modifier.control().weight(1f).ringWhileBusy(state.reportBusy)) {
                 Text(stringResource(R.string.report_bug))
             }
             SendReport(state, send, Modifier.weight(1f))
@@ -504,6 +513,7 @@ private fun BackendsCard(
     start: FocusRequester,
     onGrantShizuku: () -> Unit,
     onGuide: () -> Unit,
+    onGranted: () -> Unit,
     setup: @Composable () -> Unit,
 ) {
     val b = state.backends
@@ -529,7 +539,7 @@ private fun BackendsCard(
         // cuts output at 1 KB: FPS, sessions and reports need Shizuku next to it.
         if (b.agentd && b.shizuku != ShizukuState.READY) Muted(stringResource(R.string.shizuku_for_agentd))
         if (b.shizuku == ShizukuState.NO_PERMISSION && (!b.hasRoot || b.agentd)) {
-            Button(modifier = Modifier.control(), onClick = onGrantShizuku) { Text(stringResource(R.string.grant_shizuku)) }
+            Button(modifier = Modifier.control().ringOnLeave(onGranted), onClick = onGrantShizuku) { Text(stringResource(R.string.grant_shizuku)) }
         }
         setup()
         // 16 dp under the Install Shizuku button when that is above it.
