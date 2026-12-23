@@ -195,13 +195,17 @@ class MainActivity : ComponentActivity() {
                         val pageHasFocus = remember { booleanArrayOf(false) }
                         // A start whose control is not composed yet (Home's tiles while the device is read, slow after an
                         // update) takes no focus, silently: tried again until it does, while no key moved focus; then the page.
+                        val view = LocalView.current
+                        // Never in touch mode (a page opened by a tap): clickables refuse focus there and a text field in use
+                        // would lose it, and a soft keyboard sends no key that would stop this; the first key after the touch
+                        // places focus instead (the listener below).
                         suspend fun placeStart() {
                             Arrival.start()
                             repeat(START_TRIES) {
-                                if (!placed[0] || railOpen || focusPage()) return
+                                if (!placed[0] || railOpen || view.isInTouchMode || focusPage()) return
                                 delay(100)
                             }
-                            runCatching { page.requestFocus() }
+                            if (!view.isInTouchMode) runCatching { page.requestFocus() }
                         }
                         LaunchedEffect(screen) {
                             if (!railOpen) {
@@ -216,7 +220,6 @@ class MainActivity : ComponentActivity() {
                                 if (placed[0]) placeStart()
                             }
                         }
-                        val view = LocalView.current
                         DisposableEffect(view) {
                             val listener = ViewTreeObserver.OnTouchModeChangeListener { touch ->
                                 if (touch) touched[0] = true
