@@ -8,8 +8,9 @@
   after it starts and sets the limit again when it is not in force.
 - **Pocket Air Mini, Konkr Pocket Advance**: changing the CPU limits restarts AYANEO Home, and Android
   then switched off AYANEO's accessibility service, which handles the AYANEO/Konkr button. Pocket Nuts
-  now puts that service back right after each restart, without touching the others, and only if it
-  was on before. Where an earlier version had already switched it off, Pocket Nuts turns it on again
+  now switches that service off before each restart and back on right after, without touching the
+  others, and only if it was on before; on Android 11 this also keeps Android from leaving it listed but
+  not running. Where an earlier version had already switched it off, Pocket Nuts turns it on again
   once; if you turn it off yourself afterwards, it stays off.
 - **Updates in the app**: without "Display over other apps", Android 10 and later keep Pocket Nuts
   from opening itself after an update. It now opens through root or Shizuku when one of them runs,

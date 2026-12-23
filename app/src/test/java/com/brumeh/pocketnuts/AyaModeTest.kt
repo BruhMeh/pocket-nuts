@@ -58,60 +58,103 @@ class AyaModeTest {
         assertNull(AyaMode.gamingSpec("not json"))
     }
 
+    /** What a restart or put-back left: the list, accessibility_enabled, list writes, and whether Home's service is marked crashed. */
+    private data class A11y(val list: String, val en: String, val puts: Int, val crashed: Boolean = false)
+
     /**
-     * Restarting Home makes Android drop its accessibility service (the AYANEO/Konkr button): the script
-     * puts back exactly what was there. `settings` and `am` are stubs on files; Android's removal comes
-     * [delay] after the force-stop, and [meanwhile] stands for another app changing the list then.
+     * Android's accessibility settings as stubs on files. `dumpsys accessibility` prints the lines Android 11
+     * and 12 have (Enabled/Binding/Crashed services) unless [dump] is false. [crash]: "bound" = Home killed
+     * while listed is marked crashed a moment later (Android 11); "comeback" = marked crashed when it is
+     * added again, once. Taking it out of the list clears the mark. Android's removal of Home's entries comes
+     * [delay] after the force-stop; [meanwhile] stands for another app turning on then; [kill] stops the
+     * script with SIGTERM right after the force-stop.
      */
-    private fun restart(before: String, enabled: String = "1", delay: String = "0.5", removes: Boolean = true, meanwhile: String? = null): Triple<String, String, Int> {
+    private fun a11y(
+        script: String, before: String, enabled: String = "1", delay: String = "0.5", removes: Boolean = true,
+        meanwhile: String? = null, dump: Boolean = true, crash: String = "bound", kill: Boolean = false, crashed: Boolean = false,
+    ): A11y {
         org.junit.Assume.assumeTrue("needs sh", runCatching { ProcessBuilder("sh", "-c", "true").start().waitFor() == 0 }.getOrDefault(false))
         val dir = java.nio.file.Files.createTempDirectory("a11y").toFile()
         val d = dir.path.replace('\\', '/')
         java.io.File(dir, "list").writeText(before)
         java.io.File(dir, "en").writeText(enabled)
-        val after = before.split(':').filterNot { it.startsWith("com.ayaneo.home/") }.let { kept -> (kept + listOfNotNull(meanwhile)).filter { it.isNotEmpty() && it != "null" } }
-        val dropped = if (after.isEmpty()) "" else after.joinToString(":")
-        val script = """
+        if (crashed) java.io.File(dir, "crashed").writeText("")
+        val stub = """
             settings() {
               case "${'$'}1 ${'$'}3" in
                 "get enabled_accessibility_services") cat $d/list ;;
                 "get accessibility_enabled") cat $d/en ;;
-                "put enabled_accessibility_services") echo "${'$'}4" > $d/list; echo put >> $d/puts ;;
+                "put enabled_accessibility_services") echo "${'$'}4" > $d/list; echo put >> $d/puts
+                  case ":${'$'}4:" in
+                    *":$button:"*) [ $crash = comeback ] && [ ! -f $d/once ] && { : > $d/crashed; : > $d/once; } ;;
+                    *) rm -f $d/crashed; [ -z "${'$'}4" ] && echo 0 > $d/en ;;
+                  esac ;;
                 "put accessibility_enabled") echo "${'$'}4" > $d/en ;;
+              esac
+            }
+            dumpsys() {
+              case "${'$'}1" in
+                package) echo '  com.ayaneo.gamewindow.service.WindowKeyEventService' ;;
+                accessibility) ${if (dump) "" else "return 0"}
+                  o=; for y in ${'$'}(tr ':' ' ' < $d/list); do [ "${'$'}y" = null ] || o="${'$'}{o:+${'$'}o, }{${'$'}y}"; done
+                  echo 'User state['
+                  echo '     Bound services:{Service[label=Home, feedbackType[FEEDBACK_GENERIC]]}'
+                  echo "     Enabled services:{${'$'}o}"
+                  echo '     Binding services:{}'
+                  if [ -f $d/crashed ]; then echo '     Crashed services:{{$button}}'; else echo '     Crashed services:{}'; fi ;;
               esac
             }
             am() {
               if [ "${'$'}1" = force-stop ]; then
-                ${if (removes) "( sleep $delay; echo '${dropped.ifEmpty { "null" }}' > $d/list; [ -z '$dropped' ] && echo 0 > $d/en ) &" else ":"}
+                case ":${'$'}(cat $d/list):" in *":$button:"*) [ $crash = bound ] && ( sleep 0.3; : > $d/crashed ) & ;; esac
+                ${if (removes) "( sleep $delay; k=; for y in \$(tr ':' ' ' < $d/list); do case \"\$y\" in com.ayaneo.home/*|null) ;; *) k=\"\${k:+\$k:}\$y\" ;; esac; done; ${meanwhile?.let { "k=\"\${k:+\$k:}$it\";" } ?: ""} echo \"\${k:-null}\" > $d/list; [ -z \"\$k\" ] && echo 0 > $d/en ) &" else ":"}
+                ${if (kill) "sh -c 'kill -TERM \$PPID'" else ":"}
               fi
+              # With [kill], a start after the signal counts as a write: the script should have stopped.
+              ${if (kill) "[ \"\$1\" = startservice ] && echo start >> $d/puts" else ":"}
               true
             }
-            ${AyaModeClocks.RESTART_HOME}
-            wait
         """.trimIndent()
-        val f = java.io.File.createTempFile("restart", ".sh").apply { writeText(script) }
+        val f = java.io.File.createTempFile("a11y", ".sh").apply { writeText("$stub\n$script\nwait\n") }
         ProcessBuilder("sh", f.path).redirectErrorStream(true).start().waitFor()
         f.delete()
-        val out = Triple(java.io.File(dir, "list").readText().trim(), java.io.File(dir, "en").readText().trim(), java.io.File(dir, "puts").takeIf { it.exists() }?.readLines()?.size ?: 0)
+        val out = A11y(
+            java.io.File(dir, "list").readText().trim().ifEmpty { "null" }, java.io.File(dir, "en").readText().trim(),
+            java.io.File(dir, "puts").takeIf { it.exists() }?.readLines()?.size ?: 0, java.io.File(dir, "crashed").exists(),
+        )
         dir.deleteRecursively()
         return out
     }
+
+    private fun restart(before: String, enabled: String = "1", delay: String = "0.5", removes: Boolean = true, meanwhile: String? = null, dump: Boolean = true, crash: String = "bound", kill: Boolean = false) =
+        a11y(AyaModeClocks.RESTART_HOME, before, enabled, delay, removes, meanwhile, dump, crash, kill)
 
     private val button = "com.ayaneo.home/com.ayaneo.gamewindow.service.WindowKeyEventService"
     private val ours = "com.brumeh.pocketnuts/com.brumeh.pocketnuts.tdp.VolumeKeyService"
 
     @Test fun restartingHomeGivesItsAccessibilityServiceBack() {
-        // KPA: AYANEO's button service and our own; ours stays, AYANEO's comes back after Android removed it.
-        assertEquals(Triple("$ours:$button", "1", 1), restart("$button:$ours"))
+        // KPA: AYANEO's button service and our own; ours stays, AYANEO's taken out, then back (two writes).
+        assertEquals(A11y("$ours:$button", "1", 2), restart("$button:$ours"))
         // PAM: AYANEO's alone; Android also turned accessibility off with the empty list.
-        assertEquals(Triple(button, "1", 1), restart(button))
+        assertEquals(A11y(button, "1", 2), restart(button))
         // Off before (the user's choice, or already lost): nothing is written.
-        assertEquals(Triple("null", "0", 0), restart("null", enabled = "0"))
-        assertEquals(Triple(ours, "1", 0), restart(ours))
+        assertEquals(A11y("null", "0", 0), restart("null", enabled = "0"))
+        assertEquals(A11y(ours, "1", 0), restart(ours))
         // Another app turned on while Home restarted: kept, AYANEO's added once.
-        assertEquals(Triple("$ours:org.example.reader/.Service:$button", "1", 1), restart("$button:$ours", meanwhile = "org.example.reader/.Service"))
-        // Android never removed it: after ~3 s the list is written as it is, no duplicate.
-        assertEquals(Triple("$button:$ours", "1", 1), restart("$button:$ours", removes = false))
+        assertEquals(A11y("$ours:org.example.reader/.Service:$button", "1", 2), restart("$button:$ours", meanwhile = "org.example.reader/.Service"))
+        // Android never removed it: no duplicate.
+        assertEquals(A11y("$ours:$button", "1", 2), restart("$button:$ours", removes = false))
+    }
+
+    @Test fun homesServiceIsUnboundBeforeTheRestartSoItIsNotLeftCrashed() {
+        // Android 11 marks a service crashed when Home dies with it bound: out of the list first, it never is.
+        assertEquals(A11y(button, "1", 2, crashed = false), restart(button, crash = "bound"))
+        // Marked crashed anyway when it comes back: seen in the dump, taken out and added once more.
+        assertEquals(A11y("$ours:$button", "1", 4, crashed = false), restart("$button:$ours", crash = "comeback"))
+        // Dump not readable: listed is enough, as before.
+        assertEquals(A11y("$ours:$button", "1", 2, crashed = true), restart("$button:$ours", crash = "comeback", dump = false))
+        // Stopped by a signal between taking it out and adding it back: put back on the way out (Home not started after it).
+        assertEquals(A11y("$ours:$button", "1", 2), restart("$button:$ours", kill = true, removes = false))
     }
 
     @Test fun restartingHomeIsTheSameScriptForCapsAndTheWatchdog() {
@@ -121,42 +164,36 @@ class AyaModeTest {
         assertTrue(s.trimEnd().endsWith("true"))
     }
 
-    /** [AyaModeClocks.REPAIR_BUTTON] against stubs: the list and whether Home declares the service. */
-    private fun repair(before: String, homeHasIt: Boolean = true): Pair<String, String> {
-        org.junit.Assume.assumeTrue("needs sh", runCatching { ProcessBuilder("sh", "-c", "true").start().waitFor() == 0 }.getOrDefault(false))
-        val dir = java.nio.file.Files.createTempDirectory("repair").toFile()
-        val d = dir.path.replace('\\', '/')
-        java.io.File(dir, "list").writeText(before)
-        java.io.File(dir, "en").writeText("0")
-        val script = """
-            settings() {
-              case "${'$'}1 ${'$'}3" in
-                "get enabled_accessibility_services") cat $d/list ;;
-                "put enabled_accessibility_services") echo "${'$'}4" > $d/list ;;
-                "put accessibility_enabled") echo "${'$'}4" > $d/en ;;
-              esac
-            }
-            dumpsys() { ${if (homeHasIt) "echo '  com.ayaneo.gamewindow.service.WindowKeyEventService'" else "echo '  something else'"}; }
-            ${AyaModeClocks.REPAIR_BUTTON}
-            echo rc=${'$'}?
-        """.trimIndent()
-        val f = java.io.File.createTempFile("repair", ".sh").apply { writeText(script) }
-        val out = ProcessBuilder("sh", f.path).redirectErrorStream(true).start().inputStream.bufferedReader().readText()
-        f.delete()
-        assertTrue(out, "rc=0" in out)
-        val r = java.io.File(dir, "list").readText().trim() to java.io.File(dir, "en").readText().trim()
-        dir.deleteRecursively()
-        return r
+    @Test fun theButtonLostToOlderVersionsComesBackOnce() {
+        val r = AyaModeClocks.REPAIR_BUTTON
+        // Lost: added back after the other entries, accessibility on.
+        assertEquals(A11y("$ours:$button", "1", 1), a11y(r, ours, enabled = "0"))
+        assertEquals(A11y(button, "1", 1), a11y(r, "null", enabled = "0"))
+        // Already there and bound: nothing written.
+        assertEquals(A11y("$button:$ours", "0", 0), a11y(r, "$button:$ours", enabled = "0"))
+        // Listed but crashed (PAM after a restart by an earlier build): taken out and added again.
+        assertEquals(A11y("$ours:$button", "1", 2, crashed = false), a11y(r, "$button:$ours", enabled = "1", crashed = true))
+        assertEquals(button, AyaModeClocks.BUTTON)
     }
 
-    @Test fun theButtonLostToOlderVersionsComesBackOnce() {
-        // Lost: added back after the other entries, accessibility on.
-        assertEquals("$ours:$button" to "1", repair(ours))
-        assertEquals(button to "1", repair("null"))
-        // Already there, or Home has no such service on this firmware: nothing written.
-        assertEquals("$button:$ours" to "0", repair("$button:$ours"))
-        assertEquals(ours to "0", repair(ours, homeHasIt = false))
-        assertEquals(button, AyaModeClocks.BUTTON)
+    @Test fun theRepairLeavesFirmwareWithoutTheServiceAlone() {
+        org.junit.Assume.assumeTrue("needs sh", runCatching { ProcessBuilder("sh", "-c", "true").start().waitFor() == 0 }.getOrDefault(false))
+        val f = java.io.File.createTempFile("repair", ".sh").apply { writeText("dumpsys() { echo '  something else'; }\nsettings() { echo put >&2; }\n${AyaModeClocks.REPAIR_BUTTON}\necho rc=$?\n") }
+        val out = ProcessBuilder("sh", f.path).start().inputStream.bufferedReader().readText()
+        f.delete()
+        assertEquals("repaired=absent\nrc=0", out.trim())
+    }
+
+    @Test fun aRestartCutShortIsFinishedAtTheNextStart() {
+        // Noted before the restart: Home's entries only, and only names safe to quote.
+        assertEquals(listOf(button), AyaModeClocks.homeEntries("$ours:$button"))
+        assertEquals(emptyList<String>(), AyaModeClocks.homeEntries("null"))
+        assertEquals(emptyList<String>(), AyaModeClocks.homeEntries("com.ayaneo.home/x';reboot;'"))
+        // Killed after taking them out: the next start puts back what was noted, and the note goes once listed.
+        val back = a11y(AyaModeClocks.putBack(listOf(button)), ours, enabled = "0")
+        assertEquals(A11y("$ours:$button", "1", 1), back)
+        assertTrue(AyaModeClocks.repaired("repaired_list=$ours:$button\nrepaired_enabled=1", listOf(button)))
+        assertFalse(AyaModeClocks.repaired("repaired_list=$ours\nrepaired_enabled=1", listOf(button)))
     }
 
     @Test fun theRepairRunsOnlyWhereAnEarlierVersionRestartedHome() {
