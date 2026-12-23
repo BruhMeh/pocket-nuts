@@ -392,6 +392,10 @@ class AyaModeTest {
         val clocksFollowHome = "am() { [ \"${'$'}1\" = startservice ] && : > \"${'$'}M.clock\"; true; }"
         assertEquals(file, onDevice(recordHold, clocksFollowHome, AyaModeClocks.capsRestart("[ -f \"${'$'}M.clock\" ]", "0.3")))
         assertNull(held)
+        // Home's start to the cap in the clocks: up to 5.4 s measured, so both waits allow 8 s.
+        val real = AyaModeClocks.capsRestart("true")
+        assertTrue("sleep 8;" in real)
+        assertTrue("seq 1 40); do" in real && "sleep 0.2" in real)
     }
 
     @Test fun aCapLostAfterARestartIsSeenAndWrittenAgainOnce() = kotlinx.coroutines.runBlocking {
