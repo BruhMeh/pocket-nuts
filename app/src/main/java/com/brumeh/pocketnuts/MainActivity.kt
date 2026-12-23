@@ -349,27 +349,43 @@ class MainActivity : ComponentActivity() {
     private var holdDpad: () -> Boolean = { false }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (presses.swallow(event.keyCode, event.action, event.repeatCount)) return true
+        // Debug builds log every key and what happened to it (tag NutsKeys), to see what reaches the window on a device.
+        if (!BuildConfig.DEBUG) return route(event).first
+        val touch = window.decorView.isInTouchMode
+        val hold = holdDpad()
+        val (handled, why) = route(event)
+        android.util.Log.d(
+            "NutsKeys",
+            "${KeyEvent.keyCodeToString(event.keyCode)} action=${event.action} rep=${event.repeatCount} " +
+                "src=0x${Integer.toHexString(event.source)} flags=0x${Integer.toHexString(event.flags)} dev=${event.deviceId} " +
+                "touch=$touch hold=$hold -> $why handled=$handled",
+        )
+        return handled
+    }
+
+    /** What the window does with a key: whether it is handled, and why (for the debug log). */
+    private fun route(event: KeyEvent): Pair<Boolean, String> {
+        if (presses.swallow(event.keyCode, event.action, event.repeatCount)) return true to "unseen-press"
         // A held press is dead to its end: its up (A's DPAD_CENTER fallback) would click whatever got focus meanwhile.
         // Every key that moves or clicks, also A before its fallback, and also the repeats of a press begun before
         // the placing: once held, a press is dead to its end, so even held past the 5 s nothing is pressed.
-        if (movesOrClicks(event.keyCode) && holdDpad()) { presses.forget(event.keyCode); return true }
+        if (movesOrClicks(event.keyCode) && holdDpad()) { presses.forget(event.keyCode); return true to "held-placing" }
         // Start has no action here. Unhandled, Android sends its key map's fallback, DPAD_CENTER, which clicked
         // the focused control; consumed (down and up), after a touch it only shows the focus, like the D-pad.
         if (event.keyCode == KeyEvent.KEYCODE_BUTTON_START) {
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && window.decorView.isInTouchMode) {
                 findViewById<ViewGroup>(android.R.id.content).getChildAt(0)?.requestFocusFromTouch()
             }
-            return true
+            return true to "start"
         }
         val step = when (event.keyCode) {
             KeyEvent.KEYCODE_BUTTON_L1 -> -1
             KeyEvent.KEYCODE_BUTTON_R1 -> 1
-            else -> return super.dispatchKeyEvent(event)
+            else -> return super.dispatchKeyEvent(event) to "page"
         }
-        val walk = sectionStep ?: return super.dispatchKeyEvent(event)
+        val walk = sectionStep ?: return super.dispatchKeyEvent(event) to "page"
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) walk(step)
-        return true
+        return true to "section"
     }
 
     // Immersive, like the games around it: the 480 dp height is the scarce side on these screens,
