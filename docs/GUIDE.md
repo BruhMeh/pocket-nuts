@@ -75,7 +75,8 @@ press on a page lands on its main button. Confirmations open in place, on the bu
   installs it over this one, keeping your settings; the app closes and opens again by itself. The
   first time Android asks to confirm; later updates install without asking (Android 12+). With
   Shizuku or root, Pocket Nuts also allows itself to install apps, so the update does not stop at
-  Android's "Install unknown apps" screen. It only
+  Android's "Install unknown apps" screen. Google Play Protect may show "App scan recommended":
+  choose **Scan app**, wait a few seconds, and the update goes on. Pocket Nuts only
   installs a newer version signed like the one you have. **What's new** opens the release notes.
   The app looks for updates at most every 6 hours; the refresh button looks right away.
 - **Tools:** one tile per tool (Debloat, System optimization, Performance, Battery, Tweaks and
