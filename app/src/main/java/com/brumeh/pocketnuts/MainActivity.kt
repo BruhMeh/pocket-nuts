@@ -7,6 +7,7 @@ import androidx.compose.ui.input.InputMode
 import androidx.compose.ui.platform.LocalInputModeManager
 import android.content.Context
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.input.key.type
@@ -99,6 +100,7 @@ import com.brumeh.pocketnuts.tdp.PerformanceScreen
 import androidx.compose.runtime.CompositionLocalProvider
 import com.brumeh.pocketnuts.ui.HomeScreen
 import com.brumeh.pocketnuts.ui.movesOrClicks
+import com.brumeh.pocketnuts.ui.tooSoon
 import com.brumeh.pocketnuts.ui.LocalPageLoading
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.platform.LocalDensity
@@ -138,7 +140,8 @@ class MainActivity : ComponentActivity() {
                 var openedFrom by rememberSaveable { mutableStateOf<Screen?>(null) }
                 LaunchedEffect(Unit) { if (!hs.backends.checked) home.refresh() }
                 val toHome = { screen = Screen.HOME }
-                BackHandler(enabled = screen != Screen.HOME && screen != Screen.SETUP) { toHome() }
+                // The first-run setup has no way back; its Access step opened again from Home goes back there.
+                BackHandler(enabled = screen != Screen.HOME && (screen != Screen.SETUP || setupAtAccess)) { toHome() }
 
                 val content: @Composable () -> Unit = {
                     when (screen) {
@@ -215,6 +218,9 @@ class MainActivity : ComponentActivity() {
                         // coming from outside the page is refused (the view handed it to the first control, the top bar's
                         // Refresh). Only focus this activity asks for ([ourFocus]) goes in meanwhile.
                         val railGap = remember { booleanArrayOf(false) }
+                        // Leaving touch mode the view enters Compose from a direction (a control higher up took focus and
+                        // its scroll into view, started late, moved the page off the start): refused until our placing ran.
+                        val leavingTouch = remember { booleanArrayOf(false) }
                         val ours = remember { booleanArrayOf(false) }
                         fun <T> ourFocus(ask: () -> T): T {
                             ours[0] = true
@@ -240,14 +246,18 @@ class MainActivity : ComponentActivity() {
                                 if (!ready()) return
                                 Arrival.start()
                                 repeat(START_TRIES) {
-                                    if ((!placed[0] && !focusLost()) || railOpen || (!view.isInTouchMode && focusPage())) return
+                                    if ((!placed[0] && !focusLost()) || railOpen) return
+                                    if (!view.isInTouchMode && focusPage()) { startPlacedAt = SystemClock.uptimeMillis(); return }
                                     // Loaded with no start and nothing of its content to focus (Battery without a charge limit,
                                     // Debloat without access): nothing is placed, the top bar gets no ring; the first key moves.
                                     if (!loading.value && pageStart.value == null) return
                                     delay(100)
                                 }
                                 // A start named that never took focus; not while the page still loads (it places its start then).
-                                if (!view.isInTouchMode && !loading.value) ourFocus { runCatching { page.requestFocus() } }
+                                if (!view.isInTouchMode && !loading.value) {
+                                    ourFocus { runCatching { page.requestFocus() } }
+                                    startPlacedAt = SystemClock.uptimeMillis()
+                                }
                             } finally { placing[0]-- }
                         }
                         // While the page's start is on its way (loading, or named and not composed yet), no D-pad or center
@@ -272,11 +282,15 @@ class MainActivity : ComponentActivity() {
                                 // The first key after a touch only shows the focus: on the page's start if it is whole on
                                 // screen, else on a control that is; with none, the page goes back to its start. Posted:
                                 // until Compose has seen the mode change, its clickables refuse focus.
+                                // Runs before the view itself leaves touch mode, so the flag is up when it hands focus in.
+                                if (!touch && !railOpen) leavingTouch[0] = true
                                 if (afterTouch && !railOpen) {
                                     view.post {
-                                        val shown = pageCoords[0]?.takeIf { it.isAttached }?.boundsInWindow()
-                                        if (railOpen || (shown != null && ourFocus { controls.focusOnScreen(shown, bar, pageStart.value) })) placed[0] = false
-                                        else { focusPage(); placed[0] = true }
+                                        try {
+                                            val shown = pageCoords[0]?.takeIf { it.isAttached }?.boundsInWindow()
+                                            if (railOpen || (shown != null && ourFocus { controls.focusOnScreen(shown, bar, pageStart.value) })) placed[0] = false
+                                            else { focusPage(); placed[0] = true }
+                                        } finally { leavingTouch[0] = false }
                                     }
                                     return@OnTouchModeChangeListener
                                 }
@@ -287,7 +301,7 @@ class MainActivity : ComponentActivity() {
                                     placed[0] = true
                                     // Only while no key moved it on since (one may have left touch mode). Leaving it at start
                                     // (requestFocusFromTouch) also enters the view from a direction, which moved focus off the start.
-                                    view.post { if (placed[0] || !pageHasFocus[0]) focusPage() }
+                                    view.post { try { if (placed[0] || !pageHasFocus[0]) focusPage() } finally { leavingTouch[0] = false } }
                                 }
                             }
                             val windowFocus = ViewTreeObserver.OnWindowFocusChangeListener { focused ->
@@ -334,10 +348,10 @@ class MainActivity : ComponentActivity() {
                                                 }
                                                 true
                                             }
-                                            .focusProperties { enter = { if (railGap[0] && !ours[0]) FocusRequester.Cancel else FocusRequester.Default } }
+                                            .focusProperties { enter = { if ((railGap[0] || leavingTouch[0]) && !ours[0]) FocusRequester.Cancel else FocusRequester.Default } }
                                             .focusGroup(),
                                     ) { CompositionLocalProvider(LocalPageStart provides pageStart, LocalRailShown provides true, LocalPageControls provides controls, LocalPageLoading provides loading, content = content) }
-                                    HintBar(stringResource(if (openConfirms.intValue > 0) R.string.hint_bar_confirm else R.string.hint_bar))
+                                    HintBar(stringResource(hintBar(openConfirms.intValue > 0, screen, setupAtAccess)))
                                 }
                             }
                             // The open rail draws over the page, which never reflows; the scrim says so.
@@ -351,7 +365,7 @@ class MainActivity : ComponentActivity() {
                                 requesters = railItems,
                                 asked = { railAsked[0] },
                                 enterPage = {
-                                    if (!focusPage()) {
+                                    if (focusPage()) startPlacedAt = SystemClock.uptimeMillis() else {
                                         // Not while the start is still to come: the top bar's Refresh is all there is then.
                                         if (!loading.value && pageStart.value == null) ourFocus { runCatching { page.requestFocus() } }
                                         // Nothing in the page takes focus yet (a section still loading): the rail would keep it
@@ -372,7 +386,7 @@ class MainActivity : ComponentActivity() {
                     } else {
                         Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                             Box(Modifier.weight(1f)) { content() }
-                            HintBar(stringResource(when { openConfirms.intValue > 0 -> R.string.hint_bar_confirm; screen == Screen.SETUP -> R.string.hint_bar_setup; else -> R.string.hint_bar }))
+                            HintBar(stringResource(hintBar(openConfirms.intValue > 0, screen, setupAtAccess)))
                         }
                     }
                 }
@@ -391,6 +405,9 @@ class MainActivity : ComponentActivity() {
 
     /** True while a page's start is still on its way (set by the page): keys that move or click are kept from every control. */
     private var holdDpad: () -> Boolean = { false }
+
+    /** When a section change last placed a page's start (uptime ms): a click key pressed right after is dead ([tooSoon]). */
+    private var startPlacedAt: Long? = null
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         // Debug builds log every key and what happened to it (tag NutsKeys), to see what reaches the window on a device.
@@ -414,6 +431,7 @@ class MainActivity : ComponentActivity() {
         // Every key that moves or clicks, also A before its fallback, and also the repeats of a press begun before
         // the placing: once held, a press is dead to its end, so even held past the 5 s nothing is pressed.
         if (movesOrClicks(event.keyCode) && holdDpad()) { presses.forget(event.keyCode); return true to "held-placing" }
+        if (tooSoon(event.keyCode, event.action, event.repeatCount, event.downTime, startPlacedAt)) { presses.forget(event.keyCode); return true to "too-soon" }
         // Start has no action here. Unhandled, Android sends its key map's fallback, DPAD_CENTER, which clicked
         // the focused control; consumed (down and up), after a touch it only shows the focus, like the D-pad.
         if (event.keyCode == KeyEvent.KEYCODE_BUTTON_START) {
@@ -460,6 +478,13 @@ private val RAIL_WIDTH = 64.dp
 
 /** How many times (100 ms apart) a page's first focus is tried while its start control is not there yet. */
 private const val START_TRIES = 50
+
+/** The hint bar's text: Back in the setup only when its Access step was opened from Home ([setupFromHome]). */
+internal fun hintBar(confirm: Boolean, screen: Screen, setupFromHome: Boolean): Int = when {
+    confirm -> R.string.hint_bar_confirm
+    screen == Screen.SETUP -> if (setupFromHome) R.string.hint_bar_setup_back else R.string.hint_bar_setup
+    else -> R.string.hint_bar
+}
 
 /** Material's small top app bar: its buttons are not where focus goes after a touch. */
 private val TOP_BAR = 64.dp

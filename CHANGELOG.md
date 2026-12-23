@@ -5,12 +5,15 @@
 - **Controller**: Start no longer presses the focused control, in the app and in the quick panel.
   After a touch, the first D-pad, A or Start press only shows where focus is, also when the button is
   held, and after scrolling by touch it picks a control you can see instead of jumping back to the top.
+  A quick second A right after a section opens no longer presses its first control before you see it
+  (it could turn on Limit charging or run Apply all).
 - **Controller**: the info button of each optimization and fix row can be reached with Right.
 - **Controller**: focus lands where you expect: Home opens at its top on the first tile (it could open
   scrolled, with the tile cut off, on the first start after an update); the Access step of the setup
   starts on its button; in Performance, A on a list item starts at the top of its page, a game you add
   gets the focus, and removing a game or deleting the sessions keeps focus nearby; in Tweaks, Back to
-  stock returns focus to its slider; B from a section opened on Home returns to the tile that opened it.
+  stock returns focus to its slider; B from a section opened on Home returns to the tile that opened it,
+  and B on the access setup opened from Home goes back to Home instead of closing the app.
 - **Controller**: an open confirmation keeps the focus until you choose or press B. Right from Cancel
   could land on the Clock control switch, where the next A changed the clocks. Elsewhere, Right moves
   only along its row; on an item of the Performance list it opens that item.

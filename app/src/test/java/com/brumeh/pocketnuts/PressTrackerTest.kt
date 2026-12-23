@@ -3,6 +3,7 @@ package com.brumeh.pocketnuts
 import android.view.KeyEvent
 import com.brumeh.pocketnuts.ui.PressTracker
 import com.brumeh.pocketnuts.ui.movesOrClicks
+import com.brumeh.pocketnuts.ui.tooSoon
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -76,5 +77,41 @@ class PressTrackerTest {
         p.forget(KeyEvent.KEYCODE_BUTTON_A)
         assertTrue(p.swallow(KeyEvent.KEYCODE_BUTTON_A, down, 2))
         assertTrue(p.swallow(KeyEvent.KEYCODE_BUTTON_A, up, 0))
+    }
+
+    @Test fun aClickRightAfterASectionsStartIsPlacedIsTooSoon() {
+        val a = KeyEvent.KEYCODE_BUTTON_A
+        val placed = 10_000L
+        // Before the placement: not this rule's (the held one keeps a press begun while placing).
+        assertFalse(tooSoon(a, down, 0, placed - 1, placed))
+        // Inside the window, for every click key.
+        assertTrue(tooSoon(a, down, 0, placed, placed))
+        assertTrue(tooSoon(a, down, 0, placed + 250, placed))
+        assertTrue(tooSoon(center, down, 0, placed + 349, placed))
+        assertTrue(tooSoon(KeyEvent.KEYCODE_ENTER, down, 0, placed + 100, placed))
+        // At its end the press acts.
+        assertFalse(tooSoon(a, down, 0, placed + 350, placed))
+        // Moves and B act at once; nothing placed yet: nothing is too soon.
+        assertFalse(tooSoon(dpadDown, down, 0, placed + 10, placed))
+        assertFalse(tooSoon(KeyEvent.KEYCODE_BUTTON_B, down, 0, placed + 10, placed))
+        assertFalse(tooSoon(a, down, 0, placed + 10, null))
+        // Only a new press's first down decides; its up alone is not a press.
+        assertFalse(tooSoon(a, up, 0, placed + 10, placed))
+    }
+
+    @Test fun aTooSoonPressIsDeadToItsEnd() {
+        val p = PressTracker()
+        val a = KeyEvent.KEYCODE_BUTTON_A
+        // The window consumes the down and forgets the press, as route() does.
+        assertFalse(p.swallow(a, down, 0))
+        assertTrue(tooSoon(a, down, 0, 10_100L, 10_000L))
+        p.forget(a)
+        // Its repeats and its up go nowhere, even once the window is over.
+        assertTrue(p.swallow(a, down, 1))
+        assertFalse(tooSoon(a, down, 1, 10_100L, 10_000L))
+        assertTrue(p.swallow(a, up, 0))
+        // The next press acts.
+        assertFalse(p.swallow(a, down, 0))
+        assertFalse(tooSoon(a, down, 0, 10_600L, 10_000L))
     }
 }
