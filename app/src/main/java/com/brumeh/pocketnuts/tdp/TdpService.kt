@@ -141,7 +141,14 @@ class TdpService : Service() {
         )
         if (intent?.action == ACTION_MOVE) {
             moveAsked = true
-            scope.launch(Dispatchers.Main) { try { startMove() } finally { moveAsked = false } }
+            scope.launch(Dispatchers.Main) {
+                try {
+                    delay(intent.getLongExtra(EXTRA_WAIT, 0))
+                    startMove(intent.getStringExtra(EXTRA_GAME))
+                } finally {
+                    moveAsked = false
+                }
+            }
         }
         if (loop == null) {
             loop = scope.launch {
@@ -255,15 +262,15 @@ class TdpService : Service() {
     /** A Move asked for and not open yet: the service is kept for it. */
     @Volatile private var moveAsked = false
 
-    /** Move mode over whatever is in front, launchers included; the overlay is hidden meanwhile. */
-    private suspend fun startMove() {
+    /** Move mode over whatever is in front, launchers included; the overlay is hidden meanwhile. [game]: see [move]. */
+    private suspend fun startMove(game: String?) {
         // A second Move while one is open: that one ends the service when it is done.
         if (moving != null) return
         if (!Settings.canDrawOverlays(this)) return stopIfIdle()
         val s = repo.settings.value
         val wm = getSystemService(WindowManager::class.java)
         val landscape = wm.currentWindowMetrics.bounds.let { it.width() > it.height() }
-        val mode = s.overlayFor(repo.runtime.value.activeProfile).takeIf { it != OverlayMode.OFF } ?: OverlayMode.COMPACT
+        val mode = moveLevel(s, game ?: repo.runtime.value.activeProfile)
         overlay.hide()
         val view = MoveView(this, readout(mode).first, s.overlayPosition(landscape), s.overlayScale) { spot, size ->
             moving?.let { runCatching { wm.removeView(it) } }
@@ -393,8 +400,21 @@ class TdpService : Service() {
 
         private const val ACTION_MOVE = "com.brumeh.pocketnuts.MOVE_OVERLAY"
 
-        /** Starts move mode for the overlay (the service starts too, if it was not running). */
-        fun move(context: Context) =
-            ContextCompat.startForegroundService(context, Intent(context, TdpService::class.java).setAction(ACTION_MOVE))
+        private const val EXTRA_GAME = "game"
+        private const val EXTRA_WAIT = "wait"
+
+        /**
+         * Starts move mode for the overlay (the service starts too, if it was not running). [game]: whose level to
+         * show, when the caller knows it (behind the quick panel the service may see no profile in use). [waitMs]:
+         * time for the game to come back and draw first; move mode takes its focus, and without a frame it stays black.
+         */
+        fun move(context: Context, game: String? = null, waitMs: Long = 0) =
+            ContextCompat.startForegroundService(
+                context,
+                Intent(context, TdpService::class.java).setAction(ACTION_MOVE).putExtra(EXTRA_GAME, game).putExtra(EXTRA_WAIT, waitMs),
+            )
+
+        /** The level move mode shows for [profile]: its own or the global one, Compact when that is off. */
+        fun moveLevel(s: TdpSettings, profile: String?) = s.overlayFor(profile).takeIf { it != OverlayMode.OFF } ?: OverlayMode.COMPACT
     }
 }

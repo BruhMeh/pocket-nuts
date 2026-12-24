@@ -22,6 +22,7 @@ import com.brumeh.pocketnuts.tdp.OverlaySize
 import com.brumeh.pocketnuts.tdp.OverlayPosition
 import com.brumeh.pocketnuts.tdp.Preset
 import com.brumeh.pocketnuts.tdp.Telemetry
+import com.brumeh.pocketnuts.tdp.TdpService
 import com.brumeh.pocketnuts.tdp.TdpSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -608,6 +609,9 @@ class TdpTest {
         // The game alone shows it: the service still has work.
         val alone = TdpSettings(games = mapOf(game to ClockCaps())).nextOverlay(game)
         assertEquals(OverlayMode.MINI, alone.overlayFor(game))
+        // Move mode shows the game's level, and something to move when it has none.
+        assertEquals(OverlayMode.MINI, TdpService.moveLevel(alone, game))
+        assertEquals(OverlayMode.COMPACT, TdpService.moveLevel(alone, null))
         assertTrue(alone.anyOverlay && alone.serviceNeeded)
         // No profile in front: the global level.
         assertEquals(OverlayMode.MINI, TdpSettings().nextOverlay(null).overlay)

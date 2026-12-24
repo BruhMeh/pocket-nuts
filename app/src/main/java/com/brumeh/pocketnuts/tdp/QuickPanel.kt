@@ -197,7 +197,7 @@ class QuickPanelActivity : ComponentActivity() {
                         OverlayRow(caps.overlay, compact = true) { mode -> edit { it.copy(overlay = mode) } }
                         // The panel closes and move mode starts over the game.
                         OutlinedButton(onClick = {
-                            TdpService.move(this@QuickPanelActivity)
+                            TdpService.move(this@QuickPanelActivity, game = key)
                             finish()
                         }, modifier = Modifier.control().fillMaxWidth()) { Text(stringResource(R.string.ov_move)) }
                     }
