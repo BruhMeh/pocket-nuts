@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.14
 
 - **Controller**: Start no longer presses the focused control, in the app and in the quick panel.
   After a touch, the first D-pad, A or Start press only shows where focus is, also when the button is
