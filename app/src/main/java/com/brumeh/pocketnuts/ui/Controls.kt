@@ -233,9 +233,11 @@ class Confirm {
     /** Focus goes back to the button that asked once the block closes without acting, or when the action sets it (it stays). */
     internal var refocus = false
     val origin = FocusRequester()
-    fun ask() { open = true }
-    fun cancel() { open = false; refocus = true }
-    fun confirm(action: () -> Unit) { open = false; action() }
+    // The page holds the ring while the focused button leaves ([RingHold]): with no focus, Compose entered the page and
+    // focused a control off screen, whose scroll moved the page (Tweaks: Reboot ended under the bottom edge).
+    fun ask() { RingHold.take(); open = true }
+    fun cancel() { RingHold.take(); open = false; refocus = true }
+    fun confirm(action: () -> Unit) { RingHold.take(); open = false; action() }
 }
 
 /**
@@ -305,7 +307,7 @@ fun ConfirmBlock(c: Confirm, ask: String, detail: String, action: String, onConf
                     if (e.type != KeyEventType.KeyDown) return@onKeyEvent true
                     confirmKeyUsed(dir, moved = focus.moveFocus(dir))
                 }
-                .focusProperties { exit = { FocusRequester.Cancel } }
+                .focusProperties { exit = { if (RingHold.on) FocusRequester.Default else FocusRequester.Cancel } }
                 .focusGroup(),
         ) { ButtonGroup(if (two) 2 else 1) {
             OutlinedButton(c::cancel, Modifier.control().weight(1f).focusRequester(cancel)) { Text(cancelText) }
