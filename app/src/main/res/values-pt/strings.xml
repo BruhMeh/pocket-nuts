@@ -271,7 +271,7 @@
     <string name="tool_performance_no_root">Precisa do xsu da AYANEO ou de root</string>
     <string name="tdp_via_ayaneo_mode">Sem root, os limites de CPU passam pelo modo AYANEO e mudam quando um jogo abre. AutoTDP, ventoinha e taxa de atualização precisam de root.</string>
     <string name="tdp_no_root">Os limites de clock precisam do xsu da AYANEO ou de root: só com o Shizuku, o Android não deixa apps mudarem os clocks de CPU e GPU.</string>
-    <string name="tdp_control_off_line">Desligado: seus perfis ficam salvos, mas não são aplicados.</string>
+    <string name="tdp_control_off_line">Desligado: perfis não aplicados</string>
     <string name="tdp_every_app">todo app sem perfil próprio</string>
     <string name="tdp_this_game">enquanto este jogo está na frente</string>
     <string name="tdp_in_use">em uso</string>
@@ -280,12 +280,12 @@
     <string name="tdp_rec_auto">Gravação</string>
     <string name="rec_on">Ligada</string>
     <string name="rec_off">Desligada</string>
-    <string name="rec_auto_on">Automação ligada</string>
-    <string name="rec_auto_off">Automação desligada</string>
+    <string name="rec_auto_on">com automação</string>
+    <string name="rec_auto_off">sem automação</string>
     <string name="confirm_remove_profile_ask">Remover o perfil de %1$s?</string>
     <string name="tdp_control_title">Controle de clock</string>
     <string name="tdp_default">Padrão</string>
-    <string name="tdp_overrides">Algo subiu os clocks %1$d vezes e o Pocket Nuts recolocou os limites: o gerenciador de energia do próprio sistema (comum nos modelos MediaTek) ou o underclock da AyaWindow.</string>
+    <string name="tdp_overrides">Algo subiu os clocks %1$d vezes e o Pocket Nuts recolocou os limites: o gerenciador de energia do próprio sistema ou o underclock da AyaWindow.</string>
     <string name="tdp_aya_gpu_limit">O modo do AyaSettings (ou o calor) segura a GPU em %1$d MHz. O Pocket Nuts só baixa clocks: use AyaSettings › Performance › Max para a faixa toda.</string>
     <string name="tdp_live">Ao vivo</string>
     <string name="tdp_live_cpu">CPU %1$s · %2$d / %3$d MHz</string>
@@ -420,8 +420,14 @@
     </plurals>
     <string name="debloat_safe_progress">Removendo %1$d de %2$d…</string>
     <string name="debloat_restore_progress">Restaurando %1$d de %2$d…</string>
-    <string name="debloat_safe_done">Todos os %1$d removidos. Restaure qualquer um na lista.</string>
-    <string name="debloat_safe_all">Todos os %1$d removidos</string>
+    <plurals name="debloat_safe_done">
+        <item quantity="one">%1$d app removido. Restaure-o na lista.</item>
+        <item quantity="other">Todos os %1$d removidos. Restaure qualquer um na lista.</item>
+    </plurals>
+    <plurals name="debloat_safe_all">
+        <item quantity="one">%1$d app removido</item>
+        <item quantity="other">Todos os %1$d removidos</item>
+    </plurals>
     <plurals name="debloat_remove_ask">
         <item quantity="one">Remover %1$d app?</item>
         <item quantity="other">Remover %1$d apps?</item>
@@ -565,7 +571,7 @@
     <string name="charge_title">Carga</string>
     <string name="charge_limit_switch">Limitar a carga</string>
     <string name="charge_limit_value">Limite: %d%%</string>
-    <string name="charge_bypass">Bypass charging</string>
+    <string name="charge_bypass">Carga com bypass</string>
     <string name="charge_bypass_desc">Mantém a bateria em %d%%: o aparelho roda direto da tomada e a bateria fica parada.</string>
     <string name="charge_resume_desc">A carga para em %1$d%% e só volta quando a bateria cair para %2$d%% (5%% abaixo do limite).</string>
     <string name="charge_fast_warning">Alguns carregadores rápidos USB-C PD podem ignorar o limite neste modelo. Se ele passar do limite, você recebe uma notificação: aí use um carregador comum de 5 V.</string>

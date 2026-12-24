@@ -20,6 +20,7 @@ class HomeTilesTest {
         assertEquals(Mark.PARTLY, chargeMark(enabled = true, issue = ChargeIssue.NOT_HELD))
         assertEquals(Mark.OFF, chargeMark(enabled = true, issue = ChargeIssue.NO_ACCESS))
         assertEquals(Mark.OFF, chargeMark(enabled = false, issue = ChargeIssue.NOT_HELD))
+        assertEquals(Mark.OFF, chargeMark(enabled = false, issue = ChargeIssue.UNSUPPORTED))
         // Turning the limit off is what releases charging, so that is when this one has to show.
         assertEquals(Mark.PARTLY, chargeMark(enabled = false, issue = ChargeIssue.NOT_RESUMED))
     }

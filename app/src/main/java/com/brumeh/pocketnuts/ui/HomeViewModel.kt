@@ -131,7 +131,9 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             val backends = deps.shell.refresh(askRoot = force)
             _state.update { it.copy(backends = backends, loading = false) }
             val issue = if (deps.tdp.settings.value.charge.enabled) deps.charge.issue()
-            else ChargeIssue.NOT_RESUMED.takeIf { deps.charge.notResumed && deps.notCharging() }
+            else if (deps.charge.notResumed && deps.notCharging()) ChargeIssue.NOT_RESUMED
+            // "Limit off" would offer a limit the model does not have.
+            else ChargeIssue.UNSUPPORTED.takeIf { it == deps.charge.issue() }
             _state.update { it.copy(chargeIssue = issue) }
             // Pocket MICRO 2: ask once per launch; Shizuku stops asking after "deny and don't ask again".
             if (backends.agentd && backends.shizuku == ShizukuState.NO_PERMISSION && !askedShizuku) {

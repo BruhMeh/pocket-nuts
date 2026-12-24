@@ -275,7 +275,7 @@
     <string name="tool_performance_no_root">Necesita el xsu de AYANEO o root</string>
     <string name="tdp_via_ayaneo_mode">Sin root, los límites de CPU pasan por el modo AYANEO y cambian cuando se abre un juego. AutoTDP, ventilador y tasa de refresco necesitan root.</string>
     <string name="tdp_no_root">Los límites de frecuencia necesitan el xsu de AYANEO o root: solo con Shizuku, Android no deja que las apps cambien las frecuencias de CPU y GPU.</string>
-    <string name="tdp_control_off_line">Desactivado: tus perfiles se guardan, pero no se aplican.</string>
+    <string name="tdp_control_off_line">Apagado: perfiles sin aplicar</string>
     <string name="tdp_every_app">toda app sin perfil propio</string>
     <string name="tdp_this_game">mientras este juego está en primer plano</string>
     <string name="tdp_in_use">en uso</string>
@@ -284,12 +284,12 @@
     <string name="tdp_rec_auto">Grabación</string>
     <string name="rec_on">Activado</string>
     <string name="rec_off">Apagado</string>
-    <string name="rec_auto_on">Automatización activada</string>
-    <string name="rec_auto_off">Automatización desactivada</string>
+    <string name="rec_auto_on">con automatización</string>
+    <string name="rec_auto_off">sin automatización</string>
     <string name="confirm_remove_profile_ask">¿Quitar el perfil de %1$s?</string>
     <string name="tdp_control_title">Control de frecuencia</string>
     <string name="tdp_default">Por defecto</string>
-    <string name="tdp_overrides">Algo subió las frecuencias %1$d veces y Pocket Nuts volvió a poner sus límites: el gestor de energía del propio sistema (común en los modelos MediaTek) o el underclock de AyaWindow.</string>
+    <string name="tdp_overrides">Algo subió las frecuencias %1$d veces y Pocket Nuts volvió a poner sus límites: el gestor de energía del propio sistema o el underclock de AyaWindow.</string>
     <string name="tdp_aya_gpu_limit">El modo de AyaSettings (o el calor) mantiene la GPU en %1$d MHz. Pocket Nuts solo baja frecuencias: usa AyaSettings › Performance › Max para el rango completo.</string>
     <string name="tdp_live">En vivo</string>
     <string name="tdp_live_cpu">CPU %1$s · %2$d / %3$d MHz</string>
@@ -428,8 +428,16 @@
     </plurals>
     <string name="debloat_safe_progress">Quitando %1$d de %2$d…</string>
     <string name="debloat_restore_progress">Restaurando %1$d de %2$d…</string>
-    <string name="debloat_safe_done">Las %1$d quitadas. Restaura cualquiera desde la lista.</string>
-    <string name="debloat_safe_all">Las %1$d quitadas</string>
+    <plurals name="debloat_safe_done">
+        <item quantity="one">%1$d app quitada. Restáurala desde la lista.</item>
+        <item quantity="many">Las %1$d quitadas. Restaura cualquiera desde la lista.</item>
+        <item quantity="other">Las %1$d quitadas. Restaura cualquiera desde la lista.</item>
+    </plurals>
+    <plurals name="debloat_safe_all">
+        <item quantity="one">%1$d app quitada</item>
+        <item quantity="many">Las %1$d quitadas</item>
+        <item quantity="other">Las %1$d quitadas</item>
+    </plurals>
     <plurals name="debloat_remove_ask">
         <item quantity="one">¿Quitar %1$d app?</item>
         <item quantity="many">¿Quitar %1$d apps?</item>
@@ -577,7 +585,7 @@
     <string name="charge_title">Cargando</string>
     <string name="charge_limit_switch">Limitar la carga</string>
     <string name="charge_limit_value">Límite: %d%%</string>
-    <string name="charge_bypass">Bypass charging</string>
+    <string name="charge_bypass">Carga con bypass</string>
     <string name="charge_bypass_desc">Fija la batería en %d%%: el dispositivo usa el cargador y la batería no cambia.</string>
     <string name="charge_resume_desc">La carga para en %1$d%% y solo vuelve cuando la batería baja a %2$d%% (5%% bajo el límite).</string>
     <string name="charge_fast_warning">Algunos cargadores rápidos USB-C PD pueden ignorar el límite en este modelo. Si carga por encima del límite, recibes una notificación: entonces usa un cargador común de 5 V.</string>

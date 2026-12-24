@@ -199,7 +199,7 @@ fun PerformanceScreen(onBack: () -> Unit, vm: PerformanceViewModel = viewModel()
                     Column {
                         Text(stringResource(R.string.tool_performance))
                         if (!s.settings.enabled && !s.noRoot && !s.loading) {
-                            Text(stringResource(R.string.tdp_control_off_line), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                            Text(stringResource(R.string.tdp_control_off_line), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 },
@@ -379,10 +379,11 @@ private fun ListTile(title: String, summary: String?, selected: Boolean, inUse: 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
-            // Two lines: the 176 dp list cut "Recording and automation" and the summaries to one.
+            // Two lines: the 176 dp list cut "Recording and automation" to one. The summary takes the lines it needs:
+            // preset, FPS and fan are up to four there in Spanish and Portuguese.
             Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
             summary?.takeIf { it.isNotEmpty() }?.let {
-                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         if (inUse) {
