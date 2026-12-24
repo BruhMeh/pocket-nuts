@@ -6,6 +6,7 @@
   AYANEO's side panel button has what it needs.
 - **Konkr Pocket Advance**: volume steps come back when you open Pocket Nuts after a force-stop,
   unless you turned the service off yourself.
+- **AutoTDP and FPS** no longer stop when the screen's refresh rate changes during a game.
 - **Overlay**: moving it shows the level you use, over the game.
 - **Pocket DS**: the overlay starts at the bottom right of the top screen, where it no longer covers page
   titles. If you moved it, it stays where you put it.
