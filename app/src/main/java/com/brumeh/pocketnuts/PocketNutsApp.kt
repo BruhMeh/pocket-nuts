@@ -71,6 +71,10 @@ class PocketNutsApp : Application() {
                 runCatching { a.repairButtonOnce() }
             }
         }
+        // The volume steps' service, which a force-stop turns off; Home's refresh tries again when access comes.
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
+            runCatching { com.brumeh.pocketnuts.tdp.VolumeKeyService.putBack(this@PocketNutsApp) }
+        }
         val held = getSharedPreferences("charge", MODE_PRIVATE)
         // Versions before this did not keep it: with the limit on, a stop found could be one of theirs.
         if (!held.contains("stopped_at")) held.edit().putInt("stopped_at", tdp.settings.value.charge.run { if (enabled) limit else 0 }).commit()
