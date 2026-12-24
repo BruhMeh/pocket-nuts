@@ -64,6 +64,8 @@ data class OptimizeUiState(
     val pending: Set<String> = emptySet(),
     /** The item the user changed last in this visit: its row gets the Reboot button. */
     val lastChanged: String? = null,
+    /** The last change was Apply all or Undo all: the top card's offer is the one beside the control used. */
+    val lastBulk: Boolean = false,
     /** Reboot now was chosen: waiting for the changes to be written, then rebooting. */
     val rebooting: Boolean = false,
     /** It ran and the device is still on. */
@@ -232,7 +234,7 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The user's own change: it shows the row's offer, and what was before is kept for [RebootPending] (in the job). */
     private fun noteChange(s: ItemState) {
-        _state.update { it.copy(lastChanged = s.item.id, rebootFailed = false, rebootByHand = false) }
+        _state.update { it.copy(lastChanged = s.item.id, lastBulk = false, rebootFailed = false, rebootByHand = false) }
     }
 
     private fun changed() { repo.lastChangeAt = SystemClock.elapsedRealtime() }
@@ -259,7 +261,7 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
     /** Leaving the page (another section, or the app) cancels a reboot still waiting, so it never hits a game. */
     fun leave() {
         rebootJob?.cancel()
-        _state.update { it.copy(rebooting = false, lastChanged = null) }
+        _state.update { it.copy(rebooting = false, lastChanged = null, lastBulk = false) }
     }
 
     fun toggle(state: ItemState) {
@@ -288,7 +290,7 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
 
     fun applyAll(apply: Boolean) {
         if (_state.value.rebooting) return
-        _state.update { it.copy(bulkRunning = true, failedItem = null, lastChanged = null, rebootFailed = false, rebootByHand = false) }
+        _state.update { it.copy(bulkRunning = true, failedItem = null, lastChanged = null, lastBulk = true, rebootFailed = false, rebootByHand = false) }
         viewModelScope.launch {
             val available = _state.value.items.filter { it.status != ItemStatus.UNAVAILABLE && (!apply || it.item.inApplyAll) }
             // Already applied: no command, but re-apply it after reboots.
