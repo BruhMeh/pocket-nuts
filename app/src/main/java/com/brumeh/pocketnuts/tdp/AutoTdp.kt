@@ -475,7 +475,11 @@ object AutoTdp {
     /** The game's layer in the dump (see [parseTimestats]): the matching one with the most frames. */
     fun timestatsCount(dump: String, pkg: String, uid: Int? = null): LayerCount? = timestatsCounts(dump, pkg, uid).maxByOrNull { it.frames }
 
-    /** Every layer of the game in the dump (see [parseTimestats]): one per surface it has drawn on since the last clear. */
+    /**
+     * Every layer of the game in the dump (see [parseTimestats]): one per surface it has drawn on since the last clear.
+     * SurfaceFlinger keeps a record of the layer per refresh rate and only the one in use grows: they are added up, as
+     * one read paired with another record of the same name gave no window. The average is the largest record's.
+     */
     fun timestatsCounts(dump: String, pkg: String, uid: Int? = null): List<LayerCount> {
         val parts = dump.split("layerName = ")
         // System uids own other layers too: only an app's own uid identifies its surfaces.
@@ -492,6 +496,10 @@ object AutoTdp {
                 val buckets = Regex("""(\d+)ms=(\d+)""").findAll(hist).associate { it.groupValues[1].toInt() to it.groupValues[2].toInt() }
                 LayerCount(block.substringBefore('\n').trim(), frames, fps, buckets)
             }
+            .groupBy { it.name }.values.map { same ->
+                val buckets = same.flatMap { it.buckets.entries }.groupingBy { it.key }.fold(0) { sum, e -> sum + e.value }
+                same.maxBy { it.frames }.copy(frames = same.sumOf { it.frames }, buckets = buckets)
+            }
     }
 
     /**
@@ -501,7 +509,7 @@ object AutoTdp {
      */
     data class LayersRead(val layers: List<LayerCount>, val atS: Double, val complete: Boolean = false)
 
-    /** Real layers in a dump (not its "none" entries), to tell whether `-maxlayers` cut it. */
+    /** Real layer records in a dump (not its "none" entries), to tell whether `-maxlayers`, which counts records, cut it. */
     fun layersListed(dump: String): Int = Regex("""layerName = (?!none\s)""").findAll(dump).count()
 
     /** One window of the game: the [layer] it drew on, the [sample], and [intervalFps] (see [intervalFps]). */
