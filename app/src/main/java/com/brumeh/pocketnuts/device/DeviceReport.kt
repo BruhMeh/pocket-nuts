@@ -33,12 +33,12 @@ class DeviceReport(
         val full = runCatching { viaShell() }
         val state = runCatching { charge() }.getOrElse { "$CHARGE_HEADER\nnot read: ${it.message}" }
         // Crash messages can name the user's files and folders: hidden in what is shared, copied or linked.
-        full.getOrNull()?.let { return hidePaths("${it.trimEnd()}\n$state\n") }
+        full.getOrNull()?.let { return withVersion(hidePaths("${it.trimEnd()}\n$state\n")) }
         // Says why, so a limited report from a device that has Shizuku can be told apart.
         val s = shell.status.value
         val why = if (!s.hasShell) "no Shizuku or root; Shizuku ${s.shizuku.name.lowercase()}"
         else "shell report failed: ${full.exceptionOrNull()?.message}"
-        return withContext(Dispatchers.Default) { limited(why) } + "$state\n"
+        return withVersion(withContext(Dispatchers.Default) { limited(why) } + "$state\n")
     }
 
     /** The full report, through Shizuku or root. */
@@ -102,11 +102,15 @@ class DeviceReport(
         data class IssueLink(val url: String, val leftOut: List<String>)
 
         /** Sections the link may carry, most useful first; package lists never (they alone pass the limit). */
-        private val DEVICE_ORDER = listOf("identity", "system", "display", "cpu", "gpu", "charge", "controller", "apps", "memory", "app_charge", "app_log")
-        private val BUG_ORDER = listOf("identity", "system", "app_log", "app_charge", "display", "cpu", "gpu", "charge", "controller", "apps", "memory")
+        private val DEVICE_ORDER = listOf("identity", "system", "display", "cpu", "gpu", "charge", "controller", "apps", "memory", "app_charge", "app_log", "aya_button")
+        private val BUG_ORDER = listOf("identity", "system", "app_log", "app_charge", "aya_button", "display", "cpu", "gpu", "charge", "controller", "apps", "memory")
 
         /** First line of the field when part of the report was left out and the whole of it copied. */
         const val CLIPBOARD_NOTE = "Partial report: the full one is on the clipboard, paste it below."
+
+        /** Which Pocket Nuts made [report], under its first line: also there in a limited one. */
+        fun withVersion(report: String, version: String = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})") =
+            report.replaceFirst("\n", "\npocket_nuts=$version\n")
 
         /** The report's head (before the first section) and its `== name ==` sections, each with its line. */
         fun sections(report: String): Pair<String, List<Pair<String, String>>> {

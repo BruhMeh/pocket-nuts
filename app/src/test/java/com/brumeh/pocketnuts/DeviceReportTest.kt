@@ -130,6 +130,105 @@ class CollectorScriptTest {
         root.deleteRecursively()
     }
 
+    /** The section's lines as the app runs them, with the commands they read answered by [stubs]. */
+    private fun ayaButton(stubs: String): List<String> {
+        val sh = runCatching { ProcessBuilder("sh", "-c", "true").start().waitFor() == 0 }.getOrDefault(false)
+        org.junit.Assume.assumeTrue("needs sh", sh)
+        val section = lines.dropWhile { "== aya_button ==" !in it }.drop(1).takeWhile { "== " !in it }
+        val f = File.createTempFile("button", ".sh").apply { writeText(stubs + "\n" + section.joinToString("\n") { it.substringBeforeLast(" >> ") } + "\n") }
+        return ProcessBuilder("sh", f.path).directory(f.parentFile).redirectErrorStream(true).start().inputStream.bufferedReader().readLines().map { it.trim() }.also { f.delete(); File(f.parentFile, "tick").delete() }
+    }
+
+    @Test fun ayaButtonSaysBoundCrashedAndNamesNoOtherApp() {
+        val out = ayaButton(
+            """
+            settings() { echo 1; }
+            sleep() { echo x >> tick; }
+            pidof() { case "${'$'}1" in com.ayaneo.gamewindow) echo 17467;; com.ayaneo.home) echo 5989;; esac; }
+            cut() { case "${'$'}*" in */proc/17467/*) [ -e tick ] && echo "R 300 12" || echo "R 200 12";; */proc/*) return 1;; *) command cut "${'$'}@";; esac; }
+            cmd() { echo priority=0; echo org.example.launcher/.Home; }
+            dumpsys() { case "${'$'}1" in accessibility) cat <<'E'
+                 Bound services:{Service[label=Some, Reader, feedbackType[FEEDBACK_GENERIC], capabilities=32, requestA11yBtn=false],
+                                 Service[label=AYAWindow, feedbackType[FEEDBACK_GENERIC], capabilities=9, requestA11yBtn=false],
+                                 Service[label=Passos de volume do Pocket Nuts, feedbackType[], capabilities=8]}
+                 Enabled services:{{com.ayaneo.gamewindow/com.ayaneo.gamewindow.service.WindowKeyEventService}, {org.example.reader/org.example.reader.Service}}
+                 Binding services:{}
+                 Crashed services:{{com.brumeh.pocketnuts/com.brumeh.pocketnuts.tdp.VolumeKeyService}, {org.example.reader/org.example.reader.Service}}
+                 Client list info:{
+            E
+            ;; window) cat <<'E'
+              Window #0 Window{e2e404f u0 My Game (USA)}:
+                mOwnerUid=10082 showForAllUsers=true package=org.example.game appop=NONE
+                isOnScreen=true
+                isVisible=true
+              Window #1 Window{5549044 u0 com.ayaneo.gamewindow/com.ayaneo.gamewindow.Panel}:
+                mOwnerUid=1000 showForAllUsers=true package=com.ayaneo.gamewindow appop=NONE
+                mAttrs={(0,0)(wrapxfill) gr=END CENTER_VERTICAL sim={adjust=pan} ty=ACCESSIBILITY_OVERLAY fmt=TRANSLUCENT
+                isOnScreen=true
+                isVisible=false
+              Window #2 Window{61841f2 u0 My Game (USA)}:
+                mOwnerUid=1000 showForAllUsers=true package=com.ayaneo.home appop=NONE
+                isOnScreen=false
+                isVisible=false
+            E
+            ;; power) echo '  mWakefulness=Awake'; echo '  mWakefulness=Asleep'
+            ;; display) echo '  DisplayDeviceInfo{"Built-in Screen": uniqueId="local:1", 1080 x 1920, state ON, committedState ON, type INTERNAL}'
+                echo '  DisplayDeviceInfo{"Built-in Screen": uniqueId="local:2", 1080 x 1920, state OFF, type INTERNAL}'
+            ;; activity) echo '    topResumedActivity=ActivityRecord{6959961 u0 org.example.game/.Main} t227}'
+            ;; esac; }
+            ps() { cat <<'E'
+              PID S     ELAPSED     TIME NAME
+             1873 S  1-01:47:28 00:00:00 com.ayaneo.update
+            17467 R    02:39:27 00:09:09 com.ayaneo.gamewindow
+            18000 S    00:01:27 00:00:09 org.example.game
+            19000 S    00:00:27 00:00:02 com.brumeh.pocketnuts
+            E
+            }
+            logcat() { cat <<'E'
+            01-02 00:12:14.100 I/am_kill (  915): [0,5473,org.example.game,900,empty]
+            01-02 19:19:47.716 I/am_anr  (  915): [0,5989,com.ayaneo.home,552124101,Input dispatching timed out (My Game, a window)]
+            01-02 19:19:49.060 I/am_kill (  915): [0,5989,com.ayaneo.home,-700,bg anr]
+            01-02 19:19:50.060 I/am_kill (  915): [0,5990,com.ayaneo.home,0,depends on provider org.example.game/.Data in dying proc org.example.game]
+            01-02 19:20:49.060 I/am_crash(  915): [6001,0,com.ayaneo.home,552124101,java.lang.IllegalStateException,/storage/x/My Game.iso,A.java,3]
+            E
+            }
+            """.trimIndent(),
+        )
+        assertEquals(
+            listOf(
+                "accessibility_state=bound: (other); AYAWindow; Passos de volume do Pocket Nuts; binding: crashed: com.brumeh.pocketnuts/com.brumeh.pocketnuts.tdp.VolumeKeyService; (other);",
+                "accessibility_enabled=1",
+                "process com.ayaneo.gamewindow pid=17467 state=R age=02:39:27 cpu=00:09:09",
+                "process com.brumeh.pocketnuts pid=19000 state=S age=00:00:27 cpu=00:00:02",
+                "main_thread com.ayaneo.gamewindow R 200 12 -> R 300 12",
+                "main_thread com.ayaneo.home not readable -> not readable",
+                "window com.ayaneo.gamewindow/com.ayaneo.gamewindow.Panel (0,0)(wrapxfill) ty=ACCESSIBILITY_OVERLAY isOnScreen=true isVisible=false",
+                "window (other) isOnScreen=false isVisible=false",
+                "windows_read=3",
+                "mWakefulness=Awake displays=ON OFF",
+                "home_in_front=no home=org.example.launcher",
+                "events_since=01-02 00:12:14",
+                "01-02 19:19:47.716 am_anr com.ayaneo.home pid=5989 Input dispatching timed out",
+                "01-02 19:19:49.060 am_kill com.ayaneo.home pid=5989 bg anr",
+                "01-02 19:19:50.060 am_kill com.ayaneo.home pid=5990 depends on provider",
+                "01-02 19:20:49.060 am_crash com.ayaneo.home pid=6001 java.lang.IllegalStateException",
+            ),
+            out,
+        )
+    }
+
+    @Test fun ayaButtonSaysWhenItCouldNotBeRead() = assertEquals(
+        listOf("accessibility_state=not read", "accessibility_enabled=", "windows_read=0", "displays=", "home_in_front=not read home=", "events_since="),
+        ayaButton("settings() { :; }; dumpsys() { :; }; ps() { :; }; logcat() { :; }; pidof() { :; }; cmd() { :; }; sleep() { :; }"),
+    )
+
+    @Test fun theHomeAppInFrontIsSaidWithoutTheActivity() {
+        for (top in listOf("    topResumedActivity=ActivityRecord{1 u0 org.example.launcher/.Home} t2}", "  ResumedActivity: ActivityRecord{1 u0 org.example.launcher/.Home t2}")) {
+            val out = ayaButton("settings() { :; }; dumpsys() { [ \"${'$'}1\" = activity ] && echo '$top'; }; ps() { :; }; logcat() { :; }; pidof() { :; }; cmd() { echo org.example.launcher/.Home; }; sleep() { :; }")
+            assertTrue(out.toString(), "home_in_front=yes home=org.example.launcher" in out)
+        }
+    }
+
     @Test fun collectsNothingPersonal() {
         val text = lines.joinToString("\n")
         listOf("ro.serialno", "getprop ro.boot.serialno", "dumpsys account", "list-networks", "list packages -3")
@@ -191,6 +290,14 @@ class ChargeReportTest {
     }
 
     @Test fun appLogHasTheChargeLimitsLines() = assertTrue("PocketNutsCharge:I" in DeviceReport.appLog("x"))
+}
+
+class ReportVersionTest {
+    @Test fun versionIsUnderTheFirstLineAlsoWhenLimited() {
+        assertEquals("# Report v1\npocket_nuts=1.2.3 (4)\ndate=x\n", DeviceReport.withVersion("# Report v1\ndate=x\n", "1.2.3 (4)"))
+        assertEquals("# Report v1 (limited: no root)\npocket_nuts=1.2.3 (4)\n== identity ==\n",
+            DeviceReport.withVersion("# Report v1 (limited: no root)\n== identity ==\n", "1.2.3 (4)"))
+    }
 }
 
 class IssueUrlTest {

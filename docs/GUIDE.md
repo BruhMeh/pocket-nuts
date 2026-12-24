@@ -527,8 +527,10 @@ pin the top screen to a lower rate while it plays (section 6, **Screen refresh r
 ## 9. Help add your device
 
 If your model shows the generic profile, or to report a bug, send a device report. It contains no
-personal data (no serial number, accounts, Wi-Fi networks or installed apps). With Shizuku, xsu or
-root it also has Pocket Nuts' own recent crashes and warnings, without the commands and output
+personal data (no serial number, accounts, Wi-Fi networks or installed apps, only which app is the
+home screen). If something stopped working, make the report while it is broken, before a restart: it
+says how long the device has been on and whether AYANEO's side panel button has what it needs. With
+Shizuku, xsu or root it also has Pocket Nuts' own recent crashes and warnings, without the commands and output
 that could name a game.
 
 - In the app, on the home screen (for a model Pocket Nuts does not know yet, the main button under
