@@ -10,6 +10,7 @@ import com.brumeh.pocketnuts.tdp.FanMode
 import com.brumeh.pocketnuts.tdp.OverlayMode
 import com.brumeh.pocketnuts.tdp.OverlayAnchor
 import com.brumeh.pocketnuts.tdp.OverlayPosition
+import com.brumeh.pocketnuts.tdp.overlaySpot
 import com.brumeh.pocketnuts.tdp.TdpSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -84,6 +85,17 @@ class SettingsBackupTest {
         // A file cannot put the overlay off the screen.
         val far = v2.copy(performance = v2.performance.copy(overlayPortrait = OverlayPosition(dx = 40f, dy = -9f)))
         assertEquals(OverlayPosition(dx = 1f, dy = -1f), SettingsBackup.sanitize(far, "PocketACE", known).performance.overlayPortrait)
+    }
+
+    @Test
+    fun theDsStartingSpotIsNotInItsBackup() {
+        fun reread(p: TdpSettings) = (SettingsBackup.decode(SettingsBackup.encode(file.copy(performance = p))) as SettingsBackup.Read.Ok).file.performance
+        val never = reread(TdpSettings(overlay = OverlayMode.FULL))
+        assertEquals(OverlayPosition(OverlayAnchor.BOTTOM_END), never.overlaySpot(landscape = true, dual = true))
+        assertEquals(OverlayPosition(OverlayAnchor.TOP_START), never.overlaySpot(landscape = true, dual = false))
+        // Moved to the top left by hand: it stays there on the DS too.
+        val moved = reread(TdpSettings().withOverlayPosition(landscape = true, OverlayPosition()))
+        assertEquals(OverlayPosition(OverlayAnchor.TOP_START), moved.overlaySpot(landscape = true, dual = true))
     }
 
     @Test

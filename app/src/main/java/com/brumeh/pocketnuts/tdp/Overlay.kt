@@ -428,6 +428,18 @@ class ReadoutView(context: Context) : View(context) {
     }
 }
 
+/** Where the overlay starts: top left; bottom right on a [dual] screen model, clear of Pocket Hinge's rail and title. */
+internal fun overlayStart(dual: Boolean) = OverlayPosition(if (dual) OverlayAnchor.BOTTOM_END else OverlayAnchor.TOP_START)
+
+/**
+ * Where the overlay sits on this model: the saved spot or old corner, else [overlayStart]. The start is not
+ * saved, so a backup made on a dual screen model does not move the overlay on another one.
+ */
+internal fun TdpSettings.overlaySpot(landscape: Boolean, dual: Boolean): OverlayPosition {
+    val saved = (if (landscape) overlayLandscape else overlayPortrait) != null || overlayCorner != OverlayCorner.TOP_START
+    return if (saved) overlayPosition(landscape) else overlayStart(dual)
+}
+
 /**
  * The overlay window over every app (the game included). It never takes touches or focus, so the
  * game keeps all input; it moves only in [MoveView]'s move mode. Needs "Display over other apps".
@@ -449,7 +461,7 @@ class OverlayWindow(private val context: Context) {
         alpha = 0.8f
     }
 
-    fun show(readout: Readout, description: String, settings: TdpSettings) {
+    fun show(readout: Readout, description: String, settings: TdpSettings, dual: Boolean) {
         if (!Settings.canDrawOverlays(context)) return hide()
         val v = view ?: ReadoutView(context).also {
             view = it
@@ -461,7 +473,7 @@ class OverlayWindow(private val context: Context) {
         v.fitTo(settings.overlayScale / 100f, screen.width(), screen.height(), margin(context))
         val landscape = screen.width() > screen.height()
         val (x, y) = OverlayPlace.topLeft(
-            settings.overlayPosition(landscape), screen.width(), screen.height(), v.measuredWidth, v.measuredHeight, margin(context),
+            settings.overlaySpot(landscape, dual), screen.width(), screen.height(), v.measuredWidth, v.measuredHeight, margin(context),
         )
         if (x != params.x || y != params.y) {
             params.x = x
@@ -484,14 +496,15 @@ class OverlayWindow(private val context: Context) {
  * Move mode: a full-screen window that, unlike the overlay, takes touches and keys. It dims the
  * screen, shows the anchors and the overlay with a ring; drag or D-pad moves it (8 dp a press,
  * 24 dp held), released within 24 dp of an anchor it snaps there; L1/R1 make it a size step smaller or
- * larger. A, 30 s without input or [end] saves the spot and size, B drops both, Y goes to the top-left
- * corner (the size stays). [onDone] gets the new spot and size, or nulls for none.
+ * larger. A, 30 s without input or [end] saves the spot and size, B drops both, Y goes to [corner], where
+ * the overlay starts on this model (the size stays). [onDone] gets the new spot and size, or nulls for none.
  */
 @SuppressLint("ViewConstructor")
 class MoveView(
     context: Context,
     readout: Readout,
     private val start: OverlayPosition,
+    private val corner: OverlayPosition,
     startSize: Int,
     private val onDone: (OverlayPosition?, Int?) -> Unit,
 ) : FrameLayout(context) {
@@ -597,7 +610,7 @@ class MoveView(
             KeyEvent.KEYCODE_DPAD_DOWN -> moveTo(x0, y0 + step)
             KeyEvent.KEYCODE_BUTTON_A, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> finish(spot())
             KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE -> finish(null)
-            KeyEvent.KEYCODE_BUTTON_Y -> moveTo(OverlayPosition())
+            KeyEvent.KEYCODE_BUTTON_Y -> moveTo(corner)
             KeyEvent.KEYCODE_BUTTON_L1 -> resize(-1)
             KeyEvent.KEYCODE_BUTTON_R1 -> resize(1)
         }
