@@ -109,6 +109,21 @@
     <string name="opt_badge_volatile">Resets on reboot</string>
     <string name="opt_badge_reboot">Needs reboot</string>
     <string name="opt_badge_failed">Failed</string>
+    <string name="reboot_row">Takes effect after a reboot</string>
+    <plurals name="reboot_pending">
+        <item quantity="one">%d change takes effect after a reboot</item>
+        <item quantity="other">%d changes take effect after a reboot</item>
+    </plurals>
+    <string name="reboot">Reboot</string>
+    <string name="reboot_ask">Reboot the device now?</string>
+    <string name="reboot_detail">Open games and apps close, and anything not saved in them is lost. You can also reboot later.</string>
+    <string name="reboot_note_shizuku">Shizuku stops too: start it again afterwards.</string>
+    <string name="reboot_note_pin">On startup it asks for your PIN or password.</string>
+    <string name="reboot_note_both">On startup, unlock it and start Shizuku again.</string>
+    <string name="reboot_now">Reboot now</string>
+    <string name="reboot_waiting">Saving the changes, then rebooting…</string>
+    <string name="reboot_by_hand">To reboot, hold the power button and choose Restart.</string>
+    <string name="reboot_failed">The device did not reboot.</string>
     <string name="opt_restrict_google_title">Restrict Google apps in background</string>
     <string name="opt_restrict_google_desc">Google apps stop running in the background.</string>
     <string name="opt_restrict_google_more">Play Services, Play Store, Gboard and the AYANEO updater cannot run in background and go to the restricted standby bucket.</string>
