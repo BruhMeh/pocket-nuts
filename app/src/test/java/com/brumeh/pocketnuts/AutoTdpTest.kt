@@ -390,6 +390,47 @@ class AutoTdpTest {
         assertEquals(1, AutoTdp.layersListed("layerName = none\nlayerName = $b\nlayerName = none\n"))
     }
 
+    @Test fun aRefreshRateChangeKeepsTheLayersCount() {
+        // Pocket DS: SurfaceFlinger keeps one record of a layer per refresh rate, so a rate change lists the game's
+        // layer twice; only the record of the rate in use grows.
+        val pkg = "com.example.game"
+        val raw = sf("two-records-after-refresh-change.txt")
+        fun read(at: Double, first: Int, second: Int, complete: Boolean = true) = AutoTdp.LayersRead(
+            AutoTdp.timestatsCounts(raw.replace("totalFrames = 3058", "totalFrames = $first").replace("totalFrames = 533", "totalFrames = $second"), pkg, uid = 10242),
+            at, complete,
+        )
+        val a = read(100.0, 3_058, 533)
+        assertEquals(listOf(3_591L), a.layers.map { it.frames })
+        val b = read(102.4, 3_058, 641)
+        assertEquals(45.0, AutoTdp.window(a, b, 60, 5.0)!!.sample.fps, 1e-9)
+        // Back at the first rate.
+        assertEquals(60.0, AutoTdp.window(b, read(104.8, 3_202, 641), 60, 5.0)!!.sample.fps, 1e-9)
+        // Neither grows: a window without frames, which the repository counts to clear.
+        assertEquals(0, AutoTdp.window(b, read(104.8, 3_058, 641), 60, 5.0)!!.sample.frames)
+    }
+
+    @Test fun aSecondRecordOfAKnownLayerCountsFromZero() {
+        val pkg = "com.example.game"
+        val name = "$pkg/$pkg.Main#7"
+        fun read(at: Double, complete: Boolean, vararg records: String) = AutoTdp.LayersRead(AutoTdp.timestatsCounts(records.joinToString("\n"), pkg), at, complete)
+        val first = cumulative(name, 10_000, "0ms=0 16ms=9990 33ms=10")
+        for (complete in listOf(true, false)) {
+            // The rate changed inside the window: 40 frames at the old one, 104 at the new one (11 and 22 ms at 90 Hz).
+            val w = AutoTdp.window(
+                read(100.0, complete, first),
+                read(102.4, complete, cumulative(name, 10_040, "0ms=0 16ms=10030 33ms=10"), cumulative(name, 104, "0ms=0 11ms=34 16ms=1 22ms=69", avg = "45.974")),
+                60, 5.0,
+            )!!
+            assertEquals(144, w.sample.frames)
+            assertEquals(60.0, w.sample.fps, 1e-9)
+            assertEquals(0, w.sample.late)
+            assertEquals(144, w.sample.hist.sum())
+        }
+        // One record reads as before; of two, the average is the one's with the most frames.
+        assertEquals(AutoTdp.LayerCount(name, 10_000, 62.5, mapOf(0 to 0, 16 to 9_990, 33 to 10)), AutoTdp.timestatsCount(first, pkg))
+        assertEquals(62.5, AutoTdp.timestatsCount(cumulative(name, 104, "0ms=0 11ms=104", avg = "90.9") + "\n" + first, pkg)!!.avgFps, 0.0)
+    }
+
     @Test fun framesTimestatsNeverCountedShowAgainstTheWindowsOwnIntervals() {
         val pkg = "com.example.game"
         fun layer(frames: Long, buckets: Map<Int, Int>) = AutoTdp.LayerCount("$pkg/$pkg.Main#7", frames, 60.0, buckets)

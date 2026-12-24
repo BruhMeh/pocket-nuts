@@ -1,0 +1,66 @@
+uid = 10242
+layerName = SurfaceView[com.example.game/com.example.game.GameActivity](BLAST)#71997
+packageName = 
+gameMode = Unsupported
+totalFrames = 3058
+droppedFrames = 0
+lateAcquireFrames = 0
+badDesiredPresentFrames = 0
+Jank payload for this layer:
+totalTimelineFrames = 1
+jankyFrames = 1
+sfLongCpuJankyFrames = 0
+sfLongGpuJankyFrames = 0
+sfUnattributedJankyFrames = 0
+appUnattributedJankyFrames = 1
+sfSchedulingJankyFrames = 0
+sfPredictionErrorJankyFrames = 0
+appBufferStuffingJankyFrames = 0
+SetFrateRate vote for this layer:
+frameRate = 60.00
+frameRateCompatibility = ExactOrMultiple
+seamlessness = ShouldBeSeamless
+averageFPS = 61.983
+present2present histogram is as below:
+latch2present histogram is as below:
+desired2present histogram is as below:
+appDeadlineDeltas histogram is as below:
+acquire2present histogram is as below:
+post2present histogram is as below:
+post2acquire histogram is as below:
+
+displayRefreshRate = 90 fps
+renderRate = 90 fps
+uid = 10242
+layerName = SurfaceView[com.example.game/com.example.game.GameActivity](BLAST)#71997
+packageName = 
+gameMode = Unsupported
+totalFrames = 533
+droppedFrames = 0
+lateAcquireFrames = 0
+badDesiredPresentFrames = 0
+Jank payload for this layer:
+totalTimelineFrames = 1
+jankyFrames = 1
+sfLongCpuJankyFrames = 0
+sfLongGpuJankyFrames = 0
+sfUnattributedJankyFrames = 0
+appUnattributedJankyFrames = 1
+sfSchedulingJankyFrames = 0
+sfPredictionErrorJankyFrames = 0
+appBufferStuffingJankyFrames = 0
+SetFrateRate vote for this layer:
+frameRate = 60.00
+frameRateCompatibility = ExactOrMultiple
+seamlessness = ShouldBeSeamless
+averageFPS = 45.630
+present2present histogram is as below:
+latch2present histogram is as below:
+desired2present histogram is as below:
+appDeadlineDeltas histogram is as below:
+acquire2present histogram is as below:
+post2present histogram is as below:
+post2acquire histogram is as below:
+
+displayRefreshRate = 90 fps
+renderRate = 90 fps
