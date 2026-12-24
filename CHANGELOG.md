@@ -10,7 +10,7 @@
   unless you turned the service off yourself.
 - **AutoTDP and FPS** no longer stop when the screen's refresh rate changes during a game, for
   example when it goes to picture-in-picture on the Pocket DS.
-- **Overlay**: moving it shows the level you use, over the game.
+- **Overlay**: Move in the quick panel shows the level the game uses, not always Compact.
 - **Pocket DS**: the overlay starts at the bottom right of the top screen, where it no longer covers page
   titles. If you moved it, it stays where you put it.
 - **Home**: Battery says when the model has no charge limit, also with the limit off.
