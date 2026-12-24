@@ -10,6 +10,8 @@ import com.brumeh.pocketnuts.ui.rememberConfirm
 import com.brumeh.pocketnuts.ui.ConfirmTrigger
 import com.brumeh.pocketnuts.ui.ConfirmBlock
 import com.brumeh.pocketnuts.ui.StatusLine
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import com.brumeh.pocketnuts.ui.ButtonGroup
 import com.brumeh.pocketnuts.ui.ChoiceChips
 import com.brumeh.pocketnuts.ui.rowFocus
@@ -191,9 +193,12 @@ private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Bo
                             if (items.isNotEmpty()) SectionCard(stringResource(section.labelRes)) {
                                 items.forEachIndexed { i, item ->
                                     if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerHigh)
-                                    ItemRow(item, busy = item.item.id in s.busy, failed = s.failedItem == item.item.id, enabled = !s.bulkRunning) {
-                                        vm.toggle(item)
-                                    }
+                                    val row = remember(item.item.id) { FocusRequester() }
+                                    ItemRow(
+                                        item, busy = item.item.id in s.busy, failed = s.failedItem == item.item.id, enabled = !s.bulkRunning,
+                                        pending = item.item.id in s.pending, row = row,
+                                    ) { vm.toggle(item) }
+                                    if (s.rowOffer(item.item.id)) RebootOffer(s, vm, line = null, back = row)
                                     s.guide?.takeIf { it.first == item.item }?.let { (it, turnOn) -> GuideSteps(it, turnOn, vm::dismissGuide) }
                                 }
                             }
@@ -212,6 +217,9 @@ private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Bo
 
     // Back from Developer options (manual fixes) or anywhere else: re-read the device.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (!s.anyRunning && s.items.isNotEmpty()) vm.load() }
+    // Leaving the page, or the app, cancels a reboot still waiting.
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.leave() }
+    DisposableEffect(Unit) { onDispose { vm.leave() } }
 
 }
 
@@ -227,6 +235,7 @@ private fun SummaryCard(s: OptimizeUiState, vm: OptimizeViewModel, fixes: Boolea
             Button(modifier = Modifier.control().weight(1f).startable(applyAll), onClick = { if (!s.anyRunning) vm.applyAll(true) }) { Text(stringResource(R.string.opt_apply_all)) }
             OutlinedButton(modifier = Modifier.control().weight(1f), onClick = { if (!s.anyRunning) vm.applyAll(false) }) { Text(stringResource(R.string.opt_undo_all)) }
         }
+        if (s.rebootOffer) RebootOffer(s, vm, pluralStringResource(R.plurals.reboot_pending, s.pending.size, s.pending.size), back = applyAll)
         SwitchRow(s.reapplyAtBoot, vm::setReapplyAtBoot, modifier = Modifier.padding(top = RingGap - Gap)) {
             Text(stringResource(R.string.opt_reapply_boot))
             Text(
@@ -240,12 +249,11 @@ private fun SummaryCard(s: OptimizeUiState, vm: OptimizeViewModel, fixes: Boolea
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ItemRow(state: ItemState, busy: Boolean, failed: Boolean, enabled: Boolean, onToggle: () -> Unit) {
+private fun ItemRow(state: ItemState, busy: Boolean, failed: Boolean, enabled: Boolean, pending: Boolean, row: FocusRequester, onToggle: () -> Unit) {
     val item = state.item
     val available = state.status != ItemStatus.UNAVAILABLE
     val checked = state.status == ItemStatus.APPLIED
     var expanded by rememberSaveable(item.id) { mutableStateOf(false) }
-    val row = remember { FocusRequester() }
     val info = remember { FocusRequester() }
     var onInfo by remember { mutableStateOf(false) }
     val focus = LocalFocusManager.current
@@ -301,13 +309,16 @@ private fun ItemRow(state: ItemState, busy: Boolean, failed: Boolean, enabled: B
             }
             // The switch already says on or off: only what needs attention gets a label.
             val partial = state.status == ItemStatus.PARTIAL
-            if (partial || item.needsReboot || failed) {
+            // Blue only as a warning beforehand: once applied (and rebooted) it asks for nothing.
+            val warnReboot = item.needsReboot && !checked && !pending
+            if (partial || warnReboot || failed) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (partial) Badge(stringResource(R.string.opt_status_partial), WarnColor)
-                    if (item.needsReboot) Badge(stringResource(R.string.opt_badge_reboot), MaterialTheme.colorScheme.secondary)
+                    if (warnReboot) Badge(stringResource(R.string.opt_badge_reboot), MaterialTheme.colorScheme.secondary)
                     if (failed) Badge(stringResource(R.string.opt_badge_failed), MaterialTheme.colorScheme.error)
                 }
             }
+            if (pending) WarnLine(stringResource(R.string.reboot_row))
         }
         if (item.moreRes != null) IconButton(
             onClick = { expanded = !expanded },
@@ -325,6 +336,52 @@ private fun ItemRow(state: ItemState, busy: Boolean, failed: Boolean, enabled: B
             else Switch(checked = checked, onCheckedChange = null, enabled = available && enabled)
         }
     }
+}
+
+/**
+ * Reboot, under the item changed last or in the top card after [line]. It only opens the question in place, Cancel
+ * focused; Reboot now in it reboots (after the wait) and focus stays on Reboot. Shows only once the change ended,
+ * and scrolls the page only when it is not whole on screen. Without access, how to reboot by hand instead, and
+ * focus goes back to [back], the control it acted for.
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+private fun RebootOffer(s: OptimizeUiState, vm: OptimizeViewModel, line: String?, back: FocusRequester) {
+    val ask = rememberConfirm()
+    // The wait and its outcome show where Reboot now was chosen, not in the other place too.
+    var asked by remember { mutableStateOf(false) }
+    val bring = remember { BringIntoViewRequester() }
+    val small = MaterialTheme.typography.bodySmall
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val byHand = stringResource(R.string.reboot_by_hand)
+    Column(Modifier.fillMaxWidth().bringIntoViewRequester(bring), verticalArrangement = Arrangement.spacedBy(Gap)) {
+        if (line != null && !ask.open) WarnLine(line)
+        when {
+            ask.open -> {
+                val context = LocalContext.current
+                val lock = remember { context.getSystemService(android.app.KeyguardManager::class.java)?.isDeviceSecure == true }
+                val extra = when {
+                    s.shizukuOnly && lock -> stringResource(R.string.reboot_note_both)
+                    s.shizukuOnly -> stringResource(R.string.reboot_note_shizuku)
+                    lock -> stringResource(R.string.reboot_note_pin)
+                    else -> null
+                }
+                val detail = stringResource(R.string.reboot_detail) + (extra?.let { " $it" } ?: "")
+                ConfirmBlock(ask, stringResource(R.string.reboot_ask), detail, stringResource(R.string.reboot_now)) {
+                    // Reboot stays: focus goes back to it.
+                    ask.refocus = true; asked = true; vm.reboot()
+                }
+            }
+            asked && s.rebootByHand -> Text(byHand, style = small, color = muted)
+            else -> {
+                if (asked && s.rebootFailed) StatusLine(false, stringResource(R.string.reboot_failed) + "\n" + byHand, small = true)
+                if (asked && s.rebooting) Text(stringResource(R.string.reboot_waiting), style = small, color = muted)
+                ConfirmTrigger(ask, stringResource(R.string.reboot), enabled = true, Modifier.fillMaxWidth(), quiet = s.rebooting)
+            }
+        }
+    }
+    LaunchedEffect(Unit) { bring.bringIntoView() }
+    LaunchedEffect(asked && s.rebootByHand) { if (asked && s.rebootByHand) back.placeFocus() }
 }
 
 /** Where a D-pad key on an optimization row goes in place of Compose's search, which never enters a focused row. */

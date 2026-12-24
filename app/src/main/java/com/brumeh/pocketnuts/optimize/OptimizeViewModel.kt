@@ -9,6 +9,8 @@ import com.brumeh.pocketnuts.PocketNutsApp
 import android.database.ContentObserver
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
+import com.brumeh.pocketnuts.shell.Privilege
 import android.provider.Settings
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -58,10 +60,32 @@ data class OptimizeUiState(
     val failedItem: String? = null,
     /** The app could not change this item: walk the user through doing it (item, turn on?). */
     val guide: Pair<OptimizationItem, Boolean>? = null,
+    /** Reboot-only items changed in this boot and not back to what they were, see [RebootPending]. */
+    val pending: Set<String> = emptySet(),
+    /** The item the user changed last in this visit: its row gets the Reboot button. */
+    val lastChanged: String? = null,
+    /** Reboot now was chosen: waiting for the changes to be written, then rebooting. */
+    val rebooting: Boolean = false,
+    /** It ran and the device is still on. */
+    val rebootFailed: Boolean = false,
+    /** No access any more: rebooting by hand is the only way. */
+    val rebootByHand: Boolean = false,
+    /** Shizuku without root: it stops with a reboot (the question says so). */
+    val shizukuOnly: Boolean = false,
 ) {
     val appliedCount: Int get() = items.count { it.status == ItemStatus.APPLIED }
     val applicableCount: Int get() = items.count { it.status != ItemStatus.UNAVAILABLE }
     val anyRunning: Boolean get() = busy.isNotEmpty() || bulkRunning || maintenanceRunning != null
+
+    /**
+     * A Reboot button shows: something waits for a reboot, nothing is being applied, and the connectivity
+     * engine's two packages are not left half removed (a reboot then can crash-loop the device).
+     */
+    val rebootOffer: Boolean get() = pending.isNotEmpty() && !anyRunning &&
+        items.none { s -> s.item.tweaks.any { it is QtiDataServicesTweak && QtiDataServicesTweak.halfGone(s.values[it.key]) } }
+
+    /** The row's own button: only for the last item changed, and not when it failed. */
+    fun rowOffer(id: String): Boolean = rebootOffer && lastChanged == id && id in pending && failedItem != id
 }
 
 open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
@@ -144,7 +168,9 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
                     noAccess = false,
                     loadFailed = items == null,
                     items = items ?: it.items,
+                    pending = items?.let { i -> RebootPending.pending(repo.rebootBase(), i) } ?: it.pending,
                     hasRoot = backends.hasRoot,
+                    shizukuOnly = !backends.hasRoot,
                     warmIntensitySettable = repo.canSetWarmIntensity,
                 )
             }
@@ -209,16 +235,51 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun refreshItems() {
-        runCatching { visible(repo.status()) }.getOrNull()?.let { items -> _state.update { it.copy(items = items) } }
+        runCatching { visible(repo.status()) }.getOrNull()?.let { items -> _state.update { it.copy(items = items, pending = RebootPending.pending(repo.rebootBase(), items)) } }
+    }
+
+    /** Before the user's own change: what it was, for [RebootPending]. */
+    private fun noteChange(s: ItemState) {
+        repo.noteChange(s.item, s.status)
+        _state.update { it.copy(lastChanged = s.item.id, rebootFailed = false, rebootByHand = false) }
+    }
+
+    private fun changed() { repo.lastChangeAt = SystemClock.elapsedRealtime() }
+
+    private var rebootJob: Job? = null
+
+    /** Reboot now: Android's own clean shutdown, once the last change has had time to be written. */
+    fun reboot() {
+        if (rebootJob?.isActive == true) return
+        _state.update { it.copy(rebooting = true, rebootFailed = false) }
+        rebootJob = viewModelScope.launch {
+            if (!deps.shell.refresh().hasShell) {
+                _state.update { it.copy(rebooting = false, rebootByHand = true) }
+                return@launch
+            }
+            RebootPending.rebootWhenSettled(repo.lastChangeAt, SystemClock.elapsedRealtime()) {
+                // A shell cut by the shutdown is not a refusal; a non-zero exit is.
+                runCatching { deps.shell.exec(Privilege.SHELL, "svc power reboot").ok }.getOrDefault(true)
+            }
+            _state.update { it.copy(rebooting = false, rebootFailed = true) }
+        }
+    }
+
+    /** Leaving the page (another section, or the app) cancels a reboot still waiting, so it never hits a game. */
+    fun leave() {
+        rebootJob?.cancel()
+        _state.update { it.copy(rebooting = false, lastChanged = null) }
     }
 
     fun toggle(state: ItemState) {
         val id = state.item.id
-        if (id in _state.value.busy) return
+        if (id in _state.value.busy || _state.value.rebooting) return
         val turnOn = state.status != ItemStatus.APPLIED
+        noteChange(state)
         _state.update { it.copy(busy = it.busy + id, failedItem = null) }
         viewModelScope.launch {
             val ok = runCatching { if (turnOn) repo.apply(state.item) else repo.undo(state.item) }.getOrDefault(false)
+            changed()
             refreshItems()
             val manual = !ok && state.item.manualSettingsAction != null
             _state.update {
@@ -234,7 +295,8 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
     fun dismissGuide() = _state.update { it.copy(guide = null) }
 
     fun applyAll(apply: Boolean) {
-        _state.update { it.copy(bulkRunning = true, failedItem = null) }
+        if (_state.value.rebooting) return
+        _state.update { it.copy(bulkRunning = true, failedItem = null, lastChanged = null, rebootFailed = false, rebootByHand = false) }
         viewModelScope.launch {
             val available = _state.value.items.filter { it.status != ItemStatus.UNAVAILABLE && (!apply || it.item.inApplyAll) }
             // Already applied: no command, but re-apply it after reboots.
@@ -242,10 +304,12 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
             available
                 .filter { if (apply) it.status != ItemStatus.APPLIED else it.status != ItemStatus.NOT_APPLIED }
                 .forEach { s ->
+                    repo.noteChange(s.item, s.status)
                     _state.update { it.copy(busy = it.busy + s.item.id) }
                     runCatching { if (apply) repo.apply(s.item) else repo.undo(s.item) }
                     _state.update { it.copy(busy = it.busy - s.item.id) }
                 }
+            changed()
             refreshItems()
             _state.update { it.copy(bulkRunning = false) }
         }

@@ -108,6 +108,22 @@
     <string name="opt_badge_volatile">Volta ao reiniciar</string>
     <string name="opt_badge_reboot">Exige reiniciar</string>
     <string name="opt_badge_failed">Falhou</string>
+    <string name="reboot_row">Só vale depois de reiniciar</string>
+    <plurals name="reboot_pending">
+        <item quantity="one">%d mudança só vale depois de reiniciar</item>
+        <item quantity="other">%d mudanças só valem depois de reiniciar</item>
+        <item quantity="many">%d mudanças só valem depois de reiniciar</item>
+    </plurals>
+    <string name="reboot">Reiniciar</string>
+    <string name="reboot_ask">Reiniciar o aparelho agora?</string>
+    <string name="reboot_detail">Jogos e apps abertos fecham e perdem o que não foi salvo. Também dá para reiniciar depois.</string>
+    <string name="reboot_note_shizuku">O Shizuku para: inicie-o depois.</string>
+    <string name="reboot_note_pin">Ao ligar, ele pede o PIN ou a senha.</string>
+    <string name="reboot_note_both">Ao ligar, desbloqueie-o e inicie o Shizuku.</string>
+    <string name="reboot_now">Reiniciar agora</string>
+    <string name="reboot_waiting">Salvando as mudanças antes de reiniciar…</string>
+    <string name="reboot_by_hand">Para reiniciar, segure o botão liga/desliga e escolha Reiniciar.</string>
+    <string name="reboot_failed">O aparelho não reiniciou.</string>
     <string name="opt_restrict_google_title">Restringir apps do Google em segundo plano</string>
     <string name="opt_restrict_google_desc">Apps do Google param de rodar em segundo plano.</string>
     <string name="opt_restrict_google_more">Play Services, Play Store, Gboard e o atualizador da AYANEO não rodam em segundo plano e vão para o bucket restrito.</string>

@@ -291,6 +291,22 @@ class OptimizationRepository(
         return ok
     }
 
+    /** Reboot-only items' status before the user first changed them in this boot, see [RebootPending]. */
+    fun rebootBase(): Map<String, ItemStatus> =
+        RebootPending.base(prefs.getInt(KEY_REBOOT_BOOT, -1), bootCount(), prefs.getStringSet(KEY_REBOOT_BASE, emptySet()).orEmpty())
+
+    /** Called by the page before the user's own change; the boot re-apply does not, see [RebootPending]. */
+    fun noteChange(item: OptimizationItem, before: ItemStatus) {
+        if (!item.needsReboot) return
+        prefs.edit {
+            putInt(KEY_REBOOT_BOOT, bootCount())
+            putStringSet(KEY_REBOOT_BASE, RebootPending.encode(RebootPending.noted(rebootBase(), item.id, before)))
+        }
+    }
+
+    /** When the user's last change ended (elapsed realtime): the reboot waits [RebootPending.SETTLE_MS] after it. */
+    @Volatile var lastChangeAt = 0L
+
     fun want(item: OptimizationItem) {
         wanted = wanted + item.id
     }
@@ -437,6 +453,8 @@ class OptimizationRepository(
         private const val KEY_REAPPLY = "reapply_at_boot"
         private const val KEY_REAPPLIED_BOOT = "reapplied_boot"
         private const val KEY_MATRIX_BOOT = "matrix_boot"
+        private const val KEY_REBOOT_BOOT = "reboot_base_boot"
+        private const val KEY_REBOOT_BASE = "reboot_base"
         /** IColorDisplayManager: setNightDisplayColorTemperature, getNightDisplayColorTemperature. */
         private const val NIGHT_SET_TEMP = 9
         private const val NIGHT_GET_TEMP = 8

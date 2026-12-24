@@ -230,7 +230,7 @@ fun <T> CardRow(cells: List<T>, columns: Int, cell: @Composable (T, Modifier) ->
 class Confirm {
     var open by mutableStateOf(false)
         private set
-    /** Focus goes back to the button that asked once the block closes without acting. */
+    /** Focus goes back to the button that asked once the block closes without acting, or when the action sets it (it stays). */
     internal var refocus = false
     val origin = FocusRequester()
     fun ask() { open = true }
@@ -238,16 +238,22 @@ class Confirm {
     fun confirm(action: () -> Unit) { open = false; action() }
 }
 
+/**
+ * A tap on a confirm's action in its first [TOO_SOON_MS]: ignored, as the confirm can open under the finger that
+ * opened it, and a double tap would confirm. Keys have [tooSoon] already.
+ */
+fun actionTooSoon(openedAt: Long, now: Long): Boolean = now - openedAt < TOO_SOON_MS
+
 @Composable
 fun rememberConfirm() = remember { Confirm() }
 
 /** How many [ConfirmBlock]s are shown; while one is, the hint bar says B cancels. */
 val openConfirms = mutableIntStateOf(0)
 
-/** The button that opens [c]'s confirm; it never runs the action itself. */
+/** The button that opens [c]'s confirm; it never runs the action itself. [quiet]: a press does nothing (it keeps the focus). */
 @Composable
-fun ConfirmTrigger(c: Confirm, text: String, enabled: Boolean, modifier: Modifier = Modifier) {
-    OutlinedButton(c::ask, modifier.control().focusRequester(c.origin), enabled) { Text(text) }
+fun ConfirmTrigger(c: Confirm, text: String, enabled: Boolean, modifier: Modifier = Modifier, quiet: Boolean = false) {
+    OutlinedButton({ if (!quiet) c.ask() }, modifier.control().focusRequester(c.origin), enabled) { Text(text) }
     LaunchedEffect(Unit) { if (c.refocus) { c.refocus = false; c.origin.placeFocus() } }
 }
 
@@ -267,6 +273,7 @@ fun confirmKeyUsed(dir: FocusDirection, moved: Boolean): Boolean =
 @Composable
 fun ConfirmBlock(c: Confirm, ask: String, detail: String, action: String, onConfirm: () -> Unit) {
     BackHandler { c.cancel() }
+    val openedAt = remember { android.os.SystemClock.uptimeMillis() }
     val cancel = remember { FocusRequester() }
     val error = MaterialTheme.colorScheme.error
     val band = remember { FocusBand(everyControl = true) }
@@ -303,7 +310,11 @@ fun ConfirmBlock(c: Confirm, ask: String, detail: String, action: String, onConf
         ) { ButtonGroup(if (two) 2 else 1) {
             OutlinedButton(c::cancel, Modifier.control().weight(1f).focusRequester(cancel)) { Text(cancelText) }
             OutlinedButton(
-                { c.confirm(onConfirm) },
+                {
+                    if (!actionTooSoon(openedAt, android.os.SystemClock.uptimeMillis())) {
+                        c.confirm(onConfirm)
+                    }
+                },
                 Modifier.control().weight(1f),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = error),
                 border = BorderStroke(1.dp, error),

@@ -619,6 +619,10 @@ object QtiDataServicesTweak : Tweak {
             "else ${alone.readCmd()}; fi"
 
     override fun isApplied(value: String) = value.trim().let { it == "0" || it.startsWith("pair 0 0") }
+
+    /** One of the two removed and not the other: a reboot now can crash-loop the device. */
+    fun halfGone(value: String?): Boolean =
+        value?.trim()?.split(' ')?.takeIf { it.firstOrNull() == "pair" && it.size >= 3 }?.let { (it[1] == "0") != (it[2] == "0") } == true
     override fun isNotApplicable(value: String) = alone.isNotApplicable(value)
 
     // A subshell: `exit` must not end a backend's own shell. No kill anywhere: see above.
