@@ -577,7 +577,7 @@
     <string name="charge_title">Cargando</string>
     <string name="charge_limit_switch">Limitar la carga</string>
     <string name="charge_limit_value">Límite: %d%%</string>
-    <string name="charge_bypass">Bypass charging</string>
+    <string name="charge_bypass">Carga con bypass</string>
     <string name="charge_bypass_desc">Fija la batería en %d%%: el dispositivo usa el cargador y la batería no cambia.</string>
     <string name="charge_resume_desc">La carga para en %1$d%% y solo vuelve cuando la batería baja a %2$d%% (5%% bajo el límite).</string>
     <string name="charge_fast_warning">Algunos cargadores rápidos USB-C PD pueden ignorar el límite en este modelo. Si carga por encima del límite, recibes una notificación: entonces usa un cargador común de 5 V.</string>
