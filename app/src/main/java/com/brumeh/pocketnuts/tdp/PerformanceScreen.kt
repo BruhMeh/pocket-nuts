@@ -784,9 +784,9 @@ private fun OverlayCard(s: PerformanceUiState, vm: PerformanceViewModel) {
                 Text(stringResource(R.string.ov_position))
                 Muted(stringResource(if (landscape) R.string.ov_position_land else R.string.ov_position_port, where))
             }
-            // Over the home screen: the app goes to the background first.
+            // Over the game or the home screen: the app goes to the background first.
             OutlinedButton(onClick = {
-                TdpService.move(context)
+                TdpService.move(context, waitMs = 1_500)
                 (context as? android.app.Activity)?.moveTaskToBack(true)
             }, enabled = s.overlayAllowed, modifier = Modifier.control()) { Text(stringResource(R.string.ov_move)) }
         }
