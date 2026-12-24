@@ -3,6 +3,7 @@ package com.brumeh.pocketnuts.debloat
 import com.brumeh.pocketnuts.ui.placeFocus
 import com.brumeh.pocketnuts.ui.PageLoading
 import androidx.activity.compose.BackHandler
+import androidx.annotation.PluralsRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -299,7 +300,7 @@ private fun SafeCard(s: DebloatUiState, vm: DebloatViewModel) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.CheckCircle, null, tint = OkColor, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.debloat_safe_all, total), style = MaterialTheme.typography.titleMedium)
+                    Text(pluralStringResource(R.plurals.debloat_safe_all, total, total), style = MaterialTheme.typography.titleMedium)
                 }
             } else if (s.safeToRestore.isNotEmpty()) {
                 // Some already removed: count what is left, or "90 apps" over "Remove 6 apps" reads like a mismatch.
@@ -336,7 +337,7 @@ private fun SafeCard(s: DebloatUiState, vm: DebloatViewModel) {
                         Text(if (allRemoved) stringResource(R.string.debloat_restore_all) else pluralStringResource(R.plurals.debloat_safe_do, left, left))
                     }
                     // Under the button, so the progress lines do not push it down out of view.
-                    if (s.from == DebloatFrom.CARD) Outcome(s, done = R.string.debloat_safe_done)
+                    if (s.from == DebloatFrom.CARD) Outcome(s, done = R.plurals.debloat_safe_done)
                 }
                 // Back from the confirm (Cancel or the action): focus on the button again, not lost.
                 LaunchedEffect(Unit) {
@@ -358,7 +359,7 @@ private fun SafeCard(s: DebloatUiState, vm: DebloatViewModel) {
 
 /** Progress, then the result as a state line, where the operation started. */
 @Composable
-private fun Outcome(s: DebloatUiState, done: Int? = null) {
+private fun Outcome(s: DebloatUiState, @PluralsRes done: Int? = null) {
     s.progress?.let { (n, total) ->
         LinearProgressIndicator(progress = { if (total == 0) 0f else n.toFloat() / total }, modifier = Modifier.fillMaxWidth())
         Text(
@@ -371,7 +372,7 @@ private fun Outcome(s: DebloatUiState, done: Int? = null) {
     val failed = results.filterNot { it.success }
     val ok = results.size - failed.size
     if (failed.isEmpty()) {
-        StatusLine(true, if (done != null && s.safeToRemove.isEmpty()) stringResource(done, ok) else stringResource(R.string.result_ok, ok), small = true)
+        StatusLine(true, if (done != null && s.safeToRemove.isEmpty()) pluralStringResource(done, ok, ok) else stringResource(R.string.result_ok, ok), small = true)
     } else {
         StatusLine(false, stringResource(R.string.result_failures, ok, failed.size), small = true)
         failed.take(2).forEach {

@@ -275,7 +275,7 @@
     <string name="tool_performance_no_root">Needs AYANEO xsu or root</string>
     <string name="tdp_via_ayaneo_mode">Without root, CPU limits go through the AYANEO mode and change when a game opens. AutoTDP, fan and refresh rate need root.</string>
     <string name="tdp_no_root">Clock limits need AYANEO\'s xsu or root: with Shizuku only, Android does not let apps change CPU or GPU clocks.</string>
-    <string name="tdp_control_off_line">Off: your profiles are kept but not applied.</string>
+    <string name="tdp_control_off_line">Off: profiles not applied</string>
     <string name="tdp_every_app">every app without its own profile</string>
     <string name="tdp_this_game">while this game is in front</string>
     <string name="tdp_in_use">in use</string>
@@ -289,7 +289,7 @@
     <string name="confirm_remove_profile_ask">Remove the %1$s profile?</string>
     <string name="tdp_control_title">Clock control</string>
     <string name="tdp_default">Default</string>
-    <string name="tdp_overrides">Something else raised the clocks %1$d times and Pocket Nuts put its limits back: the system\'s own power manager (common on MediaTek models) or AyaWindow\'s underclock.</string>
+    <string name="tdp_overrides">Something else raised the clocks %1$d times and Pocket Nuts put its limits back: the system\'s own power manager or AyaWindow\'s underclock.</string>
     <string name="tdp_aya_gpu_limit">AyaSettings\' mode (or heat) holds the GPU at %1$d MHz. Pocket Nuts only lowers clocks: use AyaSettings › Performance › Max for the full range.</string>
     <string name="tdp_live">Live</string>
     <string name="tdp_live_cpu">CPU %1$s · %2$d / %3$d MHz</string>
@@ -424,8 +424,14 @@
     </plurals>
     <string name="debloat_safe_progress">Removing %1$d of %2$d…</string>
     <string name="debloat_restore_progress">Restoring %1$d of %2$d…</string>
-    <string name="debloat_safe_done">All %1$d removed. Restore any of them in the list.</string>
-    <string name="debloat_safe_all">All %1$d removed</string>
+    <plurals name="debloat_safe_done">
+        <item quantity="one">%1$d app removed. Restore it in the list.</item>
+        <item quantity="other">All %1$d removed. Restore any of them in the list.</item>
+    </plurals>
+    <plurals name="debloat_safe_all">
+        <item quantity="one">%1$d app removed</item>
+        <item quantity="other">All %1$d removed</item>
+    </plurals>
     <plurals name="debloat_remove_ask">
         <item quantity="one">Remove %1$d app?</item>
         <item quantity="other">Remove %1$d apps?</item>

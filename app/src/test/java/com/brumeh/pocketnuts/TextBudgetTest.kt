@@ -89,6 +89,30 @@ class TextBudgetTest {
         }
     }
 
+    /**
+     * Performance's top bar on the DMG: the line under the title starts at 81 dp (rail and margin) and ends at the
+     * Clock control switch (its label in labelLarge, 16 sp SemiBold, and 92 dp of switch and paddings).
+     */
+    @Test fun clocksOffLineFitsBesideItsSwitchOnTheDmg() {
+        for (dir in listOf("values", "values-pt", "values-es")) {
+            val t = strings(dir)
+            val room = 551f - 81f - 92f - width(t.getValue("tdp_control_title"), body, 0.1f) * 1.06f
+            val w = width(t.getValue("tdp_control_off_line"))
+            assertEquals("$dir: ${w.toInt()} dp of ${room.toInt()}", true, w <= room)
+        }
+    }
+
+    /** Recording's summary in Performance's list on the DMG: 136 dp of text, no in-use dot. */
+    @Test fun recordingSummaryFitsTwoLines() {
+        for (dir in listOf("values", "values-pt", "values-es")) {
+            val t = strings(dir)
+            for (rec in listOf("rec_on", "rec_off")) for (auto in listOf("rec_auto_on", "rec_auto_off")) {
+                val s = "${t.getValue(rec)} · ${t.getValue(auto)}"
+                assertEquals("$dir: $s", true, lines(s, 136f) <= 2)
+            }
+        }
+    }
+
     @Test fun wrapsLikeTheRow() {
         assertEquals(1, lines("Fewer background jobs.", 300f))
         assertEquals(3, lines("one two three", width("three")))
