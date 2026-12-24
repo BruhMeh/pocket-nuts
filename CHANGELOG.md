@@ -8,6 +8,8 @@
   AYANEO's side panel button has what it needs.
 - **Konkr Pocket Advance**: volume steps come back when you open Pocket Nuts after a force-stop,
   unless you turned the service off yourself.
+- **Konkr Pocket Advance**: the small volume steps stay small while AYANEO's own service also handles the
+  wheel; AYANEO's volume bar still shows next to ours.
 - **AutoTDP and FPS** no longer stop when the screen's refresh rate changes during a game, for
   example when it goes to picture-in-picture on the Pocket DS.
 - **Overlay**: Move in the quick panel shows the level the game uses, not always Compact.

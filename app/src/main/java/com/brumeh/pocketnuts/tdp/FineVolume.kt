@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
+import android.os.SystemClock
 import android.util.Log
 import androidx.core.content.ContextCompat
 import kotlin.math.abs
@@ -32,6 +33,8 @@ class FineVolume(
     /** The system index we set last, so our own change is not taken for someone else's. */
     private var expected = -1
     private var registered = false
+    /** When our last press was handled (uptime ms), [NO_PRESS] after a press that went to the system. */
+    private var pressedAt = NO_PRESS
 
     /** Turned on with 2 or more sub-steps. */
     val active: Boolean get() = registered
@@ -43,6 +46,12 @@ class FineVolume(
             val value = i.getIntExtra(EXTRA_VALUE, -1)
             // One change can be announced twice; a late one no longer matches the stream.
             if (value < 0 || value == expected || audio.getStreamVolume(AudioManager.STREAM_MUSIC) != value) return
+            // AYANEO's key service (Konkr Pocket Advance) moves a whole step on the same press: ours goes back.
+            if (keepOurs(pressedAt, SystemClock.uptimeMillis())) {
+                expected = index(pos, steps)
+                audio.setStreamVolume(AudioManager.STREAM_MUSIC, expected, 0)
+                return
+            }
             pos = value * steps
             expected = value
             applyGain()
@@ -76,6 +85,8 @@ class FineVolume(
      * the key then goes to the system as usual, so the wheel never goes dead.
      */
     fun press(delta: Int): Boolean {
+        // A press the system gets: its change is not ours to undo (the wheel would go dead).
+        pressedAt = NO_PRESS
         if (!registered || audio.mode != AudioManager.MODE_NORMAL) return false
         if ((helper ?: startHelper()) == null) return false
         val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
@@ -86,6 +97,7 @@ class FineVolume(
             audio.setStreamVolume(AudioManager.STREAM_MUSIC, idx, 0)
         }
         if (!applyGain()) return false
+        pressedAt = SystemClock.uptimeMillis()
         onLevel(pos, max * steps)
         return true
     }
@@ -123,6 +135,16 @@ class FineVolume(
         private const val EXTRA_STREAM = "android.media.EXTRA_VOLUME_STREAM_TYPE"
         private const val EXTRA_VALUE = "android.media.EXTRA_VOLUME_STREAM_VALUE"
         private const val FLOOR_DB = -60f
+        const val NO_PRESS = Long.MIN_VALUE
+
+        /** AYANEO's own write follows the press it answers within milliseconds; slow clicks are further apart. */
+        const val OWN_WINDOW_MS = 500L
+
+        /**
+         * A volume change we did not make, [now] ms: false adopts it (a slider, an app); true keeps our position and
+         * writes our index again, as it came within [OWN_WINDOW_MS] of our last press ([pressedAt], [NO_PRESS]: none).
+         */
+        fun keepOurs(pressedAt: Long, now: Long): Boolean = pressedAt != NO_PRESS && now - pressedAt in 0 until OWN_WINDOW_MS
         private val HEADPHONES = listOf(
             AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
             AudioDeviceInfo.TYPE_WIRED_HEADSET,
