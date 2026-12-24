@@ -133,7 +133,9 @@ Each item is a switch you can turn on and off. The labels under each item tell y
 - **Resets on reboot:** Android undoes it on reboot; Pocket Nuts re-applies it after you unlock the
   device, as long as **Re-apply after reboot** is on (with xsu or root; with Shizuku, open the app
   after each reboot).
-- **Needs reboot:** it only takes effect after a reboot.
+- **Needs reboot:** it only takes effect after a reboot. After you change one, the page says so and shows
+  a **Reboot** button; it asks first, and waits up to 15 seconds so Android saves the change. Leaving the page
+  cancels the wait.
 - **Extra:** extras for gaming handhelds.
 - **Not available:** this device or this access cannot use it (for example phone services on a
   device with a modem).

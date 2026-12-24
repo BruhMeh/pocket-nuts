@@ -1,21 +1,21 @@
 # Changelog
 
-## Unreleased
+## 0.9.14
 
+- **Optimizations that need a reboot**: after you change one, the page says it takes effect after a reboot and
+  offers a Reboot button, which asks first. The "Needs reboot" label shows only on items that are not on yet.
 - **Device report**: it says which Pocket Nuts made it, how long the device has been on, and whether
   AYANEO's side panel button has what it needs.
 - **Konkr Pocket Advance**: volume steps come back when you open Pocket Nuts after a force-stop,
   unless you turned the service off yourself.
-- **AutoTDP and FPS** no longer stop when the screen's refresh rate changes during a game.
+- **AutoTDP and FPS** no longer stop when the screen's refresh rate changes during a game, for
+  example when it goes to picture-in-picture on the Pocket DS.
 - **Overlay**: moving it shows the level you use, over the game.
 - **Pocket DS**: the overlay starts at the bottom right of the top screen, where it no longer covers page
   titles. If you moved it, it stays where you put it.
 - **Home**: Battery says when the model has no charge limit, also with the limit off.
 - **Texts**: the bypass charging switch is translated in Portuguese and Spanish, and texts that were
   cut or wrong in Performance and Debloat are fixed.
-
-## 0.9.14
-
 - **Controller**: Start no longer presses the focused control, in the app and in the quick panel.
   After a touch, the first D-pad, A or Start press only shows where focus is, also when the button is
   held, and after scrolling by touch it picks a control you can see instead of jumping back to the top.
@@ -35,9 +35,8 @@
   D-pad press now scrolls the page or opens the side menu instead of doing nothing.
 - **Profiles**: a game without a profile now runs on Default instead of taking the profile of AYANEO
   Home, a launcher, Pocket Hinge or Pocket Nuts on the other screen, and its FPS is read for the game.
-  A game in picture-in-picture keeps its profile while a launcher is in front; on the Pocket DS its FPS
-  is not shown there yet. A Windows game keeps its own profile on the Pocket DS while the other screen
-  has focus.
+  A game in picture-in-picture keeps its profile while a launcher is in front. A Windows game keeps its
+  own profile on the Pocket DS while the other screen has focus.
 
 ## 0.9.13
 

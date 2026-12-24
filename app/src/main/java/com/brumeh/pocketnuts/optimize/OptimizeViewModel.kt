@@ -315,6 +315,7 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
     fun dismissMaintenanceResult() = _state.update { it.copy(maintenanceResult = null) }
 
     fun runMaintenance(action: MaintenanceAction) {
+        if (_state.value.rebooting) return
         _state.update { it.copy(maintenanceRunning = action, maintenanceProgress = null, maintenanceResult = null) }
         maintenanceJob = viewModelScope.launch {
             val result = runCatching {
