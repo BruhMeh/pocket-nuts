@@ -16,47 +16,52 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RebootOfferTest {
+    private val A = "6f1d2c3b-4a59-4e8f-9a0b-1c2d3e4f5a6b"
+    private val B = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
+
     private fun item(id: String) = OptimizationCatalog.items.first { it.id == id }
     private fun state(id: String, status: ItemStatus, values: Map<String, String> = emptyMap()) = ItemState(item(id), status, values)
 
     /** The base as the repository keeps it: saved, then read back in some boot. */
-    private fun saved(boot: Int, vararg changes: Pair<String, ItemStatus>): Pair<Int, Set<String>> {
+    private fun saved(boot: String, vararg changes: Pair<String, ItemStatus>): Pair<String, Set<String>> {
         var base = emptyMap<String, ItemStatus>()
         changes.forEach { (id, before) -> base = RebootPending.noted(base, id, before) }
         return boot to RebootPending.encode(base)
     }
 
-    private fun pending(savedIn: Pair<Int, Set<String>>, boot: Int, vararg now: ItemState) =
+    private fun pending(savedIn: Pair<String, Set<String>>, boot: String, vararg now: ItemState) =
         RebootPending.pending(RebootPending.base(savedIn.first, boot, savedIn.second), now.toList())
 
     @Test fun anAppliedItemWaitsForTheRebootAndANewBootClearsIt() {
-        val s = saved(22, "keep_ram" to ItemStatus.NOT_APPLIED)
-        assertEquals(setOf("keep_ram"), pending(s, 22, state("keep_ram", ItemStatus.APPLIED)))
-        assertEquals(emptySet<String>(), pending(s, 23, state("keep_ram", ItemStatus.APPLIED)))
+        val s = saved(A, "keep_ram" to ItemStatus.NOT_APPLIED)
+        assertEquals(setOf("keep_ram"), pending(s, A, state("keep_ram", ItemStatus.APPLIED)))
+        assertEquals(emptySet<String>(), pending(s, B, state("keep_ram", ItemStatus.APPLIED)))
+        // Nothing saved yet.
+        assertEquals(emptySet<String>(), RebootPending.pending(RebootPending.base(null, A, emptySet()), listOf(state("keep_ram", ItemStatus.APPLIED))))
     }
 
     @Test fun undoneBeforeTheRebootItWaitsForNothing() {
         // Applied, then undone: the second change keeps the status from before the first.
-        val s = saved(5, "app_freezer" to ItemStatus.NOT_APPLIED, "app_freezer" to ItemStatus.APPLIED)
-        assertEquals(emptySet<String>(), pending(s, 5, state("app_freezer", ItemStatus.NOT_APPLIED)))
+        val s = saved(A, "app_freezer" to ItemStatus.NOT_APPLIED, "app_freezer" to ItemStatus.APPLIED)
+        assertEquals(emptySet<String>(), pending(s, A, state("app_freezer", ItemStatus.NOT_APPLIED)))
         // Undone from applied at boot: waits for the reboot too.
-        val off = saved(5, "app_freezer" to ItemStatus.APPLIED)
-        assertEquals(setOf("app_freezer"), pending(off, 5, state("app_freezer", ItemStatus.NOT_APPLIED)))
+        val off = saved(A, "app_freezer" to ItemStatus.APPLIED)
+        assertEquals(setOf("app_freezer"), pending(off, A, state("app_freezer", ItemStatus.NOT_APPLIED)))
     }
 
     @Test fun aFailedChangeLeavesNothingPending() {
-        val s = saved(5, "connectivity_engine" to ItemStatus.NOT_APPLIED)
-        assertEquals(emptySet<String>(), pending(s, 5, state("connectivity_engine", ItemStatus.NOT_APPLIED)))
+        val s = saved(A, "connectivity_engine" to ItemStatus.NOT_APPLIED)
+        assertEquals(emptySet<String>(), pending(s, A, state("connectivity_engine", ItemStatus.NOT_APPLIED)))
     }
 
     @Test fun anItemTheUserDidNotChangeHereIsNotPending() {
         // Re-applied at boot (no base) or an item that needs no reboot.
-        val s = saved(5, "telemetry" to ItemStatus.NOT_APPLIED)
-        assertEquals(emptySet<String>(), pending(s, 5, state("keep_ram", ItemStatus.APPLIED), state("telemetry", ItemStatus.APPLIED)))
+        val s = saved(A, "telemetry" to ItemStatus.NOT_APPLIED)
+        assertEquals(emptySet<String>(), pending(s, A, state("keep_ram", ItemStatus.APPLIED), state("telemetry", ItemStatus.APPLIED)))
     }
 
     @Test fun aBrokenSavedEntryIsSkipped() {
-        assertEquals(mapOf("keep_ram" to ItemStatus.APPLIED), RebootPending.base(1, 1, setOf("keep_ram=APPLIED", "junk", "x=NOPE")))
+        assertEquals(mapOf("keep_ram" to ItemStatus.APPLIED), RebootPending.base(A, A, setOf("keep_ram=APPLIED", "junk", "x=NOPE")))
     }
 
     @Test fun theButtonWaitsForRunningWorkAndAHalfRemovedPair() {
@@ -73,8 +78,18 @@ class RebootOfferTest {
         val key = QtiDataServicesTweak.key
         val half = applied.copy(items = applied.items + state("connectivity_engine", ItemStatus.NOT_APPLIED, mapOf(key to "pair 0 1 0")))
         assertFalse(half.rebootOffer)
+        // Applied or undone with success: the offer is back.
         val both = applied.copy(items = applied.items + state("connectivity_engine", ItemStatus.APPLIED, mapOf(key to "pair 0 0 0")))
         assertTrue(both.rebootOffer)
+        val back = applied.copy(items = applied.items + state("connectivity_engine", ItemStatus.NOT_APPLIED, mapOf(key to "pair 1 1 0")))
+        assertTrue(back.rebootOffer)
+    }
+
+    @Test fun onlyABootIdIsTakenAsOne() {
+        assertEquals(A, RebootPending.bootId(" ${A.uppercase()}\n"))
+        assertEquals(null, RebootPending.bootId(""))
+        assertEquals(null, RebootPending.bootId("cat: /proc/sys/kernel/random/boot_id: Permission denied"))
+        assertEquals(null, RebootPending.bootId(null))
     }
 
     @Test fun halfGoneIsOnlyOneOfThePair() {

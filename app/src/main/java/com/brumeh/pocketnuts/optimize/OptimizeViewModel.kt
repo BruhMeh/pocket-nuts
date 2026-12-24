@@ -238,9 +238,8 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
         runCatching { visible(repo.status()) }.getOrNull()?.let { items -> _state.update { it.copy(items = items, pending = RebootPending.pending(repo.rebootBase(), items)) } }
     }
 
-    /** Before the user's own change: what it was, for [RebootPending]. */
+    /** The user's own change: it shows the row's offer, and what was before is kept for [RebootPending] (in the job). */
     private fun noteChange(s: ItemState) {
-        repo.noteChange(s.item, s.status)
         _state.update { it.copy(lastChanged = s.item.id, rebootFailed = false, rebootByHand = false) }
     }
 
@@ -278,6 +277,7 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
         noteChange(state)
         _state.update { it.copy(busy = it.busy + id, failedItem = null) }
         viewModelScope.launch {
+            repo.noteChange(state.item, state.status)
             val ok = runCatching { if (turnOn) repo.apply(state.item) else repo.undo(state.item) }.getOrDefault(false)
             changed()
             refreshItems()

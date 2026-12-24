@@ -292,16 +292,30 @@ class OptimizationRepository(
     }
 
     /** Reboot-only items' status before the user first changed them in this boot, see [RebootPending]. */
-    fun rebootBase(): Map<String, ItemStatus> =
-        RebootPending.base(prefs.getInt(KEY_REBOOT_BOOT, -1), bootCount(), prefs.getStringSet(KEY_REBOOT_BASE, emptySet()).orEmpty())
+    suspend fun rebootBase(): Map<String, ItemStatus> =
+        RebootPending.base(prefs.getString(KEY_REBOOT_BOOT, null), bootKey(), prefs.getStringSet(KEY_REBOOT_BASE, emptySet()).orEmpty())
 
     /** Called by the page before the user's own change; the boot re-apply does not, see [RebootPending]. */
-    fun noteChange(item: OptimizationItem, before: ItemStatus) {
+    suspend fun noteChange(item: OptimizationItem, before: ItemStatus) {
         if (!item.needsReboot) return
+        val base = RebootPending.noted(rebootBase(), item.id, before)
         prefs.edit {
-            putInt(KEY_REBOOT_BOOT, bootCount())
-            putStringSet(KEY_REBOOT_BASE, RebootPending.encode(RebootPending.noted(rebootBase(), item.id, before)))
+            putString(KEY_REBOOT_BOOT, bootKey())
+            putStringSet(KEY_REBOOT_BASE, RebootPending.encode(base))
         }
+    }
+
+    /**
+     * This boot: the kernel's boot_id, which only a real boot changes (a framework restart raises BOOT_COUNT
+     * too). Read by the app, else by its shell, else BOOT_COUNT. Once per process: neither changes while it lives.
+     */
+    @Volatile private var bootKey: String? = null
+
+    private suspend fun bootKey(): String = bootKey ?: run {
+        val id = RebootPending.bootId(runCatching { java.io.File(RebootPending.BOOT_ID).readText() }.getOrNull())
+            ?: RebootPending.bootId(runCatching { shell.exec(Privilege.SHELL, "cat ${RebootPending.BOOT_ID}") }.getOrNull()?.takeIf { it.ok }?.output)
+        android.util.Log.i("PocketNutsOpt", "reboot offer keyed by ${if (id != null) "boot_id" else "BOOT_COUNT"}")
+        (id ?: "count:${bootCount()}").also { bootKey = it }
     }
 
     /** When the user's last change ended (elapsed realtime): the reboot waits [RebootPending.SETTLE_MS] after it. */
@@ -453,7 +467,7 @@ class OptimizationRepository(
         private const val KEY_REAPPLY = "reapply_at_boot"
         private const val KEY_REAPPLIED_BOOT = "reapplied_boot"
         private const val KEY_MATRIX_BOOT = "matrix_boot"
-        private const val KEY_REBOOT_BOOT = "reboot_base_boot"
+        private const val KEY_REBOOT_BOOT = "reboot_base_boot_id"
         private const val KEY_REBOOT_BASE = "reboot_base"
         /** IColorDisplayManager: setNightDisplayColorTemperature, getNightDisplayColorTemperature. */
         private const val NIGHT_SET_TEMP = 9
