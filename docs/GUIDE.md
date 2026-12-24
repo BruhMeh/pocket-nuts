@@ -409,6 +409,7 @@ shows how long the game in front has been played (screen-on time; a trip to the 
 **Size** (70 to 130 %) makes every level smaller or larger; in **Move overlay**, L1 and R1 change
 it over the game. On a screen too small for the chosen size, Full draws at the largest size that fits.
 
+The overlay starts at the top left; on the Pocket DS, at the bottom right of the top screen.
 **Position** picks a corner or the middle of an edge. **Move overlay** (in the Performance screen
 or the quick panel) lets you drag it, or move it with the D-pad: **A** keeps the new spot, **B**
 cancels and **Y** puts it back in its corner. Turning the screen off keeps the spot it is in, as

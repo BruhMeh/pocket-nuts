@@ -45,6 +45,7 @@ class TdpService : Service() {
     override fun onBind(intent: Intent?) = null
 
     private val app get() = application as PocketNutsApp
+    private val dual get() = app.devices.profile?.form == com.brumeh.pocketnuts.device.DeviceForm.DUAL
     private var battery: Intent? = null
     private var warned: ChargeIssue? = null
 
@@ -198,7 +199,7 @@ class TdpService : Service() {
         val (readout, words) = readout(mode)
         // readout() may suspend (the hardware read): move mode can have opened meanwhile.
         if (moving != null) return
-        overlay.show(readout, words, s)
+        overlay.show(readout, words, s, dual)
     }
 
     /** What the overlay draws at [mode], and the same in words for accessibility. */
@@ -212,7 +213,7 @@ class TdpService : Service() {
 
     /** Pocket DS only: the live screen on the bottom display. */
     private val live: LiveScreenWindow? by lazy {
-        if (app.devices.profile?.form != com.brumeh.pocketnuts.device.DeviceForm.DUAL) null
+        if (!dual) null
         else LiveScreenWindow(this, repo) {
             // Hide: AYANEO's launcher is back until another game comes to the front.
             hiddenFor = repo.runtime.value.foreground
@@ -272,7 +273,7 @@ class TdpService : Service() {
         val landscape = wm.currentWindowMetrics.bounds.let { it.width() > it.height() }
         val mode = moveLevel(s, game ?: repo.runtime.value.activeProfile)
         overlay.hide()
-        val view = MoveView(this, readout(mode).first, s.overlayPosition(landscape), s.overlayScale) { spot, size ->
+        val view = MoveView(this, readout(mode).first, s.overlaySpot(landscape, dual), overlayStart(dual), s.overlayScale) { spot, size ->
             moving?.let { runCatching { wm.removeView(it) } }
             moving = null
             if (spot != null) repo.update { it.withOverlayPosition(landscape, spot).copy(overlayScale = size ?: it.overlayScale) }

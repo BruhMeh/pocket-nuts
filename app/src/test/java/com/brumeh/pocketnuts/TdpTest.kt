@@ -20,6 +20,8 @@ import com.brumeh.pocketnuts.tdp.OverlayAnchor
 import com.brumeh.pocketnuts.tdp.OverlayPlace
 import com.brumeh.pocketnuts.tdp.OverlaySize
 import com.brumeh.pocketnuts.tdp.OverlayPosition
+import com.brumeh.pocketnuts.tdp.OverlayCorner
+import com.brumeh.pocketnuts.tdp.overlaySpot
 import com.brumeh.pocketnuts.tdp.Preset
 import com.brumeh.pocketnuts.tdp.Telemetry
 import com.brumeh.pocketnuts.tdp.TdpService
@@ -615,6 +617,22 @@ class TdpTest {
         assertTrue(alone.anyOverlay && alone.serviceNeeded)
         // No profile in front: the global level.
         assertEquals(OverlayMode.MINI, TdpSettings().nextOverlay(null).overlay)
+    }
+
+    @Test
+    fun overlayStartsAtTheBottomRightOnTheDsOnly() {
+        val s = TdpSettings()
+        for (landscape in listOf(true, false)) {
+            assertEquals(OverlayPosition(OverlayAnchor.BOTTOM_END), s.overlaySpot(landscape, dual = true))
+            assertEquals(OverlayPosition(OverlayAnchor.TOP_START), s.overlaySpot(landscape, dual = false))
+        }
+        // A saved spot wins, on its own orientation.
+        val spot = OverlayPosition(OverlayAnchor.TOP_END, dx = -0.1f)
+        val moved = s.withOverlayPosition(landscape = true, spot)
+        assertEquals(spot, moved.overlaySpot(landscape = true, dual = true))
+        assertEquals(OverlayPosition(OverlayAnchor.BOTTOM_END), moved.overlaySpot(landscape = false, dual = true))
+        // So does a corner picked in an old version.
+        assertEquals(OverlayAnchor.BOTTOM_START, s.copy(overlayCorner = OverlayCorner.BOTTOM_START).overlaySpot(landscape = true, dual = true).anchor)
     }
 
     @Test

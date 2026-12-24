@@ -321,7 +321,7 @@ private fun MasterList(
             modifier = Modifier.padding(start = 12.dp, top = 12.dp, bottom = 4.dp),
         )
         val landscape = LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }
-        val spot = s.settings.overlayPosition(landscape)
+        val spot = s.settings.overlaySpot(landscape, vm.dualScreen)
         val where = if (spot.dx != 0f || spot.dy != 0f) stringResource(R.string.ov_custom_spot) else stringResource(anchorName(spot.anchor))
         val size = s.settings.overlayScale.takeIf { it != OverlaySize.DEFAULT }?.let { " · " + stringResource(R.string.ov_size_value, it) } ?: ""
         ListTile(
@@ -777,7 +777,7 @@ private fun OverlayCard(s: PerformanceUiState, vm: PerformanceViewModel) {
             if (shown < size) Muted(stringResource(R.string.ov_size_fit, shown))
         }
         val landscape = LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }
-        val spot = s.settings.overlayPosition(landscape)
+        val spot = s.settings.overlaySpot(landscape, vm.dualScreen)
         val where = if (spot.dx != 0f || spot.dy != 0f) stringResource(R.string.ov_custom_spot) else stringResource(anchorName(spot.anchor))
         Row(Modifier.padding(top = RingGap - Gap), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {
