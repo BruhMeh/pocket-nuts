@@ -145,6 +145,8 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
                 runCatching { deps.optimizations.rearmTheaterMode() }
                 // The AYANEO/Konkr button older versions switched off: once, the first time there is access.
                 runCatching { deps.ayaMode?.repairButtonOnce() }
+                // The volume steps' service, which a force-stop turns off.
+                runCatching { com.brumeh.pocketnuts.tdp.VolumeKeyService.putBack(deps) }
                 _state.update { it.copy(tools = readTools()) }
             }
         }

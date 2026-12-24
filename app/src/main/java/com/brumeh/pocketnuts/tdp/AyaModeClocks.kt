@@ -36,8 +36,8 @@ class AyaModeClocks(context: Context, private val shell: ShellManager, private v
     /** Whether an earlier version restarted Home here: read before this one writes anything (see [repairButtonOnce]). */
     private val restartedBefore = restartedHome(prefs.all)
 
-    /** One Home restart or repair at a time: no repair while caps change. */
-    private val lock = kotlinx.coroutines.sync.Mutex()
+    /** One Home restart or repair at a time: no repair while caps change. They edit the accessibility list: hold it to do so too. */
+    val lock = kotlinx.coroutines.sync.Mutex()
 
     /** cpu id → kHz Home was last made to apply; empty = the user's own mode. Reset by a reboot. */
     var applied: Map<Int, Int>

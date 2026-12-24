@@ -232,6 +232,8 @@ In **Tweaks**, only the fixes for your model:
   Nuts volume steps", which only receives the volume keys and reads nothing on screen) and holds a
   sound effect on the output through Shizuku. While Shizuku is not running (after a reboot until
   you start it), the wheel works as usual. **Standard** turns it all off.
+  If you force-stop Pocket Nuts, Android turns that service off; it comes back when you open the app,
+  unless you turned it off yourself in Android's settings.
 
 ## 6. Performance: CPU and GPU limits per game
 

@@ -105,15 +105,7 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
     fun setFineVolume(n: Int) {
         deps.tdp.update { it.copy(fineVolume = n) }
         viewModelScope.launch {
-            val svc = "${getApplication<Application>().packageName}/${com.brumeh.pocketnuts.tdp.VolumeKeyService::class.java.name}"
-            runCatching {
-                val now = deps.shell.exec(com.brumeh.pocketnuts.shell.Privilege.SHELL, "settings get secure enabled_accessibility_services").output.trim()
-                val list = com.brumeh.pocketnuts.tdp.FineVolume.services(now, svc, on = n > 1)
-                deps.shell.exec(
-                    com.brumeh.pocketnuts.shell.Privilege.SHELL,
-                    "settings put secure enabled_accessibility_services '$list'" + if (n > 1) "; settings put secure accessibility_enabled 1" else "",
-                )
-            }
+            runCatching { com.brumeh.pocketnuts.tdp.VolumeKeyService.turn(deps, on = n > 1) }
         }
     }
 

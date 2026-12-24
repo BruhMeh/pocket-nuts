@@ -1,6 +1,7 @@
 package com.brumeh.pocketnuts
 
 import com.brumeh.pocketnuts.tdp.FineVolume
+import com.brumeh.pocketnuts.tdp.FineVolume.Missing
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -26,6 +27,18 @@ class FineVolumeTest {
         assertEquals("a/.A:$svc", FineVolume.services("a/.A:$svc", svc, on = true))
         assertEquals("a/.A", FineVolume.services("a/.A:$svc", svc, on = false))
         assertEquals("", FineVolume.services(svc, svc, on = false))
+    }
+
+    @Test fun serviceGoesBackOnlyAfterAForceStop() {
+        val svc = "com.brumeh.pocketnuts/com.brumeh.pocketnuts.tdp.VolumeKeyService"
+        fun missing(steps: Int = 3, connected: Boolean = true, forceStopped: Boolean = true, list: String? = "a/.A") =
+            FineVolume.missing(steps, connected, forceStopped, list, svc)
+        assertEquals(Missing.PUT_BACK, missing())
+        assertEquals(Missing.PUT_BACK, missing(list = null)) // It was the only one.
+        assertEquals(Missing.NO, missing(steps = 0)) // Standard.
+        assertEquals(Missing.NO, missing(connected = false)) // Off by hand, then force-stopped.
+        assertEquals(Missing.BY_HAND, missing(forceStopped = false)) // Off by hand while the crashed app was not running.
+        assertEquals(Missing.NO, missing(list = "a/.A:$svc"))
     }
 
     @Test fun gainFillsTheGapBelowEachStep() {

@@ -114,6 +114,9 @@ class FineVolume(
         return HEADPHONES.firstOrNull { it in outs } ?: AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
     }
 
+    /** The service is in the list (or not wanted), taken out by a force-stop, or turned off by hand: see [missing]. */
+    enum class Missing { NO, PUT_BACK, BY_HAND }
+
     companion object {
         private const val TAG = "PocketNutsVolume"
         private const val ACTION = "android.media.VOLUME_CHANGED_ACTION"
@@ -151,6 +154,18 @@ class FineVolume(
             val others = current.orEmpty().takeIf { it != "null" }.orEmpty()
                 .split(':').filter { it.isNotBlank() && !it.equals(svc, ignoreCase = true) }
             return (if (on) others + svc else others).joinToString(":")
+        }
+
+        /**
+         * Whether [svc] is missing from the [current] list with the steps on, and why. It was [connected] last
+         * (off by hand with the app alive clears that): then only a force-stop takes it out ([forceStopped]: how
+         * the last process ended), a crash or an update leaves it listed. Else it was turned off by hand while
+         * the crashed app was not running.
+         */
+        fun missing(steps: Int, connected: Boolean, forceStopped: Boolean, current: String?, svc: String): Missing = when {
+            steps < 2 || !connected || current.orEmpty().split(':').any { it.equals(svc, ignoreCase = true) } -> Missing.NO
+            forceStopped -> Missing.PUT_BACK
+            else -> Missing.BY_HAND
         }
     }
 }
