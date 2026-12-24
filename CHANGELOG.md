@@ -21,8 +21,9 @@
   D-pad press now scrolls the page or opens the side menu instead of doing nothing.
 - **Profiles**: a game without a profile now runs on Default instead of taking the profile of AYANEO
   Home, a launcher, Pocket Hinge or Pocket Nuts on the other screen, and its FPS is read for the game.
-  A game in picture-in-picture keeps its profile and FPS while a launcher is in front. A Windows game
-  keeps its own profile on the Pocket DS while the other screen has focus.
+  A game in picture-in-picture keeps its profile while a launcher is in front; on the Pocket DS its FPS
+  is not shown there yet. A Windows game keeps its own profile on the Pocket DS while the other screen
+  has focus.
 
 ## 0.9.13
 
