@@ -198,7 +198,7 @@ private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Bo
                                         item, busy = item.item.id in s.busy, failed = s.failedItem == item.item.id, enabled = !s.bulkRunning,
                                         pending = item.item.id in s.pending, row = row,
                                     ) { vm.toggle(item) }
-                                    if (s.rowOffer(item.item.id)) RebootOffer(s, vm, line = null, back = row)
+                                    if (s.rowOffer(item.item.id)) RebootOffer(s, vm, line = null, back = row, scroll = true)
                                     s.guide?.takeIf { it.first == item.item }?.let { (it, turnOn) -> GuideSteps(it, turnOn, vm::dismissGuide) }
                                 }
                             }
@@ -235,7 +235,7 @@ private fun SummaryCard(s: OptimizeUiState, vm: OptimizeViewModel, fixes: Boolea
             Button(modifier = Modifier.control().weight(1f).startable(applyAll), onClick = { if (!s.anyRunning) vm.applyAll(true) }) { Text(stringResource(R.string.opt_apply_all)) }
             OutlinedButton(modifier = Modifier.control().weight(1f), onClick = { if (!s.anyRunning) vm.applyAll(false) }) { Text(stringResource(R.string.opt_undo_all)) }
         }
-        if (s.rebootOffer) RebootOffer(s, vm, pluralStringResource(R.plurals.reboot_pending, s.pending.size, s.pending.size), back = applyAll)
+        if (s.rebootOffer) RebootOffer(s, vm, pluralStringResource(R.plurals.reboot_pending, s.pending.size, s.pending.size), back = applyAll, scroll = s.lastBulk)
         SwitchRow(s.reapplyAtBoot, vm::setReapplyAtBoot, modifier = Modifier.padding(top = RingGap - Gap)) {
             Text(stringResource(R.string.opt_reapply_boot))
             Text(
@@ -339,14 +339,14 @@ private fun ItemRow(state: ItemState, busy: Boolean, failed: Boolean, enabled: B
 }
 
 /**
- * Reboot, under the item changed last or in the top card after [line]. It only opens the question in place, Cancel
+ * Reboot, under the item changed last or in the top card after [line]. [scroll]: it appeared beside the control used. It only opens the question in place, Cancel
  * focused; Reboot now in it reboots (after the wait) and focus stays on Reboot. Shows only once the change ended,
  * and scrolls the page only when it is not whole on screen. Without access, how to reboot by hand instead, and
  * focus goes back to [back], the control it acted for.
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun RebootOffer(s: OptimizeUiState, vm: OptimizeViewModel, line: String?, back: FocusRequester) {
+private fun RebootOffer(s: OptimizeUiState, vm: OptimizeViewModel, line: String?, back: FocusRequester, scroll: Boolean) {
     val ask = rememberConfirm()
     // The wait and its outcome show where Reboot now was chosen, not in the other place too.
     var asked by remember { mutableStateOf(false) }
@@ -380,7 +380,9 @@ private fun RebootOffer(s: OptimizeUiState, vm: OptimizeViewModel, line: String?
             }
         }
     }
-    LaunchedEffect(Unit) { bring.bringIntoView() }
+    // Only the offer beside the control just used ([scroll]): the top card's, appearing in the same frame as a row's,
+    // raced it and could take the page to the top (DMG). Opening its own question brings it into view anyway.
+    LaunchedEffect(Unit) { if (scroll) bring.bringIntoView() }
     LaunchedEffect(asked && s.rebootByHand) { if (asked && s.rebootByHand) back.placeFocus() }
 }
 
