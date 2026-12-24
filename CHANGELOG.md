@@ -7,6 +7,8 @@
 - **Konkr Pocket Advance**: volume steps come back when you open Pocket Nuts after a force-stop,
   unless you turned the service off yourself.
 - **Overlay**: moving it shows the level you use, over the game.
+- **Pocket DS**: the overlay starts at the bottom right of the top screen, where it no longer covers page
+  titles. If you moved it, it stays where you put it.
 - **Home**: Battery says when the model has no charge limit, also with the limit off.
 - **Texts**: the bypass charging switch is translated in Portuguese and Spanish, and texts that were
   cut or wrong in Performance and Debloat are fixed.
