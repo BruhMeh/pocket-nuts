@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- **Device report**: it says which Pocket Nuts made it, how long the device has been on, and whether
+  AYANEO's side panel button has what it needs.
+- **Konkr Pocket Advance**: volume steps come back when you open Pocket Nuts after a force-stop,
+  unless you turned the service off yourself.
+- **Overlay**: moving it shows the level you use, over the game.
+- **Home**: Battery says when the model has no charge limit, also with the limit off.
+- **Texts**: the bypass charging switch is translated in Portuguese and Spanish, and texts that were
+  cut or wrong in Performance and Debloat are fixed.
+
 ## 0.9.14
 
 - **Controller**: Start no longer presses the focused control, in the app and in the quick panel.
