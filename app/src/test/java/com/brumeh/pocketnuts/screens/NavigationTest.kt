@@ -47,11 +47,18 @@ class NavigationTest(private val size: Size, private val lang: String, private v
 
     // --- Right from the side menu goes back to the control the focus came from ---
 
+    /** Right from the side menu goes back to the control the ring left from: the last one before the menu. */
     private fun Handheld.rightComesBack(section: Int, downs: Int) {
         if (section > 0) open(section)
         press(KeyEvent.KEYCODE_DPAD_DOWN, downs)
-        val was = focused()!!.label
-        repeat(4) { if (focused()?.rail != true) press(KeyEvent.KEYCODE_DPAD_LEFT) }
+        // Left may pass other controls on the way (a column beside the list): the last of them is the one left.
+        var was = focused()!!.label
+        repeat(4) {
+            if (focused()?.rail != true) {
+                was = focused()!!.label
+                press(KeyEvent.KEYCODE_DPAD_LEFT)
+            }
+        }
         assertTrue("Left never reaches the side menu: ${focused()}", focused()?.rail == true)
         press(KeyEvent.KEYCODE_DPAD_RIGHT)
         assertEquals("Right from the side menu", was, focused()?.label)
@@ -165,11 +172,20 @@ class NavigationTest(private val size: Size, private val lang: String, private v
     /** The list has a column of its own (the overview beside it) when its pane is this wide. */
     private val wide get() = (if (landscape) size.w - Handheld.RAIL else size.w) >= 660
 
+    /** The app list: opened by its overview row, or beside the overview (WIDE, DS), entered with Right. */
     private fun Handheld.openList() {
         open(DEBLOAT)
+        if (wide) {
+            repeat(3) { if (!inList()) press(KeyEvent.KEYCODE_DPAD_RIGHT) }
+            assertTrue("Right from the overview does not reach the list beside it: ${focused()}", inList())
+            return
+        }
         goTo(text("debloat_all_title", Handheld.preset().size))
         press(KeyEvent.KEYCODE_BUTTON_A)
     }
+
+    /** The focus is in the list: on a filter chip, the search icon or an app row. */
+    private fun Handheld.inList() = onChip() || focused()?.label == text("debloat_search") || appRows().any { it.first.focused }
 
     /** The label of a list control before its number: a filter chip, Restore, Remove. */
     private fun Handheld.before(name: String) = raw(name).substringBefore("%").trim()
