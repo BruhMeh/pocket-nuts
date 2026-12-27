@@ -59,12 +59,16 @@ class FakeShell {
 
     companion object {
         var on = true
+        /** The device can limit charging (Qualcomm's restrict_chg). */
+        var charge = false
         /** Packages on the device and whether each is installed for the user. */
         var packages: Map<String, Boolean> = emptyMap()
         val commands: MutableList<String> = java.util.concurrent.CopyOnWriteArrayList()
 
         fun answer(command: String): String = when {
             command.trim() == "id -u" -> "0"
+            // The charge limit's detection: one switch found, or none.
+            "restrict_chg" in command && "echo qcom" in command -> if (charge) "qcom" else ""
             // Debloat's one read: all packages, the installed ones, the disabled ones.
             "pm list packages -u" in command -> listOf(
                 packages.keys, packages.filterValues { it }.keys, emptySet(),
@@ -96,7 +100,7 @@ class Spot(
  */
 class Handheld(
     private val rule: ComposeTestRule, val size: Size, lang: String = "en", scale: Float = 1f,
-    root: Boolean = true, removed: Set<String> = emptySet(), prefs: (android.content.Context) -> Unit = {},
+    root: Boolean = true, removed: Set<String> = emptySet(), prefs: (android.content.Context) -> Unit = {}, charge: Boolean = false,
 ) : AutoCloseable {
     private val app get() = RuntimeEnvironment.getApplication()
     private val controller: org.robolectric.android.controller.ActivityController<MainActivity>
@@ -113,6 +117,7 @@ class Handheld(
         org.robolectric.util.ReflectionHelpers.setField(held, "_value", DMG_INFO)
         org.robolectric.util.ReflectionHelpers.setField(app as PocketNutsApp, "devices", DeviceRepository(app))
         FakeShell.on = root
+        FakeShell.charge = charge
         FakeShell.packages = preset().associateWith { it !in removed }
         FakeShell.commands.clear()
         // Home counts the preset's apps this firmware ships through the package manager, removed ones included.
@@ -483,8 +488,30 @@ class Handheld(
             unfocusedAfterR1 = true
             press(KeyEvent.KEYCODE_DPAD_DOWN)
         }
-        until("the page has focus") { focused()?.rail == false }
+        emptyPage = false
+        val end = System.nanoTime() + 5_000_000_000
+        while (focused()?.rail != false) {
+            // A page with no control that fits the window: nothing to focus, by design (Battery without a charge limit).
+            if (focused() == null && nothingToFocus()) {
+                frames(500)
+                if (focused() == null && nothingToFocus()) { emptyPage = true; break }
+            }
+            check(System.nanoTime() < end) { "never: the page has focus. On screen: ${spots()}" }
+            frame()
+            Thread.sleep(2)
+        }
         settle()
+    }
+
+    /** The page opened last has no control and does not scroll: nothing on it can take the focus. */
+    var emptyPage = false
+        private set
+
+    /** No enabled control on the page (outside the side menu) and nothing that scrolls. */
+    fun nothingToFocus(): Boolean {
+        fun scrolls(n: SemanticsNode): Boolean =
+            (n.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.let { it.maxValue() } ?: 0f) > 0f || n.children.any(::scrolls)
+        return page().none { it.clickable && it.enabled } && roots().none(::scrolls)
     }
 
     /** A page opened by R1 had nothing focused. */
