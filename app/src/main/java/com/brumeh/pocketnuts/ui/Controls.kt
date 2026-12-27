@@ -1,5 +1,8 @@
 package com.brumeh.pocketnuts.ui
 
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Box
@@ -271,7 +274,7 @@ fun confirmKeyUsed(dir: FocusDirection, moved: Boolean): Boolean =
  * The question (amber), what is lost, then Cancel, focused, and the action in the error colour. B
  * cancels. Either button brings the question into view with it.
  */
-@OptIn(ExperimentalLayoutApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
+@OptIn(ExperimentalLayoutApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun ConfirmBlock(c: Confirm, ask: String, detail: String, action: String, onConfirm: () -> Unit) {
     BackHandler { c.cancel() }
@@ -279,7 +282,8 @@ fun ConfirmBlock(c: Confirm, ask: String, detail: String, action: String, onConf
     val cancel = remember { FocusRequester() }
     val error = MaterialTheme.colorScheme.error
     val band = remember { FocusBand(everyControl = true) }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val block = remember { BringIntoViewRequester() }
+    Column(Modifier.fillMaxWidth().bringIntoViewRequester(block), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         WarnLine(ask, MaterialTheme.typography.titleSmall, Modifier.bandStart(band))
         // In full: a narrow column (Debloat's 260 dp side on the DS) cut it after three lines.
         Text(detail, style = MaterialTheme.typography.bodyMedium)
@@ -324,7 +328,11 @@ fun ConfirmBlock(c: Confirm, ask: String, detail: String, action: String, onConf
         } } }
         }
     }
-    LaunchedEffect(Unit) { cancel.placeFocus() }
+    LaunchedEffect(Unit) {
+        cancel.placeFocus()
+        // Opened by touch, Cancel takes no focus and nothing scrolls the block in: its buttons stayed under the edge.
+        if (!cancel.holdsFocus()) { withFrameNanos { }; block.bringIntoView() }
+    }
     DisposableEffect(Unit) {
         openConfirms.intValue++
         onDispose {

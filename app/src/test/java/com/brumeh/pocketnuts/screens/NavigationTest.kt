@@ -153,7 +153,6 @@ class NavigationTest(private val size: Size, private val lang: String, private v
     // --- a confirm opened by touch near the bottom ---
 
     /** Remove this profile, touched where the D-pad left it: both buttons whole without scrolling. */
-    @Defect("the buttons stay under the bottom edge")
     @Test fun confirmByTouch() = device(game = true) {
         open(PERFORMANCE)
         goTo("PPSSPP")
