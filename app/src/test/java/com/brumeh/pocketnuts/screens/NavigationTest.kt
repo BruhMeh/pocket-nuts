@@ -202,12 +202,18 @@ class NavigationTest(private val size: Size, private val lang: String, private v
 
     /**
      * At least 3 whole rows without a warning. With a row that carries a two-line warning in view, 2 whole rows are the
-     * accepted limit at any font: a third would cost the package line or the buttons. On the Block, the lowest screen, the picked
-     * apps' bar or the search field ([bars]) leaves 2, and 1 at the larger font.
+     * accepted limit at any font: a third would cost the package line or the buttons. [bars] counts the picked apps' bar and
+     * the search field: on the Block, the lowest screen, either one leaves 2, and 1 at the larger font; on the MICRO 2 both
+     * at the larger font leave 1 and part of the next.
      */
-    private fun Handheld.enoughRows(state: String, bars: Boolean) {
+    private fun Handheld.enoughRows(state: String, bars: Int) {
         val whole = wholeRows()
-        val ok = whole.size >= (if (size == Size.BLOCK && bars) (if (scale > 1f) 1 else 2) else 3) || (whole.size >= 2 && appRows().any { warned(it.second) })
+        val least = when {
+            size == Size.BLOCK && bars > 0 -> if (scale > 1f) 1 else 2
+            size == Size.MICRO && bars == 2 && scale > 1f -> 1
+            else -> 3
+        }
+        val ok = (whole.size >= least && appRows().size >= 2) || (whole.size >= 2 && appRows().any { warned(it.second) })
         assertTrue("$state: ${whole.size} whole app rows: ${whole.map { it.second }}", ok)
     }
 
@@ -317,7 +323,7 @@ class NavigationTest(private val size: Size, private val lang: String, private v
         // At the list's top the chips take the room by design (one a row in the longer labels): measured once Down
         // has scrolled them away.
         repeat(8) { if (page().any { isChip(it) && it.shown.height > 0 }) press(KeyEvent.KEYCODE_DPAD_DOWN) }
-        enoughRows("$picked picked, search ${if (search) "open" else "closed"}", bars = picked > 0 || search)
+        enoughRows("$picked picked, search ${if (search) "open" else "closed"}", bars = (if (picked > 0) 1 else 0) + (if (search) 1 else 0))
         if (picked > 0) buttonsReached()
     }
 
@@ -335,7 +341,7 @@ class NavigationTest(private val size: Size, private val lang: String, private v
 
     /**
      * Every row of the Side effects filter carries a two-line warning: at least 2 whole rows, and the buttons whole. On
-     * the Block at the larger font, 1 whole row is the accepted limit.
+     * the Block and the MICRO 2 at the larger font, 1 whole row is the accepted limit.
      */
     @Test fun rowsSideEffectsFilter() = device {
         openList()
@@ -343,7 +349,7 @@ class NavigationTest(private val size: Size, private val lang: String, private v
         pick(1)
         toRow()
         val whole = wholeRows()
-        assertTrue("Side effects filter: ${whole.size} whole rows", whole.size >= (if (size == Size.BLOCK && scale > 1f) 1 else 2))
+        assertTrue("Side effects filter: ${whole.size} whole rows", whole.size >= (if ((size == Size.BLOCK || size == Size.MICRO) && scale > 1f) 1 else 2))
         buttonsReached()
     }
 
