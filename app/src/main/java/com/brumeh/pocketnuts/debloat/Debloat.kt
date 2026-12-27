@@ -89,6 +89,19 @@ object DebloatRules {
     fun isProtected(pkg: String, ownPackage: String): Boolean = pkg == ownPackage || pkg in PROTECTED
 
     /**
+     * Packages the app no longer removes but still restores, for those who removed them before. Once one is
+     * removed the system reports a change to it (its overlay), and AYANEO's home (1.0.43, Pocket DMG) asks for its
+     * info, finds it gone and crashes. Disabling it (telephony optimization) keeps the info, so that stays.
+     */
+    val KEPT = setOf("com.android.carrierconfig", "com.android.cellbroadcastreceiver")
+
+    fun isKept(pkg: String): Boolean = pkg in KEPT
+
+    /** Shown locked: protected, or kept and not removed (a removed kept package can only be restored). */
+    fun locked(pkg: String, ownPackage: String, state: PkgState): Boolean =
+        isProtected(pkg, ownPackage) || (isKept(pkg) && !state.canRestore)
+
+    /**
      * Packages the presets remove that have a visible side effect. They stay removable (it is the
      * user's call) but the list explains what stops working.
      */

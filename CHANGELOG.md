@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Debloat**: AYANEO's home no longer closes after a Debloat.
+
 ## 0.9.14
 
 - **Optimizations that need a reboot**: after you change one, the page says it takes effect after a reboot and
