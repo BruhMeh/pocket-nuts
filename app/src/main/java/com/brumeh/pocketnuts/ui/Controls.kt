@@ -1,5 +1,7 @@
 package com.brumeh.pocketnuts.ui
 
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.withFrameNanos
@@ -283,6 +285,8 @@ fun ConfirmBlock(c: Confirm, ask: String, detail: String, action: String, onConf
     val error = MaterialTheme.colorScheme.error
     val band = remember { FocusBand(everyControl = true) }
     val block = remember { BringIntoViewRequester() }
+    val buttons = remember { BringIntoViewRequester() }
+    val buttonsAt = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
     Column(Modifier.fillMaxWidth().bringIntoViewRequester(block), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         WarnLine(ask, MaterialTheme.typography.titleSmall, Modifier.bandStart(band))
         // In full: a narrow column (Debloat's 260 dp side on the DS) cut it after three lines.
@@ -312,7 +316,9 @@ fun ConfirmBlock(c: Confirm, ask: String, detail: String, action: String, onConf
                     confirmKeyUsed(dir, moved = focus.moveFocus(dir))
                 }
                 .focusProperties { exit = { if (RingHold.on) FocusRequester.Default else FocusRequester.Cancel } }
-                .focusGroup(),
+                .focusGroup()
+                .bringIntoViewRequester(buttons)
+                .onGloballyPositioned { buttonsAt[0] = it },
         ) { ButtonGroup(if (two) 2 else 1) {
             OutlinedButton(c::cancel, Modifier.control().weight(1f).focusRequester(cancel)) { Text(cancelText) }
             OutlinedButton(
@@ -330,8 +336,13 @@ fun ConfirmBlock(c: Confirm, ask: String, detail: String, action: String, onConf
     }
     LaunchedEffect(Unit) {
         cancel.placeFocus()
-        // Opened by touch, Cancel takes no focus and nothing scrolls the block in: its buttons stayed under the edge.
-        if (!cancel.holdsFocus()) { withFrameNanos { }; block.bringIntoView() }
+        // The whole block, question to buttons, after Cancel's own scroll: by touch Cancel takes no focus and nothing
+        // scrolled it in, and by the pad the band stops at Cancel, which left a stacked Remove cut (wide, 260 dp column).
+        repeat(2) { withFrameNanos { } }
+        block.bringIntoView()
+        // Taller than the page: the buttons win.
+        val at = buttonsAt[0]?.takeIf { it.isAttached }
+        if (at != null && at.boundsInWindow().height < at.size.height - 1) buttons.bringIntoView()
     }
     DisposableEffect(Unit) {
         openConfirms.intValue++
