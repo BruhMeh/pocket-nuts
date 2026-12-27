@@ -201,13 +201,13 @@ class OptimizationRepository(
     /**
      * Night Light, Extra dim, color correction and inversion set the same SurfaceFlinger matrix, so
      * toggling one of them wipes the black level and contrast. Puts them back with Night Light's tint
-     * composed in; no-op at stock. While Extra dim is on, its matrix stays (it is built from vendor
-     * coefficients we do not read): ours comes back when it is turned off.
+     * composed in; no-op at stock. While Extra dim, inversion or correction is on, its matrix stays
+     * (built from values we do not read, and writing ours would undo it): ours comes back when it is off.
      */
     suspend fun reapplyColorMatrix() {
         if (!ownsMatrix) return
         val state = displayState()
-        if (state?.extraDim == true) return
+        if (state?.keepsSystemMatrix == true) return
         val warm = if (systemNightLight) state?.warm else ownWarm
         runCatching { shell.exec(Privilege.ROOT, colorMatrixCmd(blackLevel, contrast, warm)) }
             .getOrNull()?.takeIf { surfaceFlingerOk(it) }?.let { markMatrixBoot() }
@@ -578,6 +578,9 @@ data class DisplayState(
     /** Night Light's per-channel tint (R, G, B), or null while it is off. */
     val warm: FloatArray? get() = if (nightLight) tint(kelvin) else null
 
+    /** Extra dim, inversion or correction is on: its matrix stays, and ours comes back when it is off. */
+    val keepsSystemMatrix: Boolean get() = extraDim || colorOverride
+
     companion object {
         const val COMMAND = "settings get secure night_display_activated; settings get secure night_display_color_temperature; " +
             "settings get secure reduce_bright_colors_activated; settings get secure night_display_auto_mode; " +
@@ -588,6 +591,12 @@ data class DisplayState(
         val KEYS = listOf(
             "night_display_activated", "night_display_color_temperature", "night_display_auto_mode",
             "night_display_custom_start_time", "night_display_custom_end_time",
+            "accessibility_display_inversion_enabled", "accessibility_display_daltonizer_enabled",
+        )
+
+        /** Settings whose change makes the system write the whole matrix: ours is put back after each ([DisplayMatrixJob]). */
+        val MATRIX_KEYS = listOf(
+            "night_display_activated", "night_display_color_temperature", "reduce_bright_colors_activated",
             "accessibility_display_inversion_enabled", "accessibility_display_daltonizer_enabled",
         )
 

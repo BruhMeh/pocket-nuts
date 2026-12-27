@@ -14,8 +14,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 /**
- * Night Light and Extra dim replace the whole display matrix, so a black level or contrast was gone
- * until Tweaks › Display was opened again. This job wakes when their settings change, after the
+ * Night Light, Extra dim, color inversion and correction replace the whole display matrix, so a
+ * black level or contrast was gone until Tweaks › Display was opened again. This job wakes when their settings change, after the
  * system's ~3 s fade, and puts ours back composed with the tint. No running service needed; a
  * content-triggered job fires once, so it schedules itself again.
  */
@@ -37,7 +37,6 @@ class DisplayMatrixJob : JobService() {
 
     companion object {
         private const val ID = 1015
-        private val KEYS = listOf("night_display_activated", "night_display_color_temperature", "reduce_bright_colors_activated")
 
         /** Watches the settings while a black level or contrast is set; cancels itself at stock. */
         fun schedule(context: Context) {
@@ -45,7 +44,7 @@ class DisplayMatrixJob : JobService() {
             val app = context.applicationContext as PocketNutsApp
             if (!app.optimizations.ownsMatrix) return jobs.cancel(ID)
             val job = JobInfo.Builder(ID, ComponentName(context, DisplayMatrixJob::class.java)).apply {
-                KEYS.forEach { addTriggerContentUri(JobInfo.TriggerContentUri(Settings.Secure.getUriFor(it), 0)) }
+                DisplayState.MATRIX_KEYS.forEach { addTriggerContentUri(JobInfo.TriggerContentUri(Settings.Secure.getUriFor(it), 0)) }
                 // After the system's fade, which writes the matrix for 3 s.
                 setTriggerContentUpdateDelay(4_000)
                 setTriggerContentMaxDelay(10_000)
