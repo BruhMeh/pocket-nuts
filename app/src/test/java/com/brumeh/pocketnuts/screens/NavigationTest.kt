@@ -57,19 +57,14 @@ class NavigationTest(private val size: Size, private val lang: String, private v
         assertEquals("Right from the side menu", was, focused()?.label)
     }
 
-    @Defect("Right goes to the page's start")
     @Test fun rightComesBackHome() = device { rightComesBack(0, 2) }
 
-    @Defect("Right lands on the info icon, not All apps")
     @Test fun rightComesBackDebloat() = device { rightComesBack(DEBLOAT, 2) }
 
-    @Defect("Right goes to the page's start")
     @Test fun rightComesBackOptimize() = device { rightComesBack(OPTIMIZE, 3) }
 
-    @Defect("Right lands on Add game, not Default")
     @Test fun rightComesBackPerformance() = device { rightComesBack(PERFORMANCE, 0) }
 
-    @Defect("Right goes to the nearest control on that line")
     @Test fun rightComesBackTweaks() = device { rightComesBack(TWEAKS, 2) }
 
     // --- B from a page opened by a list row goes back to that row ---
@@ -89,7 +84,6 @@ class NavigationTest(private val size: Size, private val lang: String, private v
     @Test fun backToRowSideEffects() = device { backToDebloatRow(text("debloat_caution_title", 0).filter { !it.isDigit() }.trim()) }
 
     /** Two columns: B in the pane goes back to the row, a second B leaves the page. */
-    @Defect("B in the pane goes to Home")
     @Test fun backToRowTwoColumns() = device(game = true) {
         assumeTrue("one column in portrait", landscape)
         open(PERFORMANCE)
@@ -103,7 +97,6 @@ class NavigationTest(private val size: Size, private val lang: String, private v
     }
 
     /** One column: B from the profile's page goes back to its row, not to the profile in use. */
-    @Defect("B goes to the profile in use")
     @Test fun backToRowOneColumn() = device(game = true, portrait = true) {
         assumeTrue("two columns in landscape", !landscape)
         open(PERFORMANCE)
@@ -116,7 +109,6 @@ class NavigationTest(private val size: Size, private val lang: String, private v
     // --- after a touch, the first D-pad press ---
 
     /** The focused control is on screen: a touch elsewhere and a D-pad press leave the focus on it. */
-    @Defect("the first press after a touch goes to the page's primary control, not the focused one still on screen")
     @Test fun touchThenPadKeepsVisible() = device {
         open(OPTIMIZE)
         press(KeyEvent.KEYCODE_DPAD_DOWN, 2)

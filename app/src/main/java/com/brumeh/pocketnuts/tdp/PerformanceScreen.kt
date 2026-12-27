@@ -111,6 +111,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -228,7 +229,8 @@ fun PerformanceScreen(onBack: () -> Unit, vm: PerformanceViewModel = viewModel()
                     if (maxWidth < maxHeight) {
                         var open by rememberSaveable { mutableStateOf(false) }
                         if (open) {
-                            BackHandler { open = false }
+                            // Back to the item it was opened from, not to the profile in use.
+                            BackHandler { open = false; scope.launch { tile(picked).focusWhenThere() } }
                             pane(Modifier.fillMaxSize())
                         } else {
                             MasterList(s, vm, picked, ::tile, start = PerfItem.Profile(inUse).code(), Modifier.fillMaxSize(), enterPane) {
@@ -238,9 +240,12 @@ fun PerformanceScreen(onBack: () -> Unit, vm: PerformanceViewModel = viewModel()
                         }
                     } else {
                         val listWidth = if (maxWidth >= 760.dp) 236.dp else 176.dp
+                        // B in the pane goes back to its list item; from the list, B leaves the page.
+                        var inPane by remember { mutableStateOf(false) }
+                        BackHandler(enabled = inPane) { runCatching { tile(picked).requestFocus() } }
                         Row(Modifier.fillMaxSize()) {
                             MasterList(s, vm, picked, ::tile, start = PerfItem.Profile(inUse).code(), Modifier.width(listWidth).fillMaxHeight(), enterPane) { picked = it }
-                            pane(Modifier.weight(1f).fillMaxHeight())
+                            pane(Modifier.weight(1f).fillMaxHeight().onFocusChanged { inPane = it.hasFocus })
                         }
                     }
                 }
