@@ -52,6 +52,10 @@ data class TdpRuntime(
     val outOfReach: Boolean = false,
     /** The last time that happened, kept for the Performance screen, where the game is no longer in front. */
     val lastReach: LastReach? = null,
+    /** The game in front draws at the screen's rate far above its target, see [AutoTdp.shownAboveTarget]. */
+    val aboveTarget: LastAbove? = null,
+    /** The last time that happened, kept for the game's profile until a full window passes without it. */
+    val lastAbove: LastAbove? = null,
     /** AyaWindow's fan is in Custom, which a fan mode needs; null = not known (not read, or no root). */
     val fanCustom: Boolean? = null,
     /** On the charger with "no limits on the charger": clocks and AutoTDP are left to the system. */
@@ -71,6 +75,9 @@ data class LastLimit(val label: String, val limit: AutoTdp.SystemLimit, val at: 
 
 /** [label] ([key]) stayed under its [target] with every clock at its profile's caps, at [at] (epoch ms). */
 data class LastReach(val label: String, val key: String, val target: Int, val at: Long)
+
+/** [label] ([key]) showed [fps] FPS at the screen's [hz] Hz, above its [target], at [at] (epoch ms). */
+data class LastAbove(val label: String, val key: String, val fps: Int, val target: Int, val hz: Int, val at: Long)
 
 /**
  * Per-game clock caps. Writes need root (xsu or su): uid shell
@@ -269,6 +276,20 @@ class TdpRepository(
             else -> lastLimit
         }
         val outOfReach = limit == null && AutoTdp.shownOutOfReach(reach)
+        // Display only: AutoTDP itself keeps waiting (shortcut: the main display's rate; a game on the Pocket DS's
+        // bottom screen is measured against the top one, read the game's display if that case shows up).
+        val hz = screenHz()
+        val aboveWindow = recentAbove.add(key?.takeIf { fg in seen }, sample?.fps?.takeIf { auto != null && caps.autoFps != null && AutoTdp.aboveTarget(it, caps.autoFps, hz) })
+        val aboveFps = AutoTdp.shownAboveTarget(aboveWindow)
+        val above = if (aboveFps != null && key != null && caps.autoFps != null && hz != null) {
+            LastAbove(PcGames.label(packages, key, _pcGames.value), key, aboveFps, caps.autoFps, kotlin.math.round(hz).toInt(), now)
+        } else null
+        lastAbove = when {
+            above != null -> above
+            // A full window of that game without it: the stored line goes.
+            lastAbove?.let { it.key == key && aboveWindow.size >= AutoTdp.REACH_WINDOW && aboveWindow.all { v -> v == null } } == true -> null
+            else -> lastAbove
+        }
         lastReach = when {
             outOfReach && key != null && caps.autoFps != null -> LastReach(PcGames.label(packages, key, _pcGames.value), key, caps.autoFps, now)
             lastReach?.let { now - it.at > LAST_LIMIT_MS } == true -> null
@@ -295,6 +316,8 @@ class TdpRepository(
                 // The mode's limit says more: it names what holds the game back.
                 outOfReach = outOfReach,
                 lastReach = lastReach,
+                aboveTarget = above,
+                lastAbove = lastAbove,
                 fanCustom = fan?.ayaWindowMode?.let { m -> m == FanPlan.CUSTOM_MODE },
                 chargerFree = settings.chargerFree && plugged,
                 onHome = onHome,
@@ -494,6 +517,13 @@ class TdpRepository(
     private var lastLimit: LastLimit? = null
     private var lastReach: LastReach? = null
     private val recentReach = KeyedWindow<Boolean>(AutoTdp.REACH_WINDOW)
+    private var lastAbove: LastAbove? = null
+    private val recentAbove = KeyedWindow<Double?>(AutoTdp.REACH_WINDOW)
+
+    /** The main display's refresh rate now. */
+    private fun screenHz(): Double? = runCatching {
+        appContext.getSystemService(android.hardware.display.DisplayManager::class.java)?.getDisplay(android.view.Display.DEFAULT_DISPLAY)?.refreshRate?.toDouble()
+    }.getOrNull()
 
     private val _pcGames = MutableStateFlow(
         prefs.getString(KEY_PC_GAMES, null)

@@ -126,7 +126,7 @@ fun sideBySide(widest: Float, rowWidth: Float, gap: Float): Boolean = 2 * widest
  * and font scale included, instead of an estimate.
  */
 @Composable
-private fun WithWidest(probes: @Composable () -> Unit, content: @Composable (widest: Float, width: Float) -> Unit) =
+internal fun WithWidest(probes: @Composable () -> Unit, content: @Composable (widest: Float, width: Float) -> Unit) =
     SubcomposeLayout(Modifier.fillMaxWidth()) { c ->
         val widest = subcompose("probes", probes).maxOfOrNull { it.maxIntrinsicWidth(ControlHeight.roundToPx()) } ?: 0
         val shown = subcompose("content") { content(widest.toFloat(), c.maxWidth.toFloat()) }.map { it.measure(c.copy(minHeight = 0)) }

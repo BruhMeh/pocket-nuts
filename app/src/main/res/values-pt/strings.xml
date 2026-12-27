@@ -490,6 +490,12 @@
     <string name="ov_out_of_reach_full">Alvo fora de alcance com os clocks no máximo do perfil</string>
     <string name="tdp_out_of_reach">O jogo fica abaixo de %1$d FPS com todos os clocks no máximo do perfil. Baixe o alvo ou suba os limites do perfil.</string>
     <string name="tdp_out_of_reach_last">%1$s (%2$s): o jogo ficou abaixo de %3$d FPS com todos os clocks no máximo do perfil. Baixe o alvo ou suba os limites do perfil.</string>
+    <string name="tdp_above_target">O jogo mostra %1$d FPS, a taxa da tela, acima do alvo de %2$d FPS: o AutoTDP espera e não economiza nada.</string>
+    <string name="tdp_above_target_last">%1$s (%2$s): mostrou %3$d FPS, a taxa da tela, acima do alvo de %4$d FPS, então o AutoTDP esperou e não economizou nada.</string>
+    <string name="tdp_above_screen">Tela em %1$d Hz</string>
+    <string name="tdp_above_target_set">Alvo de %1$d FPS</string>
+    <string name="tdp_above_cap">Ou limite o jogo a %1$d FPS nas configurações dele.</string>
+    <string name="tdp_above_new_profile">A escolha vai para um novo perfil de %1$s.</string>
     <string name="tdp_system_limit">O AutoTDP não tem mais o que devolver: %1$s está em %2$d de %3$d MHz, o limite do modo do AyaSettings (ou do calor), e o jogo está abaixo do alvo. Use AyaSettings › Performance › Max para ter mais FPS.</string>
     <string name="ov_holding">segurando</string>
     <string name="ov_waiting">aguardando</string>

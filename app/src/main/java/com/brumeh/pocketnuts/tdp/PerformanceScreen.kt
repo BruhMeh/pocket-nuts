@@ -43,6 +43,10 @@ import com.brumeh.pocketnuts.ui.ConfirmTrigger
 import com.brumeh.pocketnuts.ui.rememberConfirm
 import com.brumeh.pocketnuts.ui.Gap
 import com.brumeh.pocketnuts.ui.RingGap
+import com.brumeh.pocketnuts.ui.ButtonGroup
+import com.brumeh.pocketnuts.ui.WithWidest
+import com.brumeh.pocketnuts.ui.sideBySide
+import androidx.compose.ui.platform.LocalDensity
 import com.brumeh.pocketnuts.ui.AppChip
 import com.brumeh.pocketnuts.ui.ChoiceChips
 import com.brumeh.pocketnuts.ui.control
@@ -441,7 +445,7 @@ private fun DetailPane(
                 is PerfItem.Profile -> key(item.key) {
                     // Read before the removal: the next profile in the list, else the one before (Default at least).
                     val after = neighbourAfterRemoval(profileOrder(s), item.key)
-                    ProfilePane(s, vm, hw.cpu, hw.gpu) {
+                    ProfilePane(s, vm, hw.cpu, hw.gpu, onNewProfile = { pickAndFocus(PerfItem.Profile(it)) }) {
                         // The removed game's tile is gone: focus goes to its neighbour instead of nowhere.
                         pickAndFocus(PerfItem.Profile(after))
                     }
@@ -493,7 +497,7 @@ private fun AddGamePane(s: PerformanceUiState, vm: PerformanceViewModel, onAdded
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ProfilePane(s: PerformanceUiState, vm: PerformanceViewModel, cpu: List<CpuPolicy>, gpu: GpuInfo?, onRemoved: () -> Unit) {
+private fun ProfilePane(s: PerformanceUiState, vm: PerformanceViewModel, cpu: List<CpuPolicy>, gpu: GpuInfo?, onNewProfile: (String) -> Unit, onRemoved: () -> Unit) {
     val key = s.editing
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(key?.let { s.labels[it] ?: it } ?: stringResource(R.string.tdp_default), style = MaterialTheme.typography.titleMedium)
@@ -534,15 +538,18 @@ private fun ProfilePane(s: PerformanceUiState, vm: PerformanceViewModel, cpu: Li
     // What clock control does with this profile now, where it acts: only for the one in use.
     if (s.runtime.running && s.runtime.activeProfile == key) StatusLines(s) else LastSeen(s, key)
     val rates = displayRates()
+    val refreshFocus = remember { FocusRequester() }
+    val targetFocus = remember { FocusRequester() }
+    if (!s.clocksOnly) AboveTarget(s, vm, key, rates, refreshFocus, targetFocus, onNewProfile)
     if (s.clocksOnly) {
         Muted(stringResource(R.string.tdp_via_ayaneo_mode))
     } else {
         // The refresh chips and the AutoTDP switch: 16 dp apart.
         Column(verticalArrangement = Arrangement.spacedBy(RingGap)) {
-            if (rates.size > 1) RefreshRow(rates, caps.refreshHz, onSet = vm::setRefreshHz)
+            if (rates.size > 1) RefreshRow(rates, caps.refreshHz, onSet = vm::setRefreshHz, focus = refreshFocus)
             // The power limit (watts/onWatts) is hidden: on the ACE it never acted above the game's draw and
             // cost FPS below it without saving power (2026-12 sessions). A lower FPS target saves more.
-            AutoRow(rates.maxOrNull() ?: 60, caps.autoFps, caps.autoStyle, onSet = vm::setAutoFps, onStyle = vm::setAutoStyle)
+            AutoRow(rates.maxOrNull() ?: 60, caps.autoFps, caps.autoStyle, onSet = vm::setAutoFps, onStyle = vm::setAutoStyle, targetFocus = targetFocus)
         }
         if (s.fanSupported) {
             // The fan does not depend on AutoTDP: a line keeps it from reading as one of its options.
@@ -622,6 +629,65 @@ private fun LastSeen(s: PerformanceUiState, key: String?) {
         Warn(stringResource(R.string.tdp_out_of_reach_last, r.label, ago, r.target))
     }
 }
+
+/**
+ * The game draws at the screen's rate far above its target, so AutoTDP waits and saves nothing ([AutoTdp.aboveTarget]):
+ * the two settings that fix it, in that game's profile (on Default for a game without one, which then gets its own).
+ * Gone once either is changed. Display only: AutoTDP is not changed by it.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AboveTarget(
+    s: PerformanceUiState,
+    vm: PerformanceViewModel,
+    key: String?,
+    rates: List<Int>,
+    refreshFocus: FocusRequester,
+    targetFocus: FocusRequester,
+    onNewProfile: (String) -> Unit,
+) {
+    val games = s.settings.games.keys
+    val now = s.runtime.aboveTarget
+    val a = (now ?: s.runtime.lastAbove)?.takeIf { lastSeenBelongs(key, it.key, games) } ?: return
+    val caps = s.settings.games[a.key] ?: s.settings.default
+    if (!aboveStillApplies(a, caps)) return
+    val scope = rememberCoroutineScope()
+    if (now != null) {
+        Warn(stringResource(R.string.tdp_above_target, a.fps, a.target))
+    } else {
+        val ago = android.text.format.DateUtils.getRelativeTimeSpanString(a.at).toString()
+        Warn(stringResource(R.string.tdp_above_target_last, a.label, ago, a.fps, a.target))
+    }
+    val newProfile = key == null && a.key !in games
+    if (newProfile) Muted(stringResource(R.string.tdp_above_new_profile, a.label))
+    val (hz, target) = AutoTdp.aboveChoices(a.target, a.fps.toDouble(), rates, a.hz)
+    fun choose(change: (ClockCaps) -> ClockCaps, chip: FocusRequester) {
+        if (newProfile) {
+            vm.addGame(a.key, change)
+            onNewProfile(a.key)
+        } else {
+            vm.editCaps(change)
+            // The notice goes with the change: the ring moves to the chip that now holds it.
+            scope.launch { chip.focusWhenThere() }
+        }
+    }
+    val screen = hz?.let { stringResource(R.string.tdp_above_screen, it) }
+    val goal = stringResource(R.string.tdp_above_target_set, target)
+    val density = LocalDensity.current
+    WithWidest({ listOfNotNull(screen, goal).forEach { OutlinedButton({}, enabled = false) { Text(it, maxLines = 1) } } }) { widest, width ->
+        val two = screen != null && with(density) { sideBySide(widest, width, RingGap.toPx()) }
+        ButtonGroup(if (two) 2 else 1) {
+            if (screen != null) OutlinedButton({ choose({ it.copy(refreshHz = hz) }, refreshFocus) }, Modifier.control().weight(1f)) { Text(screen) }
+            OutlinedButton({ choose({ it.copy(autoFps = target) }, targetFocus) }, Modifier.control().weight(1f)) { Text(goal) }
+        }
+    }
+    // No screen rate fits: the other way out is in the game itself.
+    if (hz == null) Muted(stringResource(R.string.tdp_above_cap, a.target))
+}
+
+/** The notice still describes [caps]: same target, and the screen not lowered for the game since. */
+internal fun aboveStillApplies(a: LastAbove, caps: ClockCaps): Boolean =
+    caps.autoFps == a.target && (caps.refreshHz == null || caps.refreshHz >= a.hz)
 
 /** A game's last warning shows on its own profile, or on Default when the game has none. */
 internal fun lastSeenBelongs(profile: String?, game: String?, profiles: Set<String>): Boolean =
@@ -922,11 +988,11 @@ internal fun displayRates(): List<Int> =
 /** Screen refresh rate for the profile: lower it for 30/60 FPS games on a fast panel. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun RefreshRow(rates: List<Int>, refreshHz: Int?, onSet: (Int?) -> Unit) {
+private fun RefreshRow(rates: List<Int>, refreshHz: Int?, onSet: (Int?) -> Unit, focus: FocusRequester? = null) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(stringResource(R.string.tdp_refresh_title))
         Muted(stringResource(R.string.tdp_refresh_desc))
-        ChoiceChips(listOf(null to stringResource(R.string.tdp_default)) + rates.map { it to "$it Hz" }, refreshHz, onSet)
+        ChoiceChips(listOf(null to stringResource(R.string.tdp_default)) + rates.map { it to "$it Hz" }, refreshHz, onSet, selectedFocus = focus)
     }
 }
 
@@ -990,9 +1056,10 @@ internal fun AutoRow(
     onStyle: (AutoStyle) -> Unit,
     watts: Int? = null,
     onWatts: ((Int?) -> Unit)? = null,
+    targetFocus: FocusRequester? = null,
 ) {
     // A target above what a panel can show is never reached: offer only what one can display.
-    val targets = listOf(30, 40, 45, 60, 90, 120, 144, 165).filter { it <= maxHz }
+    val targets = AutoTdp.targetsUpTo(maxHz)
     // The switch and the two chip rows draw the outside focus ring: 16 dp apart.
     Column(verticalArrangement = Arrangement.spacedBy(RingGap)) {
         SwitchRow(autoFps != null, { onSet(if (it) minOf(60, targets.last()) else null) }) {
@@ -1000,7 +1067,7 @@ internal fun AutoRow(
             if (!compact) Muted(stringResource(R.string.tdp_auto_desc))
         }
         if (autoFps != null) {
-            ChoiceChips(targets.map { it to "$it FPS" }, autoFps, { onSet(it) }, minWidth = 88.dp)
+            ChoiceChips(targets.map { it to "$it FPS" }, autoFps, { onSet(it) }, minWidth = 88.dp, selectedFocus = targetFocus)
             ChoiceChips(
                 listOf(
                     AutoStyle.CONSERVATIVE to R.string.tdp_style_smooth,
