@@ -40,7 +40,7 @@ enum class Size(val w: Int, val h: Int, val dpi: Int, val land: Boolean = true) 
     WIDE(853, 480, 360), // 16:9: Pocket S, S2 Pro
     PAM(640, 480, 320), // 4:3
     MICRO(640, 427, 240), // Micro Classic, MICRO 2 (its panel rotated), KPA
-    PORTRAIT(427, 640, 240, land = false), // a MICRO 2 whose panel a game left unrotated: no side menu
+    VERT(480, 533, 480, land = false), // Pocket VERT, 1440x1600, a tall screen: no side menu (its density is not on record: 480)
     DS(880, 495, 466), // the DS's top screen, 2560x1440
 }
 
@@ -423,7 +423,7 @@ class Handheld(
     fun open(next: Int) {
         press(KeyEvent.KEYCODE_BUTTON_R1, next)
         if (!size.land && focused() == null) {
-            // Without the side menu (portrait) a page opened by R1 has nothing focused until a key.
+            // Without the side menu (a tall screen) a page opened by R1 has nothing focused until a key.
             unfocusedAfterR1 = true
             press(KeyEvent.KEYCODE_DPAD_DOWN)
         }

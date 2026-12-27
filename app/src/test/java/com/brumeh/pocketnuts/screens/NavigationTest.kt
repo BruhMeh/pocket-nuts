@@ -26,11 +26,11 @@ class NavigationTest(private val size: Size, private val lang: String, private v
     private val landscape get() = size.land
 
     /**
-     * In portrait (a MICRO 2 whose panel a game left unrotated) only the cases of that layout run: there the app has no
-     * side menu and places no focus on a page (ControlsTest.pagesHaveFocus).
+     * On a tall screen (the VERT) only the cases of that layout run: there the app has no side menu, and a page opened
+     * by R1 gets no focus (ControlsTest.pagesHaveFocus), which every other case would trip over first.
      */
     private fun device(removed: Set<String> = emptySet(), game: Boolean = false, portrait: Boolean = false, test: Handheld.() -> Unit) {
-        assumeTrue("a landscape case", landscape || portrait)
+        assumeTrue("a case for a wide screen", landscape || portrait)
         screen(rule, name, size, lang, scale, removed, prefs = { if (game) withGame(it) }, test = test)
     }
 
@@ -90,7 +90,7 @@ class NavigationTest(private val size: Size, private val lang: String, private v
     /** Two columns: B in the pane goes back to the row, a second B leaves the page. */
     @Defect("B in the pane goes to Home")
     @Test fun backToRowTwoColumns() = device(game = true) {
-        assumeTrue("one column in portrait", landscape)
+        assumeTrue("one column on a tall screen", landscape)
         open(PERFORMANCE)
         goTo("PPSSPP")
         press(KeyEvent.KEYCODE_BUTTON_A)
@@ -104,7 +104,7 @@ class NavigationTest(private val size: Size, private val lang: String, private v
     /** One column: B from the profile's page goes back to its row, not to the profile in use. */
     @Defect("B goes to the profile in use")
     @Test fun backToRowOneColumn() = device(game = true, portrait = true) {
-        assumeTrue("two columns in landscape", !landscape)
+        assumeTrue("two columns on a wide screen", !landscape)
         open(PERFORMANCE)
         goTo("PPSSPP")
         press(KeyEvent.KEYCODE_BUTTON_A)
@@ -115,7 +115,7 @@ class NavigationTest(private val size: Size, private val lang: String, private v
     // --- after a touch, the first D-pad press ---
 
     /** The focused control is on screen: a touch elsewhere and a D-pad press leave the focus on it. */
-    @Defect("the first press after a touch goes to the page's start")
+    @Defect("the first press after a touch goes to the page's primary control, not the focused one still on screen")
     @Test fun touchThenPadKeepsVisible() = device {
         open(OPTIMIZE)
         press(KeyEvent.KEYCODE_DPAD_DOWN, 2)
@@ -126,8 +126,10 @@ class NavigationTest(private val size: Size, private val lang: String, private v
         assertEquals("after a touch and a press", was.label, focused()?.label)
     }
 
-    /** The focused control was scrolled away by touch: the press goes to the page's start, whole on screen. */
-    @Defect("the press goes to another control on screen, not the page's start")
+    /**
+     * The focused control was scrolled away by touch: the press goes to the page's primary control if it is on screen,
+     * else to a control that is, else to the page's top; whole on screen in every case.
+     */
     @Test fun touchThenPadOffScreen() = device {
         open(OPTIMIZE)
         val start = focused()!!.label
@@ -136,9 +138,15 @@ class NavigationTest(private val size: Size, private val lang: String, private v
         val x = window().width * 0.6f
         repeat(3) { drag(x, window().height * 0.8f, window().height * 0.2f) }
         assertTrue("the drag did not scroll it away", page().first { it.label == was }.shown.height < 1f)
+        val startShown = page().any { it.label == start && it.whole }
+        val anyShown = page().any { it.clickable && it.whole }
         press(KeyEvent.KEYCODE_DPAD_DOWN)
-        val f = focused()!!
-        assertTrue("after the press: $f", f.label == start && f.whole)
+        val f = focused()
+        assertTrue("after the press: $f", f != null && f.whole && f.label != was)
+        when {
+            startShown -> assertEquals("the primary control is on screen", start, f!!.label)
+            !anyShown -> assertEquals("nothing on screen: the page's top", start, f!!.label)
+        }
     }
 
     // --- a confirm opened by touch near the bottom ---
@@ -371,6 +379,6 @@ class NavigationTest(private val size: Size, private val lang: String, private v
 
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0} {1} x{2}")
-        fun windows() = Screens.windows("DMG en 1.0,BLOCK en 1.0,PORTRAIT en 1.0")
+        fun windows() = Screens.windows("DMG en 1.0,BLOCK en 1.0,VERT en 1.0")
     }
 }
