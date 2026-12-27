@@ -149,7 +149,7 @@ class CollectorScriptTest {
         val root = java.nio.file.Files.createTempDirectory("gpu").toFile()
         // Snapdragon: no folder, no line, as in 0.9.14.
         assertEquals(emptyList<String>(), gpufreq(root))
-        // Pocket Air Mini without root: the folder is listed, the files are closed (QA, 2026-12-27).
+        // Pocket Air Mini without root: the folder is listed, the files are closed.
         File(root, "proc/gpufreq").mkdirs()
         assertEquals(listOf("gpufreq/gpufreq_opp_dump=not readable", "gpufreq/gpufreq_var_dump=not readable"), gpufreq(root))
         // Empty, and a read that fails (a folder stands in for SELinux's denial).
