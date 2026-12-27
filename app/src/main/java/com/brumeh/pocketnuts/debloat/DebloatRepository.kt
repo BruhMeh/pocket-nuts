@@ -99,10 +99,10 @@ class DebloatRepository(
             return PackageLists(all = section(0), installed = section(1), disabled = section(2))
         }
 
-        /** One line per package: `<pkg>|<pm output on one line>`. */
         /** What a removal may take: never a kept package ([DebloatRules.KEPT]), whatever a preset or a pick says. */
         internal fun removable(packages: List<String>): List<String> = packages.filterNot(DebloatRules::isKept)
 
+        /** One line per package: `<pkg>|<pm output on one line>`. */
         internal fun batchScript(command: String, packages: List<String>): String =
             "for p in ${packages.joinToString(" ")}; do " +
                 "r=\$($command \$p 2>&1 | tr '\\n' ' '); echo \"\$p|\$r\"; done"

@@ -178,15 +178,15 @@ class FineVolume(
             return (if (on) others + svc else others).joinToString(":")
         }
 
+        /** [svc] is in an `enabled_accessibility_services` value. */
+        fun listed(current: String?, svc: String): Boolean = current.orEmpty().split(':').any { it.equals(svc, ignoreCase = true) }
+
         /**
          * Whether [svc] is missing from the [current] list with the steps on, and why. It was [connected] last
          * (off by hand with the app alive clears that): then only a force-stop takes it out ([forceStopped]: how
          * the last process ended), a crash or an update leaves it listed. Else it was turned off by hand while
          * the crashed app was not running.
          */
-        /** [svc] is in an `enabled_accessibility_services` value. */
-        fun listed(current: String?, svc: String): Boolean = current.orEmpty().split(':').any { it.equals(svc, ignoreCase = true) }
-
         fun missing(steps: Int, connected: Boolean, forceStopped: Boolean, current: String?, svc: String): Missing = when {
             steps < 2 || !connected || listed(current, svc) -> Missing.NO
             forceStopped -> Missing.PUT_BACK
