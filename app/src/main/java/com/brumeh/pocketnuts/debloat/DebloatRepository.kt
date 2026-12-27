@@ -31,7 +31,7 @@ class DebloatRepository(
                         label = labelOf(pm, pkg),
                         group = PkgGroup.of(pkg),
                         state = lists.stateOf(pkg),
-                        protected = DebloatRules.isProtected(pkg, context.packageName),
+                        protected = lists.stateOf(pkg).let { DebloatRules.locked(pkg, context.packageName, it) },
                         cautionRes = DebloatRules.caution(pkg),
                     )
                 }
@@ -40,7 +40,7 @@ class DebloatRepository(
     }
 
     suspend fun remove(packages: List<String>): List<OpResult> =
-        runBatch(packages, "pm uninstall -k --user 0") { out -> out.contains("Success") }
+        runBatch(removable(packages), "pm uninstall -k --user 0") { out -> out.contains("Success") }
 
     suspend fun restore(packages: List<String>): List<OpResult> =
         runBatch(packages, "cmd package install-existing --user 0") { out ->
@@ -100,6 +100,9 @@ class DebloatRepository(
         }
 
         /** One line per package: `<pkg>|<pm output on one line>`. */
+        /** What a removal may take: never a kept package ([DebloatRules.KEPT]), whatever a preset or a pick says. */
+        internal fun removable(packages: List<String>): List<String> = packages.filterNot(DebloatRules::isKept)
+
         internal fun batchScript(command: String, packages: List<String>): String =
             "for p in ${packages.joinToString(" ")}; do " +
                 "r=\$($command \$p 2>&1 | tr '\\n' ' '); echo \"\$p|\$r\"; done"

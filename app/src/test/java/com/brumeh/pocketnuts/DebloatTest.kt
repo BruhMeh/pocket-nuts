@@ -77,6 +77,29 @@ class DebloatTest {
         assertEquals(null, DebloatRules.caution("com.android.dynsystem"))
     }
 
+    @Test fun keptPackagesAreRestoredButNeverRemoved() {
+        val own = "com.brumeh.pocketnuts"
+        fun e(pkg: String, state: PkgState) = DebloatEntry(pkg, null, PkgGroup.of(pkg), state, DebloatRules.locked(pkg, own, state))
+        val s = DebloatUiState(
+            entries = listOf(
+                e("com.android.carrierconfig", PkgState.INSTALLED),
+                e("com.android.cellbroadcastreceiver", PkgState.REMOVED),
+                e("com.google.android.feedback", PkgState.INSTALLED),
+            ),
+            selected = setOf("com.android.carrierconfig", "com.android.cellbroadcastreceiver"),
+        )
+        // Installed or disabled: locked like a protected package, out of the card and of a pick.
+        assertTrue(s.entries[0].protected && !s.entries[0].actionable)
+        assertTrue(DebloatRules.locked("com.android.carrierconfig", own, PkgState.DISABLED))
+        assertEquals(listOf("com.google.android.feedback"), s.safeToRemove)
+        assertEquals(emptyList<String>(), s.toRemove)
+        // Removed before: Restore only.
+        assertEquals(listOf("com.android.cellbroadcastreceiver"), s.safeToRestore)
+        assertEquals(listOf("com.android.cellbroadcastreceiver"), s.toRestore)
+        // The removal itself drops them too; a restore takes them.
+        assertEquals(listOf("com.x.y"), DebloatRepository.removable(listOf("com.android.carrierconfig", "com.x.y", "com.android.cellbroadcastreceiver")))
+    }
+
     @Test fun theCardRemovesOnlyAppsWithoutSideEffects() {
         fun e(pkg: String, state: PkgState, caution: Int? = null, protected: Boolean = false) =
             DebloatEntry(pkg, null, PkgGroup.of(pkg), state, protected, caution)
