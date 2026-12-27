@@ -75,6 +75,8 @@ class NavigationTest(private val size: Size, private val lang: String, private v
     // --- B from a page opened by a list row goes back to that row ---
 
     private fun Handheld.backToDebloatRow(row: String) {
+        // With the list in a pane of its own (WIDE, DS) the overview has no row that opens it.
+        assumeTrue("no overview row opens the list beside it", !wide)
         open(DEBLOAT)
         goTo(row)
         val asked = focused()!!.label
