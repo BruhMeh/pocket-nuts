@@ -3,6 +3,23 @@ package com.brumeh.pocketnuts.debloat
 import com.brumeh.pocketnuts.ui.placeFocus
 import com.brumeh.pocketnuts.ui.PageLoading
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.foundation.gestures.animateScrollBy
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.zIndex
+import com.brumeh.pocketnuts.ui.Confirm
+import com.brumeh.pocketnuts.ui.marginScroll
+import com.brumeh.pocketnuts.ui.focusWhenThere
+import kotlinx.coroutines.launch
 import androidx.annotation.PluralsRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
@@ -187,13 +204,17 @@ fun DebloatScreen(onBack: () -> Unit, vm: DebloatViewModel = viewModel()) {
                         }
                         listOpen -> {
                             BackHandler { listOpen = false }
-                            // The list is the page now: its filter chips are its start (the row that opened it is gone).
+                            // The list is the page now, opened by a row that already chose the filter: its start is the
+                            // first app row, the chips just above it; with no app in the filter, the chip in use.
                             val entry = remember { FocusRequester() }
-                            DisposableEffect(entry) {
-                                pageStart.value = entry
-                                onDispose { if (pageStart.value === entry) pageStart.value = null }
+                            val firstRow = remember { FocusRequester() }
+                            val hasRow = s.visible.any { it.actionable }
+                            DisposableEffect(entry, hasRow) {
+                                val start = if (hasRow) firstRow else entry
+                                pageStart.value = start
+                                onDispose { if (pageStart.value === start) pageStart.value = null }
                             }
-                            ListPane(s, vm, Modifier.fillMaxSize(), entry)
+                            ListPane(s, vm, Modifier.fillMaxSize(), entry, firstRow = firstRow.takeIf { hasRow })
                         }
                         else -> Column(
                             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = PaneEnd).padding(16.dp),
@@ -400,54 +421,150 @@ private fun NavRow(title: String, sub: String, modifier: Modifier = Modifier, on
     }
 }
 
-/** The full list: filter chips with a search icon, the packages, and the picked apps' actions. */
+/**
+ * The full list: filter chips with a search icon as its first item (they scroll away with the rows), the packages,
+ * and the picked apps' actions. [firstRow] (the narrow page): the list opens past the chips, on its first app row.
+ * While the side effects question is open it takes the place of all of it.
+ */
 @OptIn(ExperimentalLayoutApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-private fun ListPane(s: DebloatUiState, vm: DebloatViewModel, modifier: Modifier, entry: FocusRequester = remember { FocusRequester() }) {
+private fun ListPane(s: DebloatUiState, vm: DebloatViewModel, modifier: Modifier, entry: FocusRequester = remember { FocusRequester() }, firstRow: FocusRequester? = null) {
     var query by rememberSaveable { mutableStateOf("") }
     var searching by rememberSaveable { mutableStateOf(false) }
     val searchIcon = remember { FocusRequester() }
+    val ask = rememberConfirm()
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = if (firstRow != null) 1 else 0)
+    // The first app row: the narrow page's start, and where Down from the search field goes (past the chips).
+    val top = firstRow ?: remember { FocusRequester() }
+    val scope = rememberCoroutineScope()
+    if (ask.open && s.toRemoveWithCaution > 0) {
+        CautionQuestion(s, vm, ask, modifier)
+        return
+    }
     Column(modifier) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RingGap)) {
-            val filters = listOf(
-                DebloatFilter.ALL to R.string.filter_all_count,
-                DebloatFilter.CAUTION to R.string.filter_caution,
-                DebloatFilter.SAFE to R.string.filter_safe,
-                DebloatFilter.REMOVED to R.string.filter_removed_count,
-            ).filter { (f, _) -> f != DebloatFilter.CAUTION || s.cautionCount > 0 }
-            // The list starts on the filter in use ([entry] is on its chip), also when focus comes into the chips from
-            // elsewhere. Only while that chip is shown: a requester attached to nothing would throw.
-            val shown = filters.any { it.first == s.filter }
-            Box(Modifier.weight(1f).focusProperties { if (shown) enter = { entry } }.focusGroup()) {
-                ChoiceChips(
-                    filters.map { (f, label) -> f to stringResource(label, s.count(f)) },
-                    s.filter,
-                    vm::setFilter,
-                    minWidth = 120.dp,
-                    selectedFocus = entry.takeIf { shown },
-                )
-            }
-            IconButton(onClick = { searching = true }, modifier = Modifier.focusRing().focusRequester(searchIcon)) {
-                Icon(Icons.Default.Search, stringResource(R.string.debloat_search))
-            }
-        }
         if (searching) {
-            SearchField(query, { query = it }) {
+            SearchField(query, { query = it }, toList = { runCatching { top.requestFocus() }.isSuccess }) {
                 searching = false
                 query = ""
-                searchIcon.placeFocus()
+                // The icon is in the list's first item, maybe scrolled away and not composed: back to the top first.
+                scope.launch { listState.scrollToItem(0); searchIcon.focusWhenThere() }
             }
         }
         // Down reaches the bar only past the last row (126 on the MICRO 2): Right from any row goes there.
         val bar = remember { FocusRequester() }
-        PackageList(s, query, vm::toggle, Modifier.weight(1f), toBar = bar.takeIf { s.selected.isNotEmpty() })
-        PickedBar(s, vm, bar)
+        PackageList(s, query, vm::toggle, Modifier.weight(1f), toBar = bar.takeIf { s.selected.isNotEmpty() }, listState, top) {
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RingGap)) {
+                val filters = listOf(
+                    DebloatFilter.ALL to R.string.filter_all_count,
+                    DebloatFilter.CAUTION to R.string.filter_caution,
+                    DebloatFilter.SAFE to R.string.filter_safe,
+                    DebloatFilter.REMOVED to R.string.filter_removed_count,
+                ).filter { (f, _) -> f != DebloatFilter.CAUTION || s.cautionCount > 0 }
+                // Focus coming into the chips lands on the filter in use ([entry] is on its chip). Only while that chip
+                // is shown: a requester attached to nothing would throw.
+                val shown = filters.any { it.first == s.filter }
+                Box(Modifier.weight(1f).focusProperties { if (shown) enter = { entry } }.focusGroup()) {
+                    ChoiceChips(
+                        filters.map { (f, label) -> f to stringResource(label, s.count(f)) },
+                        s.filter,
+                        vm::setFilter,
+                        minWidth = 120.dp,
+                        selectedFocus = entry.takeIf { shown },
+                    )
+                }
+                IconButton(
+                    onClick = {
+                        searching = true
+                        // The field is pinned above: the list starts past the chips.
+                        scope.launch { listState.scrollToItem(1) }
+                    },
+                    modifier = Modifier.focusRing().focusRequester(searchIcon),
+                ) {
+                    Icon(Icons.Default.Search, stringResource(R.string.debloat_search))
+                }
+            }
+        }
+        PickedBar(s, vm, bar, ask, line = !searching)
     }
 }
 
+/**
+ * The side effects question in the list's place: the confirm, then the picked apps that have a side effect, each
+ * with its warning, and a line for the rest. Up/Down that no button takes scroll the apps; focus stays on the buttons.
+ */
+@Composable
+private fun CautionQuestion(s: DebloatUiState, vm: DebloatViewModel, ask: Confirm, modifier: Modifier) {
+    val scroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    val warned = s.entries.filter { it.packageName in s.selected && it.actionable && it.state.canRemove && it.cautionRes != null }
+    val rest = s.toRemove.size - warned.size
+    val fade = MaterialTheme.colorScheme.background
+    Column(
+        modifier
+            .onKeyEvent { e ->
+                val dir = when (e.key) {
+                    Key.DirectionDown -> 1
+                    Key.DirectionUp -> -1
+                    else -> return@onKeyEvent false
+                }
+                if (e.type == KeyEventType.KeyDown) scope.launch { scroll.animateScrollBy(dir * scroll.viewportSize.toFloat()) }
+                true
+            }
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        ConfirmBlock(
+            ask,
+            pluralStringResource(R.plurals.confirm_caution_ask, warned.size, warned.size),
+            stringResource(R.string.confirm_caution_detail),
+            stringResource(R.string.remove_selected, s.toRemove.size),
+            vm::removePicked,
+        )
+        HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerHigh)
+        Column(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .drawWithContent {
+                    drawContent()
+                    // A 32 dp fade at the foot while more is below.
+                    if (scroll.canScrollForward) {
+                        val h = 32.dp.toPx()
+                        drawRect(Brush.verticalGradient(listOf(Color.Transparent, fade), startY = size.height - h, endY = size.height), Offset(0f, size.height - h))
+                    }
+                }
+                .verticalScroll(scroll)
+                .padding(bottom = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            warned.forEach { e ->
+                Column {
+                    Text(rowTitle(e), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    e.cautionRes?.let { WarnLine(stringResource(it)) }
+                }
+            }
+            if (rest > 0) Text(pluralStringResource(R.plurals.confirm_caution_more, rest, rest), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/**
+ * Scrolling to a focused row brings it whole into the part below the sticky group title ([header] px), with no
+ * margin: the title is the context above a row, and the app's margin pulled the chips back over the first row and
+ * left rows under the title on small screens. Rows draw their ring inside.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+private class BelowHeader(private val header: () -> Float) : BringIntoViewSpec {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float =
+        marginScroll(offset - header(), size, containerSize - header(), 0f)
+}
+
+/** No real name (none, or a class name such as ...OnDevicePersonalizationApplication): a short name instead. */
+private fun rowTitle(e: DebloatEntry): String = e.label?.takeUnless { ' ' !in it && '.' in it } ?: shortPackageName(e.packageName)
+
 /** Opened by the search icon: focused at once, so the keyboard comes up; B closes both and goes back to the icon. */
 @Composable
-private fun SearchField(query: String, onQuery: (String) -> Unit, onClose: () -> Unit) {
+private fun SearchField(query: String, onQuery: (String) -> Unit, toList: () -> Boolean, onClose: () -> Unit) {
     val focus = LocalFocusManager.current
     val field = remember { FocusRequester() }
     BackHandler(onBack = onClose)
@@ -455,13 +572,13 @@ private fun SearchField(query: String, onQuery: (String) -> Unit, onClose: () ->
         value = query,
         onValueChange = onQuery,
         modifier = Modifier
-            .padding(horizontal = 16.dp)
+            .padding(horizontal = 16.dp, vertical = 8.dp)
             .fillMaxWidth()
             .focusRequester(field)
             // A single-line field keeps Up and Down for its cursor: leave it, as from any control.
             .onPreviewKeyEvent { e ->
                 e.type == KeyEventType.KeyDown && when (e.key) {
-                    Key.DirectionDown -> focus.moveFocus(FocusDirection.Down)
+                    Key.DirectionDown -> toList() || focus.moveFocus(FocusDirection.Down)
                     Key.DirectionUp -> focus.moveFocus(FocusDirection.Up)
                     else -> false
                 }
@@ -472,49 +589,66 @@ private fun SearchField(query: String, onQuery: (String) -> Unit, onClose: () ->
         trailingIcon = { IconButton(onClick = onClose, modifier = Modifier.focusRing()) { Icon(Icons.Default.Close, stringResource(R.string.debloat_search_clear)) } },
         placeholder = { Text(stringResource(R.string.debloat_search)) },
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { focus.moveFocus(FocusDirection.Down) }),
+        keyboardActions = KeyboardActions(onSearch = { if (!toList()) focus.moveFocus(FocusDirection.Down) }),
     )
     LaunchedEffect(Unit) { runCatching { field.requestFocus() } }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun PackageList(s: DebloatUiState, query: String, onToggle: (String) -> Unit, modifier: Modifier, toBar: FocusRequester?) {
+private fun PackageList(
+    s: DebloatUiState,
+    query: String,
+    onToggle: (String) -> Unit,
+    modifier: Modifier,
+    toBar: FocusRequester?,
+    state: LazyListState,
+    firstRow: FocusRequester,
+    top: @Composable () -> Unit,
+) {
     val q = query.trim()
     val groups = s.visible
         .filter { q.isEmpty() || it.packageName.contains(q, ignoreCase = true) || it.label?.contains(q, ignoreCase = true) == true }
         .groupBy { it.group }
-    LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(bottom = PaneEnd)) {
-        groups.forEach { (group, entries) ->
-            stickyHeader(key = "h-${group.name}") {
-                Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        "${stringResource(group.labelRes)} · ${entries.size}",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    )
+    val first = groups.values.flatten().firstOrNull { it.actionable }?.packageName
+    val header = remember { mutableFloatStateOf(0f) }
+    CompositionLocalProvider(LocalBringIntoViewSpec provides remember { BelowHeader { header.floatValue } }) {
+        LazyColumn(modifier.fillMaxWidth(), state = state, contentPadding = PaddingValues(bottom = PaneEnd)) {
+            item(key = "chips") { top() }
+            groups.forEach { (group, entries) ->
+                stickyHeader(key = "h-${group.name}") {
+                    // Above the rows: a focused row draws over its neighbours, and must not over the title.
+                    Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.zIndex(2f).fillMaxWidth().onSizeChanged { header.floatValue = it.height.toFloat() }) {
+                        Text(
+                            "${stringResource(group.labelRes)} · ${entries.size}",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        )
+                    }
+                }
+                items(entries, key = { it.packageName }) { e ->
+                    PackageRow(e, checked = e.packageName in s.selected, onToggle = { onToggle(e.packageName) }, toBar = toBar,
+                        start = firstRow.takeIf { e.packageName == first })
+                    HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerHigh)
                 }
             }
-            items(entries, key = { it.packageName }) { e ->
-                PackageRow(e, checked = e.packageName in s.selected, onToggle = { onToggle(e.packageName) }, toBar = toBar)
-                HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerHigh)
+            if (groups.isEmpty()) item(key = "empty") {
+                Text(
+                    stringResource(R.string.debloat_no_match),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 24.dp),
+                )
             }
-        }
-        if (groups.isEmpty()) item(key = "empty") {
-            Text(
-                stringResource(R.string.debloat_no_match),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 24.dp),
-            )
         }
     }
 }
 
 @Composable
-private fun PackageRow(e: DebloatEntry, checked: Boolean, onToggle: () -> Unit, toBar: FocusRequester?) {
+private fun PackageRow(e: DebloatEntry, checked: Boolean, onToggle: () -> Unit, toBar: FocusRequester?, start: FocusRequester? = null) {
     Row(
         Modifier
+            .then(if (start != null) Modifier.startable(start) else Modifier)
             .onKeyEvent { k ->
                 if (toBar == null || k.key != Key.DirectionRight || k.type != KeyEventType.KeyDown) return@onKeyEvent false
                 runCatching { toBar.requestFocus() }.isSuccess
@@ -531,11 +665,9 @@ private fun PackageRow(e: DebloatEntry, checked: Boolean, onToggle: () -> Unit, 
         Checkbox(checked = checked, onCheckedChange = null, enabled = e.actionable)
         Spacer(Modifier.width(8.dp))
         Column(Modifier.weight(1f)) {
-            // No real name (none, or a class name such as ...OnDevicePersonalizationApplication):
-            // a short name as the title and the package below, so every row has the same shape.
-            val named = e.label?.takeUnless { ' ' !in it && '.' in it }
+            // A short name as the title when there is no real one, and the package below: every row has the same shape.
             Text(
-                named ?: shortPackageName(e.packageName),
+                rowTitle(e),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 color = if (e.actionable) Color.Unspecified else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -572,8 +704,7 @@ private fun StateIcon(e: DebloatEntry) {
 /** Only while something is picked: how many, Restore and Remove; apps with side effects ask in place first. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PickedBar(s: DebloatUiState, vm: DebloatViewModel, entry: FocusRequester) {
-    val ask = rememberConfirm()
+private fun PickedBar(s: DebloatUiState, vm: DebloatViewModel, entry: FocusRequester, ask: Confirm, line: Boolean) {
     val running = s.running != null && s.from == DebloatFrom.LIST
     if (s.selected.isEmpty() && !running && !(s.from == DebloatFrom.LIST && s.results != null)) return
     Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
@@ -583,17 +714,10 @@ private fun PickedBar(s: DebloatUiState, vm: DebloatViewModel, entry: FocusReque
         ) {
             if (s.from == DebloatFrom.LIST) Outcome(s)
             if (s.selected.isEmpty()) return@Column
-            if (ask.open) {
-                ConfirmBlock(
-                    ask,
-                    pluralStringResource(R.plurals.confirm_caution_ask, s.toRemove.size, s.toRemove.size),
-                    stringResource(R.string.confirm_caution_detail),
-                    stringResource(R.string.remove_selected, s.toRemove.size),
-                    vm::removePicked,
-                )
-                return@Column
-            }
-            Text(stringResource(R.string.debloat_picked, s.selected.size), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // Left out while searching, and when it would take two lines (largest font): the counts are on the buttons.
+            val picked = pluralStringResource(R.plurals.debloat_picked, s.selected.size, s.selected.size)
+            var oneLine by remember(picked) { mutableStateOf(true) }
+            if (line && oneLine) Text(picked, color = MaterialTheme.colorScheme.onSurfaceVariant, onTextLayout = { if (it.lineCount > 1) oneLine = false })
             ButtonGroup {
                 OutlinedButton(
                     modifier = Modifier.control().weight(1f),

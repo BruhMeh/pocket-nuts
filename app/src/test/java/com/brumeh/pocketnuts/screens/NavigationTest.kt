@@ -201,6 +201,8 @@ class NavigationTest(private val size: Size, private val lang: String, private v
     /** Picks [n] rows with A from the focused one down; returns their packages. */
     private fun Handheld.pick(n: Int): List<String> {
         toRow()
+        // The list opens with the focus placed on its first row: no A for 350 ms after that (TOO_SOON_MS).
+        frames(400)
         val picked = mutableListOf<String>()
         repeat(n) {
             appRows().firstOrNull { it.first.focused }?.let { picked += it.second }
@@ -210,14 +212,28 @@ class NavigationTest(private val size: Size, private val lang: String, private v
         return picked
     }
 
+    /** Up from a row to the chips and the search icon, the list's first item (a walk from a row tries every row first). */
+    private fun Handheld.upToChips() {
+        val chips = listOf("filter_all_count", "filter_caution", "filter_safe", "filter_removed_count").map { before(it) } + text("debloat_search")
+        repeat(40) { if (chips.none { c -> focused()?.label?.startsWith(c) == true }) press(KeyEvent.KEYCODE_DPAD_UP) }
+    }
+
     /** Chooses the filter chip whose label starts with [chip]'s text. */
     private fun Handheld.filter(chip: String) {
+        upToChips()
         goTo(before(chip))
         press(KeyEvent.KEYCODE_BUTTON_A)
     }
 
     private fun Handheld.openSearch() {
-        goTo(text("debloat_search"))
+        upToChips()
+        // The icon sits right of the chips, beside the middle ones on a near-square screen: Right, else the next chip.
+        val search = text("debloat_search")
+        repeat(6) {
+            if (focused()?.label?.startsWith(search) != true) press(KeyEvent.KEYCODE_DPAD_RIGHT)
+            if (focused()?.label?.startsWith(search) != true) press(KeyEvent.KEYCODE_DPAD_DOWN)
+        }
+        goTo(search)
         press(KeyEvent.KEYCODE_BUTTON_A)
     }
 
@@ -243,26 +259,24 @@ class NavigationTest(private val size: Size, private val lang: String, private v
         if (picked > 0) buttonsReached()
     }
 
-    @Defect("the filter chips leave about one row on a near-square screen")
     @Test fun rowsNonePicked() = device { rows(0, search = false) }
 
-    @Defect("the filter chips leave about one row on a near-square screen")
+    @Defect("on the Konkr Block (548x377) fewer than 3 whole rows with the picked apps' bar or the search open")
     @Test fun rowsNonePickedSearch() = device { rows(0, search = true) }
 
-    @Defect("the filter chips leave about one row on a near-square screen")
+    @Defect("on the Konkr Block (548x377) fewer than 3 whole rows with the picked apps' bar or the search open")
     @Test fun rowsOnePicked() = device(removed = REMOVED) { rows(1, search = false) }
 
-    @Defect("with the search open the picked apps' bar has no height: Restore and Remove are not drawn")
+    @Defect("on the Konkr Block (548x377) fewer than 3 whole rows with the picked apps' bar or the search open")
     @Test fun rowsOnePickedSearch() = device(removed = REMOVED) { rows(1, search = true) }
 
-    @Defect("the filter chips leave about one row on a near-square screen")
+    @Defect("on the Konkr Block (548x377) fewer than 3 whole rows with the picked apps' bar or the search open")
     @Test fun rowsManyPicked() = device(removed = REMOVED) { rows(4, search = false) }
 
-    @Defect("with the search open the picked apps' bar has no height: Restore and Remove are not drawn")
+    @Defect("on the Konkr Block (548x377) fewer than 3 whole rows with the picked apps' bar or the search open")
     @Test fun rowsManyPickedSearch() = device(removed = REMOVED) { rows(4, search = true) }
 
     /** Every row of the Side effects filter carries a two-line warning: at least 2 whole rows, and the buttons whole. */
-    @Defect("the filter chips leave about one row on a near-square screen")
     @Test fun rowsSideEffectsFilter() = device {
         openList()
         filter("filter_caution")
@@ -277,7 +291,6 @@ class NavigationTest(private val size: Size, private val lang: String, private v
      * The narrow list page opens on its first app row, the filter already chosen by the row that opened it; Up from
      * there goes to the chip in use. With the list in a pane of its own, entering it lands on the chip in use.
      */
-    @Defect("the narrow list page opens on the chips")
     @Test fun listOpensAtFirstRow() = device {
         openList()
         val all = before("filter_all_count")
@@ -318,7 +331,6 @@ class NavigationTest(private val size: Size, private val lang: String, private v
      * The question and both its buttons whole, the first picked app with a side effect whole beside them; Up and Down
      * scroll the rest and leave the focus on the buttons; B, Cancel and the back gesture close it with the ring on Remove.
      */
-    @Defect("the question's buttons are not drawn on a near-square screen")
     @Test fun sideEffectsQuestion() = device {
         val first = askQuestion()
         val ask = texts().firstOrNull { it.first == plural("confirm_caution_ask", 2, 2) || it.first == plural("confirm_caution_ask", 3, 3) }
@@ -348,7 +360,6 @@ class NavigationTest(private val size: Size, private val lang: String, private v
     }
 
     /** Walking down past a group's title and back up: the focused row is whole and never drawn over the sticky title. */
-    @Defect("the focused row is drawn over the group title")
     @Test fun rowNeverUnderGroupTitle() = device {
         openList()
         toRow()
