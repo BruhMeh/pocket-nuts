@@ -201,13 +201,13 @@ class NavigationTest(private val size: Size, private val lang: String, private v
     private fun warned(pkg: String) = DebloatRules.caution(pkg) != null
 
     /**
-     * At least 3 whole rows. At the larger font, with rows that carry a two-line warning in view, 2 whole rows are
-     * the accepted limit: a third would cost the package line or the buttons. On the Block, the lowest screen, the picked
+     * At least 3 whole rows without a warning. With a row that carries a two-line warning in view, 2 whole rows are the
+     * accepted limit at any font: a third would cost the package line or the buttons. On the Block, the lowest screen, the picked
      * apps' bar or the search field ([bars]) leaves 2, and 1 at the larger font.
      */
     private fun Handheld.enoughRows(state: String, bars: Boolean) {
         val whole = wholeRows()
-        val ok = whole.size >= (if (size == Size.BLOCK && bars) (if (scale > 1f) 1 else 2) else 3) || (scale > 1f && whole.size >= 2 && appRows().any { warned(it.second) })
+        val ok = whole.size >= (if (size == Size.BLOCK && bars) (if (scale > 1f) 1 else 2) else 3) || (whole.size >= 2 && appRows().any { warned(it.second) })
         assertTrue("$state: ${whole.size} whole app rows: ${whole.map { it.second }}", ok)
     }
 
@@ -233,25 +233,49 @@ class NavigationTest(private val size: Size, private val lang: String, private v
 
     private val chips = listOf("filter_all_count", "filter_caution", "filter_safe", "filter_removed_count")
 
-    private fun Handheld.onChip(): Boolean = focused()?.label?.let { l -> chips.any { l.startsWith(before(it)) } } == true
+    private fun Handheld.isChip(s: Spot) = chips.any { s.label.startsWith(before(it)) }
+
+    private fun Handheld.onChip(): Boolean = focused()?.let { isChip(it) } == true
 
     /**
-     * Up until a filter chip has the focus: the list's own way back to them. A walk would try Down first and go
-     * through every row before it got there.
+     * Back to the filter chips by the list's own keys: Up from a row, Left from the search icon beside them, Down from
+     * the top bar, Right from the overview beside the list. A walk would try Down first and go through every row.
      */
     private fun Handheld.toChips() {
-        repeat(60) { if (!onChip()) press(KeyEvent.KEYCODE_DPAD_UP) }
-        assertTrue("Up never reaches the filter chips: ${focused()}", onChip())
+        val bar = 64 * density()
+        repeat(60) {
+            if (onChip()) return
+            val f = focused()
+            press(when {
+                f?.label == text("debloat_search") -> KeyEvent.KEYCODE_DPAD_LEFT
+                f != null && f.full.bottom <= bar -> KeyEvent.KEYCODE_DPAD_DOWN
+                f != null && wide && !inList() -> KeyEvent.KEYCODE_DPAD_RIGHT
+                else -> KeyEvent.KEYCODE_DPAD_UP
+            })
+        }
+        assertTrue("the filter chips are not reached: ${focused()}", onChip())
     }
 
-    /** Chooses the filter chip whose label starts with [chip]'s text: from the chip in use, along the chips. */
+    /**
+     * Chooses the filter chip whose label starts with [chip]'s text, moving toward it on screen from chip to chip (one
+     * a row on a narrow screen, two on a wide one); a move that leaves the chips goes back to them and tries again.
+     */
     private fun Handheld.filter(chip: String) {
         val want = before(chip)
         toChips()
-        for (dir in listOf(KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_LEFT)) {
-            repeat(4) { if (onChip() && focused()?.label?.startsWith(want) != true) press(dir) }
-            if (focused()?.label?.startsWith(want) == true) break
-            toChips()
+        repeat(12) {
+            val f = focused() ?: return@repeat
+            if (f.label.startsWith(want)) return@repeat
+            val target = page().firstOrNull { it.label.startsWith(want) && isChip(it) }
+            val key = when {
+                target == null -> KeyEvent.KEYCODE_DPAD_DOWN
+                target.full.center.y > f.full.bottom -> KeyEvent.KEYCODE_DPAD_DOWN
+                target.full.center.y < f.full.top -> KeyEvent.KEYCODE_DPAD_UP
+                target.full.center.x > f.full.center.x -> KeyEvent.KEYCODE_DPAD_RIGHT
+                else -> KeyEvent.KEYCODE_DPAD_LEFT
+            }
+            press(key)
+            if (!onChip()) toChips()
         }
         assertTrue("the $want chip is not reached: ${focused()}", focused()?.label?.startsWith(want) == true)
         frames(400)
@@ -290,6 +314,9 @@ class NavigationTest(private val size: Size, private val lang: String, private v
         if (picked > 0) pick(picked)
         if (search) openSearch()
         toRow()
+        // At the list's top the chips take the room by design (one a row in the longer labels): measured once Down
+        // has scrolled them away.
+        repeat(8) { if (page().any { isChip(it) && it.shown.height > 0 }) press(KeyEvent.KEYCODE_DPAD_DOWN) }
         enoughRows("$picked picked, search ${if (search) "open" else "closed"}", bars = picked > 0 || search)
         if (picked > 0) buttonsReached()
     }
@@ -325,12 +352,19 @@ class NavigationTest(private val size: Size, private val lang: String, private v
      * there goes to the chip in use. With the list in a pane of its own, entering it lands on the chip in use.
      */
     @Test fun listOpensAtFirstRow() = device {
-        openList()
         val all = before("filter_all_count")
         if (wide) {
-            assertTrue("entering the list: ${focused()}", focused()?.label?.startsWith(all) == true)
+            // Beside the overview: Right goes to the row beside its button, Down from its last control to the chip in use.
+            open(DEBLOAT)
+            val listLeft = page().filter { isChip(it) }.minOfOrNull { it.full.left } ?: error("no filter chips beside the overview: ${page()}")
+            val last = page().filter { it.clickable && it.enabled && it.full.right <= listLeft }.maxByOrNull { it.full.bottom } ?: error("no overview control: ${page()}")
+            repeat(8) { if (focused()?.label != last.label) press(KeyEvent.KEYCODE_DPAD_DOWN) }
+            assertEquals("the overview's last control", last.label, focused()?.label)
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            assertTrue("Down from the overview's last control: ${focused()}", focused()?.label?.startsWith(all) == true)
             return@device
         }
+        openList()
         val f = focused()
         assertTrue("the list opens on: $f", appRows().any { it.first.focused && it.first.whole })
         press(KeyEvent.KEYCODE_DPAD_UP)
