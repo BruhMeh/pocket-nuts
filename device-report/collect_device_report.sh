@@ -44,6 +44,8 @@ for p in /sys/devices/system/cpu/cpufreq/policy*; do echo "${p##*/} cpus=$(cat $
 echo "== gpu ==" >> /sdcard/Download/pocketnuts_device_report.txt
 echo "kgsl_model=$(cat /sys/class/kgsl/kgsl-3d0/gpu_model 2>/dev/null) kgsl_freqs=$(cat /sys/class/kgsl/kgsl-3d0/gpu_available_frequencies 2>/dev/null) kgsl_max=$(cat /sys/class/kgsl/kgsl-3d0/max_gpuclk 2>/dev/null)" >> /sdcard/Download/pocketnuts_device_report.txt
 echo "mali=$(ls -d /proc/gpufreq* /proc/mali /sys/kernel/ged 2>/dev/null | tr '\n' ' ') devfreq=$(ls /sys/class/devfreq 2>/dev/null | tr '\n' ' ')" >> /sdcard/Download/pocketnuts_device_report.txt
+# MediaTek GPU clocks, read only, where the folder exists: each file on one line, cut at 2048 bytes. Often closed without root (SELinux).
+for f in /proc/gpufreq/gpufreq_opp_dump /proc/gpufreq/gpufreq_var_dump /proc/gpufreqv2/gpufreq_status; do [ -d "${f%/*}" ] || continue; v=$(head -c 2048 "$f" 2>/dev/null | tr '\n' ';'); echo "${f#*/proc/}=${v:-not readable}"; done >> /sdcard/Download/pocketnuts_device_report.txt
 echo "== memory ==" >> /sdcard/Download/pocketnuts_device_report.txt
 # Memory blocks the firmware can take offline in sleep and not give back (Qualcomm PASR); 0 blocks: no such nodes, or not readable.
 echo "blocks=$(cat /sys/devices/system/memory/memory*/online 2>/dev/null | grep -c .) offline=$(cat /sys/devices/system/memory/memory*/online 2>/dev/null | grep -c '^0') movable=$(cat /sys/devices/system/memory/memory*/valid_zones 2>/dev/null | grep -c '^Movable') block_size_hex=$(cat /sys/devices/system/memory/block_size_bytes 2>/dev/null)" >> /sdcard/Download/pocketnuts_device_report.txt

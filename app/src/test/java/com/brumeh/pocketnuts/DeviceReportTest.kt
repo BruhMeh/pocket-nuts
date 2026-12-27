@@ -130,6 +130,54 @@ class CollectorScriptTest {
         root.deleteRecursively()
     }
 
+    private val gpu get() = lines.dropWhile { "== gpu ==" !in it }.drop(1).takeWhile { "== " !in it }
+
+    /** The MediaTek clock line as the app runs it, on a /proc of our own under [root]. */
+    private fun gpufreq(root: File): List<String> {
+        val sh = runCatching { ProcessBuilder("sh", "-c", "true").start().waitFor() == 0 }.getOrDefault(false)
+        org.junit.Assume.assumeTrue("needs sh", sh)
+        val line = gpu.single { "gpufreq_opp_dump" in it }.substringBeforeLast(" >> ").replace("/proc/", root.path.replace('\\', '/') + "/proc/")
+        val f = File.createTempFile("gpu", ".sh").apply { writeText(line + "\n") }
+        return ProcessBuilder("sh", f.path).redirectErrorStream(true).start().inputStream.bufferedReader().readLines().also { f.delete() }
+    }
+
+    @Test fun gpuReadsTheMediaTekClockFilesOnlyWhereTheyAre() {
+        // kgsl, mali folders, the MediaTek files: nothing else, nothing written.
+        assertEquals(3, gpu.size)
+        val text = gpu.joinToString("\n")
+        listOf("echo 0 >", "echo 1 >", "> /proc", "gpufreq_opp_freq").forEach { assertFalse("writes: $it", it in text) }
+        val root = java.nio.file.Files.createTempDirectory("gpu").toFile()
+        // Snapdragon: no folder, no line, as in 0.9.14.
+        assertEquals(emptyList<String>(), gpufreq(root))
+        // Pocket Air Mini without root: the folder is listed, the files are closed.
+        File(root, "proc/gpufreq").mkdirs()
+        assertEquals(listOf("gpufreq/gpufreq_opp_dump=not readable", "gpufreq/gpufreq_var_dump=not readable"), gpufreq(root))
+        // Empty, and a read that fails (a folder stands in for SELinux's denial).
+        File(root, "proc/gpufreq/gpufreq_opp_dump").writeText("")
+        File(root, "proc/gpufreq/gpufreq_var_dump").mkdirs()
+        assertEquals(listOf("gpufreq/gpufreq_opp_dump=not readable", "gpufreq/gpufreq_var_dump=not readable"), gpufreq(root))
+        root.deleteRecursively()
+    }
+
+    @Test fun gpuKeepsTheFileTextOnOneLineAndCutsALongDump() {
+        val root = java.nio.file.Files.createTempDirectory("gpu").toFile()
+        // Shape of a MediaTek dump; no real one read yet (needs a rooted MediaTek unit).
+        val opp = (0 until 200).joinToString("") { "[$it] freq = ${886000 - it * 2000}, volt = 75000, vsram = 75000\n" }
+        File(root, "proc/gpufreq").mkdirs()
+        File(root, "proc/gpufreq/gpufreq_opp_dump").writeText(opp)
+        File(root, "proc/gpufreq/gpufreq_var_dump").writeText("g_cur_opp_freq = 886000\n== not a section\n")
+        File(root, "proc/gpufreqv2").mkdirs()
+        File(root, "proc/gpufreqv2/gpufreq_status").writeText("[GPU] Freq: 886000\n")
+        val out = gpufreq(root)
+        assertEquals(3, out.size)
+        assertEquals("gpufreq/gpufreq_opp_dump=" + opp.take(2048).replace('\n', ';'), out[0])
+        assertTrue(out[0].length < 2100)
+        // A line of the file never starts a line of the report, so it cannot open a section.
+        assertEquals("gpufreq/gpufreq_var_dump=g_cur_opp_freq = 886000;== not a section;", out[1])
+        assertEquals("gpufreqv2/gpufreq_status=[GPU] Freq: 886000;", out[2])
+        root.deleteRecursively()
+    }
+
     /** The section's lines as the app runs them, with the commands they read answered by [stubs]. */
     private fun ayaButton(stubs: String): List<String> {
         val sh = runCatching { ProcessBuilder("sh", "-c", "true").start().waitFor() == 0 }.getOrDefault(false)
