@@ -307,8 +307,8 @@
     <string name="tdp_overrides">Something else raised the clocks %1$d times and Pocket Nuts put its limits back: the system\'s own power manager or AyaWindow\'s underclock.</string>
     <string name="tdp_aya_gpu_limit">AyaSettings\' mode (or heat) holds the GPU at %1$d MHz. Pocket Nuts only lowers clocks: use AyaSettings › Performance › Max for the full range.</string>
     <string name="tdp_live">Live</string>
-    <string name="tdp_live_cpu">CPU %1$s · %2$d / %3$d MHz</string>
-    <string name="tdp_live_gpu">GPU · %1$d / %2$d MHz · %3$d%% busy</string>
+    <string name="tdp_live_cpu">CPU %1$s · %2$d%3$s MHz</string>
+    <string name="tdp_live_gpu">GPU · %1$d%2$s MHz · %3$d%% busy</string>
     <string name="tdp_live_temps">CPU %1$s · GPU %2$s · Skin %3$s</string>
     <string name="tdp_live_power">Battery draw: %1$s W</string>
     <string name="tdp_charging">Battery draw: not available while charging</string>

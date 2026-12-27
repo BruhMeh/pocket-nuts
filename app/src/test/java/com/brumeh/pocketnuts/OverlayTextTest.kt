@@ -89,6 +89,38 @@ class OverlayTextTest {
         assertEquals("7.3/9 W", lines.last())
     }
 
+    @Test fun anUnreadLimitLeavesTheClockAlone() {
+        // Konkr Pocket Advance without root: scaling_max_freq reads nothing (0 here), the GPU limit is unknown.
+        val kpa = live.copy(cpuMhz = mapOf(0 to 1175), cpuCapMhz = mapOf(0 to 0), gpuCapMhz = null)
+        val r = TdpRuntime(fps = 60.0, autoFps = 60, autoAction = AutoAction.CUT, live = kpa, cpuLoad = mapOf(0 to 37))
+        val text = OverlayText.full(r, cpu, "Default", label).lines()
+        assertEquals("CPU 0-3  1175      MHz  37%", text[2])
+        assertEquals("GPU       680      MHz  72%", text[3])
+        // A missing entry reads the same as 0.
+        assertEquals(text, OverlayText.full(r.copy(live = kpa.copy(cpuCapMhz = emptyMap())), cpu, "Default", label).lines())
+        val full = ReadoutModel.build(r, OverlayMode.FULL, cpu, "Default", label)
+        assertEquals(listOf("CPU 0-3", "1175", "", "37%"), full.right[0].spans.map { it.text })
+        assertEquals(listOf("GPU", "680", "", "72%"), full.right[1].spans.map { it.text })
+        for (mode in OverlayMode.entries) {
+            val all = ReadoutModel.build(r, mode, cpu, "Default", label).text() + OverlayText.compact(r, label)
+            all.forEach { assertTrue("$mode: $it", "/0" !in it.replace(" ", "")) }
+        }
+        // A readable limit: as before.
+        assertEquals("/2016", com.brumeh.pocketnuts.tdp.capPart(2016))
+        assertEquals(" / 1000", com.brumeh.pocketnuts.tdp.capPart(1000, " / "))
+        assertEquals("", com.brumeh.pocketnuts.tdp.capPart(null, " / "))
+    }
+
+    @Test fun theLiveCardTakesTheLimitAsText() {
+        // Every language: the limit is one argument, so an unread one leaves "1175 MHz".
+        for (dir in listOf("values", "values-pt", "values-es")) {
+            val xml = java.io.File("src/main/res/$dir/strings.xml").readText()
+            fun line(name: String) = xml.lines().single { "name=\"$name\"" in it }
+            assertTrue(dir, "%2\$d%3\$s MHz</string>" in line("tdp_live_cpu"))
+            assertTrue(dir, "%1\$d%2\$s MHz" in line("tdp_live_gpu"))
+        }
+    }
+
     private fun Readout.text(): List<String> = (left + right + listOfNotNull(footer)).map { l -> l.spans.joinToString("") { if (it.kind == Span.Kind.RULE) "|" else it.text } }
 
     @Test fun miniIsTheFpsAndADotOnlyWhenSomethingHoldsTheGame() {

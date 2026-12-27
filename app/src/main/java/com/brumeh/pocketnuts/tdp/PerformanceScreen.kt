@@ -897,9 +897,9 @@ private fun LiveCard(s: PerformanceUiState, cpu: List<CpuPolicy>) {
     val t = s.live ?: return
     SectionCard(stringResource(R.string.tdp_live)) {
         cpu.forEach { p ->
-            Mono(stringResource(R.string.tdp_live_cpu, cores(p), t.cpuMhz[p.id] ?: 0, t.cpuCapMhz[p.id] ?: 0))
+            Mono(stringResource(R.string.tdp_live_cpu, cores(p), t.cpuMhz[p.id] ?: 0, capPart(t.cpuCapMhz[p.id], " / ")))
         }
-        if (t.gpuMhz != null) Mono(stringResource(R.string.tdp_live_gpu, t.gpuMhz, t.gpuCapMhz ?: 0, t.gpuBusy ?: 0))
+        if (t.gpuMhz != null) Mono(stringResource(R.string.tdp_live_gpu, t.gpuMhz, capPart(t.gpuCapMhz, " / "), t.gpuBusy ?: 0))
         Mono(stringResource(R.string.tdp_live_temps, temp(t.cpuTemp), temp(t.gpuTemp), temp(t.skinTemp)))
         Mono(t.watts?.let { stringResource(R.string.tdp_live_power, "%.1f".format(it)) } ?: stringResource(R.string.tdp_charging))
     }
