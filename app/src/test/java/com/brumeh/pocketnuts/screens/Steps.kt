@@ -23,7 +23,8 @@ fun screen(
     } catch (e: Throwable) {
         val file = java.io.File("build/screens/${name.methodName.replace(Regex("[^A-Za-z0-9.]+"), "-")}.png")
         it.picture(file)
-        throw AssertionError("${e.message}\nPicture: ${file.absolutePath}\nKeys:\n${it.path.joinToString("\n")}", e)
+        val at = it.keptAt?.let { s -> " (at $s, the first bad step)" }.orEmpty()
+        throw AssertionError("${e.message}\nPicture: ${file.absolutePath}$at\nKeys:\n${it.path.joinToString("\n")}", e)
     }
 }
 

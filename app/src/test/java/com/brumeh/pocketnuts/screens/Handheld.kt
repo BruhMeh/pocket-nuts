@@ -281,12 +281,33 @@ class Handheld(
 
     /** The window as a picture, for a failure. */
     fun picture(file: File) {
-        val view = activity.window.decorView
-        val bitmap = android.graphics.Bitmap.createBitmap(view.width, view.height, android.graphics.Bitmap.Config.ARGB_8888)
-        view.draw(android.graphics.Canvas(bitmap))
+        val bitmap = kept ?: draw()
         file.parentFile!!.mkdirs()
         file.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
     }
+
+    private fun draw(): android.graphics.Bitmap {
+        val view = activity.window.decorView
+        val bitmap = android.graphics.Bitmap.createBitmap(view.width, view.height, android.graphics.Bitmap.Config.ARGB_8888)
+        view.draw(android.graphics.Canvas(bitmap))
+        return bitmap
+    }
+
+    private var kept: android.graphics.Bitmap? = null
+
+    /**
+     * Keeps the window as it is now for the failure's picture, once: a case that collects every bad step and fails at
+     * the end shows its first one, not the screen it ended on.
+     */
+    fun keepPicture(step: String) {
+        if (kept != null) return
+        kept = draw()
+        keptAt = step
+    }
+
+    /** The step whose picture was kept, if any. */
+    var keptAt: String? = null
+        private set
 
     /**
      * Whether the focus ring is drawn around [s]: the accent on each of its four sides, in a band across its edge (rows
