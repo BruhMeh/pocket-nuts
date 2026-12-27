@@ -471,6 +471,30 @@ class TdpTest {
         assertEquals(listOf("com.ayaneo.gamewindow"), at(10, "com.ayaneo.gamewindow"))
     }
 
+    @Test fun backToTheGameFromSettingsTakesOverAtOnce() {
+        val game = "org.dolphinemu.dolphinemu"
+        val settings = "com.android.settings"
+        val home = "com.ayaneo.home"
+        // Both have a launcher activity; Settings also counts as a launcher (FallbackHome) on some models.
+        for (settled in listOf(setOf(home), setOf(home, settings))) {
+            val g = FrontGrace()
+            fun at(ms: Long, vararg front: String) = g.apply(front.toList(), ms, { it == game || it == settings }) { it in settled }
+            assertEquals(listOf(game), at(0, game))
+            assertEquals(listOf(settings), at(2_000, settings))
+            assertEquals(listOf(settings), at(10_000, settings))
+            // The cycle that first sees the game again follows it: the profile applies on that cycle.
+            assertEquals(listOf(game), at(12_000, game))
+        }
+        // Before the launchable rule the return was held for the grace (5 s), plus up to a cycle: about 8 s.
+        val old = FrontGrace()
+        fun before(ms: Long, vararg front: String) = old.apply(front.toList(), ms) { it == home }
+        before(0, game)
+        before(2_000, settings)
+        before(8_000, settings)
+        assertEquals(listOf(settings), before(10_000, game))
+        assertEquals(listOf(game), before(16_000, game))
+    }
+
     @Test fun anAppSwitchReadsNoZeroAndTheRateAtTheSecondCycle() {
         // The research's sequence: Dolphin at 60, a switch to RetroArch from recents, RetroArch at 60.
         val dolphin = "org.dolphinemu.dolphinemu"
