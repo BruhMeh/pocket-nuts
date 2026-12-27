@@ -27,6 +27,21 @@ before touching the device) and drives the first-run flow by its Compose test ta
 `ob_access_action`, `ob_skip`, `ob_home`), scrolling with the D-pad, and saves a screenshot of each
 step to `out-dir` (default `./qa-shots`). Confirms onboarding still reaches the home screen.
 
+## nav_profiles.py
+```
+tools/qa/nav_profiles.py <adb-serial> <debug.apk> (--holds LIST --as NAME | --no-holds) [--game PKG] [--cases base,next]
+tools/qa/nav_profiles.py --self-test
+```
+One command for D-pad navigation and game profiles. It installs the debug build beside the release app (refused if
+the debug build is already there), seeds its settings (a profile for a light app that plays the game), runs the
+checks, removes the debug build and compares packages and settings with what it found; a difference is a failure.
+Checks read data, not pictures: the focused control and its text from a screen dump, the active profile from the
+build's own `/live` row, the md5 of the release app's settings files (root only). A failed check runs once more by
+itself and is marked UNSTABLE if the second result differs. Summary on stdout (at most 20 lines), full log and the
+dumps and screenshots of failures in `--out` (default `./qa-out`). `--cases next` runs only targets the current
+release does not meet yet. Needs a landscape handheld, awake and unlocked, with root or Shizuku. Never opens the
+release app; it opens Settings and the game app and closes them.
+
 ## Before a major release
 1. `./gradlew testDebugUnitTest` (host unit tests).
 2. `./gradlew assembleRelease`.
