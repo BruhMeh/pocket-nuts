@@ -260,7 +260,7 @@ class PageControls {
 
     /** The control that has focus now, by its key; null when none of the page's controls has it. */
     private fun focusedKey(): Any? =
-        entries.entries.firstOrNull { e -> runCatching { e.value.requester.captureFocus().also { if (it) e.value.requester.freeFocus() } }.getOrDefault(false) }?.key
+        entries.entries.firstOrNull { e -> e.value.requester.focusedNow() }?.key
 
     /** A touch began: notes the control that has focus. */
     fun noteTouch() { touchedFrom = focusedKey() }
@@ -292,7 +292,7 @@ class PageControls {
     fun barFocused(page: Rect, bar: Float): Boolean = entries.values.any { e ->
         val at = e.at?.takeIf { it.isAttached } ?: return@any false
         at.boundsInWindow().bottom <= page.top + bar &&
-            runCatching { e.requester.captureFocus().also { if (it) e.requester.freeFocus() } }.getOrDefault(false)
+            e.requester.focusedNow()
     }
 
     /**
@@ -333,12 +333,19 @@ fun Modifier.startable(requester: FocusRequester): Modifier = composed {
 
 /**
  * True when this requester's control, or a control inside it (a group), has focus now. Compose sends
- * focus callbacks later, so a request's result is read from the focus state itself: only a focused
- * control can be captured, and a focused child can be saved only where one is inside.
+ * focus callbacks later, so a request's result is read from the focus state itself ([focusedNow]), and a
+ * focused child can be saved only where one is inside.
  */
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 fun FocusRequester.holdsFocus(): Boolean =
-    runCatching { captureFocus().also { if (it) freeFocus() } || saveFocusedChild() }.getOrDefault(false)
+    focusedNow() || runCatching { saveFocusedChild() }.getOrDefault(false)
+
+/**
+ * This requester's control itself has focus now. freeFocus() answers true on a focused control and false otherwise,
+ * without changing it; captureFocus() then freeFocus() moved it through Captured and back, and each move pinned a lazy
+ * list's row that was never let go (foundation 1.7.6): the row stayed composed and Down jumped to it.
+ */
+internal fun FocusRequester.focusedNow(): Boolean = runCatching { freeFocus() }.getOrDefault(false)
 
 /**
  * Focuses this requester's control once it is composed (an item just added, a pane whose list is still
@@ -566,7 +573,7 @@ object RingHold {
 
 /** True when this requester's own control has focus (not one inside it): only that one can be captured. */
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
-private fun FocusRequester.focusedItself(): Boolean = runCatching { captureFocus().also { if (it) freeFocus() } }.getOrDefault(false)
+private fun FocusRequester.focusedItself(): Boolean = focusedNow()
 
 /** Asks this requester for focus as the app's own placing ([FocusPlaced]): once it holds it, a click key right after is dead. */
 fun FocusRequester.placeFocus() {
@@ -626,7 +633,7 @@ fun busyRing(busy: Boolean, owed: BooleanArray = remember { booleanArrayOf(false
     // Itself, not through the control inside it (holdsFocus counts that too).
     LaunchedEffect(held) {
         @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
-        val has = runCatching { holder.captureFocus().also { if (it) holder.freeFocus() } }.getOrDefault(false)
+        val has = holder.focusedNow()
         if (held && owed[0] && !has) holder.placeFocus()
     }
     return BusyRing(

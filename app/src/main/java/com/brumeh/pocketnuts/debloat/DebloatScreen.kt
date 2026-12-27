@@ -3,6 +3,10 @@ package com.brumeh.pocketnuts.debloat
 import com.brumeh.pocketnuts.ui.placeFocus
 import com.brumeh.pocketnuts.ui.PageLoading
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.LayoutCoordinates
+import com.brumeh.pocketnuts.ui.LocalPageControls
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.gestures.animateScrollBy
@@ -176,6 +180,8 @@ fun DebloatScreen(onBack: () -> Unit, vm: DebloatViewModel = viewModel()) {
                     // The row that opened the list (narrow): B back puts focus on it again.
                     var opened by rememberSaveable { mutableStateOf<DebloatFilter?>(null) }
                     val list = remember { FocusRequester() }
+                    // Beside the overview: how the list takes focus from it ([ListPane] sets it).
+                    val enterList = remember { arrayOfNulls<() -> Boolean>(1) }
                     // Everything removed: the list is the page's start (wide), not the card's Restore all.
                     val allRemoved = s.safe.isNotEmpty() && s.safeToRemove.isEmpty()
                     val pageStart = LocalPageStart.current
@@ -193,14 +199,14 @@ fun DebloatScreen(onBack: () -> Unit, vm: DebloatViewModel = viewModel()) {
                                     // it finds none (DS), so Down goes into the list when nothing moved.
                                     .onKeyEvent { e ->
                                         if (e.key != Key.DirectionDown || e.type != KeyEventType.KeyDown) return@onKeyEvent false
-                                        if (!focus.moveFocus(FocusDirection.Down)) runCatching { list.requestFocus() }
+                                        if (!focus.moveFocus(FocusDirection.Down)) enterList[0]?.invoke()
                                         true
                                     }
                                     .focusGroup()
                                     .verticalScroll(rememberScrollState()).padding(bottom = PaneEnd).padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) { Overview(s, vm, rows = false) {} }
-                            ListPane(s, vm, Modifier.weight(1f), list)
+                            ListPane(s, vm, Modifier.weight(1f), list, takeFocus = enterList)
                         }
                         listOpen -> {
                             BackHandler { listOpen = false }
@@ -428,7 +434,15 @@ private fun NavRow(title: String, sub: String, modifier: Modifier = Modifier, on
  */
 @OptIn(ExperimentalLayoutApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-private fun ListPane(s: DebloatUiState, vm: DebloatViewModel, modifier: Modifier, entry: FocusRequester = remember { FocusRequester() }, firstRow: FocusRequester? = null) {
+private fun ListPane(
+    s: DebloatUiState,
+    vm: DebloatViewModel,
+    modifier: Modifier,
+    entry: FocusRequester = remember { FocusRequester() },
+    firstRow: FocusRequester? = null,
+    /** Set to the way the list takes focus from beside it: the filter in use while it is composed, else a row in view. */
+    takeFocus: Array<(() -> Boolean)?>? = null,
+) {
     var query by rememberSaveable { mutableStateOf("") }
     var searching by rememberSaveable { mutableStateOf(false) }
     val searchIcon = remember { FocusRequester() }
@@ -441,7 +455,16 @@ private fun ListPane(s: DebloatUiState, vm: DebloatViewModel, modifier: Modifier
         CautionQuestion(s, vm, ask, modifier)
         return
     }
-    Column(modifier) {
+    // The chips scroll with the rows: scrolled far, their item is not composed and the chip in use cannot take focus.
+    val chipsComposed = remember { mutableStateOf(false) }
+    val chipShown = s.filter != DebloatFilter.CAUTION || s.cautionCount > 0
+    val controls = LocalPageControls.current
+    val paneAt = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    takeFocus?.set(0) {
+        if (chipsComposed.value && chipShown) runCatching { entry.requestFocus() }.isSuccess
+        else paneAt[0]?.takeIf { it.isAttached }?.boundsInWindow()?.let { controls?.focusOnScreen(it, 0f) } == true
+    }
+    Column(modifier.onGloballyPositioned { paneAt[0] = it }) {
         if (searching) {
             SearchField(query, { query = it }, toList = { runCatching { top.requestFocus() }.isSuccess }) {
                 searching = false
@@ -462,6 +485,10 @@ private fun ListPane(s: DebloatUiState, vm: DebloatViewModel, modifier: Modifier
             // Focus coming into the chips lands on the filter in use ([entry] is on its chip). Only while that chip
             // is shown: a requester attached to nothing would throw.
             val shown = filters.any { it.first == s.filter }
+            DisposableEffect(Unit) {
+                chipsComposed.value = true
+                onDispose { chipsComposed.value = false }
+            }
             Row(
                 // Up from the rows goes to that chip too, not to the search icon beside it.
                 Modifier
