@@ -148,13 +148,13 @@ def report(kind, text):
 CASES = {"base", "next"}
 
 
-def case(name, fn, card=None):
+def case(name, fn, target=None):
     """Runs [fn] (returns (ok, detail)); a failure runs once more by itself, and a changed result is UNSTABLE.
 
-    [card]: a target the current release does not meet yet; run with --cases next."""
-    if ("next" if card else "base") not in CASES:
+    [target]: one the current release does not meet yet; run with --cases next."""
+    if ("next" if target else "base") not in CASES:
         return
-    name = f"[{card}] {name}" if card else name
+    name = f"[{target}] {name}" if target else name
     first = second = None
     try:
         first = fn()
