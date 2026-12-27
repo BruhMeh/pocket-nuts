@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **AYANEO Pocket S2** (not the Pro) gets its own profile, made from a user's device report: the S2 Pro's
+  debloat preset and device fixes. Not tested on a unit yet.
+
 ## 0.9.14
 
 - **Optimizations that need a reboot**: after you change one, the page says it takes effect after a reboot and

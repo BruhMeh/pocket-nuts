@@ -107,6 +107,18 @@ class DeviceCatalogTest {
         assertEquals("pocket_micro_classic", catalog.find(info("Pocket_Micro_Classic", "Pocket_Micro_Classic"))?.id)
     }
 
+    @Test fun thePlainS2AndTheS2ProAreToldApart() {
+        // From a user's report: the S2 (not the Pro) reports PocketS2 / AYANEO_PocketS2.
+        val s2 = catalog.find(info("PocketS2", "AYANEO_PocketS2", model = "Pocket S2"))!!
+        assertEquals("pocket_s2", s2.id)
+        assertEquals("pocket_s2_pro", catalog.find(info("PocketS2Pro", "AYANEO_PocketS2_Pro", model = "Pocket S2 Pro"))?.id)
+        // The S2 Pro's preset and fixes, no clocks: Gaming comes from the unit's own mode file.
+        val pro = catalog.profiles.single { it.id == "pocket_s2_pro" }
+        assertEquals(pro.debloatPreset, s2.debloatPreset)
+        assertEquals(pro.fixes, s2.fixes)
+        assertTrue(s2.presets.isEmpty())
+    }
+
     @Test fun konkrModelsKeepTheirBrand() {
         // Konkr is an AYANEO sub-brand and its firmware reports "AYANEO" names, but there is no
         // "AYANEO Pocket FIT": both FIT models are Konkr's.

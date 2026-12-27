@@ -130,6 +130,25 @@
       "form": "wide"
     },
     {
+      "id": "pocket_s2",
+      "name": "AYANEO Pocket S2",
+      "panel": "lcd",
+      "match": {
+        "device": [
+          "PocketS2"
+        ],
+        "product": [
+          "AYANEO_PocketS2"
+        ]
+      },
+      "debloatPreset": "debloat/sm8650.json",
+      "fixes": [
+        "vsync_fix",
+        "controller_sleep"
+      ],
+      "form": "wide"
+    },
+    {
       "id": "pocket_micro2",
       "name": "AYANEO Pocket MICRO 2",
       "panel": "lcd",
