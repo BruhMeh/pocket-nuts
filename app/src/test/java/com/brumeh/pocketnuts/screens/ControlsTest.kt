@@ -26,9 +26,9 @@ class ControlsTest(private val size: Size, private val lang: String, private val
 
     private fun device(test: Handheld.() -> Unit) = screen(rule, name, size, lang, scale, test = test)
 
-    /** A page opened by R1: on a tall screen it has nothing focused yet, a known defect every such case trips over. */
+    /** A page opened by R1: in portrait it has nothing focused yet, a known defect every such case trips over. */
     private fun bySection(test: Handheld.() -> Unit) {
-        knownDefect(TALL, !size.land)
+        knownDefect(PORTRAIT_FOCUS, !size.land)
         device(test)
     }
 
@@ -58,7 +58,7 @@ class ControlsTest(private val size: Size, private val lang: String, private val
 
     /** Each section opened by R1 arrives with the focus on its page, not on nothing or the top bar. */
     @Test fun pagesHaveFocus() = device {
-        knownDefect(TALL, !size.land)
+        knownDefect(PORTRAIT_FOCUS, !size.land)
         for (section in 1..TWEAKS) {
             open(1)
             assertTrue("section $section opened with nothing focused", !unfocusedAfterR1)
@@ -103,7 +103,7 @@ class ControlsTest(private val size: Size, private val lang: String, private val
     }
 
     companion object {
-        const val TALL = "on a tall screen (no side menu) a page opened by R1 has nothing focused; the first Down goes to the top bar"
+        const val PORTRAIT_FOCUS = "in portrait (no side menu) a page opened by R1 has nothing focused; the first Down goes to the top bar"
 
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0} {1} x{2}")

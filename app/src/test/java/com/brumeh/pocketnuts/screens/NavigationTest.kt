@@ -26,11 +26,12 @@ class NavigationTest(private val size: Size, private val lang: String, private v
     private val landscape get() = size.land
 
     /**
-     * On a tall screen (the VERT) only the cases of that layout run: there the app has no side menu, and a page opened
-     * by R1 gets no focus (ControlsTest.pagesHaveFocus), which every other case would trip over first.
+     * In portrait (a MICRO 2 whose panel a game left unrotated) only the cases of that layout run: there the app has no
+     * side menu, and a page opened by R1 gets no focus (ControlsTest.pagesHaveFocus), which every other case would trip
+     * over first.
      */
     private fun device(removed: Set<String> = emptySet(), game: Boolean = false, portrait: Boolean = false, test: Handheld.() -> Unit) {
-        assumeTrue("a case for a wide screen", landscape || portrait)
+        assumeTrue("a landscape case", landscape || portrait)
         screen(rule, name, size, lang, scale, removed, prefs = { if (game) withGame(it) }, test = test)
     }
 
@@ -90,7 +91,7 @@ class NavigationTest(private val size: Size, private val lang: String, private v
     /** Two columns: B in the pane goes back to the row, a second B leaves the page. */
     @Defect("B in the pane goes to Home")
     @Test fun backToRowTwoColumns() = device(game = true) {
-        assumeTrue("one column on a tall screen", landscape)
+        assumeTrue("one column in portrait", landscape)
         open(PERFORMANCE)
         goTo("PPSSPP")
         press(KeyEvent.KEYCODE_BUTTON_A)
@@ -104,7 +105,7 @@ class NavigationTest(private val size: Size, private val lang: String, private v
     /** One column: B from the profile's page goes back to its row, not to the profile in use. */
     @Defect("B goes to the profile in use")
     @Test fun backToRowOneColumn() = device(game = true, portrait = true) {
-        assumeTrue("two columns on a wide screen", !landscape)
+        assumeTrue("two columns in landscape", !landscape)
         open(PERFORMANCE)
         goTo("PPSSPP")
         press(KeyEvent.KEYCODE_BUTTON_A)
@@ -379,6 +380,6 @@ class NavigationTest(private val size: Size, private val lang: String, private v
 
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0} {1} x{2}")
-        fun windows() = Screens.windows("DMG en 1.0,BLOCK en 1.0,VERT en 1.0")
+        fun windows() = Screens.windows("DMG en 1.0,BLOCK en 1.0,PORTRAIT en 1.0")
     }
 }
