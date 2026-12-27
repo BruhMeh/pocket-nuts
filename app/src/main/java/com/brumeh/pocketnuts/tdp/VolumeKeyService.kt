@@ -134,6 +134,9 @@ class VolumeKeyService : AccessibilityService() {
         // commit: a force-stop can come right after.
         private fun connected(context: Context, on: Boolean) = prefs(context).edit().putBoolean(KEY_CONNECTED, on).commit()
 
+        /** This service is in Android's accessibility list now (it may have been turned off there by hand). */
+        fun isOn(context: Context): Boolean = FineVolume.listed(listed(context), name(context))
+
         /** This service on or off in the accessibility list, the others kept; not while a Home restart edits it. */
         suspend fun turn(app: PocketNutsApp, on: Boolean) = (app.ayaMode?.lock ?: Mutex()).withLock {
             val now = app.shell.exec(Privilege.SHELL, "settings get secure enabled_accessibility_services")
