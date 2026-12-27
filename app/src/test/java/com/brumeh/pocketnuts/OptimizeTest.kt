@@ -909,4 +909,19 @@ class ScreenGhostingFixTest {
         // Stock: nothing to put back.
         assertFalse(OptimizationRepository.restoreOnStart(owns = false, reapplyAtBoot = true, writtenInBoot = 8, boot = 8))
     }
+
+    @Test fun inversionAndCorrectionWakeTheMatrixJobAndKeepTheirMatrixWhileOn() {
+        // Turning either off rewrites the whole matrix: the job must wake to put ours back.
+        listOf("accessibility_display_inversion_enabled", "accessibility_display_daltonizer_enabled", "night_display_activated", "reduce_bright_colors_activated")
+            .forEach { assertTrue(it, it in DisplayState.MATRIX_KEYS) }
+        fun state(dim: String, inv: String, dal: String) = DisplayState.parse("0\n2850\n$dim\n0\n0\n0\n$inv\n$dal\n")
+        assertFalse(state("0", "0", "0").keepsSystemMatrix)
+        // While on, writing ours would undo the inversion or correction.
+        assertTrue(state("0", "1", "0").keepsSystemMatrix)
+        assertTrue(state("0", "0", "1").keepsSystemMatrix)
+        assertTrue(state("1", "0", "0").keepsSystemMatrix)
+        // Off again ("null" on a unit that never had it): ours goes back.
+        assertFalse(state("0", "null", "null").keepsSystemMatrix)
+    }
+
 }
