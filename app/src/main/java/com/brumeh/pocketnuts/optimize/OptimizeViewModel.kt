@@ -46,6 +46,8 @@ data class OptimizeUiState(
     val display: DisplayState? = null,
     /** Sub-steps per media volume step, 0 = off; [volumeSteps]: this model offers it. */
     val fineVolume: Int = 0,
+    /** Pocket Nuts' volume service is in Android's accessibility list ([fineVolume] does nothing while it is not). */
+    val volumeServiceOn: Boolean = true,
     val volumeSteps: Boolean = false,
     /** This model offers "send button settings again"; [buttonsSent]: how the last one went. */
     val resendButtons: Boolean = false,
@@ -125,13 +127,18 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
         val resend = profile?.resendButtons == true || (BuildConfig.DEBUG && profile?.id == "pocket_s2_pro")
         _state.update { it.copy(resendButtons = resend) }
         viewModelScope.launch { deps.tdp.settings.collect { s -> _state.update { it.copy(fineVolume = s.fineVolume) } } }
+        readVolumeService()
     }
+
+    /** Read again on resume: the person may come back from Android's accessibility settings. */
+    fun readVolumeService() = _state.update { it.copy(volumeServiceOn = com.brumeh.pocketnuts.tdp.VolumeKeyService.isOn(getApplication())) }
 
     /** Runs in Pocket Nuts' accessibility service (it gets the keys first), turned on or off here. */
     fun setFineVolume(n: Int) {
         deps.tdp.update { it.copy(fineVolume = n) }
         viewModelScope.launch {
             runCatching { com.brumeh.pocketnuts.tdp.VolumeKeyService.turn(deps, on = n > 1) }
+            readVolumeService()
         }
     }
 

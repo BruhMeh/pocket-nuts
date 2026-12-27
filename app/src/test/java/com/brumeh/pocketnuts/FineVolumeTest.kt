@@ -3,6 +3,7 @@ package com.brumeh.pocketnuts
 import com.brumeh.pocketnuts.tdp.FineVolume
 import com.brumeh.pocketnuts.tdp.FineVolume.Missing
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -173,4 +174,19 @@ class FineVolumeTest {
         // A clock before the press (never on one clock): adopted.
         assertTrue(!FineVolume.keepOurs(1_000, 900))
     }
+
+    @Test fun theServiceIsOnOnlyWhileListed() {
+        val svc = "com.brumeh.pocketnuts/com.brumeh.pocketnuts.tdp.VolumeKeyService"
+        assertTrue(FineVolume.listed("com.ayaneo.home/.A:$svc", svc))
+        // Turned off in Android's settings: the list no longer has it.
+        assertFalse(FineVolume.listed("com.ayaneo.home/.A", svc))
+        assertFalse(FineVolume.listed(null, svc))
+        assertFalse(FineVolume.listed("", svc))
+        // Every language builds the line from the name Android lists and the chip's number.
+        for (dir in listOf("values", "values-pt", "values-es")) {
+            val line = java.io.File("src/main/res/$dir/strings.xml").readLines().single { "name=\"vol_service_off\"" in it }
+            assertTrue(dir, "“%1\$s”" in line && "%2\$d" in line)
+        }
+    }
+
 }

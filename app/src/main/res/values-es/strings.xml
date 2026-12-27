@@ -579,6 +579,7 @@
     <string name="tool_device_volume">Pasos de volumen</string>
     <string name="vol_bar">Volumen %1$d / %2$d</string>
     <string name="vol_service_label">Pasos de volumen de Pocket Nuts</string>
+    <string name="vol_service_off">“%1$s” está desactivado en la accesibilidad de Android: la rueda y las teclas usan los 15 pasos de siempre. Elige %2$d pasos otra vez para reactivarlo.</string>
     <string name="vol_service_desc">Recibe la rueda y teclas de volumen antes que el sistema, para mover el volumen en pasos menores. No lee la pantalla; solo actúa en el volumen.</string>
     <string name="disp_title">Pantalla</string>
     <string name="disp_saturation">Saturación de color</string>

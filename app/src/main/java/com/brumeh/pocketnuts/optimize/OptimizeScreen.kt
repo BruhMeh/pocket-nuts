@@ -217,6 +217,7 @@ private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Bo
 
     // Back from Developer options (manual fixes) or anywhere else: re-read the device.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (!s.anyRunning && s.items.isNotEmpty()) vm.load() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.readVolumeService() }
     // Leaving the page, or the app, cancels a reboot still waiting.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.leave() }
     DisposableEffect(Unit) { onDispose { vm.leave() } }
@@ -435,6 +436,10 @@ private fun VolumeCard(s: OptimizeUiState, vm: OptimizeViewModel, start: FocusRe
             if (s.fineVolume < 2) 0 else s.fineVolume,
             vm::setFineVolume,
         )
+        }
+        // Turned off in Android's settings: the chosen chip stays, and pressing it turns the service back on.
+        if (s.fineVolume >= 2 && !s.volumeServiceOn) {
+            WarnLine(stringResource(R.string.vol_service_off, stringResource(R.string.vol_service_label), 15 * s.fineVolume))
         }
     }
 }

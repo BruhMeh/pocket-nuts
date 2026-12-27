@@ -567,6 +567,7 @@
     <string name="tool_device_volume">Volume steps</string>
     <string name="vol_bar">Volume %1$d / %2$d</string>
     <string name="vol_service_label">Pocket Nuts volume steps</string>
+    <string name="vol_service_off">“%1$s” is off in Android\'s accessibility settings: the wheel and keys use the usual 15 steps. Pick %2$d steps again to turn it back on.</string>
     <string name="vol_service_desc">Gets the volume wheel and keys before the system, to move the volume in smaller steps. It reads no screen content and only acts on the volume keys.</string>
     <string name="disp_title">Display</string>
     <string name="disp_saturation">Color saturation</string>
