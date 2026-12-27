@@ -413,7 +413,13 @@ class NavigationTest(private val size: Size, private val lang: String, private v
     @Defect("the filter chips leave about one row on a near-square screen")
     @Test fun focusedRowWhole() = device {
         val cut = mutableListOf<String>()
-        pastGroupAndBack { step -> appRows().firstOrNull { it.first.focused }?.first?.let { if (!it.whole) cut += "$step: $it" } }
+        pastGroupAndBack { step ->
+            val f = appRows().firstOrNull { it.first.focused }?.first
+            if (f != null && !f.whole) {
+                keepPicture(step)
+                cut += "$step: $f"
+            }
+        }
         assertEquals(emptyList<String>(), cut)
     }
 
@@ -428,7 +434,10 @@ class NavigationTest(private val size: Size, private val lang: String, private v
             val px = density()
             for ((words, r, _) in titles()) {
                 val bar = androidx.compose.ui.geometry.Rect(r.left - 16 * px, r.top - 8 * px, window().width - 16 * px, r.bottom + 8 * px)
-                if (accentIn(bar)) over += "$step: ring over \"$words\" at $bar, focus ${focused()}"
+                if (accentIn(bar)) {
+                    keepPicture(step)
+                    over += "$step: ring over \"$words\" at $bar, focus ${focused()}"
+                }
             }
         }
         assertEquals(emptyList<String>(), over)
