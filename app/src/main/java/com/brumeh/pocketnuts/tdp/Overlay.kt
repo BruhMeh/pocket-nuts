@@ -27,6 +27,12 @@ import com.brumeh.pocketnuts.device.CpuPolicy
  */
 internal fun shownTarget(r: TdpRuntime): Int? = r.autoFps?.takeIf { r.autoAction != null && r.autoAction != AutoAction.WAITING }
 
+/**
+ * A clock's limit after its value, "/2016", or nothing when the limit could not be read (null or 0:
+ * scaling_max_freq is closed without root on the Konkr Pocket Advance), so the clock shows alone.
+ */
+fun capPart(cap: Int?, sep: String = "/"): String = cap?.takeIf { it > 0 }?.let { "$sep$it" } ?: ""
+
 /** The overlay's text. Pure, so both modes can be checked without a window. */
 object OverlayText {
     /** What AutoTDP did this cycle, in a word or two; [label] resolves the string resources. */
@@ -78,9 +84,9 @@ object OverlayText {
         if (r.outOfReach) lines += label(R.string.ov_out_of_reach_full)
         cpu.forEach { p ->
             val cores = if (p.cpus.size > 1) "${p.cpus.first()}-${p.cpus.last()}" else p.cpus.joinToString()
-            lines += "CPU %-4s %4d/%-4d MHz %3d%%".format(cores, t?.cpuMhz?.get(p.id) ?: 0, t?.cpuCapMhz?.get(p.id) ?: 0, r.cpuLoad[p.id] ?: 0)
+            lines += "CPU %-4s %4d%-5s MHz %3d%%".format(cores, t?.cpuMhz?.get(p.id) ?: 0, capPart(t?.cpuCapMhz?.get(p.id)), r.cpuLoad[p.id] ?: 0)
         }
-        if (t?.gpuMhz != null) lines += "GPU      %4d/%-4d MHz %3d%%".format(t.gpuMhz, t.gpuCapMhz ?: 0, t.gpuBusy ?: 0)
+        if (t?.gpuMhz != null) lines += "GPU      %4d%-5s MHz %3d%%".format(t.gpuMhz, capPart(t.gpuCapMhz), t.gpuBusy ?: 0)
         lines += listOfNotNull(
             t?.cpuTemp?.let { "CPU %.0f°".format(it) },
             t?.gpuTemp?.let { "GPU %.0f°".format(it) },
@@ -167,12 +173,13 @@ object ReadoutModel {
             Line(listOf(Span(profile), unit(" · " + (actionWord(r.autoAction, label) ?: label(R.string.ov_auto_off))))),
         )
         // label · MHz · /cap · load, in columns so "1228 /1228" and "614 /614" line up.
-        fun clock(name: String, mhz: Int, cap: Int, load: Int) =
-            Line(listOf(unit(name), Span("$mhz", end = true), unit("/$cap"), Span("$load%", end = true)), grid = true)
+        // An unread limit leaves its cell empty, so the load stays in its column.
+        fun clock(name: String, mhz: Int, cap: Int?, load: Int) =
+            Line(listOf(unit(name), Span("$mhz", end = true), unit(capPart(cap)), Span("$load%", end = true)), grid = true)
         val right = cpu.map { p ->
-            clock("CPU ${cores(p)}", t?.cpuMhz?.get(p.id) ?: 0, t?.cpuCapMhz?.get(p.id) ?: 0, r.cpuLoad[p.id] ?: 0)
+            clock("CPU ${cores(p)}", t?.cpuMhz?.get(p.id) ?: 0, t?.cpuCapMhz?.get(p.id), r.cpuLoad[p.id] ?: 0)
         } + listOfNotNull(
-            t?.gpuMhz?.let { clock("GPU", it, t.gpuCapMhz ?: 0, t.gpuBusy ?: 0) },
+            t?.gpuMhz?.let { clock("GPU", it, t.gpuCapMhz, t.gpuBusy ?: 0) },
             Line(listOfNotNull(
                 t?.cpuTemp?.let { listOf(Span("%.0f°".format(it)), unit(" CPU ")) },
                 t?.gpuTemp?.let { listOf(Span("%.0f°".format(it)), unit(" GPU ")) },
