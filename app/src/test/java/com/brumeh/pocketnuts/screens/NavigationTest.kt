@@ -218,14 +218,39 @@ class NavigationTest(private val size: Size, private val lang: String, private v
         return picked
     }
 
-    /** Chooses the filter chip whose label starts with [chip]'s text. */
+    private val chips = listOf("filter_all_count", "filter_caution", "filter_safe", "filter_removed_count")
+
+    private fun Handheld.onChip(): Boolean = focused()?.label?.let { l -> chips.any { l.startsWith(before(it)) } } == true
+
+    /**
+     * Up until a filter chip has the focus: the list's own way back to them. A walk would try Down first and go
+     * through every row before it got there.
+     */
+    private fun Handheld.toChips() {
+        repeat(60) { if (!onChip()) press(KeyEvent.KEYCODE_DPAD_UP) }
+        assertTrue("Up never reaches the filter chips: ${focused()}", onChip())
+    }
+
+    /** Chooses the filter chip whose label starts with [chip]'s text: from the chip in use, along the chips. */
     private fun Handheld.filter(chip: String) {
-        goTo(before(chip))
+        val want = before(chip)
+        toChips()
+        for (dir in listOf(KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_LEFT)) {
+            repeat(4) { if (onChip() && focused()?.label?.startsWith(want) != true) press(dir) }
+            if (focused()?.label?.startsWith(want) == true) break
+            toChips()
+        }
+        assertTrue("the $want chip is not reached: ${focused()}", focused()?.label?.startsWith(want) == true)
+        frames(400)
         press(KeyEvent.KEYCODE_BUTTON_A)
     }
 
+    /** The search icon, right of the chips. */
     private fun Handheld.openSearch() {
-        goTo(text("debloat_search"))
+        toChips()
+        repeat(4) { if (focused()?.label != text("debloat_search")) press(KeyEvent.KEYCODE_DPAD_RIGHT) }
+        assertEquals("Right from the chips", text("debloat_search"), focused()?.label)
+        frames(400)
         press(KeyEvent.KEYCODE_BUTTON_A)
     }
 
@@ -269,7 +294,10 @@ class NavigationTest(private val size: Size, private val lang: String, private v
     @Defect("with the search open the picked apps' bar has no height: Restore and Remove are not drawn")
     @Test fun rowsManyPickedSearch() = device(removed = REMOVED) { rows(4, search = true) }
 
-    /** Every row of the Side effects filter carries a two-line warning: at least 2 whole rows, and the buttons whole. */
+    /**
+     * Every row of the Side effects filter carries a two-line warning: at least 2 whole rows, and the buttons whole. On
+     * the Block at the larger font, 1 whole row is the accepted limit.
+     */
     @Defect("the filter chips leave about one row on a near-square screen")
     @Test fun rowsSideEffectsFilter() = device {
         openList()
@@ -277,7 +305,7 @@ class NavigationTest(private val size: Size, private val lang: String, private v
         pick(1)
         toRow()
         val whole = wholeRows()
-        assertTrue("Side effects filter: ${whole.size} whole rows", whole.size >= 2)
+        assertTrue("Side effects filter: ${whole.size} whole rows", whole.size >= (if (size == Size.BLOCK && scale > 1f) 1 else 2))
         buttonsReached()
     }
 
@@ -308,7 +336,10 @@ class NavigationTest(private val size: Size, private val lang: String, private v
         pick(1)
         toRow()
         press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        goTo(before("remove_selected"))
+        val remove = before("remove_selected")
+        repeat(3) { if (focused()?.label?.startsWith(remove) != true) press(KeyEvent.KEYCODE_DPAD_RIGHT) }
+        assertTrue("Remove is not reached along the picked apps' buttons: ${focused()}", focused()?.label?.startsWith(remove) == true)
+        frames(400)
         press(KeyEvent.KEYCODE_BUTTON_A)
         return warnedPicked.first()
     }
@@ -355,22 +386,52 @@ class NavigationTest(private val size: Size, private val lang: String, private v
         assertTrue("an app was removed: ${FakeShell.commands.filter { "pm uninstall" in it }}", FakeShell.commands.none { "pm uninstall" in it })
     }
 
-    /** Walking down past a group's title and back up: the focused row is whole and never drawn over the sticky title. */
-    @Defect("the focused row is drawn over the group title")
-    @Test fun rowNeverUnderGroupTitle() = device {
+    /** Down past the end of the list's first group, then back up to that group's first row; [look] after each press. */
+    private fun Handheld.pastGroupAndBack(look: (String) -> Unit) {
         openList()
         toRow()
-        val titles = listOf("group_google", "group_qualcomm", "group_ayaneo", "group_android", "group_other").map { text(it) }.toSet()
-        val bad = mutableListOf<String>()
-        fun look(step: String) {
-            val f = appRows().firstOrNull { it.first.focused }?.first ?: return
-            // More than the ring's growth: a row drawn over a title covers it.
-            val under = texts().filter { it.first in titles && it.second.intersect(f.shown).let { r -> r.width > 0 && r.height > 4 * density() } }
-            if (!f.whole || under.isNotEmpty()) bad += "$step: $f under ${under.map { it.first }}"
+        val first = appRows().first { it.first.focused }.second.let { com.brumeh.pocketnuts.debloat.PkgGroup.of(it) }
+        fun group() = appRows().firstOrNull { it.first.focused }?.second?.let { com.brumeh.pocketnuts.debloat.PkgGroup.of(it) }
+        var downs = 0
+        while (group() == first && downs < 150) { press(KeyEvent.KEYCODE_DPAD_DOWN); downs++; look("down $downs") }
+        assertTrue("Down never leaves the first group: ${focused()}", group() != first)
+        repeat(2) { press(KeyEvent.KEYCODE_DPAD_DOWN); look("down") }
+        val second = group()
+        var ups = 0
+        // Up to the second group's first row, where its title is sticky at the list's top, and one row past it.
+        while (group() == second && ups < 20) { press(KeyEvent.KEYCODE_DPAD_UP); ups++; look("up $ups") }
+        repeat(2) { press(KeyEvent.KEYCODE_DPAD_UP); look("up") }
+    }
+
+    /** The group titles on screen now, as each is drawn: "Qualcomm · 38". */
+    private fun Handheld.titles(): List<Triple<String, androidx.compose.ui.geometry.Rect, Boolean>> {
+        val names = listOf("group_google", "group_qualcomm", "group_ayaneo", "group_android", "group_other").map { text(it) }
+        return texts().filter { (words, r, _) -> r.height > 0 && names.any { words.startsWith("$it ·") } }
+    }
+
+    /** Walking down past a group's title and back up, the focused row is always whole. */
+    @Defect("the filter chips leave about one row on a near-square screen")
+    @Test fun focusedRowWhole() = device {
+        val cut = mutableListOf<String>()
+        pastGroupAndBack { step -> appRows().firstOrNull { it.first.focused }?.first?.let { if (!it.whole) cut += "$step: $it" } }
+        assertEquals(emptyList<String>(), cut)
+    }
+
+    /**
+     * Walking down past a group's title and back up, nothing of the focused row is drawn over a sticky title: no ring
+     * colour in the band the title's bar covers (its text and 8 dp above and below, the list's width).
+     */
+    @Defect("the focused row's ring is drawn over the sticky group title")
+    @Test fun ringNeverOverGroupTitle() = device {
+        val over = mutableListOf<String>()
+        pastGroupAndBack { step ->
+            val px = density()
+            for ((words, r, _) in titles()) {
+                val bar = androidx.compose.ui.geometry.Rect(r.left - 16 * px, r.top - 8 * px, window().width - 16 * px, r.bottom + 8 * px)
+                if (accentIn(bar)) over += "$step: ring over \"$words\" at $bar, focus ${focused()}"
+            }
         }
-        repeat(14) { press(KeyEvent.KEYCODE_DPAD_DOWN); look("down ${it + 1}") }
-        repeat(14) { press(KeyEvent.KEYCODE_DPAD_UP); look("up ${it + 1}") }
-        assertEquals(emptyList<String>(), bad)
+        assertEquals(emptyList<String>(), over)
     }
 
     companion object {

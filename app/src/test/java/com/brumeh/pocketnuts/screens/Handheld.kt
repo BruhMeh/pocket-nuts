@@ -36,7 +36,7 @@ import java.time.Duration
 /** A window the app runs in, in dp, at that device's density. */
 enum class Size(val w: Int, val h: Int, val dpi: Int, val land: Boolean = true) {
     DMG(551, 480, 360),
-    BLOCK(548, 377, 280), // Konkr Pocket Block, 960x720: the tightest near-square one
+    BLOCK(548, 411, 280), // Konkr Pocket Block, 960x720: the tightest near-square one
     WIDE(853, 480, 360), // 16:9: Pocket S, S2 Pro
     PAM(640, 480, 320), // 4:3
     MICRO(640, 427, 240), // Micro Classic, MICRO 2 (its panel rotated), KPA
@@ -177,7 +177,7 @@ class Handheld(
         repeat(300) {
             frame()
             Thread.sleep(1)
-            val now = spots()
+            val now = spots(named = false)
             if (still(last, now)) same++ else { same = 0; last = now }
             if (same >= quiet) return
         }
@@ -293,19 +293,37 @@ class Handheld(
      * and sliders draw it just inside, buttons just outside; sides beyond the window are not asked). A control filled
      * with the accent is asked only outside its edge, so its fill does not count as a ring.
      */
-    fun ringOn(s: Spot): Boolean {
+    /** The window's pixels now, read once: width, height, ARGB by row. */
+    private class Shot(val w: Int, val h: Int, val px: IntArray) {
+        /** Whether the accent (the ring's colour) is anywhere in the band, null for a band outside the window. */
+        fun accentIn(x0: Float, y0: Float, x1: Float, y1: Float): Boolean? {
+            val l = x0.toInt().coerceAtLeast(0); val r = x1.toInt().coerceAtMost(w - 1)
+            val tp = y0.toInt().coerceAtLeast(0); val bt = y1.toInt().coerceAtMost(h - 1)
+            if (l >= r || tp >= bt) return null
+            for (y in tp..bt) for (x in l..r) {
+                val c = px[y * w + x]
+                if ((c shr 16 and 0xff) > 200 && (c shr 8 and 0xff) in 70..150 && (c and 0xff) < 90) return true
+            }
+            return false
+        }
+    }
+
+    private fun shot(): Shot {
         val view = activity.window.decorView
         val bitmap = android.graphics.Bitmap.createBitmap(view.width, view.height, android.graphics.Bitmap.Config.ARGB_8888)
         view.draw(android.graphics.Canvas(bitmap))
+        val px = IntArray(view.width * view.height)
+        bitmap.getPixels(px, 0, view.width, 0, 0, view.width, view.height)
+        return Shot(view.width, view.height, px)
+    }
+
+    /** Whether the accent, the ring's colour, is drawn anywhere in [r]. */
+    fun accentIn(r: Rect): Boolean = shot().accentIn(r.left, r.top, r.right, r.bottom) == true
+
+    fun ringOn(s: Spot): Boolean {
+        val pic = shot()
         val px = density()
-        fun accent(c: Int) = android.graphics.Color.red(c) > 200 && android.graphics.Color.green(c) in 70..150 && android.graphics.Color.blue(c) < 90
-        fun band(x0: Float, y0: Float, x1: Float, y1: Float): Boolean? {
-            val l = x0.toInt().coerceAtLeast(0); val r = x1.toInt().coerceAtMost(bitmap.width - 1)
-            val tp = y0.toInt().coerceAtLeast(0); val bt = y1.toInt().coerceAtMost(bitmap.height - 1)
-            if (l >= r || tp >= bt) return null
-            for (x in l..r) for (y in tp..bt) if (accent(bitmap.getPixel(x, y))) return true
-            return false
-        }
+        fun band(x0: Float, y0: Float, x1: Float, y1: Float): Boolean? = pic.accentIn(x0, y0, x1, y1)
         // Where the control is drawn now: a focused control grows a little.
         val f = s.shown
         // Filled: the accent across its middle, not only at one spot (a slider's thumb).
@@ -336,8 +354,12 @@ class Handheld(
 
     fun density(): Float = roots().first().layoutInfo.density.density
 
-    /** Every control and D-pad stop in the tree now, in reading order. A control below the list's edge is there too, but not whole. */
-    fun spots(): List<Spot> {
+    /**
+     * Every control and D-pad stop in the tree now, in reading order. A control below the list's edge is there too, but
+     * not whole. [named]: each one's id carries the texts beside it (a row's title); without, the id is its own words,
+     * which is enough to tell whether the screen moved and much cheaper on a long page.
+     */
+    fun spots(named: Boolean = true): List<Spot> {
         val out = mutableListOf<Spot>()
         for (root in roots()) {
             val px = root.layoutInfo.density.density
@@ -362,14 +384,14 @@ class Handheld(
                     val whole = shown.width >= full.width - 1 && shown.height >= full.height - 1 && (!clickable || full.height >= 32 * px - 1)
                     found += item to Spot(words, words, clickable, c.getOrNull(SemanticsProperties.Disabled) == null, c.getOrNull(SemanticsProperties.Focused) == true, size.land && n.positionInRoot.x < RAIL * px, whole, shown, full, slider, icon)
                 }
-                if (!clickable && words.isNotEmpty() && item != null) texts += Triple(item, n.positionInRoot, words)
+                if (named && !clickable && words.isNotEmpty() && item != null) texts += Triple(item, n.positionInRoot, words)
                 val inner = if (c.getOrNull(SemanticsActions.ScrollBy) != null) n.layoutInfo else list
                 n.children.forEach { visit(it, inner) }
             }
             visit(root, null)
             found.mapTo(out) { (item, s) ->
                 val near = texts.filter { (i, at) -> i === item && at.x <= s.full.left + 8 * px && at.y < s.full.bottom }.sortedBy { (_, at) -> (at - s.full.topLeft).getDistanceSquared() }.take(2)
-                if (s.rail || near.isEmpty()) s else Spot("${near.sortedBy { it.second.y }.joinToString(" / ") { it.third }} > ${s.label}", s.label, s.clickable, s.enabled, s.focused, false, s.whole, s.shown, s.full, s.slider, s.icon)
+                if (!named || s.rail || near.isEmpty()) s else Spot("${near.sortedBy { it.second.y }.joinToString(" / ") { it.third }} > ${s.label}", s.label, s.clickable, s.enabled, s.focused, false, s.whole, s.shown, s.full, s.slider, s.icon)
             }
         }
         return out
@@ -452,17 +474,20 @@ class Handheld(
                 moves.getOrPut(from) { HashMap() }[key] = from
                 return
             }
+            var f: Spot? = null
             while (true) {
-                val was = spots()
+                val was = spots(named = false)
                 press(key)
-                page().forEach(w::note)
-                val f = focused()
+                // One look at the screen per press: every control noted, the focused one taken from the same look.
+                val seen = spots()
+                seen.filter { !it.rail }.forEach(w::note)
+                f = seen.firstOrNull { it.focused }
                 if (ring && f != null && f.clickable && !f.rail && f.whole && !ringOn(f)) w.noRing += f.toString()
-                if (f == null) { w.lost += "${name(key)} from $from"; press(KeyEvent.KEYCODE_DPAD_DOWN); break }
-                if (f.rail) { press(KeyEvent.KEYCODE_DPAD_RIGHT); break }
-                if (f.id != from || still(was, spots())) break
+                if (f == null) { w.lost += "${name(key)} from $from"; press(KeyEvent.KEYCODE_DPAD_DOWN); f = focused(); break }
+                if (f.rail) { press(KeyEvent.KEYCODE_DPAD_RIGHT); f = focused(); break }
+                if (f.id != from || still(was, spots(named = false))) break
             }
-            now = focused()?.id ?: error("nothing focused")
+            now = f?.id ?: error("nothing focused")
             moves.getOrPut(from) { HashMap() }[key] = now
         }
         repeat(300) {
