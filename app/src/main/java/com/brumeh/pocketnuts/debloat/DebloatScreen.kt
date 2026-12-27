@@ -453,16 +453,24 @@ private fun ListPane(s: DebloatUiState, vm: DebloatViewModel, modifier: Modifier
         // Down reaches the bar only past the last row (126 on the MICRO 2): Right from any row goes there.
         val bar = remember { FocusRequester() }
         PackageList(s, query, vm::toggle, Modifier.weight(1f), toBar = bar.takeIf { s.selected.isNotEmpty() }, listState, top) {
-            Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RingGap)) {
-                val filters = listOf(
-                    DebloatFilter.ALL to R.string.filter_all_count,
-                    DebloatFilter.CAUTION to R.string.filter_caution,
-                    DebloatFilter.SAFE to R.string.filter_safe,
-                    DebloatFilter.REMOVED to R.string.filter_removed_count,
-                ).filter { (f, _) -> f != DebloatFilter.CAUTION || s.cautionCount > 0 }
-                // Focus coming into the chips lands on the filter in use ([entry] is on its chip). Only while that chip
-                // is shown: a requester attached to nothing would throw.
-                val shown = filters.any { it.first == s.filter }
+            val filters = listOf(
+                DebloatFilter.ALL to R.string.filter_all_count,
+                DebloatFilter.CAUTION to R.string.filter_caution,
+                DebloatFilter.SAFE to R.string.filter_safe,
+                DebloatFilter.REMOVED to R.string.filter_removed_count,
+            ).filter { (f, _) -> f != DebloatFilter.CAUTION || s.cautionCount > 0 }
+            // Focus coming into the chips lands on the filter in use ([entry] is on its chip). Only while that chip
+            // is shown: a requester attached to nothing would throw.
+            val shown = filters.any { it.first == s.filter }
+            Row(
+                // Up from the rows goes to that chip too, not to the search icon beside it.
+                Modifier
+                    .focusProperties { if (shown) enter = { dir -> if (dir == FocusDirection.Up) entry else FocusRequester.Default } }
+                    .focusGroup()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(RingGap),
+            ) {
                 Box(Modifier.weight(1f).focusProperties { if (shown) enter = { entry } }.focusGroup()) {
                     ChoiceChips(
                         filters.map { (f, label) -> f to stringResource(label, s.count(f)) },
