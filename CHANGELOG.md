@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **AYANEO Pocket S2** (not the Pro) gets its own profile, made from a user's device report: the S2 Pro's
+  debloat preset and device fixes. Not tested on a unit yet.
 - **Debloat**: AYANEO's home no longer closes after a Debloat.
 
 ## 0.9.14

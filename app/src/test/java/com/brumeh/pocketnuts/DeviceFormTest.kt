@@ -25,9 +25,9 @@ class DeviceFormTest {
     @Test fun thePanelFieldIsSharedButChangesNothingHere() {
         val text = File("src/main/assets/devices/devices.json").readText()
         val catalog = DeviceCatalog.parse(text)
-        assertEquals(17, catalog.profiles.size)
+        assertEquals(18, catalog.profiles.size)
         // Every profile carries "panel" for Pocket Bolts; this app ignores it.
-        assertEquals(17, Regex("\"panel\": \"(oled|lcd)\"").findAll(text).count())
+        assertEquals(18, Regex("\"panel\": \"(oled|lcd)\"").findAll(text).count())
         assertEquals(DeviceCatalog.parse(text.replace(Regex("\\s*\"panel\": \"\\w+\","), "")), catalog)
     }
 }
