@@ -128,7 +128,7 @@ class NavigationTest(private val size: Size, private val lang: String, private v
 
     /**
      * The focused control was scrolled away by touch: the press goes to the page's primary control if it is on screen,
-     * else to a control that is, else to the page's top; whole on screen in every case.
+     * else to a control that is, else to the page's top: a whole control of the page, never the top bar.
      */
     @Test fun touchThenPadOffScreen() = device {
         open(OPTIMIZE)
@@ -142,7 +142,7 @@ class NavigationTest(private val size: Size, private val lang: String, private v
         val anyShown = page().any { it.clickable && it.whole }
         press(KeyEvent.KEYCODE_DPAD_DOWN)
         val f = focused()
-        assertTrue("after the press: $f", f != null && f.whole && f.label != was)
+        assertTrue("after the press, not a whole control of the page: $f", f != null && f.whole && !f.rail && f.label != text("refresh") && f.label != was)
         when {
             startShown -> assertEquals("the primary control is on screen", start, f!!.label)
             !anyShown -> assertEquals("nothing on screen: the page's top", start, f!!.label)
