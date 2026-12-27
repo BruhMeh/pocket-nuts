@@ -293,7 +293,7 @@ class MainActivity : ComponentActivity() {
                         }
                         DisposableEffect(view) {
                             val listener = ViewTreeObserver.OnTouchModeChangeListener { touch ->
-                                if (touch) touched[0] = true
+                                if (touch) { touched[0] = true; controls.noteTouch() }
                                 val afterTouch = !touch && touched[0]
                                 if (!touch) touched[0] = false
                                 // The first key after a touch only shows the focus: on the page's start if it is whole on
@@ -343,7 +343,11 @@ class MainActivity : ComponentActivity() {
                                             .onGloballyPositioned { pageCoords[0] = it }
                                             // Only a key that moves focus or clicks takes it from where it was placed: a held A, a
                                             // trigger or a stick click must not end the placing (A's fallback then pressed a control).
-                                            .onPreviewKeyEvent { if (movesOrClicks(it.nativeKeyEvent.keyCode)) { placed[0] = false; Arrival.end() }; false }
+                                            .onPreviewKeyEvent {
+                                                if (movesOrClicks(it.nativeKeyEvent.keyCode)) { placed[0] = false; Arrival.end() }
+                                                if (it.key == Key.DirectionLeft && it.type == KeyEventType.KeyDown) controls.noteLeft()
+                                                false
+                                            }
                                             .onFocusedBoundsChanged { focusedInPage[0] = it }
                                             // Only when no control used the key (a text field's cursor, a slider).
                                             .onKeyEvent { e ->
@@ -371,7 +375,16 @@ class MainActivity : ComponentActivity() {
                                             // A group, which takes focus itself only while it holds the ring ([RingHold]).
                                             .focusProperties {
                                                 canFocus = RingHold.on
-                                                enter = { if ((railGap[0] || leavingTouch[0]) && !ours[0]) FocusRequester.Cancel else FocusRequester.Default }
+                                                enter = { dir ->
+                                                    when {
+                                                        (railGap[0] || leavingTouch[0]) && !ours[0] -> FocusRequester.Cancel
+                                                        // Right from the side menu: back to the control the ring left from, else the
+                                                        // page's start (Compose's own search took the nearest control, or the start).
+                                                        dir == FocusDirection.Right -> controls.leftFrom()
+                                                            ?: pageStart.value?.takeIf { controls.startShown(it) } ?: FocusRequester.Default
+                                                        else -> FocusRequester.Default
+                                                    }
+                                                }
                                             }
                                             .focusTarget(),
                                     ) { CompositionLocalProvider(LocalPageStart provides pageStart, LocalRailShown provides true, LocalPageControls provides controls, LocalPageLoading provides loading, content = content) }

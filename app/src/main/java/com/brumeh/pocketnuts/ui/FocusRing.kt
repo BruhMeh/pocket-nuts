@@ -227,13 +227,22 @@ class PageControls {
     private class Entry(val requester: FocusRequester) { var at: LayoutCoordinates? = null }
     private val entries = LinkedHashMap<Any, Entry>()
     private var start: Any? = null
+    /** The control focused at the last Left press: the side menu's Right goes back to it. */
+    private var left: Any? = null
+    /** The control that had focus when a touch began: the first key after it keeps it while it is whole on screen. */
+    private var touchedFrom: Any? = null
     /** Where each control a page can name as its start ([startable]) is, by its requester. */
     private val startsAt = HashMap<FocusRequester, LayoutCoordinates>()
 
     internal fun add(key: Any, requester: FocusRequester) { entries[key] = Entry(requester) }
     internal fun startPlaced(requester: FocusRequester, at: LayoutCoordinates) { startsAt[requester] = at }
     internal fun startGone(requester: FocusRequester) { startsAt.remove(requester) }
-    internal fun remove(key: Any) { entries.remove(key); if (start === key) start = null }
+    internal fun remove(key: Any) {
+        entries.remove(key)
+        if (start === key) start = null
+        if (left === key) left = null
+        if (touchedFrom === key) touchedFrom = null
+    }
     internal fun placed(key: Any, at: LayoutCoordinates) { entries[key]?.at = at }
 
     /**
@@ -245,9 +254,25 @@ class PageControls {
         runCatching { requester.requestFocus() }
         if (!requester.holdsFocus()) return false
         // The control itself, not a row around it.
-        start = entries.entries.firstOrNull { e -> runCatching { e.value.requester.captureFocus().also { if (it) e.value.requester.freeFocus() } }.getOrDefault(false) }?.key
+        start = focusedKey()
         return true
     }
+
+    /** The control that has focus now, by its key; null when none of the page's controls has it. */
+    private fun focusedKey(): Any? =
+        entries.entries.firstOrNull { e -> runCatching { e.value.requester.captureFocus().also { if (it) e.value.requester.freeFocus() } }.getOrDefault(false) }?.key
+
+    /** A touch began: notes the control that has focus. */
+    fun noteTouch() { touchedFrom = focusedKey() }
+
+    /** A Left press: notes the control it leaves from, in case it goes into the side menu. */
+    fun noteLeft() { left = focusedKey() }
+
+    /** The control the last Left press left from, while it is still on the page. */
+    fun leftFrom(): FocusRequester? = left?.let { entries[it] }?.takeIf { it.at?.isAttached == true }?.requester
+
+    /** [requester] is a start the page placed ([startable]) and still shows. */
+    fun startShown(requester: FocusRequester): Boolean = startsAt[requester]?.isAttached == true
 
     /**
      * D-pad Right from the control at [from] (window px): the nearest control to its right on the same row
@@ -271,9 +296,10 @@ class PageControls {
     }
 
     /**
-     * After a touch: the page's start ([named], where it is known, else the last start focused) if it is whole
-     * inside [page] (window px), else the topmost control that is, below the page's top [bar]. False when none
-     * takes focus. The named start counts even when it never had focus: back by B in touch mode, Home's tile.
+     * After a touch: the control that had focus before it ([noteTouch]) if it is still whole inside [page]
+     * (window px); else the page's start ([named], where it is known, else the last start focused) if that is
+     * whole, else the topmost control that is, below the page's top [bar]. False when none takes focus. The
+     * named start counts even when it never had focus: back by B in touch mode, Home's tile.
      */
     fun focusOnScreen(page: Rect, bar: Float, named: FocusRequester? = null): Boolean {
         val keys = entries.keys.toList()
@@ -283,7 +309,10 @@ class PageControls {
         val shown = coords.map { it?.boundsInWindow() ?: Rect.Zero }
         val full = coords.map { c -> c?.let { Size(it.size.width.toFloat(), it.size.height.toFloat()) } ?: Size(1f, 1f) }
         val first = if (namedAt != null) keys.size else keys.indexOf(start).takeIf { it >= 0 }
-        return onScreenOrder(shown, full, page, bar, first).any { i ->
+        val kept = keys.indexOf(touchedFrom)
+        touchedFrom = null
+        val order = onScreenOrder(shown, full, page, bar, first)
+        return (order.filter { it == kept } + order.filter { it != kept }).any { i ->
             val r = requesters[i]
             runCatching { r.requestFocus() }
             r.holdsFocus()

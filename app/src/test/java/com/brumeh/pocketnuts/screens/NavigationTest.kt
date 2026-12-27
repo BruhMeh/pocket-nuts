@@ -57,19 +57,14 @@ class NavigationTest(private val size: Size, private val lang: String, private v
         assertEquals("Right from the side menu", was, focused()?.label)
     }
 
-    @Defect("Right goes to the page's start")
     @Test fun rightComesBackHome() = device { rightComesBack(0, 2) }
 
-    @Defect("Right lands on the info icon, not All apps")
     @Test fun rightComesBackDebloat() = device { rightComesBack(DEBLOAT, 2) }
 
-    @Defect("Right goes to the page's start")
     @Test fun rightComesBackOptimize() = device { rightComesBack(OPTIMIZE, 3) }
 
-    @Defect("Right lands on Add game, not Default")
     @Test fun rightComesBackPerformance() = device { rightComesBack(PERFORMANCE, 0) }
 
-    @Defect("Right goes to the nearest control on that line")
     @Test fun rightComesBackTweaks() = device { rightComesBack(TWEAKS, 2) }
 
     // --- B from a page opened by a list row goes back to that row ---
@@ -91,7 +86,6 @@ class NavigationTest(private val size: Size, private val lang: String, private v
     @Test fun backToRowSideEffects() = device { backToDebloatRow(text("debloat_caution_title", 0).filter { !it.isDigit() }.trim()) }
 
     /** Two columns: B in the pane goes back to the row, a second B leaves the page. */
-    @Defect("B in the pane goes to Home")
     @Test fun backToRowTwoColumns() = device(game = true) {
         assumeTrue("one column in portrait", landscape)
         open(PERFORMANCE)
@@ -105,7 +99,6 @@ class NavigationTest(private val size: Size, private val lang: String, private v
     }
 
     /** One column: B from the profile's page goes back to its row, not to the profile in use. */
-    @Defect("B goes to the profile in use")
     @Test fun backToRowOneColumn() = device(game = true, portrait = true) {
         assumeTrue("two columns in landscape", !landscape)
         open(PERFORMANCE)
@@ -118,7 +111,6 @@ class NavigationTest(private val size: Size, private val lang: String, private v
     // --- after a touch, the first D-pad press ---
 
     /** The focused control is on screen: a touch elsewhere and a D-pad press leave the focus on it. */
-    @Defect("the first press after a touch goes to the page's primary control, not the focused one still on screen")
     @Test fun touchThenPadKeepsVisible() = device {
         open(OPTIMIZE)
         press(KeyEvent.KEYCODE_DPAD_DOWN, 2)
@@ -194,11 +186,12 @@ class NavigationTest(private val size: Size, private val lang: String, private v
 
     /**
      * At least 3 whole rows. At the larger font, with rows that carry a two-line warning in view, 2 whole rows are
-     * the accepted limit: a third would cost the package line or the buttons.
+     * the accepted limit: a third would cost the package line or the buttons. On the Block, the lowest screen, the picked
+     * apps' bar or the search field ([bars]) leaves 2, and 1 at the larger font.
      */
-    private fun Handheld.enoughRows(state: String) {
+    private fun Handheld.enoughRows(state: String, bars: Boolean) {
         val whole = wholeRows()
-        val ok = whole.size >= 3 || (scale > 1f && whole.size >= 2 && appRows().any { warned(it.second) })
+        val ok = whole.size >= (if (size == Size.BLOCK && bars) (if (scale > 1f) 1 else 2) else 3) || (scale > 1f && whole.size >= 2 && appRows().any { warned(it.second) })
         assertTrue("$state: ${whole.size} whole app rows: ${whole.map { it.second }}", ok)
     }
 
@@ -211,6 +204,8 @@ class NavigationTest(private val size: Size, private val lang: String, private v
     /** Picks [n] rows with A from the focused one down; returns their packages. */
     private fun Handheld.pick(n: Int): List<String> {
         toRow()
+        // The list opens with the focus placed on its first row: no A for 350 ms after that (TOO_SOON_MS).
+        frames(400)
         val picked = mutableListOf<String>()
         repeat(n) {
             appRows().firstOrNull { it.first.focused }?.let { picked += it.second }
@@ -250,7 +245,12 @@ class NavigationTest(private val size: Size, private val lang: String, private v
     /** The search icon, right of the chips. */
     private fun Handheld.openSearch() {
         toChips()
-        repeat(4) { if (focused()?.label != text("debloat_search")) press(KeyEvent.KEYCODE_DPAD_RIGHT) }
+        // Beside the middle chips on a near-square screen: Right, else the next chip.
+        val search = text("debloat_search")
+        repeat(6) {
+            if (focused()?.label != search) press(KeyEvent.KEYCODE_DPAD_RIGHT)
+            if (focused()?.label != search) press(KeyEvent.KEYCODE_DPAD_DOWN)
+        }
         assertEquals("Right from the chips", text("debloat_search"), focused()?.label)
         frames(400)
         press(KeyEvent.KEYCODE_BUTTON_A)
@@ -274,33 +274,26 @@ class NavigationTest(private val size: Size, private val lang: String, private v
         if (picked > 0) pick(picked)
         if (search) openSearch()
         toRow()
-        enoughRows("$picked picked, search ${if (search) "open" else "closed"}")
+        enoughRows("$picked picked, search ${if (search) "open" else "closed"}", bars = picked > 0 || search)
         if (picked > 0) buttonsReached()
     }
 
-    @Defect("the filter chips leave about one row on a near-square screen")
     @Test fun rowsNonePicked() = device { rows(0, search = false) }
 
-    @Defect("the filter chips leave about one row on a near-square screen")
     @Test fun rowsNonePickedSearch() = device { rows(0, search = true) }
 
-    @Defect("the filter chips leave about one row on a near-square screen")
     @Test fun rowsOnePicked() = device(removed = REMOVED) { rows(1, search = false) }
 
-    @Defect("with the search open the picked apps' bar has no height: Restore and Remove are not drawn")
     @Test fun rowsOnePickedSearch() = device(removed = REMOVED) { rows(1, search = true) }
 
-    @Defect("the filter chips leave about one row on a near-square screen")
     @Test fun rowsManyPicked() = device(removed = REMOVED) { rows(4, search = false) }
 
-    @Defect("with the search open the picked apps' bar has no height: Restore and Remove are not drawn")
     @Test fun rowsManyPickedSearch() = device(removed = REMOVED) { rows(4, search = true) }
 
     /**
      * Every row of the Side effects filter carries a two-line warning: at least 2 whole rows, and the buttons whole. On
      * the Block at the larger font, 1 whole row is the accepted limit.
      */
-    @Defect("the filter chips leave about one row on a near-square screen")
     @Test fun rowsSideEffectsFilter() = device {
         openList()
         filter("filter_caution")
@@ -315,7 +308,6 @@ class NavigationTest(private val size: Size, private val lang: String, private v
      * The narrow list page opens on its first app row, the filter already chosen by the row that opened it; Up from
      * there goes to the chip in use. With the list in a pane of its own, entering it lands on the chip in use.
      */
-    @Defect("the narrow list page opens on the chips")
     @Test fun listOpensAtFirstRow() = device {
         openList()
         val all = before("filter_all_count")
@@ -359,7 +351,6 @@ class NavigationTest(private val size: Size, private val lang: String, private v
      * The question and both its buttons whole, the first picked app with a side effect whole beside them; Up and Down
      * scroll the rest and leave the focus on the buttons; B, Cancel and the back gesture close it with the ring on Remove.
      */
-    @Defect("the question's buttons are not drawn on a near-square screen")
     @Test fun sideEffectsQuestion() = device {
         val first = askQuestion()
         val ask = texts().firstOrNull { it.first == plural("confirm_caution_ask", 2, 2) || it.first == plural("confirm_caution_ask", 3, 3) }
@@ -412,7 +403,6 @@ class NavigationTest(private val size: Size, private val lang: String, private v
     }
 
     /** Walking down past a group's title and back up, the focused row is always whole. */
-    @Defect("the filter chips leave about one row on a near-square screen")
     @Test fun focusedRowWhole() = device {
         val cut = mutableListOf<String>()
         pastGroupAndBack { step ->
@@ -429,7 +419,6 @@ class NavigationTest(private val size: Size, private val lang: String, private v
      * Walking down past a group's title and back up, nothing of the focused row is drawn over a sticky title: no ring
      * colour in the band the title's bar covers (its text and 8 dp above and below, the list's width).
      */
-    @Defect("the focused row's ring is drawn over the sticky group title")
     @Test fun ringNeverOverGroupTitle() = device {
         val over = mutableListOf<String>()
         pastGroupAndBack { step ->

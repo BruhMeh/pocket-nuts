@@ -475,13 +475,22 @@
     <string name="filter_caution">Efectos secundarios %1$d</string>
     <string name="filter_safe">Sin efectos %1$d</string>
     <string name="filter_removed_count">Quitadas %1$d</string>
-    <string name="debloat_picked">%1$d elegidas · Derecha en la lista las trae aquí</string>
+    <plurals name="debloat_picked">
+        <item quantity="one">%1$d elegida · Derecha en la lista las trae aquí</item>
+        <item quantity="many">%1$d elegidas · Derecha en la lista las trae aquí</item>
+        <item quantity="other">%1$d elegidas · Derecha en la lista las trae aquí</item>
+    </plurals>
     <plurals name="confirm_caution_ask">
         <item quantity="one">¿Quitar %1$d app con efectos secundarios?</item>
         <item quantity="many">¿Quitar %1$d apps con efectos secundarios?</item>
         <item quantity="other">¿Quitar %1$d apps con efectos secundarios?</item>
     </plurals>
     <string name="confirm_caution_detail">Cada una dice qué deja de funcionar. Puedes restaurarlas aquí.</string>
+    <plurals name="confirm_caution_more">
+        <item quantity="one">Y %1$d app sin efectos secundarios</item>
+        <item quantity="many">Y %1$d apps sin efectos secundarios</item>
+        <item quantity="other">Y %1$d apps sin efectos secundarios</item>
+    </plurals>
     <string name="debloat_search">Buscar por nombre o paquete</string>
     <string name="debloat_search_clear">Borrar búsqueda</string>
     <string name="debloat_no_match">Ninguna app coincide.</string>

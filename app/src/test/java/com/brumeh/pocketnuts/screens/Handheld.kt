@@ -417,7 +417,7 @@ class Handheld(
                     val whole = shown.width >= full.width - 1 && shown.height >= full.height - 1 && (!clickable || full.height >= 32 * px - 1)
                     // Taller than its page, leaving no room for the ring above and below it.
                     val tall = clickable && view != null && full.height > view.height - 16 * px
-                    found += item to Spot(words, words, clickable, c.getOrNull(SemanticsProperties.Disabled) == null, c.getOrNull(SemanticsProperties.Focused) == true, size.land && n.positionInRoot.x < RAIL * px, whole, shown, full, slider, icon, tall, lazy)
+                    found += item to Spot(words, words, clickable, c.getOrNull(SemanticsProperties.Disabled) == null, c.getOrNull(SemanticsProperties.Focused) == true, size.land && n.positionInRoot.x < RAIL * px - 1, whole, shown, full, slider, icon, tall, lazy)
                 }
                 if (named && !clickable && words.isNotEmpty() && item != null) texts += Triple(item, n.positionInRoot, words)
                 val scrolls = c.getOrNull(SemanticsActions.ScrollBy) != null
@@ -548,7 +548,7 @@ class Handheld(
                 press(key)
                 // One look at the screen per press: every control noted, the focused one taken from the same look.
                 val seen = spots()
-                seen.filter { !it.rail }.forEach(w::note)
+                seen.filter { !it.rail }.forEach { w.note(it, arrived = it.id != from) }
                 f = seen.firstOrNull { it.focused }
                 if (ring && f != null && f.clickable && !f.rail && (f.whole || f.tall) && !ringOn(f)) w.noRing += f.toString()
                 if (f == null) { w.lost += "${name(key)} from $from"; press(KeyEvent.KEYCODE_DPAD_DOWN); f = focused(); break }
@@ -630,14 +630,15 @@ class Walk {
     private val topIn = HashSet<String>()
     private val bottomIn = HashSet<String>()
 
-    fun note(s: Spot) {
+    /** [arrived]: false for the control the key was pressed on. Down past the last control scrolls the page and leaves it behind. */
+    fun note(s: Spot, arrived: Boolean = true) {
         all[s.id] = s
         if (s.whole) whole += s.id
         if (s.tall) {
             if (s.shown.height > 0 && s.shown.top <= s.full.top + 1) topIn += s.id
             if (s.shown.height > 0 && s.shown.bottom >= s.full.bottom - 1) bottomIn += s.id
         }
-        if (s.focused) { stops += s.id; if (!s.whole && !s.tall) cutStops += s.toString() }
+        if (s.focused) { stops += s.id; if (arrived && !s.whole && !s.tall) cutStops += s.toString() }
     }
 
     /**

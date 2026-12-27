@@ -463,12 +463,19 @@
     <string name="filter_caution">Efeitos colaterais %1$d</string>
     <string name="filter_safe">Sem efeitos %1$d</string>
     <string name="filter_removed_count">Removidos %1$d</string>
-    <string name="debloat_picked">%1$d escolhidos · Direita na lista vem para cá</string>
+    <plurals name="debloat_picked">
+        <item quantity="one">%1$d escolhido · Direita na lista vem para cá</item>
+        <item quantity="other">%1$d escolhidos · Direita na lista vem para cá</item>
+    </plurals>
     <plurals name="confirm_caution_ask">
         <item quantity="one">Remover %1$d app com efeitos colaterais?</item>
         <item quantity="other">Remover %1$d apps com efeitos colaterais?</item>
     </plurals>
     <string name="confirm_caution_detail">Cada um diz o que para de funcionar. Você pode restaurá-los aqui.</string>
+    <plurals name="confirm_caution_more">
+        <item quantity="one">E %1$d app sem efeitos colaterais</item>
+        <item quantity="other">E %1$d apps sem efeitos colaterais</item>
+    </plurals>
     <string name="debloat_search">Buscar por nome ou pacote</string>
     <string name="debloat_search_clear">Limpar busca</string>
     <string name="debloat_no_match">Nenhum app encontrado.</string>
