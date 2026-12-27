@@ -490,30 +490,8 @@ class Handheld(
             unfocusedAfterR1 = true
             press(KeyEvent.KEYCODE_DPAD_DOWN)
         }
-        emptyPage = false
-        val end = System.nanoTime() + 5_000_000_000
-        while (focused()?.rail != false) {
-            // A page with no control that fits the window: nothing to focus, by design (Battery without a charge limit).
-            if (focused() == null && nothingToFocus()) {
-                frames(500)
-                if (focused() == null && nothingToFocus()) { emptyPage = true; break }
-            }
-            check(System.nanoTime() < end) { "never: the page has focus. On screen: ${spots()}" }
-            frame()
-            Thread.sleep(2)
-        }
+        until("the page has focus") { focused()?.rail == false }
         settle()
-    }
-
-    /** The page opened last has no control and does not scroll: nothing on it can take the focus. */
-    var emptyPage = false
-        private set
-
-    /** No enabled control on the page (outside the side menu) and nothing that scrolls. */
-    fun nothingToFocus(): Boolean {
-        fun scrolls(n: SemanticsNode): Boolean =
-            (n.config.getOrNull(SemanticsProperties.VerticalScrollAxisRange)?.let { it.maxValue() } ?: 0f) > 0f || n.children.any(::scrolls)
-        return page().none { it.clickable && it.enabled } && roots().none(::scrolls)
     }
 
     /** A page opened by R1 had nothing focused. */
