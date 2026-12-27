@@ -211,9 +211,9 @@ class PerformanceViewModel(app: Application) : AndroidViewModel(app) {
         editCaps { ClockPlan.preset(hw, preset, gaming).let { p -> it.copy(cpu = p.cpu, gpuLevel = p.gpuLevel) } }
     }
 
-    fun addGame(pkg: String) {
-        // A new game starts from the default caps.
-        repo.update { it.copy(games = it.games + (pkg to it.default)) }
+    fun addGame(pkg: String, change: (ClockCaps) -> ClockCaps = { it }) {
+        // A new game starts from the default caps ([change]: a choice made for it on Default).
+        repo.update { it.copy(games = it.games + (pkg to change(it.default))) }
         edit(pkg)
     }
 
@@ -242,7 +242,7 @@ class PerformanceViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun editCaps(transform: (ClockCaps) -> ClockCaps) {
+    fun editCaps(transform: (ClockCaps) -> ClockCaps) {
         val pkg = _state.value.editing
         repo.update { s ->
             if (pkg == null) s.copy(default = transform(s.default))

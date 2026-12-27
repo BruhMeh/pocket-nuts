@@ -409,6 +409,38 @@ object AutoTdp {
     fun shownOutOfReach(recent: List<Boolean>): Boolean =
         recent.takeLast(REACH_WINDOW).count { it } >= REACH_WINDOW * 2 / 3
 
+    /**
+     * The app draws at the screen's rate (within 5 %) and far above its target: [next] waits there for good, as it
+     * would under an emulator's menu, and saves nothing (PokeDaisy at 120 on the Pocket DS, target 60). A menu at
+     * 60 over a game on a faster screen does not match the screen's rate.
+     */
+    fun aboveTarget(fps: Double?, target: Int, screenHz: Double?): Boolean =
+        fps != null && screenHz != null && screenHz > 0 && fps > target * 1.3 && kotlin.math.abs(fps - screenHz) <= 0.05 * screenHz
+
+    /** Cycles of the last [REACH_WINDOW] that must be [aboveTarget] (about 30 s): a short menu ends before. */
+    const val ABOVE_SHOWN = 13
+
+    /** The FPS to show (median of the cycles above the target, rounded) once [ABOVE_SHOWN] of the last [REACH_WINDOW] were; else null. */
+    fun shownAboveTarget(recent: List<Double?>): Int? {
+        val hits = recent.takeLast(REACH_WINDOW).filterNotNull().sorted()
+        if (hits.size < ABOVE_SHOWN) return null
+        val mid = hits.size / 2
+        return kotlin.math.round(if (hits.size % 2 == 1) hits[mid] else (hits[mid - 1] + hits[mid]) / 2).toInt()
+    }
+
+    /** The FPS targets a profile offers, up to the screen's top rate. */
+    fun targetsUpTo(maxHz: Int): List<Int> = listOf(30, 40, 45, 60, 90, 120, 144, 165).filter { it <= maxHz }
+
+    /**
+     * The notice's two ways out for a game at [fps] over [target]: the lowest screen rate in target..1.3 × target below
+     * [rateInUse] (null when none), and the target nearest [fps], never above the screen's top rate.
+     */
+    fun aboveChoices(target: Int, fps: Double, rates: List<Int>, rateInUse: Int): Pair<Int?, Int> {
+        val hz = rates.filter { it >= target && it <= target * 1.3 && it < rateInUse }.minOrNull()
+        val targets = targetsUpTo(rates.maxOrNull() ?: rateInUse).ifEmpty { listOf(target) }
+        return hz to targets.minBy { kotlin.math.abs(it - fps) }
+    }
+
     /** `cpu7` for policy 7's node, `gpu` for the GPU's: the names a recorded session uses. */
     fun domainKey(path: String): String =
         if (path == ClockPlan.GPU_MAX_FREQ) "gpu" else "cpu" + path.substringAfter("/policy").substringBefore('/')
