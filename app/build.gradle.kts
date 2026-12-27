@@ -66,6 +66,8 @@ android {
         compose = true
         buildConfig = true
     }
+    // The screen tests read the app's own texts, fonts and assets.
+    testOptions.unitTests.isIncludeAndroidResources = true
 }
 
 dependencies {
@@ -85,6 +87,17 @@ dependencies {
     debugImplementation(libs.compose.ui.tooling)
 
     testImplementation(libs.junit)
+    // The screen tests: the real app on the PC, in Android 13 without a device.
+    testImplementation(platform(libs.compose.bom))
+    testImplementation(libs.compose.ui.test.junit4)
+    testImplementation(libs.robolectric)
+}
+
+// Which windows the screen tests run in: -Pscreens=all for every shape, language and font size.
+// -Pdefects also runs the screen tests of defects the app still has.
+tasks.withType<Test>().configureEach {
+    systemProperty("screens", providers.gradleProperty("screens").getOrElse(""))
+    systemProperty("defects", providers.gradleProperty("defects").getOrElse(""))
 }
 
 base.archivesName = "PocketNuts-${android.defaultConfig.versionName}"
