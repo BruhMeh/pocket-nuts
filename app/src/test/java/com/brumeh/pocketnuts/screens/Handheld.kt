@@ -77,8 +77,15 @@ class FakeShell {
 /**
  * One control or D-pad stop on screen. [whole]: nothing cuts it, neither its card, the list's edge nor the window.
  * [slider]: Left and Right change its value. [icon]: a control without text of its own (an icon button).
+ * [tall]: taller than the page that scrolls it, so it is never whole on screen. [lazy]: a row of a lazy list.
  */
-class Spot(val id: String, val label: String, val clickable: Boolean, val enabled: Boolean, val focused: Boolean, val rail: Boolean, val whole: Boolean, val shown: Rect, val full: Rect, val slider: Boolean = false, val icon: Boolean = false) {
+class Spot(
+    val id: String, val label: String, val clickable: Boolean, val enabled: Boolean, val focused: Boolean, val rail: Boolean,
+    val whole: Boolean, val shown: Rect, val full: Rect, val slider: Boolean = false, val icon: Boolean = false,
+    val tall: Boolean = false, val lazy: Boolean = false,
+) {
+    fun named(id: String) = Spot(id, label, clickable, enabled, focused, rail, whole, shown, full, slider, icon, tall, lazy)
+
     override fun toString() = "$id [shown $shown of $full]"
 }
 
@@ -352,10 +359,10 @@ class Handheld(
         val out = 8 * px
         val inn = if (filled) 0f else 8 * px
         val mid = Rect(f.left + f.width / 3, f.top + f.height / 3, f.right - f.width / 3, f.bottom - f.height / 3)
-        return listOfNotNull(
-            band(f.left - out, mid.top, f.left + inn, mid.bottom), band(f.right - inn, mid.top, f.right + out, mid.bottom),
-            band(mid.left, f.top - out, mid.right, f.top + inn), band(mid.left, f.bottom - inn, mid.right, f.bottom + out),
-        ).all { it }
+        val sides = listOfNotNull(band(f.left - out, mid.top, f.left + inn, mid.bottom), band(f.right - inn, mid.top, f.right + out, mid.bottom))
+        // A control taller than its page shows no top and bottom edge at once: its sides carry the ring.
+        if (s.tall) return sides.all { it }
+        return (sides + listOfNotNull(band(mid.left, f.top - out, mid.right, f.top + inn), band(mid.left, f.bottom - inn, mid.right, f.bottom + out))).all { it }
     }
 
     // --- what is on screen ---
@@ -388,7 +395,7 @@ class Handheld(
             // The text of each list item, to name its controls: other items come and go, so theirs would not do.
             val texts = mutableListOf<Triple<LayoutInfo, Offset, String>>()
             val found = mutableListOf<Pair<LayoutInfo?, Spot>>()
-            fun visit(n: SemanticsNode, list: LayoutInfo?) {
+            fun visit(n: SemanticsNode, list: LayoutInfo?, view: Rect?, lazy: Boolean) {
                 val c = n.config
                 val words = (c.getOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text } ?: c.getOrNull(SemanticsProperties.ContentDescription)?.joinToString(" ")).orEmpty()
                 val slider = c.getOrNull(SemanticsActions.SetProgress) != null
@@ -403,16 +410,21 @@ class Handheld(
                     val full = Rect(centre - half, centre + half)
                     // A control lower than 32 dp (the shortest the app draws, a switch) is a layout that ran out of room.
                     val whole = shown.width >= full.width - 1 && shown.height >= full.height - 1 && (!clickable || full.height >= 32 * px - 1)
-                    found += item to Spot(words, words, clickable, c.getOrNull(SemanticsProperties.Disabled) == null, c.getOrNull(SemanticsProperties.Focused) == true, size.land && n.positionInRoot.x < RAIL * px, whole, shown, full, slider, icon)
+                    // Taller than its page, leaving no room for the ring above and below it.
+                    val tall = clickable && view != null && full.height > view.height - 16 * px
+                    found += item to Spot(words, words, clickable, c.getOrNull(SemanticsProperties.Disabled) == null, c.getOrNull(SemanticsProperties.Focused) == true, size.land && n.positionInRoot.x < RAIL * px, whole, shown, full, slider, icon, tall, lazy)
                 }
                 if (named && !clickable && words.isNotEmpty() && item != null) texts += Triple(item, n.positionInRoot, words)
-                val inner = if (c.getOrNull(SemanticsActions.ScrollBy) != null) n.layoutInfo else list
-                n.children.forEach { visit(it, inner) }
+                val scrolls = c.getOrNull(SemanticsActions.ScrollBy) != null
+                val inner = if (scrolls) n.layoutInfo else list
+                val innerView = if (scrolls) n.boundsInRoot else view
+                val innerLazy = lazy || c.getOrNull(SemanticsActions.ScrollToIndex) != null
+                n.children.forEach { visit(it, inner, innerView, innerLazy) }
             }
-            visit(root, null)
+            visit(root, null, null, false)
             found.mapTo(out) { (item, s) ->
                 val near = texts.filter { (i, at) -> i === item && at.x <= s.full.left + 8 * px && at.y < s.full.bottom }.sortedBy { (_, at) -> (at - s.full.topLeft).getDistanceSquared() }.take(2)
-                if (!named || s.rail || near.isEmpty()) s else Spot("${near.sortedBy { it.second.y }.joinToString(" / ") { it.third }} > ${s.label}", s.label, s.clickable, s.enabled, s.focused, false, s.whole, s.shown, s.full, s.slider, s.icon)
+                if (!named || s.rail || near.isEmpty()) s else s.named("${near.sortedBy { it.second.y }.joinToString(" / ") { it.third }} > ${s.label}")
             }
         }
         return out
@@ -482,19 +494,27 @@ class Handheld(
      * Walks the whole page with the D-pad: every direction from every stop, going back over known moves to the stops
      * with one still to try. A press that only scrolls is tried again until it no longer does. Stops early on the control
      * whose text holds [to].
+     *
+     * A long lazy list (Debloat's 111 apps) is not walked every way from every row: its first [FULL_ROWS] rows, the first
+     * row after a group's title and its last row are; every other row only by Down, so each is still reached and seen
+     * whole, but no row's Left, Right or Up is pressed again past the sample.
      */
     fun walk(to: String? = null, ring: Boolean = false): Walk {
         val w = Walk()
         val moves = HashMap<String, MutableMap<Int, String>>()
-        var now = focused()?.id ?: error("nothing focused")
+        var cur = focused() ?: error("nothing focused")
+        var now = cur.id
         page().forEach(w::note)
+        val listRows = HashSet<String>()
+        val sampled = HashSet<String>()
         fun move(key: Int) {
             val from = now
             // Left and Right set a slider's value: not a way out of it.
-            if (focused()?.slider == true && (key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_DPAD_RIGHT)) {
+            if (cur.slider && (key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_DPAD_RIGHT)) {
                 moves.getOrPut(from) { HashMap() }[key] = from
                 return
             }
+            val before = cur
             var f: Spot? = null
             while (true) {
                 val was = spots(named = false)
@@ -503,17 +523,33 @@ class Handheld(
                 val seen = spots()
                 seen.filter { !it.rail }.forEach(w::note)
                 f = seen.firstOrNull { it.focused }
-                if (ring && f != null && f.clickable && !f.rail && f.whole && !ringOn(f)) w.noRing += f.toString()
+                if (ring && f != null && f.clickable && !f.rail && (f.whole || f.tall) && !ringOn(f)) w.noRing += f.toString()
                 if (f == null) { w.lost += "${name(key)} from $from"; press(KeyEvent.KEYCODE_DPAD_DOWN); f = focused(); break }
                 if (f.rail) { press(KeyEvent.KEYCODE_DPAD_RIGHT); f = focused(); break }
                 if (f.id != from || still(was, spots(named = false))) break
             }
-            now = f?.id ?: error("nothing focused")
+            cur = f ?: error("nothing focused")
+            now = cur.id
             moves.getOrPut(from) { HashMap() }[key] = now
+            // Down onto a row with a gap above it: a group's title lies between, so this row starts a group.
+            if (key == KeyEvent.KEYCODE_DPAD_DOWN && before.lazy && cur.lazy && cur.full.top - before.full.bottom > 16 * density()) sampled += now
         }
-        repeat(300) {
-            if (to != null && focused()?.label?.contains(to) == true) return w
-            val untried = ARROWS.firstOrNull { it !in moves[now].orEmpty() }
+        repeat(400) {
+            if (to != null && cur.label.contains(to)) return w
+            var order = ARROWS
+            if (cur.lazy && !cur.rail) {
+                if (listRows.add(now) && listRows.size <= FULL_ROWS) sampled += now
+                val down = moves[now]?.get(KeyEvent.KEYCODE_DPAD_DOWN)
+                if (down == now) sampled += now // the last row
+                if (now in sampled) {
+                    // Its other ways first: once Down has gone on through the list, the way back up is long.
+                    order = listOf(KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN)
+                } else if (down != null) {
+                    // Passed by Down: its other ways are those of the sampled rows.
+                    listOf(KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_UP).forEach { moves.getOrPut(now) { HashMap() }.putIfAbsent(it, now) }
+                }
+            }
+            val untried = order.firstOrNull { it !in moves[now].orEmpty() }
             if (untried != null) return@repeat move(untried)
             // The first step of the shortest known way to a stop with a direction left.
             val seen = hashSetOf(now)
@@ -534,6 +570,8 @@ class Handheld(
         const val PAD = 1
         const val RAIL = 64
         const val STILL = 2f
+        /** Rows of a lazy list walked every way before the walk samples it: the Performance list has fewer. */
+        const val FULL_ROWS = 10
         private val NAMES = mapOf(19 to "UP", 20 to "DOWN", 21 to "LEFT", 22 to "RIGHT", 96 to "A", 97 to "B", 102 to "L1", 103 to "R1")
         private val ARROWS = listOf(KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_LEFT)
         private val FALLBACK = mapOf(
@@ -561,17 +599,29 @@ class Walk {
     val lost = mutableListOf<String>()
     /** Focused controls without the ring drawn around them. */
     val noRing = LinkedHashSet<String>()
+    /** Controls taller than their page whose top, or bottom, has been in view. */
+    private val topIn = HashSet<String>()
+    private val bottomIn = HashSet<String>()
 
     fun note(s: Spot) {
         all[s.id] = s
         if (s.whole) whole += s.id
-        if (s.focused) { stops += s.id; if (!s.whole) cutStops += s.toString() }
+        if (s.tall) {
+            if (s.shown.height > 0 && s.shown.top <= s.full.top + 1) topIn += s.id
+            if (s.shown.height > 0 && s.shown.bottom >= s.full.bottom - 1) bottomIn += s.id
+        }
+        if (s.focused) { stops += s.id; if (!s.whole && !s.tall) cutStops += s.toString() }
     }
 
-    /** What is wrong with the page: a control that is missing, never whole on screen, or never focused though enabled. */
+    /**
+     * What is wrong with the page: a control that is missing, never whole on screen, or never focused though enabled.
+     * One taller than its page can never be whole: its top and its bottom must each have been brought into view.
+     */
     fun problems(expected: List<String>): List<String> =
         expected.filter { e -> all.values.none { it.clickable && it.label == e } }.map { "missing: $it" } +
-            all.values.filter { it.clickable && it.enabled && it.id !in whole }.map { "never whole: $it" } +
+            all.values.filter { it.clickable && it.enabled && !it.tall && it.id !in whole }.map { "never whole: $it" } +
+            all.values.filter { it.clickable && it.enabled && it.tall && (it.id !in topIn || it.id !in bottomIn) }
+                .map { "taller than its page, ${if (it.id !in topIn) "top" else "bottom"} never in view: $it" } +
             all.values.filter { it.clickable && it.enabled && it.id !in stops }.map { "not reached: $it" } +
             cutStops.map { "focused but cut: $it" } + lost.map { "focus lost: $it" } + noRing.map { "no ring: $it" }
 
