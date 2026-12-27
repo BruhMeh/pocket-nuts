@@ -116,6 +116,8 @@ class Handheld(
         val held = DeviceInfo::class.java.getDeclaredField("current\$delegate").apply { isAccessible = true }.get(null)
         org.robolectric.util.ReflectionHelpers.setField(held, "_value", DMG_INFO)
         org.robolectric.util.ReflectionHelpers.setField(app as PocketNutsApp, "devices", DeviceRepository(app))
+        // Each test's clock starts over: a time noted by the one before would lie ahead, and A would be taken as too soon.
+        org.robolectric.util.ReflectionHelpers.setField(com.brumeh.pocketnuts.ui.FocusPlaced, "at", null)
         FakeShell.on = root
         FakeShell.charge = charge
         FakeShell.packages = preset().associateWith { it !in removed }
