@@ -584,6 +584,7 @@
     <string name="disp_reset">Voltar ao original</string>
     <string name="disp_black_level_more">Leva o quase preto ao preto, para sombras mais fundas em telas IPS; valores altos escondem detalhes em cenas escuras. Reaplicado depois de reiniciar (root). A inversão e a correção de cores o substituem enquanto ligadas.</string>
     <string name="disp_needs_root">Saturação, nível de preto e contraste precisam de root neste modelo.</string>
+    <string name="disp_unknown_firmware">[TEXTO PENDENTE] Firmware de tela desconhecido: estes controles estão desligados.</string>
     <string name="warm_title">Tom quente</string>
     <string name="warm_desc">Menos luz azul, mais confortável para os olhos à noite.</string>
     <string name="warm_intensity">Intensidade</string>

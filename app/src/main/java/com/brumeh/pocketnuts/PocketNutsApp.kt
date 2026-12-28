@@ -52,7 +52,7 @@ class PocketNutsApp : Application() {
         shell = ShellManager(this)
         devices = DeviceRepository(this)
         hardware = HardwareProbe(shell)
-        optimizations = OptimizationRepository(this, shell)
+        optimizations = OptimizationRepository(this, shell, profileId = devices.profile?.id)
         maintenance = MaintenanceRepository(shell)
         shizukuInstaller = ShizukuInstaller(this, shell)
         deviceReport = DeviceReport(this, shell, devices) {

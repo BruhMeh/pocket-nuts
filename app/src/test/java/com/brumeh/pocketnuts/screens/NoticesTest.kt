@@ -4,6 +4,7 @@ import android.view.Display
 import android.view.KeyEvent
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import com.brumeh.pocketnuts.PocketNutsApp
+import com.brumeh.pocketnuts.optimize.OptimizationRepository
 import com.brumeh.pocketnuts.tdp.AutoTdp
 import com.brumeh.pocketnuts.tdp.ClockCaps
 import com.brumeh.pocketnuts.tdp.LastAbove
@@ -244,6 +245,45 @@ class NoticesTest(private val size: Size, private val lang: String, private val 
         open(TWEAKS)
         val opening = raw("vol_service_off").substringBefore("%2\$d").replace("%1\$s", text("vol_service_label"))
         assertTrue("a line with the steps off", texts().none { it.first.startsWith(opening) })
+    }
+
+    // --- the display controls of a Pocket DMG, whose colors go through the vendor's display service ---
+
+    /** Tweaks with inversion on; [route]: the DMG's own route (else SurfaceFlinger's), whose service answers [answer]. */
+    private fun display(route: Boolean, answer: String = "panel=ok", test: Handheld.() -> Unit) {
+        FakeShell.panel = answer
+        FakeShell.display = "0\n2850\n0\n0\n0\n0\n1\n0"
+        try {
+            screen(rule, name, size, lang, scale, prefs = { app ->
+                val repo = OptimizationRepository(app, (app as PocketNutsApp).shell, profileId = if (route) "pocket_dmg" else null)
+                ReflectionHelpers.setField(app, "optimizations", repo)
+            }) {
+                open(TWEAKS)
+                arrived()
+                test()
+            }
+        } finally {
+            FakeShell.panel = "panel=ok"
+            FakeShell.display = ""
+        }
+    }
+
+    /** Inversion does not replace the matrix on this route: no line says so. Elsewhere it does. */
+    @Test fun inversionLineOnlyWhereItReplacesOurs() {
+        display(route = true) {
+            assertTrue("inversion is said to replace the values", !shows(text("warm_inversion")))
+            assertEquals(3, page().count { it.slider && it.enabled })
+            assertTrue("a reason with nothing wrong", !shows(text("disp_unknown_firmware")))
+        }
+    }
+
+    @Test fun inversionLineStaysOnTheOldRoute() = display(route = false) { assertTrue(shows(text("warm_inversion"))) }
+
+    /** A display service the app does not know: the reason, and every control off. */
+    @Test fun unknownDisplayServiceTurnsTheControlsOff() = display(route = true, answer = "panel=unknown") {
+        assertTrue("no reason on screen", shows(text("disp_unknown_firmware")))
+        assertTrue("root is not what is missing", !shows(text("warm_needs_root")))
+        assertTrue("a control still on: ${page()}", page().none { it.enabled && (it.slider || it.label.startsWith(text("warm_title"))) })
     }
 
     companion object {

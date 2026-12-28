@@ -1,5 +1,6 @@
 package com.brumeh.pocketnuts.optimize
 
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import android.content.Context
@@ -39,6 +40,7 @@ class OptimizationRepository(
     private val hasTelephony: Boolean =
         context.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY),
     private val sdkInt: Int = Build.VERSION.SDK_INT,
+    profileId: String? = null,
 ) {
     private val snapshots = context.getSharedPreferences("opt_snapshots", Context.MODE_PRIVATE)
     private val prefs = context.getSharedPreferences("opt_prefs", Context.MODE_PRIVATE)
@@ -80,8 +82,42 @@ class OptimizationRepository(
         get() = prefs.getFloat(KEY_SATURATION, 1f)
         private set(v) = prefs.edit { putFloat(KEY_SATURATION, v) }
 
+    /** This model's display controls go to the panel in one matrix, not through SurfaceFlinger: see [PanelColor]. */
+    val panelRoute: Boolean = profileId in PanelColor.MODELS
+
+    /** The display service is not the known one, or did not keep a matrix as sent: nothing is written while the app lives. */
+    val panelBlocked = MutableStateFlow(false)
+    private val panelLock = Mutex()
+
+    /** All four values in one write, kept only when it took. One at a time: each is built from what the last one kept. */
+    private suspend fun writePanel(change: (PanelColor) -> PanelColor = { it }): Boolean = panelLock.withLock {
+        val c = change(PanelColor(saturation, blackLevel, contrast, warmTone, warmIntensity))
+        // Blocked means nothing of ours is on, so stock is already there.
+        val ok = if (panelBlocked.value) c.stock else runPanel(c.script())
+        if (ok) {
+            saturation = c.saturation
+            blackLevel = c.blackLevel
+            contrast = c.contrast
+            rememberWarm(c.warm, c.warmIntensity)
+            markMatrixBoot()
+        }
+        ok
+    }
+
+    private suspend fun runPanel(script: String): Boolean {
+        val result = PanelColor.result(runCatching { shell.exec(Privilege.ROOT, script).output }.getOrDefault(""))
+        if (result == PanelColor.UNKNOWN || result == PanelColor.WRONG) panelBlocked.value = true
+        return result == PanelColor.OK
+    }
+
+    /** With nothing set there is no write to find out from: asks the display service, so the page can say it before a change. */
+    suspend fun checkPanel() {
+        if (panelRoute && !ownsMatrix && !panelBlocked.value) panelLock.withLock { runPanel(PanelColor.CHECK_ONLY) }
+    }
+
     /** SurfaceFlinger's saturation call refuses the shell user: root only. */
     suspend fun setSaturation(v: Float): Boolean {
+        if (panelRoute) return writePanel { it.copy(saturation = v) }
         val ok = runCatching { surfaceFlingerOk(shell.exec(Privilege.ROOT, saturationCmd(v))) }.getOrDefault(false)
         if (ok) saturation = v
         return ok
@@ -94,6 +130,7 @@ class OptimizationRepository(
 
     /** Same SurfaceFlinger permission as the saturation: root only. */
     suspend fun setBlackLevel(v: Float): Boolean {
+        if (panelRoute) return writePanel { it.copy(blackLevel = v) }
         val ok = writeMatrix(v, contrast)
         if (ok) blackLevel = v
         if (ok) DisplayMatrixJob.schedule(context)
@@ -106,6 +143,7 @@ class OptimizationRepository(
         private set(v) = prefs.edit { putFloat(KEY_CONTRAST, v) }
 
     suspend fun setContrast(v: Float): Boolean {
+        if (panelRoute) return writePanel { it.copy(contrast = v) }
         val ok = writeMatrix(blackLevel, v)
         if (ok) contrast = v
         if (ok) DisplayMatrixJob.schedule(context)
@@ -151,6 +189,7 @@ class OptimizationRepository(
      * else our own tint in the root matrix, composed with black level and contrast.
      */
     suspend fun setWarm(on: Boolean, intensity: Int): Boolean {
+        if (panelRoute) return writePanel { it.copy(warm = on, warmIntensity = intensity) }
         val ok = if (systemNightLight) {
             val k = DisplayState.kelvinFor(intensity)
             val applied = setNightLightKelvin(k)
@@ -206,6 +245,8 @@ class OptimizationRepository(
      */
     suspend fun reapplyColorMatrix() {
         if (!ownsMatrix) return
+        // The system's matrix does not reach this panel, so there is none to wait for.
+        if (panelRoute) return writePanel().let { }
         val state = displayState()
         if (state?.keepsSystemMatrix == true) return
         val warm = if (systemNightLight) state?.warm else ownWarm
@@ -225,8 +266,8 @@ class OptimizationRepository(
         if (restoreOnStart(ownsMatrix, reapplyAtBoot, prefs.getInt(KEY_MATRIX_BOOT, -1), bootCount())) reapplyColorMatrix()
     }
 
-    /** A black level, contrast or our own warm tone is set: the system's matrix changes have to be watched. */
-    val ownsMatrix: Boolean get() = blackLevel != 0f || contrast != 1f || ownWarm != null
+    /** A black level, contrast or our own warm tone is set (saturation too where it shares their matrix): it has to be kept on. */
+    val ownsMatrix: Boolean get() = blackLevel != 0f || contrast != 1f || ownWarm != null || (panelRoute && saturation != 1f)
 
     /** Anything to put back after a reboot. */
     val hasBootWork: Boolean get() = wanted.isNotEmpty() || saturation != 1f || ownsMatrix
@@ -335,7 +376,7 @@ class OptimizationRepository(
         val boot = android.provider.Settings.Global.getInt(resolver, android.provider.Settings.Global.BOOT_COUNT, 0)
         if (prefs.getInt(KEY_REAPPLIED_BOOT, -1) == boot) return null
         val n = reapplyWanted()
-        if (saturation != 1f) runCatching { shell.exec(Privilege.ROOT, saturationCmd(saturation)) }
+        if (saturation != 1f && !panelRoute) runCatching { shell.exec(Privilege.ROOT, saturationCmd(saturation)) }
         reapplyColorMatrix()
         prefs.edit { putInt(KEY_REAPPLIED_BOOT, boot) }
         android.util.Log.i("PocketNutsOpt", "re-applied $n of ${wanted.size} wanted item(s) for boot $boot")

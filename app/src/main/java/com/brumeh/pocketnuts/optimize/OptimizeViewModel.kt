@@ -23,6 +23,9 @@ import kotlinx.coroutines.launch
 data class OptimizeUiState(
     /** The last display change was refused or not run: root does not reach SurfaceFlinger here. */
     val displayFailed: Boolean = false,
+    /** The display controls bypass the system's matrix here, see [PanelColor]; [panelBlocked]: its service is not the known one. */
+    val panelRoute: Boolean = false,
+    val panelBlocked: Boolean = false,
     val loading: Boolean = true,
     val noAccess: Boolean = false,
     val loadFailed: Boolean = false,
@@ -102,7 +105,7 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
     private val _state = MutableStateFlow(
         OptimizeUiState(
             reapplyAtBoot = repo.reapplyAtBoot, saturation = repo.saturation, blackLevel = repo.blackLevel, contrast = repo.contrast,
-            systemNightLight = repo.systemNightLight, warmTone = repo.warmTone, warmIntensity = repo.warmIntensity,
+            panelRoute = repo.panelRoute, systemNightLight = repo.systemNightLight, warmTone = repo.warmTone, warmIntensity = repo.warmIntensity,
         ),
     )
     val state: StateFlow<OptimizeUiState> = _state.asStateFlow()
@@ -120,6 +123,7 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
         if (fixesMode) DisplayState.KEYS.forEach {
             app.contentResolver.registerContentObserver(Settings.Secure.getUriFor(it), false, displayObserver)
         }
+        viewModelScope.launch { repo.panelBlocked.collect { b -> _state.update { it.copy(panelBlocked = b) } } }
         load()
         val profile = deps.devices.profile
         _state.update { it.copy(volumeSteps = profile?.volumeSteps == true, dualScreen = profile?.form == DeviceForm.DUAL) }
@@ -161,6 +165,7 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
             }
             // The Display card lives here: undo a Night Light toggle that replaced its matrix.
             if (fixesMode && backends.hasRoot) repo.reapplyColorMatrix()
+            if (fixesMode && backends.hasRoot) repo.checkPanel()
             if (fixesMode) readDisplay()
             val items = runCatching { visible(repo.status()) }.getOrNull()
             _state.update {
