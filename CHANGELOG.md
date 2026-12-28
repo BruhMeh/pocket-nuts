@@ -19,6 +19,8 @@
 - **Controller**: Right from the side menu goes back to the control you left. In Performance, B goes back to
   the profile you opened, and a second B leaves the page on wide screens. The first D-pad press after a
   touch keeps the focus where it was if you can still see it.
+- **Controller**: A no longer presses a control that has scrolled off the screen, such as Limit charging on
+  Battery. The first A brings it back into view and the next one presses it.
 - **Device report**: it includes the GPU clock on MediaTek models, or says it cannot be read.
 
 ## 0.9.14
