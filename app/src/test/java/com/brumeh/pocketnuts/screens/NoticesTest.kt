@@ -298,6 +298,17 @@ class NoticesTest(private val size: Size, private val lang: String, private val 
         assertTrue("Tweaks still shows the old value", !shows("1.20×"))
     }
 
+    /** Off this route Undo all has nothing to do with the display: a failure Tweaks shows stays there. */
+    @Test fun undoAllLeavesTheOtherModelsFailureLine() = display(route = false) {
+        for (route in listOf(false, true)) {
+            val vm = com.brumeh.pocketnuts.optimize.OptimizeViewModel(activity.application)
+            val state = ReflectionHelpers.getField<kotlinx.coroutines.flow.MutableStateFlow<com.brumeh.pocketnuts.optimize.OptimizeUiState>>(vm, "_state")
+            state.value = state.value.copy(displayFailed = true, panelRoute = route)
+            vm.applyAll(true)
+            assertEquals(!route, state.value.displayFailed)
+        }
+    }
+
     /** The matrix did not turn off: the page says so beside Undo all, until the next try takes it. */
     @Test fun undoAllSaysWhenTheDisplayDidNotFollow() = display(route = true) {
         val repo = (activity.application as PocketNutsApp).optimizations

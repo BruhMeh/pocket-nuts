@@ -123,7 +123,7 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
         if (fixesMode) DisplayState.KEYS.forEach {
             app.contentResolver.registerContentObserver(Settings.Secure.getUriFor(it), false, displayObserver)
         }
-        viewModelScope.launch { repo.panelBlocked.collect { b -> _state.update { it.copy(panelBlocked = b) }; readPanel() } }
+        if (repo.panelRoute) viewModelScope.launch { repo.panelBlocked.collect { b -> _state.update { it.copy(panelBlocked = b) }; readPanel() } }
         load()
         val profile = deps.devices.profile
         _state.update { it.copy(volumeSteps = profile?.volumeSteps == true, dualScreen = profile?.form == DeviceForm.DUAL) }
@@ -309,7 +309,7 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
 
     fun applyAll(apply: Boolean) {
         if (_state.value.rebooting) return
-        _state.update { it.copy(bulkRunning = true, failedItem = null, lastChanged = null, lastBulk = true, rebootFailed = false, rebootByHand = false, displayFailed = false) }
+        _state.update { it.copy(bulkRunning = true, failedItem = null, lastChanged = null, lastBulk = true, rebootFailed = false, rebootByHand = false, displayFailed = it.displayFailed && !it.panelRoute) }
         viewModelScope.launch {
             val available = _state.value.items.filter { it.status != ItemStatus.UNAVAILABLE && (!apply || it.item.inApplyAll) }
             // Already applied: no command, but re-apply it after reboots.

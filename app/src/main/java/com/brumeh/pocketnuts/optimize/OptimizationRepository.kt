@@ -2,6 +2,8 @@ package com.brumeh.pocketnuts.optimize
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -118,34 +120,46 @@ class OptimizationRepository(
      * Not cancellable: the tile or the page can close between the write and its saving. Off the caller's thread, the
      * page's, as the pending write waits for the disk.
      */
-    private suspend fun writePanel(change: (PanelColor) -> PanelColor = { it }): Boolean = withContext(NonCancellable + Dispatchers.IO) {
-        panelLock.withLock {
-            val saved = PanelColor(saturation, blackLevel, contrast, warmTone, warmIntensity)
-            val want = change(saved)
-            val owed = panelOwed()
-            if (panelBlocked.value) {
-                if (!want.stock) return@withLock false
-                // Nothing of ours is on: stock is already there.
-                if (!owed && prefs.getInt(KEY_MATRIX_BOOT, -1) != bootCount()) return@withLock true.also { keep(want) }
-            }
-            panelPending = "${bootKey()} ${bootCount()}"
-            var sent = want
-            var result = runPanel(want.script())
-            val lost = result == PanelColor.LOST
-            // Once: what is on should be what is saved. A refused write left it off.
-            if (lost || (result == PanelColor.REFUSED && !saved.stock)) { sent = saved; result = runPanel(saved.script()) }
-            when (result) {
-                PanelColor.OK -> { keep(sent); markMatrixBoot(); panelPending = null }
-                PanelColor.WRONG -> { keep(PanelColor(warmIntensity = saved.warmIntensity)); panelPending = null }
-                // Off, as after a restart: values saved are written again by what puts them back.
-                PanelColor.REFUSED -> panelPending = null
-                // Nothing written this time; an earlier write may still be owed.
-                PanelColor.UNKNOWN, PanelColor.FAILED -> if (!owed && !lost) panelPending = null
-            }
-            // After the values: the page reads them again when it hears of this.
-            if (result == PanelColor.UNKNOWN || result == PanelColor.WRONG) panelBlocked.value = true
-            result == PanelColor.OK && sent == want
+    private suspend fun writePanel(change: (PanelColor) -> PanelColor): Boolean =
+        withContext(NonCancellable + Dispatchers.IO) { panelLock.withLock { writeLocked(change) } }
+
+    /**
+     * Puts the saved values on, in one try: a lost one stays pending for the next. The boot broadcast waits for this, so
+     * a caller out of time no longer waits for the lock and starts no write; one begun is still saved.
+     */
+    private suspend fun writeSaved(): Boolean {
+        val caller = currentCoroutineContext()
+        return panelLock.withLock { withContext(NonCancellable + Dispatchers.IO) { writeLocked({ it }) { caller.isActive } } }
+    }
+
+    private suspend fun writeLocked(change: (PanelColor) -> PanelColor, go: () -> Boolean = { true }): Boolean {
+        val saved = PanelColor(saturation, blackLevel, contrast, warmTone, warmIntensity)
+        val want = change(saved)
+        val owed = panelOwed()
+        if (panelBlocked.value) {
+            if (!want.stock) return false
+            // Nothing of ours is on: stock is already there.
+            if (!owed && prefs.getInt(KEY_MATRIX_BOOT, -1) != bootCount()) return true.also { keep(want) }
         }
+        val mark = "${bootKey()} ${bootCount()}"
+        if (!go()) return false
+        panelPending = mark
+        var sent = want
+        var result = runPanel(want.script())
+        val lost = result == PanelColor.LOST
+        // Once, unless that is what was sent: what is on should be what is saved. A refused write left it off.
+        if (want != saved && (lost || (result == PanelColor.REFUSED && !saved.stock))) { sent = saved; result = runPanel(saved.script()) }
+        when (result) {
+            PanelColor.OK -> { keep(sent); markMatrixBoot(); panelPending = null }
+            PanelColor.WRONG -> { keep(PanelColor(warmIntensity = saved.warmIntensity)); panelPending = null }
+            // Off, as after a restart: values saved are written again by what puts them back.
+            PanelColor.REFUSED -> panelPending = null
+            // Nothing written this time; an earlier write may still be owed.
+            PanelColor.UNKNOWN, PanelColor.FAILED -> if (!owed && !lost) panelPending = null
+        }
+        // After the values: the page reads them again when it hears of this.
+        if (result == PanelColor.UNKNOWN || result == PanelColor.WRONG) panelBlocked.value = true
+        return result == PanelColor.OK && sent == want
     }
 
     private fun keep(c: PanelColor) {
@@ -303,7 +317,7 @@ class OptimizationRepository(
     suspend fun reapplyColorMatrix() {
         // The system's matrix does not reach this panel, so there is none to wait for.
         if (panelRoute) {
-            if (panelOwed() || ownsMatrix) writePanel()
+            if (panelOwed() || ownsMatrix) writeSaved()
             return
         }
         if (!ownsMatrix) return
@@ -325,6 +339,10 @@ class OptimizationRepository(
     suspend fun restoreMatrixOnStart() {
         if ((panelRoute && panelOwed()) || restoreOnStart(ownsMatrix, reapplyAtBoot, prefs.getInt(KEY_MATRIX_BOOT, -1), bootCount())) reapplyColorMatrix()
     }
+
+    /** This boot's re-apply has not run yet and will write the color, last: app start must not go before it. */
+    val colorWaitsForBoot: Boolean
+        get() = panelRoute && reapplyAtBoot && bootCount().let { it != prefs.getInt(KEY_REAPPLIED_BOOT, -1) && it != prefs.getInt(KEY_MATRIX_BOOT, -1) }
 
     /** A black level, contrast or our own warm tone is set (saturation and an unsettled write too where [panelRoute]): it has to be kept on. */
     val ownsMatrix: Boolean get() = blackLevel != 0f || contrast != 1f || ownWarm != null || (panelRoute && (saturation != 1f || panelPending != null))

@@ -187,6 +187,59 @@ class DisplayRouteTest {
         }
     }
 
+    /** At boot the color comes after everything else, in one shell call whatever its result: the broadcast waits for it. */
+    @Test fun atBootTheColorIsLastAndTriedOnce() = runBlocking {
+        val r = withContrast()
+        r.want(com.brumeh.pocketnuts.optimize.OptimizationCatalog.items.first { it.id == "keep_ram" })
+        bootCount(41)
+        answer("")
+        r.reapplyOncePerBoot()
+        val sent = sent()
+        assertEquals(listOf(contrast.script()), sent.filter { "display.qservice" in it })
+        assertEquals(contrast.script(), sent.last())
+        // The status read, then what puts the item back.
+        assertTrue("$sent", sent.size > 2)
+        // Still marked: the next start settles it.
+        val prefs = app.getSharedPreferences("opt_prefs", 0)
+        assertTrue("panel_pending_boot" in prefs.all)
+        restarted().restoreMatrixOnStart()
+        assertEquals(listOf(contrast.script()), sent())
+        assertFalse("panel_pending_boot" in prefs.all)
+    }
+
+    /** Out of time while it waits for another write: it ends there, and writes nothing later. */
+    @Test fun aBootOutOfTimeStartsNoWrite() = runBlocking {
+        val r = withContrast()
+        val held = CompletableDeferred<Unit>()
+        val inside = CompletableDeferred<Unit>()
+        FakeShell.onPanel = { inside.complete(Unit); kotlinx.coroutines.withTimeoutOrNull(10_000) { held.await() }; "panel=ok" }
+        val other = launch(Dispatchers.Default) { r.setBlackLevel(.05f) }
+        inside.await()
+        val start = System.nanoTime()
+        kotlinx.coroutines.withTimeoutOrNull(100) { r.reapplyColorMatrix() }
+        assertTrue(System.nanoTime() - start < 3_000_000_000)
+        held.complete(Unit)
+        other.join()
+        assertEquals(1, sent().size)
+    }
+
+    /** App start leaves the color to the boot re-apply, which may still be busy with the rest; only where we draw it. */
+    @Test fun appStartWaitsForTheBootReapply() = runBlocking {
+        val r = withContrast()
+        assertFalse(r.colorWaitsForBoot)
+        bootCount(41)
+        assertTrue(r.colorWaitsForBoot)
+        r.reapplyAtBoot = false
+        assertFalse(r.colorWaitsForBoot)
+        r.reapplyAtBoot = true
+        r.reapplyOncePerBoot()
+        assertFalse(r.colorWaitsForBoot)
+        val other = repo(null)
+        other.setContrast(1.04f)
+        bootCount(42)
+        assertFalse(other.colorWaitsForBoot)
+    }
+
     /** One refused write is not a service that works otherwise: off now, so the saved values go back, and nothing blocks. */
     @Test fun aRefusedWriteKeepsTheValues() = runBlocking {
         val r = withContrast("panel=refused")
