@@ -51,7 +51,9 @@ class NoticesTest(private val size: Size, private val lang: String, private val 
                 applicationInfo = android.content.pm.ApplicationInfo().also { it.packageName = GAME; it.nonLocalizedLabel = LABEL }
             })
             val tdp = (app as PocketNutsApp).tdp
+            // The notice describes the caps in use: the game's own profile, or Default with that same target.
             if (profile) tdp.update { it.copy(games = mapOf(GAME to ClockCaps(autoFps = target))) }
+            else tdp.update { it.copy(default = it.default.copy(autoFps = target)) }
             @Suppress("UNCHECKED_CAST")
             val runtime = ReflectionHelpers.getField<Any>(tdp, "_runtime") as MutableStateFlow<TdpRuntime>
             runtime.value = TdpRuntime(aboveTarget = LastAbove(LABEL, GAME, fps, target, hz, System.currentTimeMillis()))
@@ -81,17 +83,45 @@ class NoticesTest(private val size: Size, private val lang: String, private val 
 
     private fun Handheld.notice() = text("tdp_above_target", 120, 60)
 
-    /** The notice's text whole on screen. */
-    private fun Handheld.noticeWhole() =
-        assertTrue("the notice is not whole: ${texts().firstOrNull { it.first == notice() }}", texts().any { it.first == notice() && it.third })
+    /** Every text that was whole on screen at some step of the way down to the notice's buttons. */
+    private val wholeSeen = HashSet<String>()
 
-    /** Each of [buttons], reached by the D-pad, is whole while it has the focus. */
-    private fun Handheld.buttonsWhole(buttons: List<String>) {
-        for (b in buttons) {
-            goTo(b)
-            assertTrue("$b is not whole: ${focused()}", focused()?.whole == true)
-        }
+    private fun Handheld.lookForNotice() {
+        texts().filter { it.third }.mapTo(wholeSeen) { it.first }
     }
+
+    private fun Handheld.noticeSeen() = notice() in wholeSeen
+
+    /**
+     * Down from where the profile opened to the notice's [first] button, looking for its text whole on the way; it
+     * must stop on [first], not pass it for [other] (Down skipping it).
+     */
+    private fun Handheld.downTo(first: String, other: String?) {
+        lookForNotice()
+        repeat(30) {
+            val l = focused()?.label.orEmpty()
+            if (l.contains(first) || (other != null && l.contains(other))) return@repeat
+            press(KeyEvent.KEYCODE_DPAD_DOWN)
+            lookForNotice()
+        }
+        val l = focused()?.label.orEmpty()
+        assertTrue("Down reached \"$other\" without stopping on \"$first\": it skipped it", other == null || !l.contains(other))
+        assertTrue("Down never reached \"$first\": ${focused()}", l.contains(first))
+        frames(400)
+    }
+
+    /** From the notice's first button to [second]: Right when they sit side by side, Down when stacked. */
+    private fun Handheld.toSecond(second: String) {
+        val f = focused()!!
+        val s = page().firstOrNull { it.label.contains(second) } ?: error("no \"$second\" button: ${page()}")
+        val beside = s.full.center.y in f.full.top..f.full.bottom
+        press(if (beside) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_DOWN)
+        lookForNotice()
+        assertTrue("${if (beside) "Right" else "Down"} from the first button: ${focused()}", focused()?.label?.contains(second) == true)
+        frames(400)
+    }
+
+    private fun Handheld.wholeNow(what: String) = assertTrue("$what is not whole while it has the focus: ${focused()}", focused()?.whole == true)
 
     private val rates = listOf(60, 90, 120)
 
@@ -100,16 +130,22 @@ class NoticesTest(private val size: Size, private val lang: String, private val 
         gameProfile()
         val (hz, target) = AutoTdp.aboveChoices(60, 120.0, rates, 120)
         assertTrue("no screen rate fits 60 to 78 Hz among $rates", hz != null)
-        noticeWhole()
-        buttonsWhole(listOf(text("tdp_above_screen", hz!!), text("tdp_above_target_set", target)))
+        val screenButton = text("tdp_above_screen", hz!!)
+        val targetButton = text("tdp_above_target_set", target)
+        downTo(screenButton, targetButton)
+        wholeNow(screenButton)
+        toSecond(targetButton)
+        wholeNow(targetButton)
+        assertTrue("the notice's text was never whole on the way down to its buttons", noticeSeen())
     }
 
     /** A on "Screen at N Hz": the notice goes, the ring is on the refresh chip now set, whole on screen. */
     @Test fun aboveScreenButton() = above(rates, profile = true) {
         gameProfile()
-        val hz = AutoTdp.aboveChoices(60, 120.0, rates, 120).first!!
-        goTo(text("tdp_above_screen", hz))
-        slowA()
+        val (hz0, target) = AutoTdp.aboveChoices(60, 120.0, rates, 120)
+        val hz = hz0!!
+        downTo(text("tdp_above_screen", hz), text("tdp_above_target_set", target))
+        press(KeyEvent.KEYCODE_BUTTON_A)
         assertTrue("the notice stays after the screen's rate was set", !shows(notice()))
         val f = focused()
         assertTrue("after the press: $f", f != null && f.label.contains("$hz Hz") && f.whole)
@@ -119,9 +155,10 @@ class NoticesTest(private val size: Size, private val lang: String, private val 
     /** A on "Target N FPS": the notice goes, the ring is on the target chip now set, whole on screen. */
     @Test fun aboveTargetButton() = above(rates, profile = true) {
         gameProfile()
-        val target = AutoTdp.aboveChoices(60, 120.0, rates, 120).second
-        goTo(text("tdp_above_target_set", target))
-        slowA()
+        val (hz, target) = AutoTdp.aboveChoices(60, 120.0, rates, 120)
+        downTo(text("tdp_above_screen", hz!!), text("tdp_above_target_set", target))
+        toSecond(text("tdp_above_target_set", target))
+        press(KeyEvent.KEYCODE_BUTTON_A)
         assertTrue("the notice stays after the target was set", !shows(notice()))
         val f = focused()
         assertTrue("after the press: $f", f != null && f.label.contains("$target FPS") && f.whole)
@@ -132,11 +169,12 @@ class NoticesTest(private val size: Size, private val lang: String, private val 
     @Test fun aboveOnDefault() = above(rates, profile = false) {
         defaultProfile()
         val newProfile = text("tdp_above_new_profile", LABEL)
-        assertTrue("the new profile line is not whole", texts().any { it.first == newProfile && it.third })
-        noticeWhole()
-        val target = AutoTdp.aboveChoices(60, 120.0, rates, 120).second
-        goTo(text("tdp_above_target_set", target))
-        slowA()
+        val (hz, target) = AutoTdp.aboveChoices(60, 120.0, rates, 120)
+        downTo(text("tdp_above_screen", hz!!), text("tdp_above_target_set", target))
+        toSecond(text("tdp_above_target_set", target))
+        assertTrue("the notice's text was never whole on the way down to its buttons", noticeSeen())
+        assertTrue("the new profile line was never whole on the way down to the buttons", newProfile in wholeSeen)
+        press(KeyEvent.KEYCODE_BUTTON_A)
         val made = (activity.application as PocketNutsApp).tdp.settings.value.games[GAME]
         assertEquals("the new profile's target", target, made?.autoFps)
         val f = focused()
@@ -148,24 +186,23 @@ class NoticesTest(private val size: Size, private val lang: String, private val 
         gameProfile()
         val (hz, target) = AutoTdp.aboveChoices(60, 120.0, listOf(120), 120)
         assertEquals("a screen rate fits", null, hz)
-        noticeWhole()
+        val targetButton = text("tdp_above_target_set", target)
+        downTo(targetButton, null)
+        wholeNow(targetButton)
         assertTrue("a screen button shows: ${page()}", page().none { it.label.startsWith(text("tdp_above_screen", 0).substringBefore("0")) })
-        buttonsWhole(listOf(text("tdp_above_target_set", target)))
+        assertTrue("the notice's text was never whole on the way down to its button", noticeSeen())
+        // The cap line sits under the button: whole now, or after one more Down.
         val cap = text("tdp_above_cap", 60)
-        assertTrue("the cap line is not whole", texts().any { it.first == cap && it.third })
-    }
-
-    /** A, once the app takes it again: it takes no A for 350 ms after it placed the focus (TOO_SOON_MS). */
-    private fun Handheld.slowA() {
-        frames(400)
-        press(KeyEvent.KEYCODE_BUTTON_A)
+        if (texts().none { it.first == cap && it.third }) press(KeyEvent.KEYCODE_DPAD_DOWN)
+        assertTrue("the cap line is not whole under the button", texts().any { it.first == cap && it.third })
     }
 
     // --- volume steps with their service off in Android ---
 
     /** The Pocket Advance with [steps] (0: off) and its volume service [listed] in Android's accessibility list or not. */
     private fun volume(steps: Int, listed: Boolean, test: Handheld.() -> Unit) {
-        assumeTrue("a landscape case", size.land)
+        // The Pocket Advance's window is the MICRO shape, 640x427: the only one with volume steps.
+        assumeTrue("the Pocket Advance's shape", size == Size.MICRO)
         screen(rule, name, size, lang, scale, info = Handheld.KPA_INFO, prefs = { app ->
             (app as PocketNutsApp).tdp.update { it.copy(fineVolume = steps) }
             listService(app, listed)
@@ -179,11 +216,16 @@ class NoticesTest(private val size: Size, private val lang: String, private val 
 
     private fun Handheld.serviceOff(steps: Int) = text("vol_service_off", text("vol_service_label"), 15 * steps)
 
-    /** Steps chosen, the service not listed: the line under the chips, whole once the D-pad is on the chip in use. */
+    /**
+     * Steps chosen, the service not listed: the line under the chips, whole once the D-pad is on the chip in use, or
+     * at the larger font within the next presses of Down.
+     */
     @Test fun volumeServiceOff() = volume(3, listed = false) {
         open(TWEAKS)
         goTo(text("vol_steps", 45))
-        assertTrue("the line is not whole under the chips", texts().any { it.first == serviceOff(3) && it.third })
+        fun whole() = texts().any { it.first == serviceOff(3) && it.third }
+        repeat(if (scale > 1f) 4 else 0) { if (!whole()) press(KeyEvent.KEYCODE_DPAD_DOWN) }
+        assertTrue("the line is never whole under the chips", whole())
     }
 
     /** The service listed again in Android (and the app back in front): the line goes. */
@@ -208,6 +250,6 @@ class NoticesTest(private val size: Size, private val lang: String, private val 
 
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0} {1} x{2}")
-        fun windows() = Screens.windows("DMG en 1.0,BLOCK en 1.0")
+        fun windows() = Screens.windows("DMG en 1.0,BLOCK en 1.0,MICRO en 1.0")
     }
 }
