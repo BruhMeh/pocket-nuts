@@ -2,9 +2,24 @@
 
 ## Unreleased
 
-- **AYANEO Pocket S2** (not the Pro) gets its own profile, made from a user's device report: the S2 Pro's
+- **AYANEO Pocket S2** (not the Pro) gets its own profile, made from a device report: the S2 Pro's
   debloat preset and device fixes. Not tested on a unit yet.
-- **Debloat**: AYANEO's home no longer closes after a Debloat.
+- **AutoTDP**: when a game runs at the screen's rate, far above its target, AutoTDP waits and saves nothing.
+  The game's profile now says so and offers two ways out: a lower screen rate or a higher target.
+- **Debloat**: AYANEO's home no longer closes after a Debloat. The two system packages it needs now stay
+  installed; if you removed them before, you can restore them.
+- **Debloat on small screens**: more of the app list fits, and Restore and Remove no longer disappear
+  while you search. The side effects question shows the picked apps that have one.
+- **Display**: black level and contrast come back by themselves after you turn colour inversion or colour
+  correction off.
+- **Konkr Pocket Advance**: Tweaks says when the volume steps service is off in Android's accessibility
+  settings. Picking the same number turns it back on.
+- **Live and overlay**: where the clock limit cannot be read, they show the clock alone instead of "0 MHz".
+- **Confirmations** opened by touch or with the controller come into view with both buttons whole.
+- **Controller**: Right from the side menu goes back to the control you left. In Performance, B goes back to
+  the profile you opened, and a second B leaves the page on wide screens. The first D-pad press after a
+  touch keeps the focus where it was if you can still see it.
+- **Device report**: it includes the GPU clock on MediaTek models, or says it cannot be read.
 
 ## 0.9.14
 
