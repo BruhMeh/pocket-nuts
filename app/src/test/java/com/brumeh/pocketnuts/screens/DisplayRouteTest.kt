@@ -59,11 +59,12 @@ class DisplayRouteTest {
     @Test fun everyOtherModelSendsTheSameCommands() {
         val others = DeviceCatalog.parse(app.assets.open("devices/devices.json").bufferedReader().readText()).profiles.map { it.id }.filter { it !in ROUTE && it != "pocket_ds" } + null
         assertTrue(others.size > 15)
-        for (id in others) assertEquals("$id", BEFORE, everyPath(repo(id)))
+        for (id in others - "pocket_ace") assertEquals("$id", BEFORE, everyPath(repo(id)))
+        assertTrue("pocket_s_mini" in others)
     }
 
     @Test fun undoAllReachesTheDisplayControlsOnlyOnThisRoute() = runBlocking {
-        for ((id, left) in listOf(null to 1.04f) + ROUTE.map { it to 1f }) {
+        for ((id, left) in listOf(null to 1.04f) + (ROUTE + "pocket_ace").map { it to 1f }) {
             val r = repo(id)
             r.setContrast(1.04f)
             sent()
@@ -73,7 +74,7 @@ class DisplayRouteTest {
         }
     }
 
-    @Test fun theRouteSendsOneMatrixAndNothingToSurfaceFlinger() = ROUTE.forEach(::sendsOneMatrix)
+    @Test fun theRouteSendsOneMatrixAndNothingToSurfaceFlinger() = (ROUTE + "pocket_ace").forEach(::sendsOneMatrix)
 
     private fun sendsOneMatrix(id: String) = runBlocking {
         val r = repo(id)
