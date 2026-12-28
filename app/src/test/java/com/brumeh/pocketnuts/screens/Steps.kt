@@ -14,8 +14,9 @@ const val TWEAKS = 5
 /** Runs [test] on a [Handheld]; a failure carries a picture of the window and the keys pressed. */
 fun screen(
     rule: ComposeTestRule, name: TestName, size: Size, lang: String, scale: Float,
-    removed: Set<String> = emptySet(), prefs: (android.content.Context) -> Unit = {}, charge: Boolean = false, test: Handheld.() -> Unit,
-) = Handheld(rule, size, lang, scale, removed = removed, prefs = prefs, charge = charge).use {
+    removed: Set<String> = emptySet(), prefs: (android.content.Context) -> Unit = {}, charge: Boolean = false,
+    info: com.brumeh.pocketnuts.device.DeviceInfo = Handheld.DMG_INFO, test: Handheld.() -> Unit,
+) = Handheld(rule, size, lang, scale, removed = removed, prefs = prefs, charge = charge, info = info).use {
     try {
         it.test()
     } catch (e: org.junit.AssumptionViolatedException) {

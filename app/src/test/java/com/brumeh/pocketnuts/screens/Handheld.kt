@@ -101,6 +101,7 @@ class Spot(
 class Handheld(
     private val rule: ComposeTestRule, val size: Size, lang: String = "en", scale: Float = 1f,
     root: Boolean = true, removed: Set<String> = emptySet(), prefs: (android.content.Context) -> Unit = {}, charge: Boolean = false,
+    info: DeviceInfo = DMG_INFO,
 ) : AutoCloseable {
     private val app get() = RuntimeEnvironment.getApplication()
     private val controller: org.robolectric.android.controller.ActivityController<MainActivity>
@@ -112,9 +113,9 @@ class Handheld(
             override fun select(uri: URI) = listOf(if (uri.host == "127.0.0.1") Proxy.NO_PROXY else Proxy(Proxy.Type.HTTP, InetSocketAddress("127.0.0.1", 1)))
             override fun connectFailed(uri: URI, sa: SocketAddress, e: java.io.IOException) = Unit
         })
-        // The app reads the model once per process, before a test starts: every test is a Pocket DMG.
+        // The app reads the model once per process, before a test starts: each test sets its own (a Pocket DMG unless it says).
         val held = DeviceInfo::class.java.getDeclaredField("current\$delegate").apply { isAccessible = true }.get(null)
-        org.robolectric.util.ReflectionHelpers.setField(held, "_value", DMG_INFO)
+        org.robolectric.util.ReflectionHelpers.setField(held, "_value", info)
         org.robolectric.util.ReflectionHelpers.setField(app as PocketNutsApp, "devices", DeviceRepository(app))
         // Each test's clock starts over: a time noted by the one before would lie ahead, and A would be taken as too soon.
         org.robolectric.util.ReflectionHelpers.setField(com.brumeh.pocketnuts.ui.FocusPlaced, "at", null)
@@ -156,6 +157,12 @@ class Handheld(
             close()
             throw e
         }
+    }
+
+    /** The app goes to the background and comes back (another app in front a moment): what it reads on resume is read again. */
+    fun resume() {
+        controller.pause().resume()
+        settle()
     }
 
     override fun close() {
@@ -588,6 +595,8 @@ class Handheld(
         )
 
         val DMG_INFO = DeviceInfo("AYANEO", "AYANEO", "Pocket DMG", "PocketDMG", "AYANEO_PocketDMG", "SG8275", "13", 33, "test")
+        /** The Konkr Pocket Advance: the only profile with volume steps. Its firmware calls itself AYANEO. */
+        val KPA_INFO = DeviceInfo("AYANEO", "AYANEO", "Pocket Advance", "GT78-VN", "GT78-VN", "MT6785", "12", 33, "BW03_test")
 
         /** The DMG's debloat preset, as the app reads it. */
         fun preset(): List<String> = Regex("\"packageName\":\\s*\"([^\"]+)\"").findAll(
