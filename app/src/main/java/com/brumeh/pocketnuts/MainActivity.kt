@@ -100,6 +100,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import com.brumeh.pocketnuts.ui.HomeScreen
 import com.brumeh.pocketnuts.ui.movesOrClicks
 import com.brumeh.pocketnuts.ui.tooSoon
+import com.brumeh.pocketnuts.ui.UnseenPress
 import com.brumeh.pocketnuts.ui.heldWhilePlacing
 import com.brumeh.pocketnuts.ui.FocusPlaced
 import com.brumeh.pocketnuts.ui.placeFocus
@@ -471,6 +472,12 @@ class MainActivity : ComponentActivity() {
         // the placing: once held, a press is dead to its end, so even held past the 5 s nothing is pressed.
         if (holdDpad(event.keyCode)) { presses.forget(event.keyCode); return true to "held-placing" }
         if (tooSoon(event.keyCode, event.downTime, FocusPlaced.at)) { presses.forget(event.keyCode); return true to "too-soon" }
+        // A on a control scrolled out of its pane brings it back and presses nothing; its up (and A's DPAD_CENTER fallback)
+        // go with it. Not the first key after a touch, which only shows the focus.
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0 && !window.decorView.isInTouchMode && UnseenPress.taken(event.keyCode)) {
+            presses.forget(event.keyCode)
+            return true to "out-of-view"
+        }
         // Start has no action here. Unhandled, Android sends its key map's fallback, DPAD_CENTER, which clicked
         // the focused control; consumed (down and up), after a touch it only shows the focus, like the D-pad.
         if (event.keyCode == KeyEvent.KEYCODE_BUTTON_START) {
