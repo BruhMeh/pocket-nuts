@@ -116,12 +116,15 @@ class PanelColorTest {
      * Runs a script against a stand-in for the display service that keeps what it is sent, as the real one does.
      * Returns the result and the matrix left on ("off" when none), and in [calls] the parcels it got.
      */
-    private fun run(script: String, hashes: String = KNOWN, client: String = "00000000 00000008 00000003 00000000", write: Int = 0, off: Int = 0, keeps: Boolean = true, before: String = "off"): Pair<String?, String> {
+    private fun run(script: String, hashes: String = KNOWN, client: String = "00000000 00000008 00000003 00000000", write: Int = 0, off: Int = 0, keeps: Boolean = true, reads: Boolean = true, missing: String? = null, before: String = "off"): Pair<String?, String> {
         assumeTrue("needs sh", runCatching { ProcessBuilder("sh", "-c", "true").start().waitFor() == 0 }.getOrDefault(false))
         val dir = java.nio.file.Files.createTempDirectory("panel").toFile()
         val d = dir.path.replace('\\', '/')
         File(dir, "on").writeText(before)
         File(dir, "calls").writeText("")
+        // The libraries the script looks at.
+        Regex("/vendor/(lib64|bin/hw)/[^\\s\"]+").findAll(script).map { it.value }.filter { missing == null || missing !in it }
+            .forEach { File(dir, it).apply { parentFile!!.mkdirs(); writeText("") } }
         val f = File(dir, "run.sh")
         f.writeText(
             """
@@ -133,7 +136,7 @@ class PanelColorTest {
                 "103 0") [ $off = 0 ] && echo off > $d/on; echo "Result: Parcel(0000000$off 00000000   '........')" ;;
                 "103 1") shift 8; [ $write = 0 ] && ${if (keeps) "echo \"\$*\"" else "echo \"\$* 0\" | cut -d' ' -f2-"} > $d/on
                   echo "Result: Parcel(0000000$write 00000000   '........')" ;;
-                "102 3") echo "Result: Parcel("
+                "102 3") echo "Result: Parcel(${if (reads) "" else "NULL)"}"; ${if (reads) "" else "return"}
                   set -- 0 280 1 1 ${'$'}(cat $d/on); n=0
                   while [ ${'$'}# -gt 0 ]; do
                     printf '  0x%08x: %08x %08x %08x %08x '"'"': (a'"'"'0000'"'"'\n' ${'$'}n ${'$'}((${'$'}1 & 0xffffffff)) ${'$'}((${'$'}2 & 0xffffffff)) ${'$'}((${'$'}3 & 0xffffffff)) ${'$'}((${'$'}4 & 0xffffffff))
@@ -141,7 +144,7 @@ class PanelColorTest {
                   done; echo ")" ;;
               esac
             }
-            """.trimIndent() + "\n" + script.replace("/vendor/bin/vndservice", "vnd") + "\necho still here\n",
+            """.trimIndent() + "\n" + script.replace("/vendor/bin/vndservice", "vnd").replace("/vendor/", "$d/vendor/") + "\necho still here\n",
         )
         val out = ProcessBuilder("sh", f.path).redirectErrorStream(true).start().inputStream.bufferedReader().readText()
         // `exit` ends the script's own subshell, not a session that stays open.
@@ -174,6 +177,10 @@ class PanelColorTest {
         assertEquals(emptyList<String>(), calls)
         assertEquals("unknown" to on, run(warm.script(), client = "00000000 00000008 00000002 00000000", before = on))
         assertEquals(listOf("0 8 0 1"), calls)
+        // One of the files is not there: another build too, though only three hashes come.
+        for (file in listOf("libsdmcore", "libsdm-color", "libsdedrm", "composer-service"))
+            assertEquals(file, "unknown" to on, run(warm.script(), hashes = KNOWN.substringBeforeLast(" "), missing = file, before = on))
+        assertEquals(emptyList<String>(), calls)
         // Hashes not read, or not all; no answer, an error or an empty one: nothing written, and nothing learned.
         for (hashes in listOf("", KNOWN.substringBeforeLast(" "), KNOWN.replace("20cee17b", "zzzzzzzz"))) {
             assertEquals(hashes, "failed" to on, run(warm.script(), hashes = hashes, before = on))
@@ -186,7 +193,10 @@ class PanelColorTest {
     }
 
     @Test fun aMatrixNotKeptAsSentIsTurnedOff() {
-        assertEquals("wrong" to "off", run(warm.script(), write = 7, before = "1 2 3"))
+        // Refused, or taken and not read back: nothing learned about the layout, and off.
+        assertEquals("refused" to "off", run(warm.script(), write = 7, before = "1 2 3"))
+        assertEquals("refused" to "off", run(warm.script(), reads = false))
+        assertEquals("lost" to "1 2 3", run(warm.script(), write = 7, off = 7, before = "1 2 3"))
         assertEquals("wrong" to "off", run(warm.script(), keeps = false))
         assertEquals("0 24 103 0 3 0 0 0", calls.last())
         // Not turned off either: the color left on is not one the app chose.

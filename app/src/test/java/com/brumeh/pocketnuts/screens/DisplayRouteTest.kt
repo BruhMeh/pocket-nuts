@@ -37,7 +37,12 @@ class DisplayRouteTest {
         return OptimizationRepository(app, app.shell, profileId = id)
     }
 
-    private fun sent() = FakeShell.commands.filter { it != "id -u" }.also { FakeShell.commands.clear() }
+    private fun raw() = FakeShell.commands.filter { it != "id -u" }.also { FakeShell.commands.clear() }
+
+    /** Without the read of the boot a write began in. */
+    private fun sent() = raw().filter { "boot_id" !in it }
+
+    private fun bootCount(n: Int) = android.provider.Settings.Global.putInt(app.contentResolver, android.provider.Settings.Global.BOOT_COUNT, n)
 
     /** Every way the display values are written: sliders, the job, app start, boot, a settings file. */
     private fun everyPath(r: OptimizationRepository): List<String> = runBlocking {
@@ -48,7 +53,7 @@ class DisplayRouteTest {
         r.importSettings(emptySet(), .8f, .02f, .95f, true, false, 50)
         r.setSaturation(1f); r.setBlackLevel(0f); r.setContrast(1f)
         r.reapplyColorMatrix()
-        sent()
+        raw()
     }
 
     @Test fun everyOtherModelSendsTheSameCommands() {
@@ -111,6 +116,7 @@ class DisplayRouteTest {
     @After fun plainAnswers() {
         FakeShell.onPanel = null
         FakeShell.on = true
+        bootCount(0)
     }
 
     /** The app started again in the same boot: what it left on disk, a new repository. */
@@ -136,18 +142,79 @@ class DisplayRouteTest {
 
     @Test fun afterARebootABlockedServiceHasNothingToTurnOff() = runBlocking {
         withContrast()
-        android.provider.Settings.Global.putInt(app.contentResolver, android.provider.Settings.Global.BOOT_COUNT, 41)
-        try {
-            val r = restarted()
-            answer("panel=unknown")
-            r.reapplyOncePerBoot()
+        bootCount(41)
+        val r = restarted()
+        answer("panel=unknown")
+        r.reapplyOncePerBoot()
+        sent()
+        assertTrue(r.panelBlocked.value && r.panelToStock())
+        assertEquals(emptyList<String>(), sent())
+        assertEquals(1f, r.contrast)
+    }
+
+    /** The matrix does not outlive a restart, so neither does a write that was not settled before it. */
+    @Test fun aRestartSettlesAPendingWrite() = runBlocking {
+        for (boot in listOf(false, true)) {
+            bootCount(0)
+            withContrast("", "").run { reapplyAtBoot = boot; assertFalse(setBlackLevel(.05f)) }
+            bootCount(41)
+            // Not re-applied when the user does not want it.
             sent()
-            assertTrue(r.panelBlocked.value && r.panelToStock())
+            restarted().restoreMatrixOnStart()
+            assertEquals(if (boot) listOf(contrast.script()) else emptyList(), sent())
+            // The firmware was updated: nothing is on, and nothing is owed.
+            bootCount(42)
+            val r = restarted()
+            answer("panel=unknown", "panel=unknown")
+            r.reapplyColorMatrix()
+            assertTrue(r.panelBlocked.value)
+            sent()
+            assertTrue(r.panelToStock())
             assertEquals(emptyList<String>(), sent())
-            assertEquals(1f, r.contrast)
-        } finally {
-            android.provider.Settings.Global.putInt(app.contentResolver, android.provider.Settings.Global.BOOT_COUNT, 0)
+            assertFalse(r.ownsMatrix)
         }
+    }
+
+    /** The kernel's id could be read only at one of the two: the boot count decides. */
+    @Test fun aPendingWriteNamedTheOtherWay() = runBlocking {
+        val prefs = app.getSharedPreferences("opt_prefs", 0)
+        for ((count, owed) in listOf(7 to true, 8 to false)) {
+            repo("pocket_dmg")
+            prefs.edit().putString("panel_pending_boot", "01234567-89ab-cdef-0123-456789abcdef 7").commit()
+            bootCount(count)
+            restarted().run { reapplyAtBoot = false; restoreMatrixOnStart(); assertFalse(ownsMatrix) }
+            assertEquals(if (owed) listOf(PanelColor().script()) else emptyList(), sent())
+        }
+    }
+
+    /** One refused write is not a service that works otherwise: off now, so the saved values go back, and nothing blocks. */
+    @Test fun aRefusedWriteKeepsTheValues() = runBlocking {
+        val r = withContrast("panel=refused")
+        assertFalse(r.setBlackLevel(.05f))
+        assertEquals(listOf(contrast.copy(blackLevel = .05f).script(), contrast.script()), sent())
+        assertEquals(1.04f to 0f, r.contrast to r.blackLevel)
+        assertFalse(r.panelBlocked.value)
+        // Refused again, all is off; the values are still saved, and written by the next change.
+        answer("panel=refused", "panel=refused")
+        assertFalse(r.setBlackLevel(.05f))
+        assertEquals(1.04f, r.contrast)
+        assertFalse(r.panelBlocked.value)
+        assertTrue(r.setBlackLevel(.05f))
+        // With stock saved, off is what is saved: one write.
+        val stock = repo("pocket_dmg")
+        answer("panel=refused")
+        assertFalse(stock.setContrast(1.04f))
+        assertEquals(1, sent().size)
+        assertFalse(stock.ownsMatrix || stock.panelBlocked.value)
+    }
+
+    /** The flag goes to disk before the write: not on the page's thread. */
+    @Test fun aChangeLeavesTheCallersThread() = runBlocking {
+        val r = repo("pocket_dmg")
+        var on: Thread? = null
+        FakeShell.onPanel = { on = Thread.currentThread(); "panel=ok" }
+        assertTrue(r.setContrast(1.04f))
+        assertTrue(on != null && on !== Thread.currentThread())
     }
 
     /** A matrix not kept as sent and turned off again: the panel is at stock, so the saved values are too. */
