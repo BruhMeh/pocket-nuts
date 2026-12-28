@@ -689,6 +689,8 @@ private fun ToolTiles(
             Icons.Default.Tune,
             stringResource(R.string.tool_performance),
             when {
+                // Shizuku is all that is missing: it gives root through ytsu, or AYANEO's mode file takes the clocks.
+                !state.backends.hasShell && (state.backends.ytsu || state.profile?.clocksViaAyaneoMode == true) -> stringResource(R.string.hero_access_none)
                 !state.canPerformance -> stringResource(R.string.tool_performance_no_root)
                 tdp.enabled -> pluralStringResource(R.plurals.tool_performance_on, tdp.games.size, tdp.games.size)
                 else -> pluralStringResource(R.plurals.tool_performance_off, tdp.games.size, tdp.games.size)
