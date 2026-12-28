@@ -56,7 +56,7 @@ data class PanelColor(
 
     companion object {
         /** Profile ids. A model joins only after a person saw the change on its panel. */
-        val MODELS = setOf("pocket_dmg")
+        val MODELS = setOf("pocket_dmg", "pocket_s")
 
         internal const val OK = "ok"
         internal const val UNKNOWN = "unknown"
@@ -100,7 +100,8 @@ data class PanelColor(
 
         /**
          * The layout belongs to these builds of the composer's libraries (md5, in this order), so any other is refused
-         * before a call. Only a whole answer that differs is another build: a read that failed says nothing. `call` prints the reply's words alone, without the dump's offsets and text column.
+         * before a call. Only a whole answer that differs is another build: a read that failed says nothing.
+         * `call` prints the reply's words alone, without the dump's offsets and text column.
          */
         private const val CHECK = "call() { echo \$(/vendor/bin/vndservice call display.qservice 24 i32 0 \"\$@\" | sed \"s/[')].*//; s/.*Parcel(//; s/.*: //\"); }\n" +
             "off() { call i32 24 i32 103 i32 0 i32 $CLIENT i32 0 i32 0 i32 0; }\n" +

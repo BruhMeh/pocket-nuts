@@ -52,13 +52,13 @@ class DisplayRouteTest {
     }
 
     @Test fun everyOtherModelSendsTheSameCommands() {
-        val others = DeviceCatalog.parse(app.assets.open("devices/devices.json").bufferedReader().readText()).profiles.map { it.id }.filter { it != "pocket_dmg" } + null
+        val others = DeviceCatalog.parse(app.assets.open("devices/devices.json").bufferedReader().readText()).profiles.map { it.id }.filter { it !in ROUTE } + null
         assertTrue(others.size > 15)
         for (id in others) assertEquals("$id", BEFORE, everyPath(repo(id)))
     }
 
     @Test fun undoAllReachesTheDisplayControlsOnlyOnThisRoute() = runBlocking {
-        for ((id, left) in listOf(null to 1.04f, "pocket_dmg" to 1f)) {
+        for ((id, left) in listOf(null to 1.04f) + ROUTE.map { it to 1f }) {
             val r = repo(id)
             r.setContrast(1.04f)
             sent()
@@ -68,8 +68,10 @@ class DisplayRouteTest {
         }
     }
 
-    @Test fun thePocketDmgSendsOneMatrixAndNothingToSurfaceFlinger() = runBlocking {
-        val r = repo("pocket_dmg")
+    @Test fun theRouteSendsOneMatrixAndNothingToSurfaceFlinger() = ROUTE.forEach(::sendsOneMatrix)
+
+    private fun sendsOneMatrix(id: String) = runBlocking {
+        val r = repo(id)
         assertTrue(r.setSaturation(1.2f) && r.setBlackLevel(.05f) && r.setContrast(1.04f) && r.setWarm(true, 100))
         val all = PanelColor(1.2f, .05f, 1.04f, warm = true, warmIntensity = 100)
         assertEquals(
@@ -273,6 +275,8 @@ class DisplayRouteTest {
     }
 
     private companion object {
+        val ROUTE = listOf("pocket_dmg", "pocket_s")
+
         /** Recorded from the version before the panel route. */
         val BEFORE = listOf(
             "service call SurfaceFlinger 1022 f 1.2",
