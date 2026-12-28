@@ -654,6 +654,9 @@
     <string name="backup_desc">Profiles, AutoTDP, fan, overlay, charge limit and optimizations in one file, for a reset or a new device. Debloat is not included.</string>
     <string name="backup_export">Export</string>
     <string name="backup_import">Import</string>
+    <string name="backup_replace_ask">Replace your settings with this file?</string>
+    <string name="backup_replace_detail">Your profiles and your performance, overlay, battery and display settings are replaced. To keep them, cancel and export first.</string>
+    <string name="backup_replace">Replace</string>
     <string name="backup_exported">Settings saved.</string>
     <string name="backup_imported">Settings imported.</string>
     <string name="backup_imported_other">The file is from another model, so its clock limits were left out; AutoTDP, fan and overlay settings came in.</string>

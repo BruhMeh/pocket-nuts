@@ -84,12 +84,12 @@ object SettingsBackup {
      * - optimizations only from [knownOptimizations];
      * - the charge limit and display saturation inside the ranges the app offers;
      * - CPU and GPU limits only on the model that wrote them: policy ids, frequency steps and
-     *   GPU levels differ between chips, so on another model every profile keeps its AutoTDP, fan,
-     *   overlay and refresh settings and leaves the clocks to the system.
+     *   GPU levels differ between chips, so from another model every profile brings its AutoTDP, fan,
+     *   overlay and refresh settings, and its clock limits stay the ones it has in [current], if any.
      */
-    fun sanitize(file: SettingsFile, device: String, knownOptimizations: Set<String>): SettingsFile {
+    fun sanitize(file: SettingsFile, device: String, knownOptimizations: Set<String>, current: TdpSettings = TdpSettings()): SettingsFile {
         val sameModel = file.device == device
-        fun caps(c: ClockCaps) = (if (sameModel) c else c.copy(cpu = emptyMap(), gpuLevel = null))
+        fun caps(c: ClockCaps, mine: ClockCaps?) = (if (sameModel) c else c.copy(cpu = mine?.cpu.orEmpty(), gpuLevel = mine?.gpuLevel))
             .copy(watts = c.watts?.coerceIn(ClockCaps.MIN_WATTS, ClockCaps.MAX_WATTS))
         val p = file.performance
         return file.copy(
@@ -98,8 +98,8 @@ object SettingsBackup {
                 overlayLandscape = p.overlayLandscape?.clamped(),
                 overlayPortrait = p.overlayPortrait?.clamped(),
                 overlayScale = com.brumeh.pocketnuts.tdp.OverlaySize.clamp(p.overlayScale),
-                default = caps(p.default),
-                games = p.games.filterKeys(::isValidKey).mapValues { (_, c) -> caps(c) },
+                default = caps(p.default, current.default),
+                games = p.games.filterKeys(::isValidKey).mapValues { (key, c) -> caps(c, current.games[key]) },
                 charge = p.charge.copy(limit = p.charge.limit.coerceIn(ChargeLimit.MIN, ChargeLimit.MAX)),
             ),
             pcGames = file.pcGames.filter { (k, title) -> isValidKey(k) && title.none(Char::isISOControl) },

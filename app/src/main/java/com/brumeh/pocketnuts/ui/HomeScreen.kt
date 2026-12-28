@@ -269,8 +269,23 @@ private fun BackupCard(state: HomeState, vm: HomeViewModel) {
     ) { uri -> uri?.let(vm::importSettings) }
     SectionCard(stringResource(R.string.backup_title)) {
         Text(stringResource(R.string.backup_desc), style = MaterialTheme.typography.bodySmall)
+        val ask = rememberConfirm()
+        val back = remember { booleanArrayOf(false) }
+        LaunchedEffect(state.importAsk) { if (state.importAsk != null) ask.ask() }
+        // Cancelled, or the card left with the question open: the file is forgotten.
+        LaunchedEffect(ask.open) { if (!ask.open) vm.dropImport() }
+        DisposableEffect(Unit) { onDispose { vm.dropImport() } }
+        if (ask.open) {
+            ConfirmBlock(ask, stringResource(R.string.backup_replace_ask), stringResource(R.string.backup_replace_detail), stringResource(R.string.backup_replace)) {
+                ask.refocus = true
+                vm.replaceSettings()
+            }
+            return@SectionCard
+        }
+        // Closed either way, the ring goes back to Import, also while the file is put in use.
+        if (ask.refocus) { ask.refocus = false; back[0] = true }
         val exportRing = busyRing(state.backupBusy)
-        val importRing = busyRing(state.backupBusy)
+        val importRing = busyRing(state.backupBusy, back)
         ButtonGroup {
             OutlinedButton(modifier = Modifier.control().weight(1f).then(exportRing.modifier), onClick = { if (!state.backupBusy) export.launch(vm.backupName) }, enabled = exportRing.enabled) {
                 Text(stringResource(R.string.backup_export))

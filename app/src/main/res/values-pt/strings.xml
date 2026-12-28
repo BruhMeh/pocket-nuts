@@ -650,6 +650,9 @@
     <string name="backup_desc">Perfis, AutoTDP, ventoinha, overlay, limite de carga e otimizações num arquivo, para um reset ou um aparelho novo. O debloat não entra.</string>
     <string name="backup_export">Exportar</string>
     <string name="backup_import">Importar</string>
+    <string name="backup_replace_ask">Substituir suas configurações pelas deste arquivo?</string>
+    <string name="backup_replace_detail">Seus perfis e os ajustes de desempenho, overlay, bateria e tela serão substituídos. Para guardá-los, cancele e exporte antes.</string>
+    <string name="backup_replace">Substituir</string>
     <string name="backup_exported">Configurações salvas.</string>
     <string name="backup_imported">Configurações importadas.</string>
     <string name="backup_imported_other">O arquivo é de outro modelo, então os limites de clock ficaram de fora; AutoTDP, ventoinha e overlay entraram.</string>

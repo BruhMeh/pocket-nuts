@@ -666,6 +666,9 @@
     <string name="backup_desc">Perfiles, AutoTDP, ventilador, overlay, límite de carga y optimizaciones en un archivo, para un reset o dispositivo nuevo. Sin debloat.</string>
     <string name="backup_export">Exportar</string>
     <string name="backup_import">Importar</string>
+    <string name="backup_replace_ask">¿Reemplazar tus ajustes por los de este archivo?</string>
+    <string name="backup_replace_detail">Se reemplazarán tus perfiles y los ajustes de rendimiento, overlay, batería y pantalla. Para conservarlos, cancela y exporta antes.</string>
+    <string name="backup_replace">Reemplazar</string>
     <string name="backup_exported">Ajustes guardados.</string>
     <string name="backup_imported">Ajustes importados.</string>
     <string name="backup_imported_other">El archivo es de otro modelo, así que sus límites de frecuencia quedaron fuera; AutoTDP, ventilador y overlay sí se importaron.</string>
