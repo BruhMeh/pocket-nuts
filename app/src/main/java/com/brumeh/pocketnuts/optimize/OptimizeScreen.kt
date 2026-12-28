@@ -218,6 +218,7 @@ private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Bo
     // Back from Developer options (manual fixes) or anywhere else: re-read the device.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { if (!s.anyRunning && s.items.isNotEmpty()) vm.load() }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.readVolumeService() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.readPanel() }
     // Leaving the page, or the app, cancels a reboot still waiting.
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { vm.leave() }
     DisposableEffect(Unit) { onDispose { vm.leave() } }

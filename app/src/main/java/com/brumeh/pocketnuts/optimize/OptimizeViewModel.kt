@@ -191,6 +191,13 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Undo all is on another page than the display controls, whose view model lives on: read again when the page shows. */
+    fun readPanel() {
+        if (repo.panelRoute) _state.update {
+            it.copy(saturation = repo.saturation, blackLevel = repo.blackLevel, contrast = repo.contrast, warmTone = repo.warmTone, warmIntensity = repo.warmIntensity)
+        }
+    }
+
     fun setContrast(v: Float) {
         _state.update { it.copy(contrast = v) }
         viewModelScope.launch {
@@ -315,6 +322,7 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
                     runCatching { if (apply) repo.apply(s.item) else repo.undo(s.item) }
                     _state.update { it.copy(busy = it.busy - s.item.id) }
                 }
+            if (!apply) repo.panelToStock()
             changed()
             refreshItems()
             _state.update { it.copy(bulkRunning = false) }

@@ -48,6 +48,17 @@ class DisplayRouteTest {
         for (id in others) assertEquals("$id", BEFORE, everyPath(repo(id)))
     }
 
+    @Test fun undoAllReachesTheDisplayControlsOnlyOnThisRoute() = runBlocking {
+        for ((id, left) in listOf(null to 1.04f, "pocket_dmg" to 1f)) {
+            val r = repo(id)
+            r.setContrast(1.04f)
+            sent()
+            assertTrue(r.panelToStock())
+            assertEquals(left, r.contrast)
+            assertEquals(if (id == null) emptyList() else listOf(PanelColor().script()), sent())
+        }
+    }
+
     @Test fun thePocketDmgSendsOneMatrixAndNothingToSurfaceFlinger() = runBlocking {
         val r = repo("pocket_dmg")
         assertTrue(r.setSaturation(1.2f) && r.setBlackLevel(.05f) && r.setContrast(1.04f) && r.setWarm(true, 100))

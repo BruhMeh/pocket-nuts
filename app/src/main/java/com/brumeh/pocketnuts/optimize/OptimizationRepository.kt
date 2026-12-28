@@ -110,6 +110,9 @@ class OptimizationRepository(
         return result == PanelColor.OK
     }
 
+    /** All of the display controls back to stock, on this route only. */
+    suspend fun panelToStock(): Boolean = !panelRoute || !ownsMatrix || writePanel { PanelColor(warmIntensity = it.warmIntensity) }
+
     /** With nothing set there is no write to find out from: asks the display service, so the page can say it before a change. */
     suspend fun checkPanel() {
         if (panelRoute && !ownsMatrix && !panelBlocked.value) panelLock.withLock { runPanel(PanelColor.CHECK_ONLY) }

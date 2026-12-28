@@ -5,6 +5,7 @@ import android.view.KeyEvent
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import com.brumeh.pocketnuts.PocketNutsApp
 import com.brumeh.pocketnuts.optimize.OptimizationRepository
+import com.brumeh.pocketnuts.optimize.PanelColor
 import com.brumeh.pocketnuts.tdp.AutoTdp
 import com.brumeh.pocketnuts.tdp.ClockCaps
 import com.brumeh.pocketnuts.tdp.LastAbove
@@ -278,6 +279,24 @@ class NoticesTest(private val size: Size, private val lang: String, private val 
     }
 
     @Test fun inversionLineStaysOnTheOldRoute() = display(route = false) { assertTrue(shows(text("warm_inversion"))) }
+
+    /** Undo all, on another page, turns the matrix off; Tweaks, opened before, then shows stock. */
+    @Test fun undoAllTurnsTheDisplayMatrixOff() = display(route = true) {
+        val repo = (activity.application as PocketNutsApp).optimizations
+        kotlinx.coroutines.runBlocking { repo.setSaturation(1.2f); repo.setWarm(true, 100) }
+        press(KeyEvent.KEYCODE_BUTTON_L1, TWEAKS - OPTIMIZE)
+        press(KeyEvent.KEYCODE_BUTTON_R1, TWEAKS - OPTIMIZE)
+        assertTrue("the new values are not on the page", shows("1.20×"))
+        press(KeyEvent.KEYCODE_BUTTON_L1, TWEAKS - OPTIMIZE)
+        FakeShell.commands.clear()
+        goTo(text("opt_undo_all"))
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        until("the matrix is off") { !repo.ownsMatrix }
+        settle()
+        assertEquals(listOf(PanelColor().script()), FakeShell.commands.filter { "display.qservice" in it })
+        press(KeyEvent.KEYCODE_BUTTON_R1, TWEAKS - OPTIMIZE)
+        assertTrue("Tweaks still shows the old value", !shows("1.20×"))
+    }
 
     /** A display service the app does not know: the reason, and every control off. */
     @Test fun unknownDisplayServiceTurnsTheControlsOff() = display(route = true, answer = "panel=unknown") {
