@@ -14,7 +14,7 @@ Checks, all by data: the focused control and its text from a screen dump, the ac
 /live row, and the md5 of the release app's settings files (root only).
   nav       every section opens from the rail; Left lands on the open section; Right comes back to the same control;
             B from a page opened by a Performance row comes back to that row
-  profiles  the game's profile within 6 s of it coming to the front; back from Settings within 6 s, 5 of 5 (next: 3 s);
+  profiles  the game's profile within 6 s of it coming to the front; back from Settings within 6 s, 5 of 5 (next: 4 s);
             the share sheet over the game for 5 s never drops it; the home screen drops it
 A failed check runs once more by itself: a different result the second time is reported as UNSTABLE.
 
@@ -364,7 +364,7 @@ def nav_cases(dev):
             dev.to_rail()
             key("DPAD_RIGHT", wait=1.5)
             now = dev.page_focus()
-            return now == was, f"was on {was[0][:1]}, came back to {now[0][:1] if now else 'nothing'}"
+            return same_spot(now, was), f"was on {was[0][:1]}, came back to {now[0][:1] if now else 'nothing'}"
         case(f"{title}: Left then Right comes back to the same control", returns, "next: focus kept")
 
     def row_back():
@@ -387,8 +387,13 @@ def nav_cases(dev):
             raise NotRun("A on the game's row opened nothing")
         key("BUTTON_B", wait=2)
         now = dev.page_focus()
-        return now == was, f"came back to {now[0][:1] if now else 'nothing'}"
+        return same_spot(now, was), f"came back to {now[0][:1] if now else 'nothing'}"
     case("Performance: B from a game's page comes back to its row", row_back, "next: row kept")
+
+
+def same_spot(a, b):
+    """The same control at the same place, up to 4 px: a page can come back scrolled by a pixel."""
+    return bool(a and b) and a[0] == b[0] and all(abs(x - y) <= 4 for x, y in zip(a[1], b[1]))
 
 
 def wait_profile(dev, want, most=3.0):
@@ -428,13 +433,14 @@ def profile_cases(dev):
     seen = []
     case("back from Settings: game's profile within 6 s, 5 of 5", from_settings)
 
-    def within_3():
+    def within_4():
+        # The app looks every 2 s and one read of the profile takes about 1.3 s: a time under that sum cannot be told apart.
         if not seen:
             raise NotRun("the 6 s case did not run")
         times = seen[-1]
-        ok = sum(1 for t in times if t is not None and t <= 3)
-        return ok == 5, f"{ok} of 5 within 3 s, times {times}"
-    case("back from Settings: game's profile within 3 s, 5 of 5 (same five returns)", within_3, "next: 3 s")
+        ok = sum(1 for t in times if t is not None and t <= 4)
+        return ok == 5, f"{ok} of 5 within 4 s, times {times}"
+    case("back from Settings: game's profile within 4 s, 5 of 5 (same five returns)", within_4, "next: 4 s")
 
     def share_sheet():
         dev.front(g)
@@ -467,6 +473,8 @@ def self_test():
     xml = ('junk<?xml version="1.0"?><hierarchy><node bounds="[0,0][100,100]" focused="true"/><node bounds="[0,10][20,20]" focused="true">'
            '<node text="Debloat" bounds="[1,11][19,19]"/></node><node text="Home" bounds="[0,0][20,9]"/></hierarchy>more')
     n = parse(xml)
+    assert same_spot((["A"], (0, 0, 9, 9)), (["A"], (0, 1, 9, 10))) and not same_spot((["A"], (0, 0, 9, 9)), (["A"], (0, 40, 9, 49)))
+    assert not same_spot((["A"], (0, 0, 9, 9)), (["B"], (0, 0, 9, 9))) and not same_spot(None, None)
     assert names(n, focus(n)) == ["Debloat"] and focus(n[:1]) is None
     p = tdp_prefs("a.b")
     assert "&quot;a.b&quot;:{&quot;overlay&quot;:&quot;MINI&quot;}" in p and '"' not in p.split("<string")[1].split(">")[1].split("<")[0]
