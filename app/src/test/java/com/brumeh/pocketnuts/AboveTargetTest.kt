@@ -1,5 +1,6 @@
 package com.brumeh.pocketnuts
 
+import com.brumeh.pocketnuts.tdp.AboveWatch
 import com.brumeh.pocketnuts.tdp.AutoTdp
 import com.brumeh.pocketnuts.tdp.ClockCaps
 import com.brumeh.pocketnuts.tdp.KeyedWindow
@@ -64,4 +65,42 @@ class AboveTargetTest {
         assertFalse(aboveStillApplies(a, ClockCaps(autoFps = 120)))
         assertFalse(aboveStillApplies(a, ClockCaps(autoFps = null)))
     }
+
+    /** The DS trace's first run (120 FPS, target 60, 120 Hz) through the cycle, then a choice; the notice afterwards. */
+    private fun afterChoice(target: Int, refreshHz: Int?, fps: Double, hz: Double): List<Boolean> {
+        val w = AboveWatch()
+        repeat(20) { w.cycle("game", 120.0, 60, null, 120.0, it.toLong()) { "PokeDaisy" } }
+        val stored = w.last!!
+        assertEquals(60, stored.target)
+        val caps = ClockCaps(autoFps = target, refreshHz = refreshHz)
+        return List(20) { i ->
+            assertNull("a new record after the choice, cycle $i", w.cycle("game", fps, target, refreshHz, hz, 100L + i) { "PokeDaisy" })
+            w.last?.let { aboveStillApplies(it, caps) } == true
+        }
+    }
+
+    @Test fun theScreenChoiceHidesTheNoticeAtOnce() {
+        assertEquals(List(20) { false }, afterChoice(target = 60, refreshHz = 60, fps = 60.0, hz = 60.0))
+    }
+
+    @Test fun theTargetChoiceHidesTheNoticeAtOnce() {
+        assertEquals(List(20) { false }, afterChoice(target = 120, refreshHz = null, fps = 120.0, hz = 120.0))
+    }
+
+    @Test fun aScreenRateFlipDuringPlayKeepsTheCount() {
+        // The measured rate flips (picture-in-picture on the DS) while the profile's settings stay: still counted.
+        val w = AboveWatch()
+        val shown = (0 until 15).map { i -> w.cycle("game", if (i == 7) 60.0 else 120.0, 60, null, if (i == 7) 60.0 else 120.0, i.toLong()) { "g" } != null }
+        assertEquals(listOf(13, 14), shown.indices.filter { shown[it] })
+    }
+
+    @Test fun aFullWindowWithoutTheCaseClearsTheRecord() {
+        val w = AboveWatch()
+        repeat(15) { w.cycle("game", 120.0, 60, null, 120.0, 0) { "g" } }
+        repeat(14) { w.cycle("game", 60.0, 60, 60, 60.0, 0) { "g" } }
+        assertTrue(w.last != null)
+        w.cycle("game", 60.0, 60, 60, 60.0, 0) { "g" }
+        assertNull(w.last)
+    }
+
 }

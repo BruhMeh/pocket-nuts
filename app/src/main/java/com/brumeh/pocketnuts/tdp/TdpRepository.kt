@@ -79,6 +79,36 @@ data class LastReach(val label: String, val key: String, val target: Int, val at
 /** [label] ([key]) showed [fps] FPS at the screen's [hz] Hz, above its [target], at [at] (epoch ms). */
 data class LastAbove(val label: String, val key: String, val fps: Int, val target: Int, val hz: Int, val at: Long)
 
+/** The notice of a game drawing at the screen's rate far above its target ([AutoTdp.aboveTarget]), across cycles. */
+class AboveWatch {
+    private val window = KeyedWindow<Double?>(AutoTdp.REACH_WINDOW)
+
+    /** The record kept for the game's profile until a full window of that game passes without the case. */
+    var last: LastAbove? = null
+        private set
+
+    /**
+     * One cycle of the game [key] ([fps] when AutoTDP runs, [target] and [refreshHz] its profile's, [screenHz] measured):
+     * the record while the case holds now, else null.
+     */
+    fun cycle(key: String?, fps: Double?, target: Int?, refreshHz: Int?, screenHz: Double?, now: Long, label: (String) -> String): LastAbove? {
+        // Per the profile's target and refresh rate too: readings from before either choice would build a new record
+        // that matches the choice, keeping the notice up. Not per the measured rate, which may flip during play.
+        val recent = window.add(key?.let { "$it|$target|$refreshHz" }, fps?.takeIf { target != null && AutoTdp.aboveTarget(it, target, screenHz) })
+        val shown = AutoTdp.shownAboveTarget(recent)
+        val above = if (shown != null && key != null && target != null && screenHz != null) {
+            LastAbove(label(key), key, shown, target, kotlin.math.round(screenHz).toInt(), now)
+        } else null
+        last = when {
+            above != null -> above
+            // A full window of that game without it: the stored line goes.
+            last?.let { it.key == key && recent.size >= AutoTdp.REACH_WINDOW && recent.all { v -> v == null } } == true -> null
+            else -> last
+        }
+        return above
+    }
+}
+
 /**
  * Per-game clock caps. Writes need root (xsu or su): uid shell
  * cannot touch cpufreq or KGSL.
@@ -278,18 +308,10 @@ class TdpRepository(
         val outOfReach = limit == null && AutoTdp.shownOutOfReach(reach)
         // Display only: AutoTDP itself keeps waiting (shortcut: the main display's rate; a game on the Pocket DS's
         // bottom screen is measured against the top one, read the game's display if that case shows up).
-        val hz = screenHz()
-        val aboveWindow = recentAbove.add(key?.takeIf { fg in seen }, sample?.fps?.takeIf { auto != null && caps.autoFps != null && AutoTdp.aboveTarget(it, caps.autoFps, hz) })
-        val aboveFps = AutoTdp.shownAboveTarget(aboveWindow)
-        val above = if (aboveFps != null && key != null && caps.autoFps != null && hz != null) {
-            LastAbove(PcGames.label(packages, key, _pcGames.value), key, aboveFps, caps.autoFps, kotlin.math.round(hz).toInt(), now)
-        } else null
-        lastAbove = when {
-            above != null -> above
-            // A full window of that game without it: the stored line goes.
-            lastAbove?.let { it.key == key && aboveWindow.size >= AutoTdp.REACH_WINDOW && aboveWindow.all { v -> v == null } } == true -> null
-            else -> lastAbove
+        val above = aboveWatch.cycle(key?.takeIf { fg in seen }, sample?.fps?.takeIf { auto != null }, caps.autoFps, caps.refreshHz, screenHz(), now) {
+            PcGames.label(packages, it, _pcGames.value)
         }
+        val lastAbove = aboveWatch.last
         lastReach = when {
             outOfReach && key != null && caps.autoFps != null -> LastReach(PcGames.label(packages, key, _pcGames.value), key, caps.autoFps, now)
             lastReach?.let { now - it.at > LAST_LIMIT_MS } == true -> null
@@ -517,8 +539,7 @@ class TdpRepository(
     private var lastLimit: LastLimit? = null
     private var lastReach: LastReach? = null
     private val recentReach = KeyedWindow<Boolean>(AutoTdp.REACH_WINDOW)
-    private var lastAbove: LastAbove? = null
-    private val recentAbove = KeyedWindow<Double?>(AutoTdp.REACH_WINDOW)
+    private val aboveWatch = AboveWatch()
 
     /** The main display's refresh rate now. */
     private fun screenHz(): Double? = runCatching {
