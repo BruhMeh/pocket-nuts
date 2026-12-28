@@ -45,7 +45,7 @@ class NoticesTest(private val size: Size, private val lang: String, private val 
         // Portrait keeps one column, where a profile opens as a page of its own: these cases are for the two columns.
         assumeTrue("a landscape case", size.land)
         screen(rule, name, size, lang, scale, prefs = { app ->
-            ShadowDisplayManager.setSupportedModes(Display.DEFAULT_DISPLAY, *rates.map { mode(it) }.toTypedArray())
+            ShadowDisplayManager.setSupportedModes(Display.DEFAULT_DISPLAY, *rates.sortedDescending().mapIndexed { id, r -> mode(id, r) }.toTypedArray())
             shadowOf(app.packageManager).installPackage(android.content.pm.PackageInfo().apply {
                 packageName = GAME
                 applicationInfo = android.content.pm.ApplicationInfo().also { it.packageName = GAME; it.nonLocalizedLabel = LABEL }
@@ -60,9 +60,10 @@ class NoticesTest(private val size: Size, private val lang: String, private val 
         }, test = test)
     }
 
-    /** A screen mode of [hz] Hz; Display.Mode's constructor is not in the public API. */
-    private fun mode(hz: Int): Display.Mode = ReflectionHelpers.callConstructor(
+    /** A screen mode of [hz] Hz; the display is in mode 0, the fastest. Display.Mode's constructor is not in the public API. */
+    private fun mode(id: Int, hz: Int): Display.Mode = ReflectionHelpers.callConstructor(
         Display.Mode::class.java,
+        ReflectionHelpers.ClassParameter.from(Int::class.javaPrimitiveType, id),
         ReflectionHelpers.ClassParameter.from(Int::class.javaPrimitiveType, 1080),
         ReflectionHelpers.ClassParameter.from(Int::class.javaPrimitiveType, 1920),
         ReflectionHelpers.ClassParameter.from(Float::class.javaPrimitiveType, hz.toFloat()),
