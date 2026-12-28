@@ -149,6 +149,8 @@ fun Modifier.focusRing(radius: Int = 24, inset: Boolean = false, self: Boolean =
 class FocusBand(private val everyControl: Boolean) {
     internal val requester = BringIntoViewRequester()
     internal var start: LayoutCoordinates? = null
+    /** Where the band ends when that is past the focused control ([bandEnd]): a confirm's last button. */
+    internal var end: LayoutCoordinates? = null
     private var first: Any? = null
 
     /** Controls claim in composition order; the first one is the band's first control. */
@@ -159,8 +161,16 @@ class FocusBand(private val everyControl: Boolean) {
     internal suspend fun show(control: LayoutCoordinates?, self: BringIntoViewRequester) {
         val s = start?.takeIf { it.isAttached } ?: return
         val c = control?.takeIf { it.isAttached } ?: return
-        val bottom = s.localBoundingBoxOf(c, clipBounds = false).bottom
-        requester.bringIntoView(Rect(0f, 0f, s.size.width.toFloat(), maxOf(bottom, s.size.height.toFloat())))
+        val e = end?.takeIf { it.isAttached } ?: c
+        val w = s.size.width.toFloat()
+        val bottom = maxOf(s.localBoundingBoxOf(c, clipBounds = false).bottom, s.localBoundingBoxOf(e, clipBounds = false).bottom)
+        requester.bringIntoView(Rect(0f, 0f, w, maxOf(bottom, s.size.height.toFloat())))
+        // Taller than the pane: the controls win, from the focused one to the band's end (a confirm's stacked buttons,
+        // Portuguese at font 1.3 in the wide layout's narrow column).
+        if (e !== c && e.isAttached && e.boundsInWindow().height < e.size.height - 1) {
+            requester.bringIntoView(Rect(0f, s.localBoundingBoxOf(c, clipBounds = false).top, w, bottom))
+            return
+        }
         // shortcut: a band taller than the pane shows its text, then scrolls back to the control; measure the pane first if that shows up.
         if (c.isAttached && c.boundsInWindow().height < c.size.height - 1) self.bringIntoView()
     }
@@ -169,6 +179,9 @@ class FocusBand(private val everyControl: Boolean) {
 val LocalFocusBand = compositionLocalOf<FocusBand?> { null }
 
 fun Modifier.bandStart(band: FocusBand): Modifier = bringIntoViewRequester(band.requester).onGloballyPositioned { band.start = it }
+
+/** The band's last control, when the band reaches past the focused one (a confirm's action under Cancel). */
+fun Modifier.bandEnd(band: FocusBand): Modifier = onGloballyPositioned { band.end = it }
 
 /**
  * D-pad left/right move a Slider by one [step] and commit it at once. Material's Slider lets them

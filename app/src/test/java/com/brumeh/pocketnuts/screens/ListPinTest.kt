@@ -41,10 +41,14 @@ class ListPinTest(private val size: Size, private val lang: String, private val 
     @Test fun aRowLeftWithLeftIsNotKeptComposed() = device {
         toFirstRow()
         val first = focused()!!.label
-        // Left reads the focused control (into the overview), Right comes back.
+        // Left reads the focused control (into the overview), Right comes back: to a row, or to the chips when they are
+        // what sits beside the overview's button (longer labels push it down beside them), then Down to a row.
         press(KeyEvent.KEYCODE_DPAD_LEFT)
         press(KeyEvent.KEYCODE_DPAD_RIGHT)
-        assertTrue("Right did not come back to the list: ${focused()}", rows().any { it.focused })
+        val chips = listOf("filter_all_count", "filter_caution", "filter_safe", "filter_removed_count").map { before(it) }
+        assertTrue("Right did not come back to the list: ${focused()}", rows().any { it.focused } || chips.any { c -> focused()?.label?.startsWith(c) == true })
+        repeat(6) { if (rows().none { it.focused }) press(KeyEvent.KEYCODE_DPAD_DOWN) }
+        assertTrue("Down from the chips never reaches a row: ${focused()}", rows().any { it.focused })
         press(KeyEvent.KEYCODE_DPAD_DOWN, 30)
         assertTrue("the first row is still composed 30 rows on: ${page().filter { it.label == first }}", page().none { it.label == first })
         // Down from the lowest row in view goes to the next one, not to a row kept from before.
