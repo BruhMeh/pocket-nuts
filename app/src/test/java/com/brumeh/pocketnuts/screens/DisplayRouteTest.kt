@@ -240,6 +240,13 @@ class DisplayRouteTest {
         assertFalse(other.colorWaitsForBoot)
     }
 
+    /** Inversion and correction do not replace the black level on this route: its help does not say so. */
+    @Test fun theRouteDecidesTheBlackLevelHelp() {
+        val s = com.brumeh.pocketnuts.optimize.OptimizeUiState()
+        assertEquals(com.brumeh.pocketnuts.R.string.disp_black_level_more, s.blackLevelMore)
+        assertEquals(com.brumeh.pocketnuts.R.string.disp_black_level_more_panel, s.copy(panelRoute = true).blackLevelMore)
+    }
+
     /** One refused write is not a service that works otherwise: off now, so the saved values go back, and nothing blocks. */
     @Test fun aRefusedWriteKeepsTheValues() = runBlocking {
         val r = withContrast("panel=refused")

@@ -583,6 +583,7 @@
     <string name="disp_contrast_more">Estica os tons em torno do cinza médio: acima de 1 escurece as sombras e clareia os brilhos, abaixo de 1 suaviza a imagem. Passos pequenos já fazem muita diferença: entre 1,02 e 1,05 é um bom começo, e valores maiores escondem detalhes em cenas escuras. Reaplicado depois de reiniciar (root).</string>
     <string name="disp_reset">Voltar ao original</string>
     <string name="disp_black_level_more">Leva o quase preto ao preto, para sombras mais fundas em telas IPS; valores altos escondem detalhes em cenas escuras. Reaplicado depois de reiniciar (root). A inversão e a correção de cores o substituem enquanto ligadas.</string>
+    <string name="disp_black_level_more_panel">Leva o quase preto ao preto, para sombras mais fundas em telas IPS; valores altos escondem detalhes em cenas escuras. Reaplicado depois de reiniciar (root).</string>
     <string name="disp_needs_root">Saturação, nível de preto e contraste precisam de root neste modelo.</string>
     <string name="disp_unknown_firmware">O Pocket Nuts não conhece o software de tela deste firmware, então estes controles estão desligados. Envie um bug report (Início › Relatar um bug).</string>
     <string name="warm_title">Tom quente</string>

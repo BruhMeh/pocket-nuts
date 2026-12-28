@@ -6,6 +6,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.brumeh.pocketnuts.BuildConfig
 import com.brumeh.pocketnuts.PocketNutsApp
+import com.brumeh.pocketnuts.R
 import android.database.ContentObserver
 import android.os.Handler
 import android.os.Looper
@@ -90,6 +91,8 @@ data class OptimizeUiState(
      */
     val rebootOffer: Boolean get() = pending.isNotEmpty() && !anyRunning &&
         items.none { s -> s.item.tweaks.any { it is QtiDataServicesTweak && QtiDataServicesTweak.halfGone(s.values[it.key]) } }
+
+    val blackLevelMore: Int get() = if (panelRoute) R.string.disp_black_level_more_panel else R.string.disp_black_level_more
 
     /** The row's own button: only for the last item changed, and not when it failed. */
     fun rowOffer(id: String): Boolean = rebootOffer && lastChanged == id && id in pending && failedItem != id

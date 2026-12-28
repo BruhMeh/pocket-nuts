@@ -519,7 +519,7 @@ private fun DisplayCard(s: OptimizeUiState, vm: OptimizeViewModel, start: FocusR
                 vm.setBlackLevel(b)
             },
         )
-        DescWithMore(R.string.disp_black_level_desc, R.string.disp_black_level_more)
+        DescWithMore(R.string.disp_black_level_desc, s.blackLevelMore)
         if (root && s.blackLevel != 0f) TextButton(onClick = { reset(blackSlider) { vm.setBlackLevel(0f) } }, modifier = Modifier.padding(top = RingGap - Gap).control()) { Text(stringResource(R.string.disp_reset)) }
 
         var g by remember(s.contrast) { mutableFloatStateOf(s.contrast) }
