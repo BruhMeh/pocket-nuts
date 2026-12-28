@@ -646,12 +646,14 @@ private fun AboveTarget(
     targetFocus: FocusRequester,
     onNewProfile: (String) -> Unit,
 ) {
+    // Before the returns: a choice hides the notice, and a scope created below them would leave with it, cancelling
+    // the move of the ring to the chip just set before its first try (seen on the Pocket DS).
+    val scope = rememberCoroutineScope()
     val games = s.settings.games.keys
     val now = s.runtime.aboveTarget
     val a = (now ?: s.runtime.lastAbove)?.takeIf { lastSeenBelongs(key, it.key, games) } ?: return
     val caps = s.settings.games[a.key] ?: s.settings.default
     if (!aboveStillApplies(a, caps)) return
-    val scope = rememberCoroutineScope()
     if (now != null) {
         Warn(stringResource(R.string.tdp_above_target, a.fps, a.target))
     } else {
