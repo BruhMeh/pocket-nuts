@@ -474,6 +474,113 @@ class DisplayRouteTest {
         }
     }
 
+    /** A write that fails with another control's change waiting: it goes along with that one, once more. */
+    @Test fun aFailedChangeGoesWithTheNextOne() {
+        val both = PanelColor(saturation = 1.2f, contrast = .95f)
+        for (second in listOf(true, false)) runBlocking {
+            val r = repo("pocket_dmg")
+            val running = CompletableDeferred<Unit>()
+            val held = CompletableDeferred<Unit>()
+            var n = 0
+            FakeShell.onPanel = { running.complete(Unit); held.await(); if (++n == 2 && second) "panel=ok" else "panel=failed" }
+            val scope = kotlinx.coroutines.CoroutineScope(coroutineContext + kotlinx.coroutines.Job())
+            scope.ask { r.setSaturation(1.2f) }
+            running.await()
+            var ok: Boolean? = null
+            scope.ask { r.setContrast(.95f).also { ok = it } }
+            held.complete(Unit)
+            while (r.panelBusy || ok == null) delay(5)
+            assertEquals(listOf(PanelColor(saturation = 1.2f), both).map { it.script() }, sent())
+            assertEquals(second, ok)
+            assertEquals(if (second) both else PanelColor(), r.panelShown.value)
+        }
+    }
+
+    /** The second try fails too, with a third change waiting: that one is written, and the failure is still said. */
+    @Test fun aFailureIsSaidAfterTheLastWrite() = runBlocking {
+        val r = repo("pocket_dmg")
+        val scope = kotlinx.coroutines.CoroutineScope(coroutineContext + kotlinx.coroutines.Job())
+        val results = java.util.concurrent.CopyOnWriteArrayList<Boolean>()
+        val asks = mutableListOf<suspend () -> Boolean>({ r.setContrast(.95f) }, { r.setBlackLevel(.05f) })
+        var n = 0
+        FakeShell.onPanel = {
+            n++
+            asks.removeFirstOrNull()?.let { next -> scope.launch(Dispatchers.Default, kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { results += next() } }
+            if (n < 3) "panel=failed" else "panel=ok"
+        }
+        r.setSaturation(1.2f)
+        while (r.panelBusy || results.size < 2) delay(5)
+        assertEquals(3, sent().size)
+        assertFalse(results.last())
+        assertEquals(PanelColor(blackLevel = .05f), r.panelShown.value)
+        // Said once: the next change is on its own.
+        assertTrue(r.setContrast(.95f))
+    }
+
+    /** The write failed before the page heard of the new value: the slider goes back all the same. */
+    @Test fun aFailureFasterThanThePage() {
+        val r = repo("pocket_dmg")
+        val before = app.optimizations
+        val main = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+        ReflectionHelpers.setField(app, "optimizations", r)
+        // First in line for each new value, it keeps the main thread busy until the old one is back.
+        val busy = kotlinx.coroutines.CoroutineScope(Dispatchers.Main.immediate + kotlinx.coroutines.Job())
+        busy.launch { r.panelShown.collect { while (r.panelShown.value != PanelColor()) Thread.sleep(2) } }
+        try {
+            val vm = com.brumeh.pocketnuts.optimize.OptimizeViewModel(app)
+            val end = System.nanoTime() + 5_000_000_000
+            while (vm.state.value.loading) { assertTrue(System.nanoTime() < end); main.idle(); Thread.sleep(2) }
+            FakeShell.onPanel = { "panel=failed" }
+            for (change in listOf<() -> Unit>({ vm.setContrast(.95f) }, { vm.setSaturation(1.2f) }, { vm.setBlackLevel(.05f) }, { vm.setWarm(true, 80) })) {
+                change()
+                while (r.panelBusy) { assertTrue(System.nanoTime() < end); Thread.sleep(2) }
+                repeat(10) { main.idle(); Thread.sleep(5) }
+                val s = vm.state.value
+                assertEquals(PanelColor(), PanelColor(s.saturation, s.blackLevel, s.contrast, s.warmTone, s.warmIntensity))
+                assertTrue(s.displayFailed)
+            }
+        } finally {
+            busy.coroutineContext[kotlinx.coroutines.Job]!!.cancel()
+            ReflectionHelpers.setField(app, "optimizations", before)
+        }
+    }
+
+    /** The warm tile tapped again while its write runs turns the tint back off, at the intensity asked for last. */
+    @Test fun aSecondTapOnTheTileCounts() = runBlocking {
+        val r = repo("pocket_dmg")
+        val before = app.optimizations
+        ReflectionHelpers.setField(app, "optimizations", r)
+        try {
+            val running = CompletableDeferred<Unit>()
+            val held = CompletableDeferred<Unit>()
+            FakeShell.onPanel = { running.complete(Unit); held.await(); "panel=ok" }
+            val scope = kotlinx.coroutines.CoroutineScope(coroutineContext + kotlinx.coroutines.Job())
+            scope.ask { r.setWarm(false, 40) }
+            running.await()
+            val tile = org.robolectric.Robolectric.setupService(com.brumeh.pocketnuts.optimize.WarmToneTile::class.java)
+            for (warm in listOf(true, false)) {
+                tile.onClick()
+                kotlinx.coroutines.withTimeout(5_000) { while (r.panelShown.value != PanelColor(warm = warm, warmIntensity = 40)) { org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); delay(5) } }
+            }
+            held.complete(Unit)
+            while (r.panelBusy) delay(5)
+            assertFalse(r.warmTone)
+        } finally {
+            ReflectionHelpers.setField(app, "optimizations", before)
+        }
+    }
+
+    /** Killed between two writes, nothing is pending: what was asked for then is not for a later start. */
+    @Test fun whatWasAskedIsNotKeptWithNothingPending() = runBlocking {
+        repo("pocket_dmg")
+        val prefs = app.getSharedPreferences("opt_prefs", 0)
+        prefs.edit().putString("panel_asked", PanelColor(contrast = .95f).format()).commit()
+        val r = restarted()
+        assertFalse("panel_asked" in prefs.all)
+        r.restoreMatrixOnStart()
+        assertEquals(emptyList<String>(), sent())
+    }
+
     /** The app itself picks the route from the model it runs on, and settles a pending write when it starts. */
     @Test fun theAppUsesTheRouteOnADmgOnly() {
         val held = DeviceInfo::class.java.getDeclaredField("current\$delegate").apply { isAccessible = true }.get(null)

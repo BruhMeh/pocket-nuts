@@ -130,15 +130,7 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
             viewModelScope.launch { repo.panelBlocked.collect { b -> _state.update { it.copy(panelBlocked = b) } } }
             // Whoever changes them: this page, Undo all on any page, the tile.
             viewModelScope.launch {
-                repo.panelShown.collect { c ->
-                    _state.update {
-                        it.copy(
-                            saturation = c.saturation, blackLevel = c.blackLevel, contrast = c.contrast,
-                            warmTone = if (it.systemNightLight) it.warmTone else c.warm,
-                            warmIntensity = if (it.systemNightLight) it.warmIntensity else c.warmIntensity,
-                        )
-                    }
-                }
+                repo.panelShown.collect { c -> _state.update { it.with(c) } }
             }
         }
         load()
@@ -208,9 +200,18 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** The values come from [OptimizationRepository.panelShown]. With a newer change on its way, how this one went does not matter. */
+    private fun OptimizeUiState.with(c: PanelColor) = copy(
+        saturation = c.saturation, blackLevel = c.blackLevel, contrast = c.contrast,
+        warmTone = if (systemNightLight) warmTone else c.warm,
+        warmIntensity = if (systemNightLight) warmIntensity else c.warmIntensity,
+    )
+
+    /**
+     * With a newer change on its way, how this one went does not matter. The values are read here too: one that failed
+     * before the page heard of it ends where [OptimizationRepository.panelShown] was, which says nothing.
+     */
     private fun panelWritten(ok: Boolean) {
-        if (!repo.panelBusy) _state.update { it.copy(displayFailed = !ok) }
+        if (!repo.panelBusy) _state.update { it.with(repo.panelShown.value).copy(displayFailed = !ok) }
     }
 
     fun setContrast(v: Float) {
@@ -238,11 +239,12 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(warmTone = on, warmIntensity = intensity, warmFading = fade) }
         viewModelScope.launch {
             val ok = repo.setWarm(on, intensity)
+            // Our own tint: no fade, and nothing of Android's to read back.
+            if (repo.panelRoute && !repo.systemNightLight) return@launch panelWritten(ok)
             // Nothing written, no fade to wait for.
             if (fade && ok) delay(FADE_MS)
             _state.update { it.copy(warmFading = false, displayFailed = if (repo.panelBusy) it.displayFailed else !ok) }
-            // Nothing of Android's to read back: the write has them.
-            if (!repo.panelRoute || repo.systemNightLight) readDisplay()
+            readDisplay()
         }
     }
 

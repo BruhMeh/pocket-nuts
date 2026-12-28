@@ -32,7 +32,11 @@ class WarmToneTile : TileService() {
         val repo = app.optimizations
         val on = !repo.warmTone
         scope.launch {
-            val ok = withContext(Dispatchers.IO) { app.shell.refresh().hasRoot && repo.setWarm(on, repo.warmIntensity) }
+            val ok = withContext(Dispatchers.IO) {
+                app.shell.refresh().hasRoot &&
+                    // With a write running, from what was asked for last, not what is saved.
+                    if (repo.panelRoute) repo.panelShown.value.let { repo.setWarm(!it.warm, it.warmIntensity) } else repo.setWarm(on, repo.warmIntensity)
+            }
             draw()
             // No root yet (Shizuku stopped, root not granted): the app says why.
             if (!ok) openPocketNuts()

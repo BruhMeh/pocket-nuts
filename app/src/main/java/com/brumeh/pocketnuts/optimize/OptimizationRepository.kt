@@ -133,9 +133,17 @@ class OptimizationRepository(
     /** How the last write went, for the changes it took along. */
     private var lastWrite = true
 
+    /** [waiting] starts with a change whose write failed: tried this second time only. */
+    private var again = false
+
+    /** One of those failed again and was given up with more waiting: said by the last write. */
+    private var gaveUp = false
+
     /** What was asked for when the app was killed before it was written; [KEY_PANEL_ASKED] has it on disk meanwhile. */
     private var askedBefore: PanelColor? =
-        if (panelPending == null) null else prefs.getString(KEY_PANEL_ASKED, null)?.let { PanelColor.parse(it) }
+        if (panelPending != null) prefs.getString(KEY_PANEL_ASKED, null)?.let { PanelColor.parse(it) }
+        // Killed between two writes: too late for a later start.
+        else null.also { if (prefs.contains(KEY_PANEL_ASKED)) prefs.edit { remove(KEY_PANEL_ASKED) } }
 
     /**
      * All four values in one write, kept only when it took. One at a time, each built from what the last one kept. It
@@ -147,29 +155,40 @@ class OptimizationRepository(
         ask(change)
         return withContext(NonCancellable + Dispatchers.IO) {
             panelLock.withLock {
-                val (all, upTo) = synchronized(panelShown) { (waiting to asked).also { waiting = null } }
+                val (all, upTo, second) = synchronized(panelShown) { Triple(waiting, asked, again).also { waiting = null; again = false } }
                 // Null: an earlier caller's write had this change too.
-                if (all != null) try { lastWrite = writeLocked(all) } finally { settle(upTo) }
+                if (all != null) {
+                    var ok = false
+                    try { ok = writeLocked(all) } finally { lastWrite = settle(all, upTo, ok, second) }
+                }
                 lastWrite
             }
         }
     }
 
     private fun ask(change: (PanelColor) -> PanelColor) = synchronized(panelShown) {
-        val before = waiting
-        waiting = if (before == null) change else { c -> change(before(c)) }
+        waiting = waiting.then(change)
         val shown = change(if (panelBusy) panelShown.value else savedColor)
         asked++
         prefs.edit { putString(KEY_PANEL_ASKED, shown.format()) }
         panelShown.value = shown
     }
 
-    private fun settle(upTo: Int) = synchronized(panelShown) {
+    private fun ((PanelColor) -> PanelColor)?.then(next: (PanelColor) -> PanelColor): (PanelColor) -> PanelColor =
+        if (this == null) next else { c -> next(this(c)) }
+
+    /** The write of [all] ended. Failed with newer changes waiting, it goes with them, unless this was its [second] try. */
+    private fun settle(all: (PanelColor) -> PanelColor, upTo: Int, ok: Boolean, second: Boolean): Boolean = synchronized(panelShown) {
         written = upTo
-        if (!panelBusy) {
-            prefs.edit { remove(KEY_PANEL_ASKED) }
-            panelShown.value = savedColor
+        val newer = waiting
+        if (newer != null) {
+            if (!ok && second) gaveUp = true
+            if (!ok && !second) { waiting = all.then(newer); again = true }
+            return ok
         }
+        prefs.edit { remove(KEY_PANEL_ASKED) }
+        panelShown.value = savedColor
+        (ok && !gaveUp).also { gaveUp = false }
     }
 
     /**
@@ -195,7 +214,7 @@ class OptimizationRepository(
         val mark = "${bootKey()} ${bootCount()}"
         if (!go()) return false
         // Once: a write that ends the app is not tried at each start.
-        if (askedBefore != null) { askedBefore = null; if (!panelBusy) prefs.edit { remove(KEY_PANEL_ASKED) } }
+        if (askedBefore != null) synchronized(panelShown) { askedBefore = null; if (!panelBusy) prefs.edit { remove(KEY_PANEL_ASKED) } }
         panelPending = mark
         var sent = want
         var result = runPanel(want.script())
