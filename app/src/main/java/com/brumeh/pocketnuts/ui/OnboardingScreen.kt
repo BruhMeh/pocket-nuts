@@ -384,10 +384,11 @@ private fun Access(s: HomeState, vm: HomeViewModel, action: FocusRequester, onDo
                 )
                 if (current == 0) InstallProgress(setup)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    val busy = setup is ShizukuSetupState.Downloading || setup is ShizukuSetupState.Installing
+                    val busy = current == 0 && (setup is ShizukuSetupState.Downloading || setup is ShizukuSetupState.Installing)
+                    val ring = busyRing(busy)
                     Button(
                         onClick = {
-                            when (current) {
+                            if (!busy) when (current) {
                                 0 -> vm.installShizuku()
                                 1 -> open(context, Settings.ACTION_DEVICE_INFO_SETTINGS)
                                 2 -> open(context, Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
@@ -395,8 +396,8 @@ private fun Access(s: HomeState, vm: HomeViewModel, action: FocusRequester, onDo
                                 else -> vm.requestShizukuPermission()
                             }
                         },
-                        enabled = !(current == 0 && busy),
-                        modifier = Modifier.control().focusRequester(action).testTag("ob_access_action"),
+                        enabled = ring.enabled,
+                        modifier = Modifier.control().focusRequester(action).then(ring.modifier).testTag("ob_access_action"),
                     ) {
                         Text(
                             stringResource(

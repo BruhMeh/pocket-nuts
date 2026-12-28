@@ -5,7 +5,9 @@ import android.content.pm.PackageManager
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import com.brumeh.pocketnuts.PocketNutsApp
 import com.brumeh.pocketnuts.device.DeviceInfo
+import com.brumeh.pocketnuts.shell.ShizukuSetupState
 import com.brumeh.pocketnuts.shell.ShizukuShell
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -115,6 +117,54 @@ class AccessTest(private val size: Size, private val lang: String, private val s
         assertTrue(card())
         assertFalse(ShizukuShell(activity.applicationContext).also { ytsu(it, true) }.rootsByYtsu)
     }
+
+    /**
+     * Install Shizuku keeps the ring while it works, with its progress in view, and has it when the work ends: after a
+     * failure, with Android's own dialog over the app, and back from it. Once installed, the next step's button has it (on Home, the guide's).
+     */
+    private fun install(setup: Boolean, button: String, next: String) = device(false, setup = setup) {
+        val app = activity.application as PocketNutsApp
+        val state = ReflectionHelpers.getField<MutableStateFlow<ShizukuSetupState>>(app.shizukuInstaller, "_state")
+        fun on(what: String, label: String, progress: String? = null) {
+            settle()
+            val f = focused()
+            assertTrue("$what: $f", f != null && f.label == text(label) && f.whole)
+            // The bar lies above the button: 16 dp of gap and 4 dp of its own.
+            if (progress != null) assertTrue("$what, progress in view: ${texts()}", f!!.full.top > 24 * density() && texts().any { (t, _, whole) -> whole && t == progress })
+        }
+        goTo(text(button))
+        state.value = ShizukuSetupState.Downloading(null)
+        on("download", button)
+        state.value = ShizukuSetupState.Downloading(.5f)
+        on("half", button)
+        tap(android.view.KeyEvent.KEYCODE_BUTTON_A)
+        assertEquals("a press while it works does nothing", ShizukuSetupState.Downloading(.5f), state.value)
+        state.value = ShizukuSetupState.Failed("no", offline = true)
+        on("failed", button, text("ob_s1_offline"))
+        state.value = ShizukuSetupState.Downloading(.9f)
+        on("again", button)
+        state.value = ShizukuSetupState.Installing
+        on("installing", button, text("shizuku_installing"))
+        state.value = ShizukuSetupState.WaitingForUser
+        on("dialog opens", button, text("shizuku_waiting_user"))
+        // Android's dialog covers the app, then closes: refused first, accepted the second time.
+        resume()
+        state.value = ShizukuSetupState.Idle
+        on("refused", button)
+        state.value = ShizukuSetupState.WaitingForUser
+        shizuku(app)
+        FakeShizuku.up = false
+        state.value = ShizukuSetupState.Idle
+        app.shell.shizuku.refreshState()
+        resume()
+        until("the next step") { shows(text(next)) }
+        settle()
+        assertTrue("installed: ${focused()}", focused()?.label == text(next) && focused()!!.whole)
+    }
+
+    @Test fun setupInstallKeepsTheRing() = install(true, "ob_s1_do", "ob_s2_do")
+
+    @Test fun homeInstallKeepsTheRing() = install(false, "shizuku_install", "access_guide")
 
     companion object {
         private val NO_ROOT = DeviceInfo("AYANEO", "AYANEO", "Pocket Block", "Pocket_Block", "Pocket_Block", "MT8786", "12", 33, "test")
