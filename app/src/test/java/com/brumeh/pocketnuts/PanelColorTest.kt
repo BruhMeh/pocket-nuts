@@ -65,21 +65,37 @@ class PanelColorTest {
         )) for (x in listOf(0.0, 1.0)) {
             c.grey(x).zip(c.greyBefore(x)).forEach { (new, old) -> assertEquals("$c at $x", old, new, .01) }
         }
-        // The black level turns the same input black.
-        for (level in listOf(.005f, .02f, .1f)) {
-            val threshold = PanelColor.encoded(level.toDouble())
-            assertEquals(0.0, PanelColor(blackLevel = level).grey(threshold)[0], 1e-9)
-            assertTrue(PanelColor(blackLevel = level).grey(threshold + .01)[0] > 0)
-        }
         // Mid-grey stays under contrast, and saturation leaves greys alone.
         assertEquals(.5, PanelColor(contrast = .9f).grey(.5)[0], 1e-9)
         PanelColor(saturation = 1.5f).grey(.3).forEach { assertEquals(.3, it, 1e-9) }
     }
 
+    @Test fun blackLevelKeepsWhiteAndTheOldMidGrey() {
+        fun out(level: Float, grey: Int) = PanelColor(blackLevel = level).grey(grey / 255.0)[0] * 255
+        // Level, input and output of 255.
+        for ((level, x, y) in listOf(
+            Triple(.05f, 127, 115), Triple(.05f, 64, 46), Triple(.05f, 22, 0), Triple(.05f, 255, 255),
+            Triple(.1f, 127, 99), Triple(.1f, 45, 0), Triple(.1f, 255, 255),
+        )) assertEquals("$level: $x", y.toDouble(), out(level, x), .5)
+        assertTrue(out(.05f, 23) > 0 && out(.1f, 46) > 0)
+        assertEquals(.087, PanelColor.threshold(.05), .0005)
+        assertEquals(.179, PanelColor.threshold(.1), .0005)
+        // Every step of the slider: mid-grey as the old matrix leaves it, and no jump from stock.
+        assertEquals(0.0, PanelColor.threshold(0.0), 0.0)
+        var last = 0.0
+        for (step in 1..20) {
+            val c = PanelColor(blackLevel = step / 200f)
+            assertEquals("$c", c.greyBefore(127 / 255.0)[0] * 255, c.grey(127 / 255.0)[0] * 255, 1.0)
+            val k = PanelColor.threshold(step / 200.0)
+            assertTrue("$step: $last to $k", k > last && k - last < .012)
+            last = k
+        }
+    }
+
     @Test fun allFourComposeInTheOldOrder() {
         val all = PanelColor(1.2f, .05f, 1.04f, warm = true, warmIntensity = 100)
         val tint = PanelColor(warm = true, warmIntensity = 100).rows()
-        val c = PanelColor.encoded(.05f.toDouble())
+        val c = PanelColor.threshold(.05f.toDouble())
         val rgb = listOf(.8, .5, .6)
         val luma = .2126 * rgb[0] + .7152 * rgb[1] + .0722 * rgb[2]
         all.rows().forEachIndexed { i, r ->
@@ -167,7 +183,41 @@ class PanelColorTest {
         assertEquals(null, PanelColor.result(""))
     }
 
+    /** A reply of the real service to command 102, after the tint 1 / 0.9 / 0.75. */
+    @Test fun readsTheRealServicesReply() {
+        assumeTrue("needs sh", runCatching { ProcessBuilder("sh", "-c", "true").start().waitFor() == 0 }.getOrDefault(false))
+        val f = File.createTempFile("reply", ".sh")
+        val call = PanelColor.CHECK_ONLY.lines().single { it.startsWith("call()") }.replace("/vendor/bin/vndservice", "vnd")
+        f.writeText("vnd() { cat <<'EOF'\n$REPLY\nEOF\n}\n$call\ncall i32 16 i32 102 i32 3 i32 0 i32 0\n")
+        val out = ProcessBuilder("sh", f.path.replace('\\', '/')).redirectErrorStream(true).start().inputStream.bufferedReader().readText().trim()
+        f.delete()
+        val sent = PanelColor.words(diagonal(1.0, .9, .75)).joinToString(" ") { "%08x".format(it) }
+        assertEquals("00000000 00000118 00000001 00000001 $sent", out)
+    }
+
     private companion object {
+        val REPLY = """
+            Result: Parcel(
+              0x00000000: 00000000 00000118 00000001 00000001 '................'
+              0x00000010: 00000000 00000000 00000000 00000000 '................'
+              0x00000020: 00000000 3ff00000 00000000 00000000 '.......?........'
+              0x00000030: 00000000 00000000 00000000 00000000 '................'
+              0x00000040: 00000000 00000000 00000000 00000000 '................'
+              0x00000050: 00000000 00000000 00000000 00000000 '................'
+              0x00000060: 00000000 00000000 00000000 00000000 '................'
+              0x00000070: 00000000 00000000 00000000 00000000 '................'
+              0x00000080: cccccccd 3feccccc 00000000 00000000 '.......?........'
+              0x00000090: 00000000 00000000 00000000 00000000 '................'
+              0x000000a0: 00000000 00000000 00000000 00000000 '................'
+              0x000000b0: 00000000 00000000 00000000 00000000 '................'
+              0x000000c0: 00000000 00000000 00000000 00000000 '................'
+              0x000000d0: 00000000 00000000 00000000 00000000 '................'
+              0x000000e0: 00000000 3fe80000 00000000 00000000 '.......?........'
+              0x000000f0: 00000000 00000000 00000000 00000000 '................'
+              0x00000100: 00000000 00000000 00000000 00000000 '................'
+              0x00000110: 00000000 00000000 00000000 00000000 '................')
+        """.trimIndent()
+
         const val KNOWN = "20cee17b48030b8397764133e12e9ce7 e6dd85488b2ae7c8877e49b18871c3b3 49cd55a57955bea943e4913d30bf729e 3d73f3f9c1ec31502f457170080e089e"
     }
 }

@@ -22,10 +22,10 @@ data class PanelColor(
     /**
      * Per output channel: offset, then the share of R, G and B; 1 = full. Same order as the SurfaceFlinger path:
      * saturation, black level, contrast, tint. This hardware works on gamma-coded values where SurfaceFlinger works in
-     * linear light, so the black level's threshold and the tint are converted and the contrast pivots on 0.5.
+     * linear light, so the black level ([threshold]) and the tint are converted and the contrast pivots on 0.5.
      */
     internal fun rows(): List<DoubleArray> {
-        val c = encoded(blackLevel.toDouble())
+        val c = threshold(blackLevel.toDouble())
         val g = contrast.toDouble()
         val s = saturation.toDouble()
         val gain = g / (1 - c)
@@ -64,7 +64,18 @@ data class PanelColor(
 
         private val LUMA = doubleArrayOf(.2126, .7152, .0722)
 
-        /** sRGB's curve: a level in linear light as the gamma-coded value the hardware compares. */
+        /**
+         * The gamma-coded level under which everything turns black, for a black level [c] in linear light. White stays,
+         * and mid-grey ends where SurfaceFlinger's matrix puts it: [c] itself converted made the mid-tones much darker.
+         * Mid-grey is [OptimizationRepository.MID_GREY] converted, not 0.5, so that 0 gives exactly 0.
+         */
+        internal fun threshold(c: Double): Double {
+            val linear = OptimizationRepository.MID_GREY.toDouble()
+            val m = encoded((linear - c) / (1 - c))
+            return (encoded(linear) - m) / (1 - m)
+        }
+
+        /** sRGB's curve: a level in linear light as the gamma-coded value the hardware works on. */
         internal fun encoded(linear: Double): Double =
             if (linear <= 0.0031308) 12.92 * linear else 1.055 * linear.pow(1 / 2.4) - 0.055
 
