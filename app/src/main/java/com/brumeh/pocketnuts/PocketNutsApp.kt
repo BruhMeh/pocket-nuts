@@ -90,13 +90,7 @@ class PocketNutsApp : Application() {
         com.brumeh.pocketnuts.optimize.DisplayMatrixJob.schedule(this)
         com.brumeh.pocketnuts.optimize.ChargerWakeJob.onAppStart(this)
         // Nor does the matrix always survive the process being killed (force-stop, update).
-        if (optimizations.ownsMatrix) {
-            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
-                // After what the boot puts back, which has 9 s; if it ran out of time this is what writes the color.
-                if (optimizations.colorWaitsForBoot) kotlinx.coroutines.delay(BOOT_COLOR_WAIT_MS)
-                if (shell.refresh().hasRoot) runCatching { optimizations.restoreMatrixOnStart() }
-            }
-        }
+        if (optimizations.ownsMatrix) restoreDisplay()
         // Process restarted (crash, update) with clock control on: the service puts it back.
         // Refused when the app is in the background; BootReceiver covers the boot.
         if (tdp.settings.value.serviceNeeded) runCatching { TdpService.start(this) }
@@ -105,6 +99,20 @@ class PocketNutsApp : Application() {
             kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
                 kotlinx.coroutines.delay(STALE_PIN_WAIT_MS)
                 if (shell.refresh().hasRoot) runCatching { tdp.releaseStaleRefresh() }
+            }
+        }
+    }
+
+    internal fun restoreDisplay() {
+        // Asked now: a retry that started this process cannot have ended yet, and it goes on with its own series.
+        val retrying = optimizations.panelNightLight && com.brumeh.pocketnuts.optimize.DisplayMatrixJob.retrying(this)
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
+            // After what the boot puts back, which has 9 s; if it ran out of time this is what writes the color.
+            if (optimizations.colorWaitsForBoot) kotlinx.coroutines.delay(BOOT_COLOR_WAIT_MS)
+            val ok = shell.refresh().hasRoot && runCatching { optimizations.restoreMatrixOnStart() }.getOrDefault(false)
+            // Root can come a few seconds after boot.
+            if (!ok && optimizations.panelNightLight && !retrying && !com.brumeh.pocketnuts.optimize.DisplayMatrixJob.retrying(this@PocketNutsApp)) {
+                com.brumeh.pocketnuts.optimize.DisplayMatrixJob.retry(this@PocketNutsApp, 1)
             }
         }
     }

@@ -54,6 +54,8 @@ class FakeShell {
 
     @Implementation suspend fun exec(command: String, timeoutMs: Long): ShellResult {
         commands += command
+        // Android's Night Light reads back the temperature written last.
+        Regex("put secure night_display_color_temperature (\\d+)").find(command)?.let { k -> display = display.lines().mapIndexed { i, l -> if (i == 1) k.groupValues[1] else l }.joinToString("\n") }
         onPanel?.takeIf { "display.qservice" in command }?.let { return ShellResult(0, it(command)) }
         return ShellResult(0, answer(command))
     }

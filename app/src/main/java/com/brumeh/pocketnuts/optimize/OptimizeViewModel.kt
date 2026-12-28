@@ -94,6 +94,9 @@ data class OptimizeUiState(
 
     val blackLevelMore: Int get() = if (panelRoute) R.string.disp_black_level_more_panel else R.string.disp_black_level_more
 
+    /** Android's Night Light needs no root, but where [panelRoute] only our own matrix shows its tint. */
+    val warmUsable: Boolean get() = (systemNightLight && !panelRoute) || (hasRoot && !panelBlocked)
+
     /** The row's own button: only for the last item changed, and not when it failed. */
     fun rowOffer(id: String): Boolean = rebootOffer && lastChanged == id && id in pending && failedItem != id
 }
@@ -226,7 +229,7 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
         val d = repo.displayState()
         if (d != null && repo.systemNightLight) repo.rememberWarm(d.nightLight, DisplayState.percentFor(d.kelvin))
         _state.update {
-            if (repo.panelBusy) it.copy(display = d ?: it.display)
+            if (repo.warmBusy) it.copy(display = d ?: it.display)
             else it.copy(display = d ?: it.display, warmTone = repo.warmTone, warmIntensity = repo.warmIntensity)
         }
     }
@@ -243,7 +246,8 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
             if (repo.panelRoute && !repo.systemNightLight) return@launch panelWritten(ok)
             // Nothing written, no fade to wait for.
             if (fade && ok) delay(FADE_MS)
-            _state.update { it.copy(warmFading = false, displayFailed = if (repo.panelBusy) it.displayFailed else !ok) }
+            // Where the panel draws it, another control's write can have failed since the press: that stays said.
+            _state.update { it.copy(warmFading = false, displayFailed = if (repo.warmBusy) it.displayFailed else !ok || (repo.panelNightLight && it.displayFailed && !s.displayFailed)) }
             readDisplay()
         }
     }
