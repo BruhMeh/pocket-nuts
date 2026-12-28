@@ -104,7 +104,9 @@ class OptimizationRepository(
         get() = prefs.getString(KEY_PANEL_PENDING, null)
         set(v) = prefs.edit(commit = true) { putString(KEY_PANEL_PENDING, v) }
 
-    private suspend fun panelOwed(): Boolean {
+    private suspend fun panelOwed(): Boolean = panelBusy || leftPending()
+
+    private suspend fun leftPending(): Boolean {
         val began = panelPending ?: return false
         val now = bootKey()
         // The kernel's id could be read only one of the two times: the count both have tells.
@@ -115,13 +117,60 @@ class OptimizationRepository(
         return same
     }
 
+    private val savedColor: PanelColor get() = PanelColor(saturation, blackLevel, contrast, warmTone, warmIntensity)
+
+    /** What the page shows: the values asked for last, and the saved ones once nothing is waiting or being written. */
+    val panelShown = MutableStateFlow(savedColor)
+
+    /** Changes asked for since the last write began, as one; null: none. With the two counts, under [panelShown]'s monitor. */
+    private var waiting: ((PanelColor) -> PanelColor)? = null
+    @Volatile private var asked = 0
+    @Volatile private var written = 0
+
+    /** A change is waiting or being written: a newer one than the write that just ended, for who asked for that. */
+    val panelBusy: Boolean get() = asked != written
+
+    /** How the last write went, for the changes it took along. */
+    private var lastWrite = true
+
+    /** What was asked for when the app was killed before it was written; [KEY_PANEL_ASKED] has it on disk meanwhile. */
+    private var askedBefore: PanelColor? =
+        if (panelPending == null) null else prefs.getString(KEY_PANEL_ASKED, null)?.let { PanelColor.parse(it) }
+
     /**
-     * All four values in one write, kept only when it took. One at a time: each is built from what the last one kept.
+     * All four values in one write, kept only when it took. One at a time, each built from what the last one kept. It
+     * takes 0.2 to 0.3 s and a held key asks faster: the changes that come meanwhile wait together for one more write.
      * Not cancellable: the tile or the page can close between the write and its saving. Off the caller's thread, the
      * page's, as the pending write waits for the disk.
      */
-    private suspend fun writePanel(change: (PanelColor) -> PanelColor): Boolean =
-        withContext(NonCancellable + Dispatchers.IO) { panelLock.withLock { writeLocked(change) } }
+    private suspend fun writePanel(change: (PanelColor) -> PanelColor): Boolean {
+        ask(change)
+        return withContext(NonCancellable + Dispatchers.IO) {
+            panelLock.withLock {
+                val (all, upTo) = synchronized(panelShown) { (waiting to asked).also { waiting = null } }
+                // Null: an earlier caller's write had this change too.
+                if (all != null) try { lastWrite = writeLocked(all) } finally { settle(upTo) }
+                lastWrite
+            }
+        }
+    }
+
+    private fun ask(change: (PanelColor) -> PanelColor) = synchronized(panelShown) {
+        val before = waiting
+        waiting = if (before == null) change else { c -> change(before(c)) }
+        val shown = change(if (panelBusy) panelShown.value else savedColor)
+        asked++
+        prefs.edit { putString(KEY_PANEL_ASKED, shown.format()) }
+        panelShown.value = shown
+    }
+
+    private fun settle(upTo: Int) = synchronized(panelShown) {
+        written = upTo
+        if (!panelBusy) {
+            prefs.edit { remove(KEY_PANEL_ASKED) }
+            panelShown.value = savedColor
+        }
+    }
 
     /**
      * Puts the saved values on, in one try: a lost one stays pending for the next. The boot broadcast waits for this, so
@@ -134,8 +183,10 @@ class OptimizationRepository(
 
     private suspend fun writeLocked(change: (PanelColor) -> PanelColor, go: () -> Boolean = { true }): Boolean {
         val saved = PanelColor(saturation, blackLevel, contrast, warmTone, warmIntensity)
-        val want = change(saved)
-        val owed = panelOwed()
+        val owed = leftPending()
+        // Android's own Night Light is not ours to bring back.
+        val before = askedBefore?.takeIf { owed }?.let { if (systemNightLight) it.copy(warm = saved.warm, warmIntensity = saved.warmIntensity) else it }
+        val want = change(before ?: saved)
         if (panelBlocked.value) {
             if (!want.stock) return false
             // Nothing of ours is on: stock is already there.
@@ -143,6 +194,8 @@ class OptimizationRepository(
         }
         val mark = "${bootKey()} ${bootCount()}"
         if (!go()) return false
+        // Once: a write that ends the app is not tried at each start.
+        if (askedBefore != null) { askedBefore = null; if (!panelBusy) prefs.edit { remove(KEY_PANEL_ASKED) } }
         panelPending = mark
         var sent = want
         var result = runPanel(want.script())
@@ -157,7 +210,8 @@ class OptimizationRepository(
             // Nothing written this time; an earlier write may still be owed.
             PanelColor.UNKNOWN, PanelColor.FAILED -> if (!owed && !lost) panelPending = null
         }
-        // After the values: the page reads them again when it hears of this.
+        // A restore can change what is saved too; the page has it before it hears of the block.
+        synchronized(panelShown) { if (!panelBusy) panelShown.value = savedColor }
         if (result == PanelColor.UNKNOWN || result == PanelColor.WRONG) panelBlocked.value = true
         return result == PanelColor.OK && sent == want
     }
@@ -586,6 +640,7 @@ class OptimizationRepository(
         private const val KEY_REAPPLY = "reapply_at_boot"
         private const val KEY_REAPPLIED_BOOT = "reapplied_boot"
         private const val KEY_PANEL_PENDING = "panel_pending_boot"
+        private const val KEY_PANEL_ASKED = "panel_asked"
         private const val BOOT_BY_COUNT = "count:"
         private const val KEY_MATRIX_BOOT = "matrix_boot"
         private const val KEY_REBOOT_BOOT = "reboot_base_boot_id"

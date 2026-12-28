@@ -386,6 +386,94 @@ class DisplayRouteTest {
         assertEquals(contrast.copy(blackLevel = .05f).script(), sent().last())
     }
 
+    /** Contrast 0.99 being written until [test] ends; what is asked in it waits. Returns once all is written. */
+    private fun whileWriting(test: suspend kotlinx.coroutines.CoroutineScope.(OptimizationRepository) -> Unit): OptimizationRepository = runBlocking {
+        val r = repo("pocket_dmg")
+        val running = CompletableDeferred<Unit>()
+        val held = CompletableDeferred<Unit>()
+        FakeShell.onPanel = { running.complete(Unit); held.await(); "panel=ok" }
+        val scope = kotlinx.coroutines.CoroutineScope(coroutineContext + kotlinx.coroutines.Job())
+        scope.ask { r.setContrast(.99f) }
+        running.await()
+        sent()
+        test(scope, r)
+        held.complete(Unit)
+        while (r.panelBusy) delay(5)
+        r
+    }
+
+    /** As the page does it: asked before the next line runs. */
+    private fun kotlinx.coroutines.CoroutineScope.ask(change: suspend () -> Boolean) = launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { change() }
+
+    /** Any number of changes, also of another control, become one more write; all of them count. */
+    @Test fun changesThatWaitAreOneWrite() {
+        val r = whileWriting { r ->
+            for (i in 98 downTo 95) ask { r.setContrast(i / 100f) }
+            ask { r.setSaturation(1.2f) }
+            ask { r.setWarm(true, 80) }
+            assertEquals(PanelColor(saturation = 1.2f, contrast = .95f, warm = true, warmIntensity = 80), r.panelShown.value)
+        }
+        val all = PanelColor(saturation = 1.2f, contrast = .95f, warm = true, warmIntensity = 80)
+        assertEquals(listOf(all.script()), sent())
+        assertEquals(all, r.panelShown.value)
+        assertEquals(.95f to 1.2f, r.contrast to r.saturation)
+    }
+
+    /** The page's view model ends with a change still waiting: it is written all the same. */
+    @Test fun aWaitingChangeOutlivesThePage() {
+        val r = whileWriting { r -> ask { r.setContrast(.95f) }.cancel() }
+        assertEquals(.95f, r.contrast)
+        assertEquals(listOf(PanelColor(contrast = .95f).script()), sent())
+    }
+
+    /** Undo all takes what waits with it, and what is asked after it starts from stock. */
+    @Test fun undoAllEndsWhatWaits() {
+        val r = whileWriting { r -> ask { r.setSaturation(1.2f) }; ask { r.panelToStock() } }
+        assertEquals(listOf(PanelColor().script()), sent())
+        assertFalse(r.ownsMatrix)
+        assertEquals(1f, r.saturation)
+        val after = whileWriting { r -> ask { r.setSaturation(1.2f) }; ask { r.panelToStock() }; ask { r.setBlackLevel(.05f) } }
+        assertEquals(listOf(PanelColor(blackLevel = .05f).script()), sent())
+        assertEquals(1f to .05f, after.contrast to after.blackLevel)
+    }
+
+    /** Killed with a change waiting: the next start writes it, once. */
+    @Test fun aWaitingChangeOutlivesTheApp() {
+        for ((answer, scripts) in listOf("panel=ok" to listOf(.95f), "" to listOf(.95f, 1f))) whileWriting { r ->
+            val old = FakeShell.onPanel
+            ask { r.setContrast(.95f) }
+            FakeShell.onPanel = { answer }
+            sent()
+            restarted().restoreMatrixOnStart()
+            assertEquals(scripts.map { PanelColor(contrast = it).script() }, sent())
+            restarted().restoreMatrixOnStart()
+            assertEquals(listOf(PanelColor(contrast = scripts.last()).script()), sent())
+            FakeShell.onPanel = old
+        }
+        // Undone last: stock, not what was there before.
+        whileWriting { r ->
+            val old = FakeShell.onPanel
+            ask { r.panelToStock() }
+            answer()
+            sent()
+            restarted().restoreMatrixOnStart()
+            assertEquals(listOf(PanelColor().script()), sent())
+            FakeShell.onPanel = old
+        }
+        // Not over a restart of the device: the saved values come back then.
+        whileWriting { r ->
+            val old = FakeShell.onPanel
+            ask { r.setContrast(.95f) }
+            answer()
+            bootCount(41)
+            sent()
+            restarted().run { restoreMatrixOnStart(); assertFalse(ownsMatrix) }
+            assertEquals(emptyList<String>(), sent())
+            FakeShell.onPanel = old
+            bootCount(0)
+        }
+    }
+
     /** The app itself picks the route from the model it runs on, and settles a pending write when it starts. */
     @Test fun theAppUsesTheRouteOnADmgOnly() {
         val held = DeviceInfo::class.java.getDeclaredField("current\$delegate").apply { isAccessible = true }.get(null)

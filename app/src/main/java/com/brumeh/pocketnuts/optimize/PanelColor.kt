@@ -17,6 +17,9 @@ data class PanelColor(
     val warm: Boolean = false,
     val warmIntensity: Int = DisplayState.DEFAULT_PERCENT,
 ) {
+    /** For the disk; [parse] reads it. */
+    internal fun format() = "$saturation $blackLevel $contrast $warm $warmIntensity"
+
     val stock: Boolean get() = saturation == 1f && blackLevel <= 0f && contrast == 1f && !warm
 
     /**
@@ -122,6 +125,12 @@ data class PanelColor(
 
         /** Only the check, nothing written. */
         internal const val CHECK_ONLY = "(\n$CHECK\necho panel=$OK\n)"
+
+        /** What [format] wrote. */
+        internal fun parse(s: String): PanelColor? = runCatching {
+            val (sat, black, contrast, warm, intensity) = s.split(" ")
+            PanelColor(sat.toFloat(), black.toFloat(), contrast.toFloat(), warm.toBooleanStrict(), intensity.toInt())
+        }.getOrNull()
 
         /** What a script printed, null when it did not run to its end. */
         internal fun result(output: String): String? = output.lines().lastOrNull { it.startsWith("panel=") }?.removePrefix("panel=")?.trim()

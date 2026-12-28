@@ -326,6 +326,86 @@ class NoticesTest(private val size: Size, private val lang: String, private val 
         assertTrue("the failure stays after it worked", !shows(text("disp_failed")))
     }
 
+    /** The Tweaks sliders with a panel that takes [WRITE] ms per write; returns with everything written. */
+    private fun sliders(test: Handheld.(OptimizationRepository, MutableList<String>) -> Unit) = display(route = true) {
+        val running = java.util.concurrent.atomic.AtomicInteger()
+        val written = java.util.concurrent.CopyOnWriteArrayList<String>()
+        FakeShell.onPanel = {
+            assertEquals("writes at once", 1, running.incrementAndGet())
+            kotlinx.coroutines.delay(WRITE)
+            running.decrementAndGet()
+            written += it
+            "panel=ok"
+        }
+        try { test((activity.application as PocketNutsApp).optimizations, written) } finally { FakeShell.onPanel = null }
+    }
+
+    /** [n] presses [ms] apart; every one shows at once, whatever the panel is doing. */
+    private fun Handheld.quick(code: Int, n: Int, ms: Long = 100, shown: (Int) -> String) = repeat(n) { i ->
+        tap(code)
+        val end = System.nanoTime() + ms * 1_000_000
+        do { frame(); Thread.sleep(2); assertTrue("press ${i + 1}: no ${shown(i + 1)} in ${texts().map { it.first }}", i == 0 || shows(shown(i + 1))) } while (System.nanoTime() < end)
+    }
+
+    /** Down to the first slider, the saturation: 0.05 a step from 0.50 to 1.50. */
+    private fun Handheld.saturationSlider() {
+        repeat(20) { if (focused()?.slider == true) return; press(KeyEvent.KEYCODE_DPAD_DOWN) }
+        error("not on the saturation: ${focused()}")
+    }
+
+    private fun x(v: Int) = "%.2f\u00d7".format(v / 100f)
+
+    /** Quick presses, then a held key, then right and left: no step is lost, few writes, the last value is the one saved. */
+    @Test fun quickPressesOnASliderAllCount() = sliders { repo, written ->
+        saturationSlider()
+        fun ends(v: Int) {
+            val start = System.nanoTime()
+            until("${x(v)} is saved") { repo.saturation == v / 100f }
+            assertTrue("too slow", System.nanoTime() - start < 1_500_000_000)
+            settle()
+            assertTrue("not ${x(v)} on the page", shows(x(v)))
+            assertEquals(PanelColor(saturation = v / 100f).script(), written.last())
+        }
+        quick(KeyEvent.KEYCODE_DPAD_LEFT, 10) { x(100 - 5 * it) }
+        ends(50)
+        assertTrue("${written.size} writes", written.size < 9)
+        quick(KeyEvent.KEYCODE_DPAD_RIGHT, 20, ms = 50) { x(50 + 5 * it) }
+        ends(150)
+        quick(KeyEvent.KEYCODE_DPAD_RIGHT, 3) { x(150) }
+        quick(KeyEvent.KEYCODE_DPAD_LEFT, 5) { x(150 - 5 * it) }
+        ends(125)
+    }
+
+    /** The last of them fails: what is saved shows again, with the line that says so. */
+    @Test fun aFailedLastWriteShowsWhatIsSaved() = sliders { repo, _ ->
+        saturationSlider()
+        quick(KeyEvent.KEYCODE_DPAD_LEFT, 1) { x(95) }
+        until("the first is saved") { repo.saturation == .95f }
+        FakeShell.onPanel = { kotlinx.coroutines.delay(WRITE); "panel=failed" }
+        quick(KeyEvent.KEYCODE_DPAD_LEFT, 4) { x(95 - 5 * it) }
+        until("the saved value is back") { shows(x(95)) }
+        settle()
+        assertEquals(.95f, repo.saturation)
+        val vm = androidx.lifecycle.ViewModelProvider(activity)[com.brumeh.pocketnuts.optimize.FixesViewModel::class.java]
+        assertTrue("no failure line", vm.state.value.displayFailed)
+    }
+
+    /** Undo all from any page: Tweaks, open, shows stock without being opened again. */
+    @Test fun undoAllShowsAtOnceOnAnOpenTweaks() = display(route = true) {
+        val app = activity.application
+        val repo = (app as PocketNutsApp).optimizations
+        kotlinx.coroutines.runBlocking { repo.setSaturation(1.2f); repo.setContrast(.9f) }
+        resume()
+        assertTrue("the values are not on the page", shows("0.90\u00d7") && shows("1.20\u00d7"))
+        val vm = com.brumeh.pocketnuts.optimize.FixesViewModel(app)
+        assertEquals(.9f, vm.state.value.contrast)
+        vm.applyAll(false)
+        until("the matrix is off") { !repo.ownsMatrix }
+        settle()
+        assertEquals(1f to 1f, vm.state.value.contrast to vm.state.value.saturation)
+        assertTrue("the old values stay", !shows("0.90\u00d7") && !shows("1.20\u00d7"))
+    }
+
     /** A display service the app does not know: the reason, and every control off. */
     @Test fun unknownDisplayServiceTurnsTheControlsOff() = display(route = true) {
         // Read again once the page is there: with nothing to use, a page that opens so may focus nothing until a key.
@@ -342,6 +422,7 @@ class NoticesTest(private val size: Size, private val lang: String, private val 
     companion object {
         const val GAME = "org.ppsspp.ppsspp"
         const val LABEL = "PPSSPP"
+        const val WRITE = 250L
 
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0} {1} x{2}")

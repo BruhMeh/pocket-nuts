@@ -126,7 +126,21 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
         if (fixesMode) DisplayState.KEYS.forEach {
             app.contentResolver.registerContentObserver(Settings.Secure.getUriFor(it), false, displayObserver)
         }
-        if (repo.panelRoute) viewModelScope.launch { repo.panelBlocked.collect { b -> _state.update { it.copy(panelBlocked = b) }; readPanel() } }
+        if (repo.panelRoute) {
+            viewModelScope.launch { repo.panelBlocked.collect { b -> _state.update { it.copy(panelBlocked = b) } } }
+            // Whoever changes them: this page, Undo all on any page, the tile.
+            viewModelScope.launch {
+                repo.panelShown.collect { c ->
+                    _state.update {
+                        it.copy(
+                            saturation = c.saturation, blackLevel = c.blackLevel, contrast = c.contrast,
+                            warmTone = if (it.systemNightLight) it.warmTone else c.warm,
+                            warmIntensity = if (it.systemNightLight) it.warmIntensity else c.warmIntensity,
+                        )
+                    }
+                }
+            }
+        }
         load()
         val profile = deps.devices.profile
         _state.update { it.copy(volumeSteps = profile?.volumeSteps == true, dualScreen = profile?.form == DeviceForm.DUAL) }
@@ -190,29 +204,30 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(saturation = v) }
         viewModelScope.launch {
             val ok = repo.setSaturation(v)
-            _state.update { it.copy(saturation = repo.saturation, displayFailed = !ok) }
+            if (repo.panelRoute) panelWritten(ok) else _state.update { it.copy(saturation = repo.saturation, displayFailed = !ok) }
         }
     }
 
-    /** Undo all is on another page than the display controls, whose view model lives on: read again when the page shows. */
-    fun readPanel() {
-        if (repo.panelRoute) _state.update {
-            it.copy(saturation = repo.saturation, blackLevel = repo.blackLevel, contrast = repo.contrast, warmTone = repo.warmTone, warmIntensity = repo.warmIntensity)
-        }
+    /** The values come from [OptimizationRepository.panelShown]. With a newer change on its way, how this one went does not matter. */
+    private fun panelWritten(ok: Boolean) {
+        if (!repo.panelBusy) _state.update { it.copy(displayFailed = !ok) }
     }
 
     fun setContrast(v: Float) {
         _state.update { it.copy(contrast = v) }
         viewModelScope.launch {
             val ok = repo.setContrast(v)
-            _state.update { it.copy(contrast = repo.contrast, displayFailed = !ok) }
+            if (repo.panelRoute) panelWritten(ok) else _state.update { it.copy(contrast = repo.contrast, displayFailed = !ok) }
         }
     }
 
     private suspend fun readDisplay() {
         val d = repo.displayState()
         if (d != null && repo.systemNightLight) repo.rememberWarm(d.nightLight, DisplayState.percentFor(d.kelvin))
-        _state.update { it.copy(display = d ?: it.display, warmTone = repo.warmTone, warmIntensity = repo.warmIntensity) }
+        _state.update {
+            if (repo.panelBusy) it.copy(display = d ?: it.display)
+            else it.copy(display = d ?: it.display, warmTone = repo.warmTone, warmIntensity = repo.warmIntensity)
+        }
     }
 
     /** Turning Android's Night Light on or off fades over 3 s, rewriting the matrix: no write meanwhile. */
@@ -225,8 +240,9 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
             val ok = repo.setWarm(on, intensity)
             // Nothing written, no fade to wait for.
             if (fade && ok) delay(FADE_MS)
-            _state.update { it.copy(warmFading = false, displayFailed = !ok) }
-            readDisplay()
+            _state.update { it.copy(warmFading = false, displayFailed = if (repo.panelBusy) it.displayFailed else !ok) }
+            // Nothing of Android's to read back: the write has them.
+            if (!repo.panelRoute || repo.systemNightLight) readDisplay()
         }
     }
 
@@ -238,7 +254,7 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(blackLevel = v) }
         viewModelScope.launch {
             val ok = repo.setBlackLevel(v)
-            _state.update { it.copy(blackLevel = repo.blackLevel, displayFailed = !ok) }
+            if (repo.panelRoute) panelWritten(ok) else _state.update { it.copy(blackLevel = repo.blackLevel, displayFailed = !ok) }
         }
     }
 
