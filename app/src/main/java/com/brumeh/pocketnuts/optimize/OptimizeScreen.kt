@@ -237,6 +237,8 @@ private fun SummaryCard(s: OptimizeUiState, vm: OptimizeViewModel, fixes: Boolea
             Button(modifier = Modifier.control().weight(1f).startable(applyAll), onClick = { if (!s.anyRunning) vm.applyAll(true) }) { Text(stringResource(R.string.opt_apply_all)) }
             OutlinedButton(modifier = Modifier.control().weight(1f), onClick = { if (!s.anyRunning) vm.applyAll(false) }) { Text(stringResource(R.string.opt_undo_all)) }
         }
+        // Undo all could not turn the display's matrix off; Tweaks says it on its Display card.
+        if (!fixes && s.displayFailed) StatusLine(false, stringResource(R.string.disp_failed), small = true)
         if (s.rebootOffer) RebootOffer(s, vm, pluralStringResource(R.plurals.reboot_pending, s.pending.size, s.pending.size), back = applyAll, scroll = s.lastBulk)
         SwitchRow(s.reapplyAtBoot, vm::setReapplyAtBoot, modifier = Modifier.padding(top = RingGap - Gap)) {
             Text(stringResource(R.string.opt_reapply_boot))

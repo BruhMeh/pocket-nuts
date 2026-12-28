@@ -298,8 +298,31 @@ class NoticesTest(private val size: Size, private val lang: String, private val 
         assertTrue("Tweaks still shows the old value", !shows("1.20×"))
     }
 
+    /** The matrix did not turn off: the page says so beside Undo all, until the next try takes it. */
+    @Test fun undoAllSaysWhenTheDisplayDidNotFollow() = display(route = true) {
+        val repo = (activity.application as PocketNutsApp).optimizations
+        kotlinx.coroutines.runBlocking { repo.setSaturation(1.2f) }
+        press(KeyEvent.KEYCODE_BUTTON_L1, TWEAKS - OPTIMIZE)
+        goTo(text("opt_undo_all"))
+        FakeShell.panel = "panel=failed"
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        until("the failure is on screen") { texts().any { it.first == text("disp_failed") && it.third } }
+        FakeShell.panel = "panel=ok"
+        settle()
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        until("the matrix is off") { !repo.ownsMatrix }
+        settle()
+        assertTrue("the failure stays after it worked", !shows(text("disp_failed")))
+    }
+
     /** A display service the app does not know: the reason, and every control off. */
-    @Test fun unknownDisplayServiceTurnsTheControlsOff() = display(route = true, answer = "panel=unknown") {
+    @Test fun unknownDisplayServiceTurnsTheControlsOff() = display(route = true) {
+        // Read again once the page is there: with nothing to use, a page that opens so may focus nothing until a key.
+        goTo(text("refresh"))
+        FakeShell.panel = "panel=unknown"
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        until("the controls are blocked") { shows(text("disp_unknown_firmware")) }
+        settle()
         assertTrue("no reason on screen", shows(text("disp_unknown_firmware")))
         assertTrue("root is not what is missing", !shows(text("warm_needs_root")))
         assertTrue("a control still on: ${page()}", page().none { it.enabled && (it.slider || it.label.startsWith(text("warm_title"))) })

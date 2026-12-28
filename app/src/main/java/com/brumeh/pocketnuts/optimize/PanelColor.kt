@@ -39,16 +39,17 @@ data class PanelColor(
 
     /**
      * Writes it (at stock: turns the matrix off) and prints `panel=` with [OK], [UNKNOWN] (not the display software this
-     * layout was read from: nothing written), [WRONG] (not kept as sent: turned off again) or [FAILED].
+     * layout was read from: nothing written), [FAILED] (the check got no answer: nothing written), [WRONG] (not kept as
+     * sent: turned off again) or [LOST] (what is on now is not known, the same as no result at all).
      * In a subshell: `exit` must not end a shell session that stays open.
      */
     internal fun script(): String {
-        val write = if (stock) "[ \"\$(off)\" = \"$TAKEN\" ] && echo panel=$OK || echo panel=$FAILED" else {
+        val write = if (stock) "[ \"\$(off)\" = \"$TAKEN\" ] && echo panel=$OK || echo panel=$LOST" else {
             val words = words(rows())
             val sent = words.joinToString(" ") { "%08x".format(it) }
             "[ \"\$(call i32 296 i32 103 i32 1 i32 $CLIENT i32 0 i32 0 i32 1 ${words.joinToString(" ") { "i32 $it" }})\" = \"$TAKEN\" ] &&\n" +
                 "[ \"\$(call i32 16 i32 102 i32 $CLIENT i32 0 i32 0)\" = \"00000000 00000118 00000001 00000001 $sent\" ] &&\n" +
-                "echo panel=$OK || { off >/dev/null; echo panel=$WRONG; }"
+                "echo panel=$OK || { [ \"\$(off)\" = \"$TAKEN\" ] && echo panel=$WRONG || echo panel=$LOST; }"
         }
         return "(\n$CHECK\n$write\n)"
     }
@@ -61,6 +62,7 @@ data class PanelColor(
         internal const val UNKNOWN = "unknown"
         internal const val WRONG = "wrong"
         internal const val FAILED = "failed"
+        internal const val LOST = "lost"
 
         private val LUMA = doubleArrayOf(.2126, .7152, .0722)
 
@@ -98,14 +100,17 @@ data class PanelColor(
 
         /**
          * The layout belongs to these builds of the composer's libraries (md5, in this order), so any other is refused
-         * before a call. `call` prints the reply's words alone, without the dump's offsets and text column.
+         * before a call. Only a whole answer that differs is another build: a read that failed says nothing. `call` prints the reply's words alone, without the dump's offsets and text column.
          */
         private const val CHECK = "call() { echo \$(/vendor/bin/vndservice call display.qservice 24 i32 0 \"\$@\" | sed \"s/[')].*//; s/.*Parcel(//; s/.*: //\"); }\n" +
             "off() { call i32 24 i32 103 i32 0 i32 $CLIENT i32 0 i32 0 i32 0; }\n" +
-            "[ \"\$(md5sum /vendor/lib64/libsdmcore.so /vendor/lib64/libsdm-color.so /vendor/lib64/libsdedrm.so " +
-            "/vendor/bin/hw/vendor.qti.hardware.display.composer-service | cut -c1-32 | tr '\\n' ' ')\" = " +
-            "\"20cee17b48030b8397764133e12e9ce7 e6dd85488b2ae7c8877e49b18871c3b3 49cd55a57955bea943e4913d30bf729e 3d73f3f9c1ec31502f457170080e089e \" ] &&\n" +
-            "[ \"\$(call i32 8 i32 0 i32 1)\" = \"00000000 00000008 0000000$CLIENT 00000000\" ] || { echo panel=$UNKNOWN; exit; }"
+            "h=\$(md5sum /vendor/lib64/libsdmcore.so /vendor/lib64/libsdm-color.so /vendor/lib64/libsdedrm.so " +
+            "/vendor/bin/hw/vendor.qti.hardware.display.composer-service | cut -c1-32 | tr '\\n' ' ')\n" +
+            "[ \"\$h\" = \"20cee17b48030b8397764133e12e9ce7 e6dd85488b2ae7c8877e49b18871c3b3 49cd55a57955bea943e4913d30bf729e 3d73f3f9c1ec31502f457170080e089e \" ] ||\n" +
+            "{ echo \"\$h\" | grep -qE '^([0-9a-f]{32} ){4}\$' && echo panel=$UNKNOWN || echo panel=$FAILED; exit; }\n" +
+            "k=\$(call i32 8 i32 0 i32 1)\n" +
+            "[ \"\$k\" = \"00000000 00000008 0000000$CLIENT 00000000\" ] ||\n" +
+            "{ echo \"\$k\" | grep -qE '^00000000 00000008 [0-9a-f]{8} [0-9a-f]{8}\$' && echo panel=$UNKNOWN || echo panel=$FAILED; exit; }"
 
         /** Only the check, nothing written. */
         internal const val CHECK_ONLY = "(\n$CHECK\necho panel=$OK\n)"

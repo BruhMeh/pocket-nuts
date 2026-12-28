@@ -1,13 +1,16 @@
 package com.brumeh.pocketnuts.optimize
 
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.content.edit
 import kotlin.math.roundToInt
+import com.brumeh.pocketnuts.shell.NoBackendException
 import com.brumeh.pocketnuts.shell.Privilege
 import com.brumeh.pocketnuts.shell.ShellManager
 
@@ -85,29 +88,64 @@ class OptimizationRepository(
     /** This model's display controls go to the panel in one matrix, not through SurfaceFlinger: see [PanelColor]. */
     val panelRoute: Boolean = profileId in PanelColor.MODELS
 
-    /** The display service is not the known one, or did not keep a matrix as sent: nothing is written while the app lives. */
+    /** The display service is not the known one, or did not keep a matrix as sent: no color is written while the app lives. */
     val panelBlocked = MutableStateFlow(false)
     private val panelLock = Mutex()
 
-    /** All four values in one write, kept only when it took. One at a time: each is built from what the last one kept. */
-    private suspend fun writePanel(change: (PanelColor) -> PanelColor = { it }): Boolean = panelLock.withLock {
-        val c = change(PanelColor(saturation, blackLevel, contrast, warmTone, warmIntensity))
-        // Blocked means nothing of ours is on, so stock is already there.
-        val ok = if (panelBlocked.value) c.stock else runPanel(c.script())
-        if (ok) {
-            saturation = c.saturation
-            blackLevel = c.blackLevel
-            contrast = c.contrast
-            rememberWarm(c.warm, c.warmIntensity)
-            markMatrixBoot()
+    /**
+     * A write began and its result never came (the app was killed, the shell died): what is on may not be what is saved.
+     * On disk before the write; [ownsMatrix] counts it, so whatever puts the values back settles it.
+     */
+    private var panelPending: Boolean
+        get() = prefs.getBoolean(KEY_PANEL_PENDING, false)
+        set(v) = prefs.edit(commit = true) { putBoolean(KEY_PANEL_PENDING, v) }
+
+    /**
+     * All four values in one write, kept only when it took. One at a time: each is built from what the last one kept.
+     * Not cancellable: the tile or the page can close between the write and its saving.
+     */
+    private suspend fun writePanel(change: (PanelColor) -> PanelColor = { it }): Boolean = withContext(NonCancellable) {
+        panelLock.withLock {
+            val saved = PanelColor(saturation, blackLevel, contrast, warmTone, warmIntensity)
+            val want = change(saved)
+            val owed = panelPending
+            if (panelBlocked.value) {
+                if (!want.stock) return@withLock false
+                // Nothing of ours is on: stock is already there.
+                if (!owed && prefs.getInt(KEY_MATRIX_BOOT, -1) != bootCount()) return@withLock true.also { keep(want) }
+            }
+            panelPending = true
+            var sent = want
+            var result = runPanel(want.script())
+            val lost = result == PanelColor.LOST
+            // Once: what is on should be what is saved.
+            if (lost) { sent = saved; result = runPanel(saved.script()) }
+            when (result) {
+                PanelColor.OK -> { keep(sent); markMatrixBoot(); panelPending = false }
+                PanelColor.WRONG -> { keep(PanelColor(warmIntensity = saved.warmIntensity)); panelPending = false }
+                // Nothing written this time; an earlier write may still be owed.
+                PanelColor.UNKNOWN, PanelColor.FAILED -> panelPending = owed || lost
+            }
+            // After the values: the page reads them again when it hears of this.
+            if (result == PanelColor.UNKNOWN || result == PanelColor.WRONG) panelBlocked.value = true
+            result == PanelColor.OK && sent == want
         }
-        ok
     }
 
-    private suspend fun runPanel(script: String): Boolean {
-        val result = PanelColor.result(runCatching { shell.exec(Privilege.ROOT, script).output }.getOrDefault(""))
-        if (result == PanelColor.UNKNOWN || result == PanelColor.WRONG) panelBlocked.value = true
-        return result == PanelColor.OK
+    private fun keep(c: PanelColor) {
+        saturation = c.saturation
+        blackLevel = c.blackLevel
+        contrast = c.contrast
+        rememberWarm(c.warm, c.warmIntensity)
+    }
+
+    /** No result is [PanelColor.LOST], unless there was no shell to run it. */
+    private suspend fun runPanel(script: String): String = try {
+        PanelColor.result(shell.exec(Privilege.ROOT, script).output) ?: PanelColor.LOST
+    } catch (e: NoBackendException) {
+        PanelColor.FAILED
+    } catch (e: Exception) {
+        PanelColor.LOST
     }
 
     /** All of the display controls back to stock, on this route only. */
@@ -115,7 +153,7 @@ class OptimizationRepository(
 
     /** With nothing set there is no write to find out from: asks the display service, so the page can say it before a change. */
     suspend fun checkPanel() {
-        if (panelRoute && !ownsMatrix && !panelBlocked.value) panelLock.withLock { runPanel(PanelColor.CHECK_ONLY) }
+        if (panelRoute && !ownsMatrix && !panelBlocked.value) panelLock.withLock { if (runPanel(PanelColor.CHECK_ONLY) == PanelColor.UNKNOWN) panelBlocked.value = true }
     }
 
     /** SurfaceFlinger's saturation call refuses the shell user: root only. */
@@ -266,11 +304,11 @@ class OptimizationRepository(
      * cancelled with the process) until Tweaks was opened. Puts it back as Tweaks does; see [restoreOnStart].
      */
     suspend fun restoreMatrixOnStart() {
-        if (restoreOnStart(ownsMatrix, reapplyAtBoot, prefs.getInt(KEY_MATRIX_BOOT, -1), bootCount())) reapplyColorMatrix()
+        if ((panelRoute && panelPending) || restoreOnStart(ownsMatrix, reapplyAtBoot, prefs.getInt(KEY_MATRIX_BOOT, -1), bootCount())) reapplyColorMatrix()
     }
 
-    /** A black level, contrast or our own warm tone is set (saturation too where it shares their matrix): it has to be kept on. */
-    val ownsMatrix: Boolean get() = blackLevel != 0f || contrast != 1f || ownWarm != null || (panelRoute && saturation != 1f)
+    /** A black level, contrast or our own warm tone is set (saturation and an unsettled write too where [panelRoute]): it has to be kept on. */
+    val ownsMatrix: Boolean get() = blackLevel != 0f || contrast != 1f || ownWarm != null || (panelRoute && (saturation != 1f || panelPending))
 
     /** Anything to put back after a reboot. */
     val hasBootWork: Boolean get() = wanted.isNotEmpty() || saturation != 1f || ownsMatrix
@@ -510,6 +548,7 @@ class OptimizationRepository(
             tweaks.filter { it.key in ineffective && it.isApplied(values[it.key].orEmpty()) }.map { it.key }.toSet()
         private const val KEY_REAPPLY = "reapply_at_boot"
         private const val KEY_REAPPLIED_BOOT = "reapplied_boot"
+        private const val KEY_PANEL_PENDING = "panel_pending"
         private const val KEY_MATRIX_BOOT = "matrix_boot"
         private const val KEY_REBOOT_BOOT = "reboot_base_boot_id"
         private const val KEY_REBOOT_BASE = "reboot_base"

@@ -2,17 +2,25 @@ package com.brumeh.pocketnuts.screens
 
 import com.brumeh.pocketnuts.PocketNutsApp
 import com.brumeh.pocketnuts.device.DeviceCatalog
+import com.brumeh.pocketnuts.device.DeviceInfo
 import com.brumeh.pocketnuts.optimize.DisplayState
 import com.brumeh.pocketnuts.optimize.OptimizationRepository
 import com.brumeh.pocketnuts.optimize.PanelColor
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.util.ReflectionHelpers
 
 /** What the display controls send, per model, through the real repository. */
 @RunWith(RobolectricTestRunner::class)
@@ -23,6 +31,7 @@ class DisplayRouteTest {
     private fun repo(id: String?): OptimizationRepository {
         app.getSharedPreferences("opt_prefs", 0).edit().clear().commit()
         FakeShell.on = true
+        FakeShell.onPanel = null
         FakeShell.panel = "panel=ok"
         FakeShell.commands.clear()
         return OptimizationRepository(app, app.shell, profileId = id)
@@ -81,33 +90,186 @@ class DisplayRouteTest {
         assertEquals(emptyList<String>(), sent())
     }
 
+    /** Contrast 1.04 set and on, with [answers] for the scripts after it (then "ok"). */
+    private fun withContrast(vararg answers: String): OptimizationRepository {
+        val r = repo("pocket_dmg")
+        assertTrue(runBlocking { r.setContrast(1.04f) })
+        sent()
+        answer(*answers)
+        return r
+    }
+
+    private fun answer(vararg answers: String) {
+        val left = answers.toMutableList()
+        FakeShell.onPanel = { left.removeFirstOrNull() ?: "panel=ok" }
+    }
+
+    private val contrast = PanelColor(contrast = 1.04f)
+
+    @After fun plainAnswers() {
+        FakeShell.onPanel = null
+        FakeShell.on = true
+    }
+
+    /** The app started again in the same boot: what it left on disk, a new repository. */
+    private fun restarted() = OptimizationRepository(app, app.shell, profileId = "pocket_dmg")
+
     @Test fun anUnknownServiceBlocksTheControlsAndKeepsTheValues() = runBlocking {
-        for (answer in listOf("panel=unknown", "panel=wrong")) {
-            val r = repo("pocket_dmg")
-            assertTrue(r.setContrast(1.04f))
-            FakeShell.panel = answer
-            assertEquals(false, r.setBlackLevel(.05f))
-            assertTrue(r.panelBlocked.value)
-            assertEquals(1.04f to 0f, r.contrast to r.blackLevel)
+        val r = withContrast("panel=unknown", "panel=unknown")
+        assertFalse(r.setBlackLevel(.05f))
+        assertTrue(r.panelBlocked.value)
+        assertEquals(1.04f to 0f, r.contrast to r.blackLevel)
+        sent()
+        // No other color is written while the app lives.
+        assertFalse(r.setSaturation(1.2f))
+        r.reapplyColorMatrix(); r.checkPanel()
+        assertEquals(emptyList<String>(), sent())
+        // The contrast is still on: stock has to be written, and is not reached while that fails.
+        assertFalse(r.panelToStock())
+        assertEquals(listOf(PanelColor().script()), sent())
+        assertEquals(1.04f, r.contrast)
+        assertTrue(r.panelToStock())
+        assertEquals(1f, r.contrast)
+    }
+
+    @Test fun afterARebootABlockedServiceHasNothingToTurnOff() = runBlocking {
+        withContrast()
+        android.provider.Settings.Global.putInt(app.contentResolver, android.provider.Settings.Global.BOOT_COUNT, 41)
+        try {
+            val r = restarted()
+            answer("panel=unknown")
+            r.reapplyOncePerBoot()
             sent()
-            // Nothing more is written while the app lives.
-            assertEquals(false, r.setSaturation(1.2f))
-            r.reapplyColorMatrix(); r.checkPanel()
+            assertTrue(r.panelBlocked.value && r.panelToStock())
             assertEquals(emptyList<String>(), sent())
-            FakeShell.panel = "panel=ok"
+            assertEquals(1f, r.contrast)
+        } finally {
+            android.provider.Settings.Global.putInt(app.contentResolver, android.provider.Settings.Global.BOOT_COUNT, 0)
         }
-        // With nothing set the page only asks.
+    }
+
+    /** A matrix not kept as sent and turned off again: the panel is at stock, so the saved values are too. */
+    @Test fun aWrongReadBackLeavesPanelAndValuesAtStock() = runBlocking {
+        val r = withContrast("panel=wrong")
+        assertFalse(r.setBlackLevel(.05f))
+        assertTrue(r.panelBlocked.value)
+        assertEquals(1f to 0f, r.contrast to r.blackLevel)
+        assertFalse(r.ownsMatrix)
+        sent()
+        restarted().restoreMatrixOnStart()
+        assertEquals(emptyList<String>(), sent())
+    }
+
+    /** Nothing was written (no answer to the check, no root): the change failed, nothing is blocked or owed. */
+    @Test fun aFailedCheckChangesNothing() = runBlocking {
+        val r = withContrast("panel=failed")
+        assertFalse(r.setContrast(1f))
+        assertEquals(1, sent().size)
+        assertFalse(r.panelBlocked.value)
+        assertEquals(1.04f, r.contrast)
+        val stock = repo("pocket_dmg")
+        answer("panel=failed")
+        assertFalse(stock.setContrast(1.04f))
+        FakeShell.on = false
+        assertFalse(stock.setContrast(1.04f))
+        assertFalse(stock.panelBlocked.value || stock.ownsMatrix)
+    }
+
+    /** With nothing set the page only asks. */
+    @Test fun thePageAsksWithNothingSet() = runBlocking {
         val r = repo("pocket_dmg")
         r.checkPanel()
         assertEquals(listOf(PanelColor.CHECK_ONLY), sent())
-        assertEquals(false, r.panelBlocked.value)
-        // No answer (the shell died, no root): a failed change, not an unknown service.
-        FakeShell.panel = ""
-        assertEquals(false, r.setContrast(1.04f))
-        FakeShell.on = false
-        assertEquals(false, r.setContrast(1.04f))
-        assertEquals(false, r.panelBlocked.value)
-        FakeShell.panel = "panel=ok"
+        assertFalse(r.panelBlocked.value)
+    }
+
+    /** The shell died after the write, or the matrix did not turn off after a bad read-back: the saved values go back once. */
+    @Test fun aLostResultPutsTheSavedValuesBack() = runBlocking {
+        for (lost in listOf("", "panel=lost")) {
+            val r = withContrast(lost)
+            assertFalse(r.setBlackLevel(.05f))
+            assertEquals(listOf(contrast.copy(blackLevel = .05f).script(), contrast.script()), sent())
+            assertEquals(1.04f to 0f, r.contrast to r.blackLevel)
+            assertFalse(r.panelBlocked.value)
+            // Settled: stock then needs one write and owes nothing.
+            assertTrue(r.setContrast(1f))
+            assertFalse(r.ownsMatrix)
+        }
+    }
+
+    /** The shell stays dead: whatever runs next writes the saved values, off when they are at stock. */
+    @Test fun aWriteStillPendingIsSettledLater() {
+        val later = listOf<suspend (OptimizationRepository) -> Unit>(
+            { it.restoreMatrixOnStart() }, { it.reapplyOncePerBoot() }, { it.reapplyColorMatrix() }, { assertTrue(it.panelToStock()) },
+        )
+        for (settle in later) runBlocking {
+            val first = repo("pocket_dmg")
+            var onDisk = ""
+            FakeShell.onPanel = {
+                onDisk = java.io.File(app.dataDir, "shared_prefs/opt_prefs.xml").takeIf { it.exists() }?.readText().orEmpty()
+                ""
+            }
+            assertFalse(first.setContrast(1.04f))
+            // On disk before the script ran: the app can be killed while it does.
+            assertTrue(onDisk, "panel_pending" in onDisk)
+            sent()
+            answer()
+            val r = restarted()
+            assertTrue(r.ownsMatrix && r.hasBootWork)
+            settle(r)
+            assertEquals(listOf(PanelColor().script()), sent())
+            assertFalse(r.ownsMatrix)
+        }
+        // The other way round: turning off was lost, the contrast is still the saved value. Whatever the boot setting.
+        runBlocking {
+            val r = withContrast("", "")
+            r.reapplyAtBoot = false
+            assertFalse(r.setContrast(1f))
+            sent()
+            restarted().restoreMatrixOnStart()
+            assertEquals(listOf(contrast.script()), sent())
+        }
+    }
+
+    /** The tile closes, or the page's view model ends, while the script runs. */
+    @Test fun aCancelledChangeIsStillSaved() = runBlocking {
+        val r = repo("pocket_dmg")
+        val running = CompletableDeferred<Unit>()
+        val done = CompletableDeferred<Unit>()
+        FakeShell.onPanel = { running.complete(Unit); done.await(); "panel=ok" }
+        val job = launch(Dispatchers.Default) { r.setContrast(1.04f) }
+        running.await()
+        job.cancel()
+        done.complete(Unit)
+        job.join()
+        assertEquals(1.04f, r.contrast)
+        assertTrue(r.setContrast(1f))
+        assertFalse(r.ownsMatrix)
+    }
+
+    /** The second is built from what the first saved, and runs after it. */
+    @Test fun twoChangesAtOnceKeepBoth() = runBlocking {
+        val r = repo("pocket_dmg")
+        val inside = java.util.concurrent.atomic.AtomicInteger()
+        FakeShell.onPanel = { assertEquals(1, inside.incrementAndGet()); delay(50); inside.decrementAndGet(); "panel=ok" }
+        listOf(launch(Dispatchers.Default) { r.setContrast(1.04f) }, launch(Dispatchers.Default) { r.setBlackLevel(.05f) }).forEach { it.join() }
+        assertEquals(1.04f to .05f, r.contrast to r.blackLevel)
+        assertEquals(contrast.copy(blackLevel = .05f).script(), sent().last())
+    }
+
+    /** The app itself picks the route from the model it runs on, and settles a pending write when it starts. */
+    @Test fun theAppUsesTheRouteOnADmgOnly() {
+        val held = DeviceInfo::class.java.getDeclaredField("current\$delegate").apply { isAccessible = true }.get(null)
+        val before = ReflectionHelpers.getField<Any?>(held, "_value")
+        try {
+            for ((info, route) in listOf(Handheld.KPA_INFO to false, Handheld.DMG_INFO to true)) {
+                ReflectionHelpers.setField(held, "_value", info)
+                app.onCreate()
+                assertEquals(info.model, route, app.optimizations.panelRoute)
+            }
+        } finally {
+            ReflectionHelpers.setField(held, "_value", before)
+        }
     }
 
     private companion object {

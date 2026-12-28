@@ -116,7 +116,7 @@ class PanelColorTest {
      * Runs a script against a stand-in for the display service that keeps what it is sent, as the real one does.
      * Returns the result and the matrix left on ("off" when none), and in [calls] the parcels it got.
      */
-    private fun run(script: String, hashes: String = KNOWN, client: Int = 3, write: Int = 0, keeps: Boolean = true, before: String = "off"): Pair<String?, String> {
+    private fun run(script: String, hashes: String = KNOWN, client: String = "00000000 00000008 00000003 00000000", write: Int = 0, off: Int = 0, keeps: Boolean = true, before: String = "off"): Pair<String?, String> {
         assumeTrue("needs sh", runCatching { ProcessBuilder("sh", "-c", "true").start().waitFor() == 0 }.getOrDefault(false))
         val dir = java.nio.file.Files.createTempDirectory("panel").toFile()
         val d = dir.path.replace('\\', '/')
@@ -129,8 +129,8 @@ class PanelColorTest {
             vnd() {
               shift 3; set -- ${'$'}(echo "${'$'}*" | sed 's/i32 //g'); echo "${'$'}*" >> $d/calls
               case "${'$'}3 ${'$'}4" in
-                "0 1") echo "Result: Parcel(00000000 00000008 0000000$client 00000000 '................')" ;;
-                "103 0") echo off > $d/on; echo "Result: Parcel(00000000 00000000   '........')" ;;
+                "0 1") echo "Result: Parcel($client '................')" ;;
+                "103 0") [ $off = 0 ] && echo off > $d/on; echo "Result: Parcel(0000000$off 00000000   '........')" ;;
                 "103 1") shift 8; [ $write = 0 ] && ${if (keeps) "echo \"\$*\"" else "echo \"\$* 0\" | cut -d' ' -f2-"} > $d/on
                   echo "Result: Parcel(0000000$write 00000000   '........')" ;;
                 "102 3") echo "Result: Parcel("
@@ -166,19 +166,32 @@ class PanelColorTest {
         assertEquals(listOf("0 8 0 1"), calls)
     }
 
-    @Test fun anythingUnexpectedLeavesNoColorOn() {
-        // Another build of one library, or none readable: not even a call.
-        assertEquals("unknown" to "off", run(warm.script(), hashes = KNOWN.replace("20cee17b", "20cee17c")))
+    /** Each starts with another matrix of ours on. */
+    @Test fun aServiceNotKnownIsToldFromOneThatDoesNotAnswer() {
+        val on = PanelColor.words(PanelColor(contrast = 1.04f).rows()).joinToString(" ")
+        // Another build of one library: not even a call. Another client id: registered, nothing written.
+        assertEquals("unknown" to on, run(warm.script(), hashes = KNOWN.replace("20cee17b", "20cee17c"), before = on))
         assertEquals(emptyList<String>(), calls)
-        assertEquals("unknown" to "off", run(warm.script(), hashes = ""))
-        assertEquals("unknown" to "off", run(PanelColor.CHECK_ONLY, hashes = ""))
-        // Another client id: registered, nothing written.
-        assertEquals("unknown" to "off", run(warm.script(), client = 2))
+        assertEquals("unknown" to on, run(warm.script(), client = "00000000 00000008 00000002 00000000", before = on))
         assertEquals(listOf("0 8 0 1"), calls)
-        // Refused, or kept as something else: turned off.
+        // Hashes not read, or not all; no answer, an error or an empty one: nothing written, and nothing learned.
+        for (hashes in listOf("", KNOWN.substringBeforeLast(" "), KNOWN.replace("20cee17b", "zzzzzzzz"))) {
+            assertEquals(hashes, "failed" to on, run(warm.script(), hashes = hashes, before = on))
+            assertEquals("failed" to on, run(PanelColor.CHECK_ONLY, hashes = hashes, before = on))
+        }
+        for (client in listOf("NULL)", "Error: 0xffffffffffffffe0 \\\"Broken pipe\\\")", "00000007 00000000")) {
+            assertEquals(client, "failed" to on, run(warm.script(), client = client, before = on))
+            assertEquals(client, "failed" to on, run(PanelColor().script(), client = client, before = on))
+        }
+    }
+
+    @Test fun aMatrixNotKeptAsSentIsTurnedOff() {
         assertEquals("wrong" to "off", run(warm.script(), write = 7, before = "1 2 3"))
         assertEquals("wrong" to "off", run(warm.script(), keeps = false))
         assertEquals("0 24 103 0 3 0 0 0", calls.last())
+        // Not turned off either: the color left on is not one the app chose.
+        assertEquals("lost", run(warm.script(), keeps = false, off = 7).first)
+        assertEquals("lost" to "1 2 3", run(PanelColor().script(), off = 7, before = "1 2 3"))
         // The script never ran to its end.
         assertEquals(null, PanelColor.result(""))
     }
