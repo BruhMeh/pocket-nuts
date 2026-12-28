@@ -441,17 +441,49 @@ fun marginScroll(offset: Float, size: Float, containerSize: Float, margin: Float
 class DpadScroll(val state: ScrollState) {
     internal var pane: LayoutCoordinates? = null
     internal var focused: LayoutCoordinates? = null
+    /** The focus is inside the pane: a focused control elsewhere (the top bar's buttons) is not the pane's to check. */
+    internal var inPane = false
+}
+
+/**
+ * A, before it reaches the focused control: the panes on screen ([dpadScrollKeys]) each check theirs, and one that
+ * scrolls its control back into view takes the press.
+ */
+object UnseenPress {
+    internal val checks = mutableListOf<() -> Boolean>()
+
+    /** True when [code] is a click that a pane took to bring its control back into view: nothing is pressed. */
+    fun taken(code: Int): Boolean = code in CLICK_KEYS && checks.toList().any { it() }
 }
 
 @Composable
 fun rememberDpadScroll(): DpadScroll = rememberScrollState().let { remember(it) { DpadScroll(it) } }
 
-fun Modifier.dpadScrollPane(d: DpadScroll): Modifier = onGloballyPositioned { d.pane = it }
+fun Modifier.dpadScrollPane(d: DpadScroll): Modifier = onGloballyPositioned { d.pane = it }.onFocusChanged { d.inPane = it.hasFocus }
 
 @OptIn(ExperimentalFoundationApi::class)
 fun Modifier.dpadScrollKeys(d: DpadScroll): Modifier = composed {
     val scope = rememberCoroutineScope()
     val margin = with(LocalDensity.current) { 16.dp.toPx() }
+    val ring = with(LocalDensity.current) { RingDp.REACH.dp.toPx() }
+    // Down/Up at the last control scroll the pane and leave the focus where it was, maybe out of view: A must not
+    // press it unseen (Battery's Limit charging turned on). A scrolls it back first; the next A presses.
+    val check = remember(d) {
+        {
+            val pane = d.pane?.takeIf { it.isAttached }
+            val f = d.focused?.takeIf { it.isAttached }
+            if (!d.inPane || pane == null || f == null) false
+            else {
+                val r = pane.localBoundingBoxOf(f, clipBounds = false)
+                aPressScroll(pane.size.height.toFloat(), r.top, r.bottom, ring, d.state.canScrollBackward, d.state.canScrollForward)
+                    ?.let { by -> scope.launch { d.state.animateScrollBy(by) }; true } ?: false
+            }
+        }
+    }
+    DisposableEffect(check) {
+        UnseenPress.checks += check
+        onDispose { UnseenPress.checks -= check }
+    }
     onFocusedBoundsChanged { d.focused = it }.onKeyEvent { e ->
         val down = e.key == Key.DirectionDown
         if (e.type != KeyEventType.KeyDown || (!down && e.key != Key.DirectionUp)) return@onKeyEvent false
@@ -467,6 +499,24 @@ fun Modifier.dpadScrollKeys(d: DpadScroll): Modifier = composed {
         }
         false
     }
+}
+
+/**
+ * Whether A may press a focused control at [top]..[bottom] in a pane [height] tall (pane px): null when it is in
+ * view, else how far to scroll it back first (with [margin] for the ring). In view: whole, 1 px over an edge
+ * allowed; taller than the pane, while it covers at least half of the pane, else its top comes in. When the pane
+ * cannot scroll that way ([canBack] up, [canForward] down), A presses: a control cut by the page's end could never be
+ * used otherwise.
+ */
+fun aPressScroll(height: Float, top: Float, bottom: Float, margin: Float, canBack: Boolean = true, canForward: Boolean = true): Float? {
+    val by = if (bottom - top > height) {
+        if (minOf(bottom, height) - maxOf(top, 0f) >= height / 2) null else top
+    } else when {
+        top >= -1f && bottom <= height + 1f -> null
+        top < -1f -> top - margin
+        else -> bottom - height + margin
+    }
+    return by?.takeIf { (it < 0 && canBack) || (it > 0 && canForward) }
 }
 
 /**
