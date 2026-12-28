@@ -63,6 +63,8 @@ class FakeShell {
         var charge = false
         /** Packages on the device and whether each is installed for the user. */
         var packages: Map<String, Boolean> = emptyMap()
+        /** Other answers, by a part of the command. */
+        var answers: Map<String, String> = emptyMap()
         val commands: MutableList<String> = java.util.concurrent.CopyOnWriteArrayList()
 
         fun answer(command: String): String = when {
@@ -73,7 +75,7 @@ class FakeShell {
             "pm list packages -u" in command -> listOf(
                 packages.keys, packages.filterValues { it }.keys, emptySet(),
             ).joinToString("\n---AYA-SEP---\n") { set -> set.joinToString("\n") { "package:$it" } }
-            else -> ""
+            else -> answers.entries.firstOrNull { it.key in command }?.value.orEmpty()
         }
     }
 }
@@ -122,6 +124,7 @@ class Handheld(
         FakeShell.on = root
         FakeShell.charge = charge
         FakeShell.packages = preset().associateWith { it !in removed }
+        FakeShell.answers = emptyMap()
         FakeShell.commands.clear()
         // Home counts the preset's apps this firmware ships through the package manager, removed ones included.
         FakeShell.packages.keys.forEach { pkg ->
