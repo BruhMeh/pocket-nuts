@@ -714,8 +714,15 @@ fun busyRing(busy: Boolean, owed: BooleanArray = remember { booleanArrayOf(false
 fun Modifier.ringOnLeave(onLeave: () -> Unit): Modifier {
     val focused = remember { booleanArrayOf(false) }
     val leave by rememberUpdatedState(onLeave)
+    val scope = rememberCoroutineScope()
     DisposableEffect(Unit) { onDispose { if (focused[0]) leave() } }
-    return onFocusChanged { focused[0] = it.hasFocus }
+    // A control that leaves loses its focus just before it is disposed, in the same step: a loss counts only once that
+    // step is over, so it is told from the ring having moved on before.
+    val now = remember { booleanArrayOf(false) }
+    return onFocusChanged {
+        now[0] = it.hasFocus
+        if (now[0]) focused[0] = true else scope.launch { focused[0] = now[0] }
+    }
 }
 
 /**
