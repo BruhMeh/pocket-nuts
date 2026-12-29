@@ -70,6 +70,12 @@ data class PanelColor(
          */
         val MODELS = mapOf("pocket_dmg" to "0", "pocket_s" to "0", "pocket_ds" to "0 3")
 
+            .withOneScreen("pocket_ace")
+
+        /** A model with screen 0 alone, whether [MODELS] names the screens or only the models. */
+        private fun Map<String, String>.withOneScreen(id: String) = this + (id to "0")
+        private fun Set<String>.withOneScreen(id: String) = this + id
+
         internal const val OK = "ok"
         internal const val UNKNOWN = "unknown"
         internal const val WRONG = "wrong"

@@ -318,7 +318,7 @@ class OptimizationRepository(
 
     /**
      * Android has its own Night Light here (`config_nightDisplayAvailable`), with its schedule and
-     * tile: the warm tone drives it. Without it (Pocket DMG, Pocket S) Pocket Nuts draws the tint itself.
+     * tile: the warm tone drives it. Without it (Pocket DMG, Pocket S, Pocket ACE) Pocket Nuts draws the tint itself.
      */
     val systemNightLight: Boolean by lazy {
         val res = android.content.res.Resources.getSystem()
