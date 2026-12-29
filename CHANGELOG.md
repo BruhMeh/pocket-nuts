@@ -29,6 +29,16 @@
 - **Setup and Home**: the Konkr Pocket Block and Pocket Micro Classic no longer offer the root script, which
   they do not need. Install Shizuku keeps its progress on the screen.
 - **Send device report** shows all its choices, and the controller reaches every card in Live.
+- **Pocket DMG, Pocket VERT**: in AYANEO's Max mode, turning clock control off or lifting a limit left the fastest core
+  above that mode's own limit (3.36 instead of 2.96 GHz on the DMG). It now goes back to the mode's value, also if you
+  changed it in AYANEO's app.
+- **If Pocket Nuts closes or is updated** while it holds clocks, fan, refresh rate or charging, an older helper of its own
+  could put old values back. Only the newest one runs now, and an update waits for the old ones to finish.
+- **Maintenance**: each action shows its result under its own button.
+- **Performance**: moving a core slider no longer pushes the page down. The overlay's Move button has its own line.
+- **Without system access**, every closed section on Home gives the same reason, and the controller stops offering
+  sections that do not open. With Shizuku stopped, Home starts at the button that starts it.
+- **Setup**: the last page's button keeps its text on one line.
 
 ## 0.9.14
 
