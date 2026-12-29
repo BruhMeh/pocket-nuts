@@ -89,7 +89,11 @@ class OptimizationRepository(
         private set(v) = prefs.edit { putFloat(KEY_SATURATION, v) }
 
     /** This model's display controls go to the panel in one matrix, not through SurfaceFlinger: see [PanelColor]. */
-    val panelRoute: Boolean = profileId in PanelColor.MODELS
+    private val panelScreens: String? = PanelColor.MODELS[profileId]
+    val panelRoute: Boolean = panelScreens != null
+
+    /** Android's Night Light goes through the matrix this route bypasses, so its tint is drawn here, as it changes. */
+    val panelNightLight: Boolean get() = panelRoute && systemNightLight
 
     /** The display service is not the known one, or did not keep a matrix as sent: no color is written while the app lives. */
     val panelBlocked = MutableStateFlow(false)
@@ -193,21 +197,27 @@ class OptimizationRepository(
 
     /**
      * Puts the saved values on, in one try: a lost one stays pending for the next. The boot broadcast waits for this, so
-     * a caller out of time no longer waits for the lock and starts no write; one begun is still saved.
+     * a caller out of time no longer waits for the lock and starts no write; one begun is still saved. [asBootLeft]: a
+     * boot that left our values off keeps them off, only Night Light's tint is drawn.
      */
-    private suspend fun writeSaved(): Boolean {
+    private suspend fun writeSaved(asBootLeft: Boolean = false): Boolean {
         val caller = currentCoroutineContext()
-        return panelLock.withLock { withContext(NonCancellable + Dispatchers.IO) { writeLocked({ it }) { caller.isActive } } }
+        return panelLock.withLock { withContext(NonCancellable + Dispatchers.IO) { writeLocked({ it }, asBootLeft) { caller.isActive } } }
     }
 
-    private suspend fun writeLocked(change: (PanelColor) -> PanelColor, go: () -> Boolean = { true }): Boolean {
+    private suspend fun writeLocked(change: (PanelColor) -> PanelColor, asBootLeft: Boolean = false, go: () -> Boolean = { true }): Boolean {
+        // Night Light is changed elsewhere too (its schedule, tile and page): read for every write.
+        if (panelNightLight) displayState()?.let { rememberWarm(it.nightLight, DisplayState.percentFor(it.kelvin)) } ?: return false
+        // Asked here, under the lock: a change this waited for has put our values on, and one the app was killed with is to.
+        val tintOnly = asBootLeft && (askedBefore == null || !leftPending()) && !restoreOnStart(true, reapplyAtBoot, prefs.getInt(KEY_MATRIX_BOOT, -1), bootCount())
+        fun shown(c: PanelColor) = if (tintOnly) PanelColor(warm = c.warm, warmIntensity = c.warmIntensity) else c
         val saved = PanelColor(saturation, blackLevel, contrast, warmTone, warmIntensity)
         val owed = leftPending()
         // Android's own Night Light is not ours to bring back.
         val before = askedBefore?.takeIf { owed }?.let { if (systemNightLight) it.copy(warm = saved.warm, warmIntensity = saved.warmIntensity) else it }
         val want = change(before ?: saved)
         if (panelBlocked.value) {
-            if (!want.stock) return false
+            if (!shown(want).stock) return false
             // Nothing of ours is on: stock is already there.
             if (!owed && prefs.getInt(KEY_MATRIX_BOOT, -1) != bootCount()) return true.also { keep(want) }
         }
@@ -217,12 +227,12 @@ class OptimizationRepository(
         if (askedBefore != null) synchronized(panelShown) { askedBefore = null; if (!panelBusy) prefs.edit { remove(KEY_PANEL_ASKED) } }
         panelPending = mark
         var sent = want
-        var result = runPanel(want.script())
+        var result = runPanel(shown(want).script(panelScreens.orEmpty()))
         val lost = result == PanelColor.LOST
         // Once, unless that is what was sent: what is on should be what is saved. A refused write left it off.
-        if (want != saved && (lost || (result == PanelColor.REFUSED && !saved.stock))) { sent = saved; result = runPanel(saved.script()) }
+        if (want != saved && (lost || (result == PanelColor.REFUSED && !shown(saved).stock))) { sent = saved; result = runPanel(shown(saved).script(panelScreens.orEmpty())) }
         when (result) {
-            PanelColor.OK -> { keep(sent); markMatrixBoot(); panelPending = null }
+            PanelColor.OK -> { keep(sent); if (!tintOnly) markMatrixBoot(); panelPending = null }
             PanelColor.WRONG -> { keep(PanelColor(warmIntensity = saved.warmIntensity)); panelPending = null }
             // Off, as after a restart: values saved are written again by what puts them back.
             PanelColor.REFUSED -> panelPending = null
@@ -251,12 +261,14 @@ class OptimizationRepository(
         PanelColor.LOST
     }
 
-    /** All of the display controls back to stock, on this route only. */
-    suspend fun panelToStock(): Boolean = !panelRoute || (!panelOwed() && !ownsMatrix) || writePanel { PanelColor(warmIntensity = it.warmIntensity) }
+    /** All of the display controls back to stock, on this route only. Night Light is Android's: its tint stays, unless nothing can be drawn. */
+    suspend fun panelToStock(): Boolean = !panelRoute ||
+        (!panelOwed() && if (panelNightLight) saturation == 1f && blackLevel == 0f && contrast == 1f else !ownsMatrix) ||
+        writePanel { PanelColor(warm = it.warm && panelNightLight && !panelBlocked.value, warmIntensity = it.warmIntensity) }
 
     /** With nothing set there is no write to find out from: asks the display service, so the page can say it before a change. */
     suspend fun checkPanel() {
-        if (panelRoute && !panelOwed() && !ownsMatrix && !panelBlocked.value) panelLock.withLock { if (runPanel(PanelColor.CHECK_ONLY) == PanelColor.UNKNOWN) panelBlocked.value = true }
+        if (panelRoute && !panelOwed() && !ownsMatrix && !panelBlocked.value) panelLock.withLock { if (runPanel(PanelColor.checkOnly(panelScreens.orEmpty())) == PanelColor.UNKNOWN) panelBlocked.value = true }
     }
 
     /** SurfaceFlinger's saturation call refuses the shell user: root only. */
@@ -333,7 +345,23 @@ class OptimizationRepository(
      * else our own tint in the root matrix, composed with black level and contrast.
      */
     suspend fun setWarm(on: Boolean, intensity: Int): Boolean {
-        if (panelRoute) return writePanel { it.copy(warm = on, warmIntensity = intensity) }
+        if (panelRoute && !panelNightLight) return writePanel { it.copy(warm = on, warmIntensity = intensity) }
+        if (!panelNightLight) return writeWarm(on, intensity)
+        // As in [writePanel]: of what is asked during a write only the last one follows, also with the page gone.
+        val mine = warmAsked.incrementAndGet()
+        return withContext(NonCancellable + Dispatchers.IO) {
+            warmLock.withLock { if (mine != warmAsked.get()) true else try { writeWarm(on, intensity) } finally { warmWritten = mine } }
+        }
+    }
+
+    private val warmLock = Mutex()
+    private val warmAsked = java.util.concurrent.atomic.AtomicInteger()
+    @Volatile private var warmWritten = 0
+
+    /** [panelBusy], or a newer warm tone is on its way to Android's setting and the panel. */
+    val warmBusy: Boolean get() = panelBusy || warmAsked.get() != warmWritten
+
+    private suspend fun writeWarm(on: Boolean, intensity: Int): Boolean {
         val ok = if (systemNightLight) {
             val k = DisplayState.kelvinFor(intensity)
             val applied = setNightLightKelvin(k)
@@ -350,6 +378,7 @@ class OptimizationRepository(
         }
         if (ok) rememberWarm(on, intensity)
         if (ok && !systemNightLight) DisplayMatrixJob.schedule(context)
+        if (ok && panelNightLight) return writeSaved()
         return ok
     }
 
@@ -408,17 +437,21 @@ class OptimizationRepository(
     /**
      * App start: after a force-stop or an in-app update the matrix could be gone (and its job was
      * cancelled with the process) until Tweaks was opened. Puts it back as Tweaks does; see [restoreOnStart].
+     * With [panelNightLight], also after each of its changes: its tint is always drawn, our values only when they are to
+     * be on in this boot. False when that did not reach the panel.
      */
-    suspend fun restoreMatrixOnStart() {
+    suspend fun restoreMatrixOnStart(): Boolean {
+        if (panelNightLight) return writeSaved(asBootLeft = true)
         if ((panelRoute && panelOwed()) || restoreOnStart(ownsMatrix, reapplyAtBoot, prefs.getInt(KEY_MATRIX_BOOT, -1), bootCount())) reapplyColorMatrix()
+        return true
     }
 
     /** This boot's re-apply has not run yet and will write the color, last: app start must not go before it. */
     val colorWaitsForBoot: Boolean
         get() = panelRoute && reapplyAtBoot && bootCount().let { it != prefs.getInt(KEY_REAPPLIED_BOOT, -1) && it != prefs.getInt(KEY_MATRIX_BOOT, -1) }
 
-    /** A black level, contrast or our own warm tone is set (saturation and an unsettled write too where [panelRoute]): it has to be kept on. */
-    val ownsMatrix: Boolean get() = blackLevel != 0f || contrast != 1f || ownWarm != null || (panelRoute && (saturation != 1f || panelPending != null))
+    /** A black level, contrast or our own warm tone is set (saturation and an unsettled write too where [panelRoute]; always with [panelNightLight], which can change by itself): it has to be kept on. */
+    val ownsMatrix: Boolean get() = blackLevel != 0f || contrast != 1f || ownWarm != null || (panelRoute && (saturation != 1f || panelPending != null || systemNightLight))
 
     /** Anything to put back after a reboot. */
     val hasBootWork: Boolean get() = wanted.isNotEmpty() || saturation != 1f || ownsMatrix

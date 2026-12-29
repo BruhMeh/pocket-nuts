@@ -57,7 +57,7 @@ class DisplayRouteTest {
     }
 
     @Test fun everyOtherModelSendsTheSameCommands() {
-        val others = DeviceCatalog.parse(app.assets.open("devices/devices.json").bufferedReader().readText()).profiles.map { it.id }.filter { it !in ROUTE } + null
+        val others = DeviceCatalog.parse(app.assets.open("devices/devices.json").bufferedReader().readText()).profiles.map { it.id }.filter { it !in ROUTE && it != "pocket_ds" } + null
         assertTrue(others.size > 15)
         for (id in others) assertEquals("$id", BEFORE, everyPath(repo(id)))
     }
@@ -97,6 +97,265 @@ class DisplayRouteTest {
         assertEquals(emptyList<String>(), sent())
     }
 
+    /** The Pocket DS: two screens, and Android's Night Light, on or off in [night] ([FakeShell.display]). */
+    private fun ds(night: Boolean = false): OptimizationRepository {
+        val r = repo("pocket_ds")
+        ReflectionHelpers.setField(r, "systemNightLight\$delegate", lazyOf(true))
+        night(night)
+        return r
+    }
+
+    private fun night(on: Boolean, kelvin: Int = 2596) { FakeShell.display = "${if (on) 1 else 0}\n$kelvin\n0\n0\n0\n0\n0\n0" }
+
+    private fun sentToPanel() = sent().filter { "display.qservice" in it }
+
+    @Test fun nightLightIsDrawnOnBothScreensOfThePocketDs() = runBlocking {
+        val r = ds()
+        val both = PanelColor(contrast = 1.04f, warmIntensity = 100)
+        assertTrue(r.setContrast(1.04f))
+        assertEquals(listOf(both.script("0 3")), sentToPanel())
+        // Its schedule, tile or page turned it on: what the job, app start and boot each send.
+        night(true)
+        r.reapplyColorMatrix(); r.restoreMatrixOnStart(); r.reapplyOncePerBoot()
+        assertEquals(List(3) { both.copy(warm = true).script("0 3") }, sentToPanel())
+        // Undo all leaves Android's Night Light, and so its tint.
+        assertTrue(r.panelToStock())
+        assertEquals(listOf(PanelColor(warm = true, warmIntensity = 100).script("0 3")), sentToPanel())
+        // Our switch goes to Android's setting first, then to the panel.
+        assertTrue(r.setWarm(true, 100))
+        val sent = sent()
+        assertTrue("$sent", sent.any { "night_display_activated 1" in it })
+        assertEquals(PanelColor(warm = true, warmIntensity = 100).script("0 3"), sent.last())
+        night(false)
+        r.reapplyColorMatrix()
+        assertEquals(listOf(PanelColor(warmIntensity = 100).script("0 3")), sentToPanel())
+    }
+
+    @Test fun aBlockedPocketDsStillGoesToStock() = runBlocking {
+        val r = ds()
+        r.setContrast(1.04f)
+        night(true)
+        answer("panel=unknown")
+        r.reapplyColorMatrix()
+        assertTrue(r.panelBlocked.value)
+        sent()
+        assertTrue(r.panelToStock())
+        assertEquals(listOf(PanelColor(warmIntensity = 100).script("0 3")), sentToPanel())
+    }
+
+    /** Without root Night Light still works elsewhere; here nothing of it reaches the panel. */
+    @Test fun warmToneNeedsRootOnlyWhereWeDrawNightLight() {
+        val s = com.brumeh.pocketnuts.optimize.OptimizeUiState(systemNightLight = true)
+        assertTrue(s.warmUsable)
+        assertFalse(s.copy(panelRoute = true).warmUsable)
+        assertTrue(s.copy(panelRoute = true, hasRoot = true).warmUsable)
+        assertFalse(s.copy(panelRoute = true, hasRoot = true, panelBlocked = true).warmUsable)
+    }
+
+    /** Nothing of ours to take back: no write, which without root would fail. */
+    @Test fun undoAllOnThePocketDsWithNothingSet() = runBlocking {
+        val r = ds(night = true)
+        FakeShell.on = false
+        assertTrue(r.panelToStock())
+        FakeShell.on = true
+        r.setSaturation(1.2f)
+        sent()
+        assertTrue(r.panelToStock())
+        assertEquals(1, sentToPanel().size)
+    }
+
+    /** Quick steps of the intensity, which goes to Android's setting and then to the panel: the page follows each, the last one stays. */
+    @Test fun quickIntensityStepsOnThePocketDsAllCount() {
+        val r = ds(night = true)
+        r.rememberWarm(true, 50)
+        val before = app.optimizations
+        ReflectionHelpers.setField(app, "optimizations", r)
+        val main = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+        try {
+            val vm = com.brumeh.pocketnuts.optimize.FixesViewModel(app)
+            fun until(done: () -> Boolean) {
+                val end = System.nanoTime() + 5_000_000_000
+                while (!done()) { assertTrue(System.nanoTime() < end); main.idle(); Thread.sleep(2) }
+            }
+            until { !vm.state.value.loading }
+            FakeShell.commands.clear()
+            FakeShell.onPanel = { delay(200); "panel=ok" }
+            night(true, DisplayState.kelvinFor(50))
+            for (i in 1..8) {
+                vm.setWarm(true, 50 + 5 * i)
+                repeat(10) { main.idle(); Thread.sleep(10); assertEquals("step $i", 50 + 5 * i, vm.state.value.warmIntensity) }
+            }
+            until { !r.warmBusy }
+            Thread.sleep(50); main.idle()
+            assertEquals(90 to 90, vm.state.value.warmIntensity to r.warmIntensity)
+            val sent = sent()
+            assertEquals(PanelColor(warm = true, warmIntensity = 90).script("0 3"), sent.last { "display.qservice" in it })
+            assertTrue("$sent", sent.count { "display.qservice" in it } < 8)
+        } finally {
+            ReflectionHelpers.setField(app, "optimizations", before)
+        }
+    }
+
+    /** What goes back after a lost result has the Night Light of now, not of the last write. */
+    @Test fun aLostWriteOnThePocketDsPutsNightLightBack() = runBlocking {
+        val r = ds()
+        r.setContrast(1.04f)
+        night(true)
+        sent()
+        answer("")
+        assertFalse(r.setBlackLevel(.05f))
+        assertEquals(PanelColor(contrast = 1.04f, warm = true, warmIntensity = 100).script("0 3"), sentToPanel().last())
+    }
+
+    /** With re-apply off, a boot leaves our values off: Night Light brings its tint alone, until a control or Tweaks writes them. */
+    @Test fun nightLightAloneAfterABootWithReapplyOff() = runBlocking {
+        val r = ds()
+        r.setContrast(1.04f)
+        r.reapplyAtBoot = false
+        bootCount(41)
+        night(true)
+        sent()
+        val tint = PanelColor(warm = true, warmIntensity = 100)
+        repeat(2) { r.restoreMatrixOnStart() }
+        assertEquals(List(2) { tint.script("0 3") }, sentToPanel())
+        assertEquals(1.04f, r.contrast)
+        // A lost one is no reason to bring them back either.
+        answer("")
+        r.restoreMatrixOnStart()
+        r.restoreMatrixOnStart()
+        assertEquals(List(2) { tint.script("0 3") }, sentToPanel())
+        r.setBlackLevel(.05f)
+        r.restoreMatrixOnStart()
+        assertEquals(List(2) { tint.copy(contrast = 1.04f, blackLevel = .05f).script("0 3") }, sentToPanel())
+    }
+
+    private fun runJob(attempt: Int = 0) {
+        val service = org.robolectric.Robolectric.buildService(com.brumeh.pocketnuts.optimize.DisplayMatrixJob::class.java).get()
+        val params = org.robolectric.shadow.api.Shadow.newInstanceOf(android.app.job.JobParameters::class.java)
+        ReflectionHelpers.setField(params, "extras", android.os.PersistableBundle().apply { putInt("attempt", attempt) })
+        service.onStartJob(params)
+        val end = System.nanoTime() + 5_000_000_000
+        while (!org.robolectric.Shadows.shadowOf(service).isJobFinished) { assertTrue(System.nanoTime() < end); Thread.sleep(2) }
+    }
+
+    private fun jobs() = app.getSystemService(android.app.job.JobScheduler::class.java)
+
+    private fun <T> with(r: OptimizationRepository, block: () -> T): T {
+        val was = app.optimizations
+        ReflectionHelpers.setField(app, "optimizations", r)
+        jobs().cancelAll()
+        try { return block() } finally { ReflectionHelpers.setField(app, "optimizations", was) }
+    }
+
+    /** A Night Light change that did not reach the panel is tried again, a few times; the watch is on again before the job ends. */
+    @Test fun theJobTriesAMissedNightLightAgain() {
+        fun waits() = jobs().allPendingJobs.filter { it.id != 1015 }.map { it.minLatencyMillis to it.extras.getInt("attempt") }
+        with(ds(night = true)) {
+            answer("panel=failed")
+            runJob()
+            assertTrue("not watching", jobs().allPendingJobs.any { it.id == 1015 })
+            assertEquals(listOf(5_000L to 1), waits())
+            // It has no watch of its own to renew: that would drop a change just seen.
+            jobs().cancelAll()
+            FakeShell.on = false
+            runJob(attempt = 1)
+            assertEquals(listOf(30_000L to 2), waits())
+            assertTrue(jobs().allPendingJobs.none { it.id == 1015 })
+            jobs().cancelAll()
+            runJob(attempt = 3)
+            assertEquals(emptyList<Any>(), waits())
+            FakeShell.on = true
+            sent()
+            runJob(attempt = 2)
+            assertEquals(1, sentToPanel().size)
+            assertEquals(emptyList<Any>(), waits())
+        }
+    }
+
+    /** Where the system draws the matrix the job ends first and watches again after, and never tries again. */
+    @Config(shadows = [FakeShell::class, EndingJob::class])
+    @Test fun onlyThisRouteWatchesAgainBeforeTheJobEnds() {
+        for (route in listOf(false, true)) with(if (route) ds() else repo(null).also { runBlocking { it.setContrast(1.04f) } }) {
+            FakeShell.on = route
+            EndingJob.watched = null
+            runJob()
+            assertEquals(route, EndingJob.watched)
+            val end = System.nanoTime() + 5_000_000_000
+            while (jobs().allPendingJobs.isEmpty()) { assertTrue(System.nanoTime() < end); Thread.sleep(2) }
+            assertEquals(listOf(1015), jobs().allPendingJobs.map { it.id })
+        }
+    }
+
+    /** What is scheduled at the moment a job says it ended. */
+    @org.robolectric.annotation.Implements(android.app.job.JobService::class)
+    class EndingJob : org.robolectric.shadows.ShadowJobService() {
+        @org.robolectric.annotation.Implementation
+        override fun jobFinished(params: android.app.job.JobParameters?, needsReschedule: Boolean) {
+            watched = RuntimeEnvironment.getApplication().getSystemService(android.app.job.JobScheduler::class.java).allPendingJobs.any { it.id == 1015 }
+            super.jobFinished(params, needsReschedule)
+        }
+
+        companion object { @Volatile var watched: Boolean? = null }
+    }
+
+    /** The tint alone was to be drawn, but a control is changed first: what the user sees and has saved stays on the panel. */
+    @Test fun aTintThatWaitedDoesNotUndoAChange() = runBlocking {
+        val r = ds()
+        r.setSaturation(1.2f)
+        r.reapplyAtBoot = false
+        bootCount(41)
+        night(true)
+        sent()
+        val held = CompletableDeferred<Unit>()
+        val inside = CompletableDeferred<Unit>()
+        FakeShell.onPanel = { inside.complete(Unit); held.await(); "panel=ok" }
+        val change = launch(Dispatchers.Default) { r.setContrast(1.04f) }
+        inside.await()
+        val tint = launch(Dispatchers.Default) { r.restoreMatrixOnStart() }
+        delay(200)
+        held.complete(Unit)
+        change.join(); tint.join()
+        val all = PanelColor(saturation = 1.2f, contrast = 1.04f, warm = true, warmIntensity = 100).script("0 3")
+        assertEquals(listOf(all, all), sentToPanel())
+    }
+
+    /** With no root, a retry starts the process, which fails too: the series goes on where it was, and ends. */
+    @Test fun aProcessStartedByARetryDoesNotStartTheSeriesAgain() {
+        fun start(): List<Int> {
+            app.restoreDisplay()
+            Thread.sleep(300)
+            return jobs().allPendingJobs.filter { it.id == 1016 }.map { it.extras.getInt("attempt") }
+        }
+        // Re-apply off: no wait for the boot's.
+        with(ds(night = true).also { it.reapplyAtBoot = false }) {
+            FakeShell.on = false
+            assertEquals(listOf(1), start())
+            com.brumeh.pocketnuts.optimize.DisplayMatrixJob.retry(app, 3)
+            assertEquals(listOf(3), start())
+        }
+        with(repo(null)) {
+            FakeShell.on = false
+            assertEquals(emptyList<Int>(), start())
+        }
+    }
+
+    /** The job watches Night Light with nothing set here; without a Night Light on this route there is nothing to watch. */
+    @Test fun nightLightIsWatchedWithNothingElseSet() {
+        val jobs = app.getSystemService(android.app.job.JobScheduler::class.java)
+        val was = app.optimizations
+        try {
+            for ((r, watched) in listOf(ds() to true, repo("pocket_s") to false, repo(null) to false)) {
+                ReflectionHelpers.setField(app, "optimizations", r)
+                com.brumeh.pocketnuts.optimize.DisplayMatrixJob.schedule(app)
+                val keys = jobs.allPendingJobs.firstOrNull { it.id == 1015 }?.triggerContentUris?.map { it.uri.lastPathSegment }.orEmpty()
+                assertEquals(watched, "night_display_activated" in keys && "night_display_color_temperature" in keys)
+                assertEquals(watched, r.hasBootWork)
+            }
+        } finally {
+            ReflectionHelpers.setField(app, "optimizations", was)
+        }
+    }
+
     /** Contrast 1.04 set and on, with [answers] for the scripts after it (then "ok"). */
     private fun withContrast(vararg answers: String): OptimizationRepository {
         val r = repo("pocket_dmg")
@@ -117,6 +376,7 @@ class DisplayRouteTest {
         FakeShell.onPanel = null
         FakeShell.on = true
         bootCount(0)
+        FakeShell.display = ""
     }
 
     /** The app started again in the same boot: what it left on disk, a new repository. */
@@ -308,7 +568,7 @@ class DisplayRouteTest {
     @Test fun thePageAsksWithNothingSet() = runBlocking {
         val r = repo("pocket_dmg")
         r.checkPanel()
-        assertEquals(listOf(PanelColor.CHECK_ONLY), sent())
+        assertEquals(listOf(PanelColor.checkOnly()), sent())
         assertFalse(r.panelBlocked.value)
     }
 
@@ -541,6 +801,43 @@ class DisplayRouteTest {
             }
         } finally {
             busy.coroutineContext[kotlinx.coroutines.Job]!!.cancel()
+            ReflectionHelpers.setField(app, "optimizations", before)
+        }
+    }
+
+    /** A contrast that fails after the warm tone was pressed: the warm tone working does not take the message away. */
+    @Test fun aWarmToneThatWorksKeepsAnothersFailure() {
+        val r = ds(night = true)
+        // Already on: turned on, it would wait for Android's fade.
+        assertTrue(runBlocking { r.setWarm(true, 83) })
+        val before = app.optimizations
+        val main = org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+        ReflectionHelpers.setField(app, "optimizations", r)
+        try {
+            val vm = com.brumeh.pocketnuts.optimize.OptimizeViewModel(app)
+            fun wait(what: String, done: () -> Boolean) {
+                val end = System.nanoTime() + 5_000_000_000
+                while (!done()) { assertTrue(what, System.nanoTime() < end); main.idle(); Thread.sleep(2) }
+            }
+            wait("loaded") { !vm.state.value.loading }
+            val held = List(2) { CompletableDeferred<String>() }
+            val n = java.util.concurrent.atomic.AtomicInteger()
+            FakeShell.onPanel = { held[n.getAndIncrement()].await() }
+            vm.setContrast(.95f)
+            wait("the contrast is being written") { n.get() == 1 }
+            vm.setWarm(true, 40)
+            held[0].complete("panel=failed")
+            wait("the failure shows") { vm.state.value.displayFailed }
+            held[1].complete("panel=ok")
+            wait("the warm tone is on") { !r.warmBusy }
+            repeat(10) { main.idle(); Thread.sleep(5) }
+            assertEquals(2, n.get())
+            assertTrue(vm.state.value.displayFailed)
+            // Pressed with the message up, a warm tone that works takes it away.
+            FakeShell.onPanel = null
+            vm.setWarm(true, 60)
+            wait("the message goes") { !vm.state.value.displayFailed }
+        } finally {
             ReflectionHelpers.setField(app, "optimizations", before)
         }
     }

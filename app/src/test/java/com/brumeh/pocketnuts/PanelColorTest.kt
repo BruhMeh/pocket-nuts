@@ -114,13 +114,15 @@ class PanelColorTest {
 
     /**
      * Runs a script against a stand-in for the display service that keeps what it is sent, as the real one does.
-     * Returns the result and the matrix left on ("off" when none), and in [calls] the parcels it got.
+     * [good]: a screen that answers as it should whatever the other does.
+     * Returns the result and the matrix left on ("off" when none; the bottom screen's in [bottom]), and in [calls] the parcels it got.
      */
-    private fun run(script: String, hashes: String = KNOWN, client: String = "00000000 00000008 00000003 00000000", write: Int = 0, off: Int = 0, keeps: Boolean = true, reads: Boolean = true, missing: String? = null, before: String = "off"): Pair<String?, String> {
+    private fun run(script: String, hashes: String = KNOWN, client: String = "00000000 00000008 00000003 00000000", write: Int = 0, off: Int = 0, keeps: Boolean = true, reads: Boolean = true, missing: String? = null, before: String = "off", good: Int = -1): Pair<String?, String> {
         assumeTrue("needs sh", runCatching { ProcessBuilder("sh", "-c", "true").start().waitFor() == 0 }.getOrDefault(false))
         val dir = java.nio.file.Files.createTempDirectory("panel").toFile()
         val d = dir.path.replace('\\', '/')
-        File(dir, "on").writeText(before)
+        File(dir, "on0").writeText(before)
+        File(dir, "on3").writeText(before)
         File(dir, "calls").writeText("")
         // The libraries the script looks at.
         Regex("/vendor/(lib64|bin/hw)/[^\\s\"]+").findAll(script).map { it.value }.filter { missing == null || missing !in it }
@@ -131,13 +133,15 @@ class PanelColorTest {
             md5sum() { [ ${'$'}# = 4 ] && for h in $hashes; do echo "${'$'}h  /vendor/x"; done; }
             vnd() {
               shift 3; set -- ${'$'}(echo "${'$'}*" | sed 's/i32 //g'); echo "${'$'}*" >> $d/calls
+              on=$d/on${'$'}1; client="$client"; write=$write; off=$off; keeps=$keeps
+              [ ${'$'}1 = $good ] && { client="00000000 00000008 00000003 00000000"; write=0; off=0; keeps=true; }
               case "${'$'}3 ${'$'}4" in
-                "0 1") echo "Result: Parcel($client '................')" ;;
-                "103 0") [ $off = 0 ] && echo off > $d/on; echo "Result: Parcel(0000000$off 00000000   '........')" ;;
-                "103 1") shift 8; [ $write = 0 ] && ${if (keeps) "echo \"\$*\"" else "echo \"\$* 0\" | cut -d' ' -f2-"} > $d/on
-                  echo "Result: Parcel(0000000$write 00000000   '........')" ;;
+                "0 1") echo "Result: Parcel(${'$'}client '................')" ;;
+                "103 0") [ ${'$'}off = 0 ] && echo off > ${'$'}on; echo "Result: Parcel(0000000${'$'}off 00000000   '........')" ;;
+                "103 1") shift 8; [ ${'$'}write = 0 ] && if ${'$'}keeps; then echo "${'$'}*"; else echo "${'$'}* 0" | cut -d' ' -f2-; fi > ${'$'}on
+                  echo "Result: Parcel(0000000${'$'}write 00000000   '........')" ;;
                 "102 3") echo "Result: Parcel(${if (reads) "" else "NULL)"}"; ${if (reads) "" else "return"}
-                  set -- 0 280 1 1 ${'$'}(cat $d/on); n=0
+                  set -- 0 280 1 1 ${'$'}(cat ${'$'}on); n=0
                   while [ ${'$'}# -gt 0 ]; do
                     printf '  0x%08x: %08x %08x %08x %08x '"'"': (a'"'"'0000'"'"'\n' ${'$'}n ${'$'}((${'$'}1 & 0xffffffff)) ${'$'}((${'$'}2 & 0xffffffff)) ${'$'}((${'$'}3 & 0xffffffff)) ${'$'}((${'$'}4 & 0xffffffff))
                     n=${'$'}((n + 16)); shift 4
@@ -150,12 +154,14 @@ class PanelColorTest {
         // `exit` ends the script's own subshell, not a session that stays open.
         assertTrue(out, out.trim().endsWith("still here"))
         calls = File(dir, "calls").readLines()
-        val left = File(dir, "on").readText().trim()
+        val left = File(dir, "on0").readText().trim()
+        bottom = File(dir, "on3").readText().trim()
         dir.deleteRecursively()
         return PanelColor.result(out) to left
     }
 
     private var calls = emptyList<String>()
+    private var bottom = ""
 
     private val warm = PanelColor(1.2f, .05f, 1.04f, warm = true)
 
@@ -165,7 +171,7 @@ class PanelColorTest {
         assertEquals(listOf("0 8 0 1", "0 296 103 1 3 0 0 1 $sent", "0 16 102 3 0 0"), calls)
         assertEquals("ok" to "off", run(PanelColor().script(), before = sent))
         assertEquals(listOf("0 8 0 1", "0 24 103 0 3 0 0 0"), calls)
-        assertEquals("ok" to "off", run(PanelColor.CHECK_ONLY))
+        assertEquals("ok" to "off", run(PanelColor.checkOnly()))
         assertEquals(listOf("0 8 0 1"), calls)
     }
 
@@ -184,7 +190,7 @@ class PanelColorTest {
         // Hashes not read, or not all; no answer, an error or an empty one: nothing written, and nothing learned.
         for (hashes in listOf("", KNOWN.substringBeforeLast(" "), KNOWN.replace("20cee17b", "zzzzzzzz"))) {
             assertEquals(hashes, "failed" to on, run(warm.script(), hashes = hashes, before = on))
-            assertEquals("failed" to on, run(PanelColor.CHECK_ONLY, hashes = hashes, before = on))
+            assertEquals("failed" to on, run(PanelColor.checkOnly(), hashes = hashes, before = on))
         }
         for (client in listOf("NULL)", "Error: 0xffffffffffffffe0 \\\"Broken pipe\\\")", "00000007 00000000")) {
             assertEquals(client, "failed" to on, run(warm.script(), client = client, before = on))
@@ -206,12 +212,37 @@ class PanelColorTest {
         assertEquals(null, PanelColor.result(""))
     }
 
+    /** Each screen gets its own calls; whichever fails, both end the same. */
+    @Test fun twoScreensGetTheSameMatrixOrNone() {
+        val both = "0 3"
+        val sent = PanelColor.words(warm.rows()).joinToString(" ")
+        assertEquals("ok" to sent, run(warm.script(both)))
+        assertEquals(sent, bottom)
+        assertEquals(listOf("0 8 0 1", "3 8 0 1") + listOf(0, 3).flatMap { listOf("$it 296 103 1 3 0 0 1 $sent", "$it 16 102 3 0 0") }, calls)
+        assertEquals("ok" to "off", run(PanelColor().script(both), before = sent))
+        assertEquals("off", bottom)
+        for ((good, bad) in listOf(0 to 3, 3 to 0)) {
+            // Not known, or no answer: neither is written.
+            assertEquals("unknown" to "1 2 3", run(warm.script(both), client = "00000000 00000008 00000002 00000000", before = "1 2 3", good = good))
+            assertEquals("1 2 3", bottom)
+            assertEquals("failed" to "1 2 3", run(warm.script(both), client = "NULL)", before = "1 2 3", good = good))
+            assertEquals("1 2 3", bottom)
+            // Not taken, or not kept: both off.
+            assertEquals("$bad", ("refused" to "off") to "off", run(warm.script(both), write = 7, before = "1 2 3", good = good) to bottom)
+            assertEquals("$bad", ("wrong" to "off") to "off", run(warm.script(both), keeps = false, good = good) to bottom)
+            // One does not turn off: not known what is on, and the other is still turned off.
+            val left = run(PanelColor().script(both), off = 7, before = "1 2 3", good = good)
+            assertEquals("lost", left.first)
+            assertEquals("$bad", "off", if (good == 0) left.second else bottom)
+        }
+    }
+
     /** A reply of the real service to command 102, after the tint 1 / 0.9 / 0.75. */
     @Test fun readsTheRealServicesReply() {
         assumeTrue("needs sh", runCatching { ProcessBuilder("sh", "-c", "true").start().waitFor() == 0 }.getOrDefault(false))
         val f = File.createTempFile("reply", ".sh")
-        val call = PanelColor.CHECK_ONLY.lines().single { it.startsWith("call()") }.replace("/vendor/bin/vndservice", "vnd")
-        f.writeText("vnd() { cat <<'EOF'\n$REPLY\nEOF\n}\n$call\ncall i32 16 i32 102 i32 3 i32 0 i32 0\n")
+        val call = PanelColor.checkOnly().lines().single { it.startsWith("call()") }.replace("/vendor/bin/vndservice", "vnd")
+        f.writeText("d=0\nvnd() { cat <<'EOF'\n$REPLY\nEOF\n}\n$call\ncall i32 16 i32 102 i32 3 i32 0 i32 0\n")
         val out = ProcessBuilder("sh", f.path.replace('\\', '/')).redirectErrorStream(true).start().inputStream.bufferedReader().readText().trim()
         f.delete()
         val sent = PanelColor.words(diagonal(1.0, .9, .75)).joinToString(" ") { "%08x".format(it) }

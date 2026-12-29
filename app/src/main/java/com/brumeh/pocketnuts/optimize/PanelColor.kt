@@ -44,25 +44,31 @@ data class PanelColor(
      * Writes it (at stock: turns the matrix off) and prints `panel=` with [OK], [UNKNOWN] (not the display software this
      * layout was read from: nothing written), [FAILED] (the check got no answer: nothing written), [REFUSED] (not
      * taken, or not read back: turned off), [WRONG] (read back whole and not as sent: turned off) or [LOST]
-     * (what is on now is not known, the same as no result at all).
+     * (what is on now is not known, the same as no result at all). On each of [screens], a value of [MODELS]: one that
+     * fails turns all of them off.
      * In a subshell: `exit` must not end a shell session that stays open.
      */
-    internal fun script(): String {
-        val write = if (stock) "[ \"\$(off)\" = \"$TAKEN\" ] && echo panel=$OK || echo panel=$LOST" else {
+    internal fun script(screens: String = "0"): String {
+        val write = if (stock) "off && echo panel=$OK || echo panel=$LOST" else {
             val words = words(rows())
             val sent = words.joinToString(" ") { "%08x".format(it) }
-            "g=; [ \"\$(call i32 296 i32 103 i32 1 i32 $CLIENT i32 0 i32 0 i32 1 ${words.joinToString(" ") { "i32 $it" }})\" = \"$TAKEN\" ] &&\n" +
+            "put() { for d in $screens; do\n" +
+                "g=; [ \"\$(call i32 296 i32 103 i32 1 i32 $CLIENT i32 0 i32 0 i32 1 ${words.joinToString(" ") { "i32 $it" }})\" = \"$TAKEN\" ] &&\n" +
                 "g=\$(call i32 16 i32 102 i32 $CLIENT i32 0 i32 0)\n" +
-                "[ \"\$g\" = \"00000000 00000118 00000001 00000001 $sent\" ] && { echo panel=$OK; exit; }\n" +
-                "[ \"\$(off)\" = \"$TAKEN\" ] || { echo panel=$LOST; exit; }\n" +
+                "[ \"\$g\" = \"00000000 00000118 00000001 00000001 $sent\" ] || return 1\ndone; }\n" +
+                "put && { echo panel=$OK; exit; }\n" +
+                "off || { echo panel=$LOST; exit; }\n" +
                 "echo \"\$g\" | grep -qE '^00000000 00000118( [0-9a-f]{8}){70}\$' && echo panel=$WRONG || echo panel=$REFUSED"
         }
-        return "(\n$CHECK\n$write\n)"
+        return "(\n${check(screens)}\n$write\n)"
     }
 
     companion object {
-        /** Profile ids. A model joins only after a person saw the change on its panel. */
-        val MODELS = setOf("pocket_dmg", "pocket_s")
+        /**
+         * Profile id to its screens, as the service numbers them: a call reaches one only. A model joins only after a
+         * person saw the change on its panel.
+         */
+        val MODELS = mapOf("pocket_dmg" to "0", "pocket_s" to "0", "pocket_ds" to "0 3")
 
         internal const val OK = "ok"
         internal const val UNKNOWN = "unknown"
@@ -111,20 +117,21 @@ data class PanelColor(
          * build: a read that failed says nothing. `call` prints the reply's words alone, without the dump's offsets and
          * text column.
          */
-        private const val CHECK = "call() { echo \$(/vendor/bin/vndservice call display.qservice 24 i32 0 \"\$@\" | sed \"s/[')].*//; s/.*Parcel(//; s/.*: //\"); }\n" +
-            "off() { call i32 24 i32 103 i32 0 i32 $CLIENT i32 0 i32 0 i32 0; }\n" +
+        private fun check(screens: String) = "call() { echo \$(/vendor/bin/vndservice call display.qservice 24 i32 \$d \"\$@\" | sed \"s/[')].*//; s/.*Parcel(//; s/.*: //\"); }\n" +
+            "off() { r=0; for d in $screens; do [ \"\$(call i32 24 i32 103 i32 0 i32 $CLIENT i32 0 i32 0 i32 0)\" = \"$TAKEN\" ] || r=1; done; return \$r; }\n" +
             "l=\"/vendor/lib64/libsdmcore.so /vendor/lib64/libsdm-color.so /vendor/lib64/libsdedrm.so " +
             "/vendor/bin/hw/vendor.qti.hardware.display.composer-service\"\n" +
             "for f in \$l; do [ -e \$f ] || { echo panel=$UNKNOWN; exit; }; done\n" +
             "h=\$(md5sum \$l | cut -c1-32 | tr '\\n' ' ')\n" +
             "[ \"\$h\" = \"20cee17b48030b8397764133e12e9ce7 e6dd85488b2ae7c8877e49b18871c3b3 49cd55a57955bea943e4913d30bf729e 3d73f3f9c1ec31502f457170080e089e \" ] ||\n" +
             "{ echo \"\$h\" | grep -qE '^([0-9a-f]{32} ){4}\$' && echo panel=$UNKNOWN || echo panel=$FAILED; exit; }\n" +
+            "for d in $screens; do\n" +
             "k=\$(call i32 8 i32 0 i32 1)\n" +
             "[ \"\$k\" = \"00000000 00000008 0000000$CLIENT 00000000\" ] ||\n" +
-            "{ echo \"\$k\" | grep -qE '^00000000 00000008 [0-9a-f]{8} [0-9a-f]{8}\$' && echo panel=$UNKNOWN || echo panel=$FAILED; exit; }"
+            "{ echo \"\$k\" | grep -qE '^00000000 00000008 [0-9a-f]{8} [0-9a-f]{8}\$' && echo panel=$UNKNOWN || echo panel=$FAILED; exit; }\ndone"
 
         /** Only the check, nothing written. */
-        internal const val CHECK_ONLY = "(\n$CHECK\necho panel=$OK\n)"
+        internal fun checkOnly(screens: String = "0") = "(\n${check(screens)}\necho panel=$OK\n)"
 
         /** What [format] wrote. */
         internal fun parse(s: String): PanelColor? = runCatching {

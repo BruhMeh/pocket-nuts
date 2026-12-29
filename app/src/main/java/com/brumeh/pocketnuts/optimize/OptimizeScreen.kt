@@ -140,7 +140,7 @@ private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Bo
         !fixes || s.noAccess || s.loading -> null
         s.resendButtons -> buttonsStart
         s.volumeSteps -> volumeStart
-        s.systemNightLight || (s.hasRoot && !s.panelBlocked) -> displayStart
+        s.warmUsable -> displayStart
         else -> null
     }
     DisposableEffect(start) {
@@ -477,7 +477,7 @@ private fun DisplayCard(s: OptimizeUiState, vm: OptimizeViewModel, start: FocusR
         val contrastSlider = remember { FocusRequester() }
         fun reset(slider: FocusRequester, set: () -> Unit) { if (keys) slider.placeFocus(); set() }
         // Without root and Android's Night Light, the one line above the switch already says it.
-        if (!root && s.systemNightLight) WarnLine(stringResource(R.string.disp_needs_root))
+        if (!root && s.warmUsable) WarnLine(stringResource(R.string.disp_needs_root))
         // Follows the finger; applied when it lets go.
         var v by remember(s.saturation) { mutableFloatStateOf(s.saturation) }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -553,7 +553,7 @@ private fun DisplayCard(s: OptimizeUiState, vm: OptimizeViewModel, start: FocusR
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun WarmTone(s: OptimizeUiState, vm: OptimizeViewModel, start: FocusRequester) {
-    val usable = s.systemNightLight || (s.hasRoot && !s.panelBlocked)
+    val usable = s.warmUsable
     // One reason for the whole card: all its controls share the matrix this display service takes.
     if (!usable) WarnLine(stringResource(if (s.panelBlocked) R.string.disp_unknown_firmware else R.string.warm_needs_root))
     // Stays enabled during the fade: a focused control that turns disabled drops the focus.
