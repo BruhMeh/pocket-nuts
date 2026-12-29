@@ -773,9 +773,9 @@ private fun ToolTiles(
         Tool(Icons.Default.Save, stringResource(R.string.backup_title), stringResource(R.string.backup_short), Mark.NONE, onBackup),
     ).map {
         // Without any access that is what every closed tool lacks first; a preset that does not exist and charging that
-        // did not come back are said all the same.
+        // did not come back are said all the same. Not known until access is checked.
         val own = (it.opens == Screen.DEBLOAT && state.debloatCount == null) || (it.opens == Screen.BATTERY && state.chargeIssue == ChargeIssue.NOT_RESUMED)
-        if (state.backends.hasShell || it.onClick != null || own) it else Tool(it.icon, it.title, stringResource(R.string.hero_access_none), Mark.NONE, null, it.opens)
+        if (!state.backends.checked || state.backends.hasShell || it.onClick != null || own) it else Tool(it.icon, it.title, stringResource(R.string.hero_access_none), Mark.NONE, null, it.opens)
     }
     val choice = homeStart(state.backends.hasShell, tools.map { it.onClick != null }, columns, cardsAbove, tools.indexOfFirst { it.opens != null && it.opens == back }.takeIf { it >= 0 })
     val first = choice.tile?.let { tools[it] }
