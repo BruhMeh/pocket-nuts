@@ -121,8 +121,10 @@ from a list made for your model. Fewer apps run in the background; it does not r
    package. Each app shows its state: **Installed**, **Removed** or not on this device.
 4. A reboot afterwards is recommended.
 
-Nothing is deleted from the system partition: apps are uninstalled for your user only and keep
-their data. Bring one back from the list, or all of them with **Restore all**. Packages the system
+The apps stay on the system partition: they are uninstalled for your user only. Bring one back from
+the list, or all of them with **Restore all**. **Android deletes a removed app's data at the next
+reboot**: contacts and events saved only on the device are lost if you remove their storage and
+reboot, so back them up or sync them first. Packages the system
 or AYANEO's home needs are protected and cannot be selected. **Digital Wellbeing** is one of them:
 **Disable unneeded apps** in System optimization turns it off without removing it.
 
