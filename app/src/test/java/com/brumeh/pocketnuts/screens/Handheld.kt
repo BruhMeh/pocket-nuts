@@ -79,12 +79,13 @@ class FakeShell {
         var fails: String? = null
         /** How long a command takes, in ms: at 0 it ends within a frame, before the screen can show it running. */
         var takes = 0L
+        /** Looks that still see a watchdog of an earlier process at work. */
+        var leftovers = 0
         val commands: MutableList<String> = java.util.concurrent.CopyOnWriteArrayList()
 
         fun answer(command: String): String = when {
             command.trim() == "id -u" -> "0"
-            // No watchdog of an earlier process.
-            com.brumeh.pocketnuts.tdp.Watchdog.LOOKED in command -> com.brumeh.pocketnuts.tdp.Watchdog.LOOKED
+            com.brumeh.pocketnuts.tdp.Watchdog.LOOKED in command -> (if (leftovers-- > 0) "/proc/99999999\n" else "") + com.brumeh.pocketnuts.tdp.Watchdog.LOOKED
             // The charge limit's detection: one switch found, or none.
             "restrict_chg" in command && "echo qcom" in command -> if (charge) "qcom" else ""
             // Debloat's one read: all packages, the installed ones, the disabled ones.
@@ -146,6 +147,7 @@ class Handheld(
         FakeShell.answers = emptyMap()
         FakeShell.fails = null
         FakeShell.takes = 0
+        FakeShell.leftovers = 0
         FakeShell.commands.clear()
         // Home counts the preset's apps this firmware ships through the package manager, removed ones included.
         FakeShell.packages.keys.forEach { pkg ->
@@ -197,6 +199,7 @@ class Handheld(
         // Shared with tests that build no Handheld: a slow or failing shell must not reach them.
         FakeShell.takes = 0
         FakeShell.fails = null
+        FakeShell.leftovers = 0
         // State written while closing: left pending, the next test waits for it without end.
         androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
     }
