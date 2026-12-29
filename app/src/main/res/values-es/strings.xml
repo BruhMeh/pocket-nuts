@@ -189,6 +189,7 @@
     <string name="maint_caches_action">Borrar cachés</string>
     <string name="maint_caches_desc">Borra la caché de todas las apps. Incluye grabaciones de pantalla de AyaWindow que aún se están procesando.</string>
     <string name="maint_progress">%1$d/%2$d %3$s</string>
+    <string name="maint_done">Listo.</string>
     <string name="maint_keep_open">Mantén esta pantalla abierta hasta que termine.</string>
     <string name="opt_section_telephony">Teléfono y datos móviles</string>
     <string name="opt_badge_extra">Extra</string>

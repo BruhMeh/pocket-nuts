@@ -1,3 +1,4 @@
+import java.time.Duration
 import java.util.Properties
 
 plugins {
@@ -98,6 +99,8 @@ dependencies {
 tasks.withType<Test>().configureEach {
     systemProperty("screens", providers.gradleProperty("screens").getOrElse(""))
     systemProperty("defects", providers.gradleProperty("defects").getOrElse(""))
+    // Robolectric can wait without end after a test, where no test's own timeout reaches. The run of every window is long.
+    if (!providers.gradleProperty("screens").isPresent) timeout.set(Duration.ofHours(1))
 }
 
 base.archivesName = "PocketNuts-${android.defaultConfig.versionName}"

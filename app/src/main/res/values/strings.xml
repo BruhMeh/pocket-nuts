@@ -187,6 +187,7 @@
     <string name="maint_caches_action">Clear caches</string>
     <string name="maint_caches_desc">Deletes the cache of every app. This includes AyaWindow screen recordings that are still being processed.</string>
     <string name="maint_progress">%1$d/%2$d %3$s</string>
+    <string name="maint_done">Done.</string>
     <string name="maint_keep_open">Keep this screen open until it finishes.</string>
     <string name="opt_section_telephony">Phone and mobile data</string>
     <string name="opt_badge_extra">Extra</string>

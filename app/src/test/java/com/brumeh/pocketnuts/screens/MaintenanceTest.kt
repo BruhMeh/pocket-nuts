@@ -1,0 +1,62 @@
+package com.brumeh.pocketnuts.screens
+
+import android.view.KeyEvent
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.ParameterizedRobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** A maintenance action's result: under its own row, in view with its Run button, which has the ring again. */
+@RunWith(ParameterizedRobolectricTestRunner::class)
+@Config(sdk = [33], shadows = [FakeShell::class], instrumentedPackages = ["com.brumeh.pocketnuts.shell"])
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class MaintenanceTest(private val size: Size, private val lang: String, private val scale: Float) {
+    @get:Rule val rule = createEmptyComposeRule()
+    @get:Rule val name = org.junit.rules.TestName()
+
+    private fun Handheld.runButtons() = page().filter { it.label == text("maint_run") }.sortedBy { it.full.top }
+
+    /** Runs the [row]th action ([title]) and checks its result, which ends with [says]. */
+    private fun result(row: Int, title: String, fails: String? = null, answers: Map<String, String> = emptyMap(), says: Handheld.() -> String) =
+        screen(rule, name, size, lang, scale, prefs = { FakeShell.answers = answers }) {
+            FakeShell.fails = fails
+            open(OPTIMIZE)
+            press(KeyEvent.KEYCODE_DPAD_DOWN, 40)
+            repeat(12) { if (runButtons().getOrNull(row)?.focused != true) press(KeyEvent.KEYCODE_DPAD_UP) }
+            assertTrue("on Run: ${focused()}", runButtons()[row].focused)
+            frames(400)
+            FakeShell.takes = 50
+            press(KeyEvent.KEYCODE_BUTTON_A)
+            if (shows(text("maint_caches_ask"))) {
+                press(KeyEvent.KEYCODE_DPAD_RIGHT)
+                if (focused()?.label != text("maint_caches_action")) press(KeyEvent.KEYCODE_DPAD_DOWN)
+                frames(400)
+                press(KeyEvent.KEYCODE_BUTTON_A)
+            }
+            val line = text(title) + ": " + says()
+            until("the result") { shows(line) }
+            settle()
+            val f = focused()
+            assertTrue("the ring: $f", f != null && f.whole && runButtons()[row].focused)
+            val shown = texts().first { it.first == line }
+            assertTrue("in view: $shown", shown.third && shown.second.top > f!!.full.top)
+        }
+
+    @Test fun trimDone() = result(1, "maint_fstrim_title") { text("maint_done") }
+
+    @Test fun trimFailed() = result(1, "maint_fstrim_title", fails = "sm fstrim") { text("result_failures", 0, 1) }
+
+    @Test fun cachesDone() = result(2, "maint_caches_title") { text("maint_done") }
+
+    /** Every app fails: ten of them under the row. */
+    @Test fun compileFailed() = result(0, "maint_compile_title", answers = mapOf("pm list packages -e" to (1..20).joinToString("\n") { "package:com.app.n$it" })) { text("result_failures", 0, 20) }
+
+    companion object {
+        @JvmStatic @ParameterizedRobolectricTestRunner.Parameters(name = "{0} {1} {2}")
+        fun windows() = Screens.windows("BLOCK en 1.0,BLOCK pt-rBR 1.3,MICRO es 1.0")
+    }
+}

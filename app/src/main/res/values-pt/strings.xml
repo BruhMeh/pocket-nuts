@@ -187,6 +187,7 @@
     <string name="maint_caches_action">Limpar caches</string>
     <string name="maint_caches_desc">Apaga o cache de todos os apps. Isso inclui gravações de tela da AyaWindow que ainda estão sendo processadas.</string>
     <string name="maint_progress">%1$d/%2$d %3$s</string>
+    <string name="maint_done">Pronto.</string>
     <string name="maint_keep_open">Mantenha esta tela aberta até terminar.</string>
     <string name="opt_section_telephony">Telefonia e dados móveis</string>
     <string name="opt_badge_extra">Extra</string>

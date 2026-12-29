@@ -5,6 +5,11 @@ import com.brumeh.pocketnuts.ui.PageLoading
 import com.brumeh.pocketnuts.ui.RingGap
 import com.brumeh.pocketnuts.ui.Gap
 import com.brumeh.pocketnuts.ui.WarnLine
+import com.brumeh.pocketnuts.ui.FocusBand
+import com.brumeh.pocketnuts.ui.LocalFocusBand
+import com.brumeh.pocketnuts.ui.bandEnd
+import com.brumeh.pocketnuts.ui.bandStart
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import com.brumeh.pocketnuts.ui.rememberConfirm
 import com.brumeh.pocketnuts.ui.ConfirmTrigger
@@ -671,6 +676,9 @@ private fun GuideSteps(item: OptimizationItem, turnOn: Boolean, onDone: () -> Un
 
 @Composable
 private fun MaintenanceCard(s: OptimizeUiState, vm: OptimizeViewModel) {
+    // The action started with the ring on it: its Run button takes the ring back when the work ends, unless the ring
+    // was moved off Cancel meanwhile.
+    var back by remember { mutableStateOf<MaintenanceAction?>(null) }
     SectionCard(stringResource(R.string.opt_section_maintenance)) {
         val running = s.maintenanceRunning
         if (running != null) {
@@ -690,22 +698,24 @@ private fun MaintenanceCard(s: OptimizeUiState, vm: OptimizeViewModel) {
             WarnLine(stringResource(R.string.maint_keep_open))
             // The Run button that had the focus is gone: focus goes to Cancel, not to the top bar.
             val cancel = remember { FocusRequester() }
-            OutlinedButton(modifier = Modifier.control().focusRequester(cancel), onClick = vm::cancelMaintenance) { Text(stringResource(R.string.cancel)) }
+            val onCancel = remember { booleanArrayOf(false) }
+            OutlinedButton(modifier = Modifier.control().focusRequester(cancel).onFocusChanged {
+                if (it.isFocused) back = running else if (onCancel[0] && vm.state.value.maintenanceRunning != null) back = null
+                onCancel[0] = it.isFocused
+            }, onClick = vm::cancelMaintenance) { Text(stringResource(R.string.cancel)) }
             LaunchedEffect(running) { cancel.placeFocus() }
             return@SectionCard
         }
         // The last run's outcome, until the section is left.
         DisposableEffect(Unit) { onDispose { vm.dismissMaintenanceResult() } }
-        s.maintenanceResult?.let { (action, result) ->
-            val outcome = if (result.failed.isEmpty()) stringResource(R.string.result_ok, result.ok)
-            else stringResource(R.string.result_failures, result.ok, result.failed.size)
-            StatusLine(result.failed.isEmpty(), "${stringResource(action.titleRes)}: $outcome", small = true)
-            result.failed.take(10).forEach { Text(it, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace) }
-        }
         val clear = rememberConfirm()
         MaintenanceAction.entries.forEachIndexed { i, action ->
             if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerHigh)
-            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            val result = s.maintenanceResult?.takeIf { it.first == action }?.second
+            // The Run button brings its result into view with it.
+            val band = remember { FocusBand(everyControl = true) }
+            val run = remember { FocusRequester() }
+            Row(Modifier.bandStart(band).fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(stringResource(action.titleRes), style = MaterialTheme.typography.titleSmall)
                     Text(
@@ -715,12 +725,31 @@ private fun MaintenanceCard(s: OptimizeUiState, vm: OptimizeViewModel) {
                     )
                 }
                 Spacer(Modifier.width(12.dp))
-                // Clearing caches has no way back; the others only cost time.
-                if (action != MaintenanceAction.TRIM_CACHES) {
-                    OutlinedButton(modifier = Modifier.control(), onClick = { vm.runMaintenance(action) }, enabled = !s.anyRunning) {
-                        Text(stringResource(R.string.maint_run))
-                    }
-                } else if (!clear.open) ConfirmTrigger(clear, stringResource(R.string.maint_run), enabled = !s.anyRunning)
+                CompositionLocalProvider(LocalFocusBand provides if (result != null) band else LocalFocusBand.current) {
+                    // Clearing caches has no way back; the others only cost time.
+                    if (action != MaintenanceAction.TRIM_CACHES) {
+                        OutlinedButton(modifier = Modifier.control().focusRequester(run), onClick = { back = action; vm.runMaintenance(action) }, enabled = !s.anyRunning) {
+                            Text(stringResource(R.string.maint_run))
+                        }
+                    } else if (!clear.open) ConfirmTrigger(clear, stringResource(R.string.maint_run), enabled = !s.anyRunning, Modifier.focusRequester(run))
+                }
+            }
+            LaunchedEffect(back, s.maintenanceResult) {
+                if (back == action && vm.state.value.maintenanceRunning == null) { run.placeFocus(); back = null }
+            }
+            if (result != null) {
+                val outcome = when {
+                    result.failed.isNotEmpty() -> stringResource(R.string.result_failures, result.ok, result.failed.size)
+                    // One command, not a count of apps.
+                    action != MaintenanceAction.COMPILE_SPEED -> stringResource(R.string.maint_done)
+                    else -> stringResource(R.string.result_ok, result.ok)
+                }
+                // In view with the button: the outcome and the first error. Ten of them are taller than a small screen.
+                Column(Modifier.bandEnd(band), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    StatusLine(result.failed.isEmpty(), "${stringResource(action.titleRes)}: $outcome", small = true)
+                    result.failed.firstOrNull()?.let { Text(it, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace) }
+                }
+                result.failed.drop(1).take(9).forEach { Text(it, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace) }
             }
             if (action == MaintenanceAction.TRIM_CACHES && clear.open) {
                 ConfirmBlock(
@@ -728,7 +757,7 @@ private fun MaintenanceCard(s: OptimizeUiState, vm: OptimizeViewModel) {
                     stringResource(R.string.maint_caches_ask),
                     stringResource(R.string.maint_caches_desc),
                     stringResource(R.string.maint_caches_action),
-                ) { vm.runMaintenance(action) }
+                ) { back = action; vm.runMaintenance(action) }
             }
         }
     }
