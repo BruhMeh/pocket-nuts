@@ -158,7 +158,8 @@ apps, printing, wallpapers and screen savers.
 
 Each package is removed with `pm uninstall --user 0`: it is uninstalled for your user only, and the
 original stays on the system partition. You can restore any package from the app, and a factory
-reset brings them all back.
+reset brings them all back. Android deletes a removed app's data at the next reboot, so sync or back
+up what you keep in it first, such as contacts saved only on the device.
 
 With fewer apps, fewer processes start at boot and run in the background, which leaves more free
 RAM and fewer wakeups in standby. The system also has fewer apps to compile and update. Debloat does

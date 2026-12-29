@@ -84,7 +84,7 @@
     <string name="state_protected">Protected</string>
     <string name="remove_selected">Remove (%1$d)</string>
     <string name="restore_selected">Restore (%1$d)</string>
-    <string name="confirm_remove_text">They are uninstalled for the current user only (pm uninstall --user 0) and keep their data. You can restore them here at any time. A reboot is recommended afterwards.</string>
+    <string name="confirm_remove_text">They are uninstalled for the current user only. You can restore them here at any time, but Android deletes their data at the next reboot. A reboot is recommended afterwards.</string>
     <string name="result_ok">%1$d succeeded.</string>
     <string name="result_failures">%1$d succeeded, %2$d failed:</string>
     <!-- Optimization -->
@@ -245,8 +245,8 @@
     <string name="fix_open_dev_options">Open Developer options</string>
     <!-- Debloat side effects -->
     <string name="caution_captive">Without it you cannot sign in to Wi-Fi networks with a login page (hotels, airports).</string>
-    <string name="caution_contacts">Apps that read or save contacts (Google contacts sync, messengers) may fail or crash.</string>
-    <string name="caution_calendar">Calendar apps and calendar sync stop working.</string>
+    <string name="caution_contacts">Contacts saved only on this device are deleted. Apps that read or save contacts (Google contacts sync, messengers) may fail or crash.</string>
+    <string name="caution_calendar">Events saved only on this device are deleted. Calendar apps and calendar sync stop working.</string>
     <string name="caution_vpn">VPN apps can no longer ask for permission to connect, so VPNs stop working.</string>
     <string name="caution_proxy">Networks that need a proxy (PAC) stop working.</string>
     <string name="caution_wallpaper">You can no longer change the wallpaper from Android.</string>
@@ -452,7 +452,7 @@
         <item quantity="one">Remove %1$d app?</item>
         <item quantity="other">Remove %1$d apps?</item>
     </plurals>
-    <string name="debloat_remove_detail">They are uninstalled for you only and keep their data. Restore any of them here, one by one or all at once.</string>
+    <string name="debloat_remove_detail">They are uninstalled for you only, and you can restore any of them here. Android deletes their data at the next reboot.</string>
     <plurals name="debloat_restore_ask">
         <item quantity="one">Restore %1$d app?</item>
         <item quantity="other">Restore all %1$d apps?</item>
@@ -475,7 +475,7 @@
         <item quantity="one">Remove %1$d app with side effects?</item>
         <item quantity="other">Remove %1$d apps with side effects?</item>
     </plurals>
-    <string name="confirm_caution_detail">Each one says what stops working. You can restore them here.</string>
+    <string name="confirm_caution_detail">Each one says what stops working. You can restore them here, but Android deletes their data at the next reboot.</string>
     <plurals name="confirm_caution_more">
         <item quantity="one">And %1$d app with no side effects</item>
         <item quantity="other">And %1$d apps with no side effects</item>

@@ -10,6 +10,8 @@
   for (carrier settings, cell broadcasts and Digital Wellbeing) now stay installed. If you removed
   them with an older version, it can still close after a restart: pick them in Debloat's app list and
   press Restore.
+- **Debloat** now says that Android deletes a removed app's data at the next reboot; it used to say the data
+  was kept. This includes contacts and events saved only on the device.
 - **Debloat on small screens**: more of the app list fits, and Restore and Remove no longer disappear
   while you search. The side effects question shows the picked apps that have one.
 - **Display**: black level and contrast come back by themselves after you turn colour inversion or colour

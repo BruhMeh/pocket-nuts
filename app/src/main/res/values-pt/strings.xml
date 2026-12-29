@@ -83,7 +83,7 @@
     <string name="state_protected">Protegido</string>
     <string name="remove_selected">Remover (%1$d)</string>
     <string name="restore_selected">Restaurar (%1$d)</string>
-    <string name="confirm_remove_text">Eles são desinstalados só para o usuário atual (pm uninstall --user 0) e mantêm os dados. Dá para restaurar aqui a qualquer momento. Recomendo reiniciar depois.</string>
+    <string name="confirm_remove_text">Eles são desinstalados só para o usuário atual. Dá para restaurar aqui a qualquer momento, mas o Android apaga os dados deles no próximo reinício. Recomendo reiniciar depois.</string>
     <string name="result_ok">%1$d com sucesso.</string>
     <string name="result_failures">%1$d com sucesso, %2$d falharam:</string>
     <!-- Otimização -->
@@ -245,8 +245,8 @@
     <string name="fix_open_dev_options">Abrir Opções do desenvolvedor</string>
     <!-- Efeitos colaterais do debloat -->
     <string name="caution_captive">Sem ele não dá para fazer login em redes Wi-Fi com página de acesso (hotéis, aeroportos).</string>
-    <string name="caution_contacts">Apps que leem ou salvam contatos (sincronização de contatos do Google, mensageiros) podem falhar ou fechar.</string>
-    <string name="caution_calendar">Apps de agenda e a sincronização da agenda param de funcionar.</string>
+    <string name="caution_contacts">Contatos salvos só neste aparelho são apagados. Apps que leem ou salvam contatos (sincronização de contatos do Google, mensageiros) podem falhar ou fechar.</string>
+    <string name="caution_calendar">Eventos salvos só neste aparelho são apagados. Apps de agenda e a sincronização da agenda param de funcionar.</string>
     <string name="caution_vpn">Apps de VPN não conseguem mais pedir permissão para conectar, então VPNs param de funcionar.</string>
     <string name="caution_proxy">Redes que precisam de proxy (PAC) param de funcionar.</string>
     <string name="caution_wallpaper">Não dá mais para trocar o papel de parede pelo Android.</string>
@@ -449,7 +449,7 @@
         <item quantity="one">Remover %1$d app?</item>
         <item quantity="other">Remover %1$d apps?</item>
     </plurals>
-    <string name="debloat_remove_detail">Eles são desinstalados só para você e mantêm os dados. Restaure qualquer um aqui, um a um ou todos de uma vez.</string>
+    <string name="debloat_remove_detail">Eles são desinstalados só para você, e dá para restaurar qualquer um aqui. O Android apaga os dados deles no próximo reinício.</string>
     <plurals name="debloat_restore_ask">
         <item quantity="one">Restaurar %1$d app?</item>
         <item quantity="other">Restaurar todos os %1$d apps?</item>
@@ -472,7 +472,7 @@
         <item quantity="one">Remover %1$d app com efeitos colaterais?</item>
         <item quantity="other">Remover %1$d apps com efeitos colaterais?</item>
     </plurals>
-    <string name="confirm_caution_detail">Cada um diz o que para de funcionar. Você pode restaurá-los aqui.</string>
+    <string name="confirm_caution_detail">Cada um diz o que para de funcionar. Você pode restaurá-los aqui, mas o Android apaga os dados deles no próximo reinício.</string>
     <plurals name="confirm_caution_more">
         <item quantity="one">E %1$d app sem efeitos colaterais</item>
         <item quantity="other">E %1$d apps sem efeitos colaterais</item>

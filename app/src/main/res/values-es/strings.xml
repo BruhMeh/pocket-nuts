@@ -84,7 +84,7 @@
     <string name="state_protected">Protegido</string>
     <string name="remove_selected">Quitar (%1$d)</string>
     <string name="restore_selected">Restaurar (%1$d)</string>
-    <string name="confirm_remove_text">Se desinstalan solo para el usuario actual (pm uninstall --user 0) y conservan sus datos. Puedes restaurarlos aquí en cualquier momento. Se recomienda reiniciar después.</string>
+    <string name="confirm_remove_text">Se desinstalan solo para el usuario actual. Puedes restaurarlas aquí en cualquier momento, pero Android borra sus datos en el próximo reinicio. Se recomienda reiniciar después.</string>
     <string name="result_ok">%1$d con éxito.</string>
     <string name="result_failures">%1$d con éxito, %2$d fallaron:</string>
     <!-- Optimization -->
@@ -248,8 +248,8 @@
     <string name="fix_open_dev_options">Abrir Opciones de desarrollador</string>
     <!-- Debloat side effects -->
     <string name="caution_captive">Sin él no puedes iniciar sesión en redes Wi-Fi con página de acceso (hoteles, aeropuertos).</string>
-    <string name="caution_contacts">Las apps que leen o guardan contactos (sincronización de contactos de Google, mensajería) pueden fallar o cerrarse.</string>
-    <string name="caution_calendar">Las apps de calendario y la sincronización del calendario dejan de funcionar.</string>
+    <string name="caution_contacts">Los contactos guardados solo en este dispositivo se borran. Las apps que leen o guardan contactos (sincronización de contactos de Google, mensajería) pueden fallar o cerrarse.</string>
+    <string name="caution_calendar">Los eventos guardados solo en este dispositivo se borran. Las apps de calendario y la sincronización del calendario dejan de funcionar.</string>
     <string name="caution_vpn">Las apps de VPN ya no pueden pedir permiso para conectarse, así que las VPN dejan de funcionar.</string>
     <string name="caution_proxy">Las redes que necesitan proxy (PAC) dejan de funcionar.</string>
     <string name="caution_wallpaper">Ya no puedes cambiar el fondo de pantalla desde Android.</string>
@@ -460,7 +460,7 @@
         <item quantity="many">¿Quitar %1$d apps?</item>
         <item quantity="other">¿Quitar %1$d apps?</item>
     </plurals>
-    <string name="debloat_remove_detail">Se desinstalan solo para ti y conservan sus datos. Restaura cualquiera aquí, una a una o todas a la vez.</string>
+    <string name="debloat_remove_detail">Se desinstalan solo para ti y puedes restaurar cualquiera aquí. Android borra sus datos en el próximo reinicio.</string>
     <plurals name="debloat_restore_ask">
         <item quantity="one">¿Restaurar %1$d app?</item>
         <item quantity="many">¿Restaurar las %1$d apps?</item>
@@ -486,7 +486,7 @@
         <item quantity="many">¿Quitar %1$d apps con efectos secundarios?</item>
         <item quantity="other">¿Quitar %1$d apps con efectos secundarios?</item>
     </plurals>
-    <string name="confirm_caution_detail">Cada una dice qué deja de funcionar. Puedes restaurarlas aquí.</string>
+    <string name="confirm_caution_detail">Cada una dice qué deja de funcionar. Puedes restaurarlas aquí, pero Android borra sus datos en el próximo reinicio.</string>
     <plurals name="confirm_caution_more">
         <item quantity="one">Y %1$d app sin efectos secundarios</item>
         <item quantity="many">Y %1$d apps sin efectos secundarios</item>
