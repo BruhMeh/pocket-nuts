@@ -229,7 +229,7 @@ fun PerformanceScreen(onBack: () -> Unit, vm: PerformanceViewModel = viewModel()
                     // already whole on screen leaves the pane at its top (the focus margin scrolled the heading away, S2 Pro).
                     val enterPane = { Arrival.start(); scope.launch { enter.focusWhenThere() }; Unit }
                     val pane: @Composable (Modifier) -> Unit = { m ->
-                        DetailPane(s, vm, hw, item, back = tile(picked), tile = ::tile, enter = enter, modifier = m) { picked = it.code() }
+                        DetailPane(s, vm, hw, item, back = tile(picked), tile = ::tile, enter = enter, alone = maxWidth < maxHeight, modifier = m) { picked = it.code() }
                     }
                     if (maxWidth < maxHeight) {
                         var open by rememberSaveable { mutableStateOf(false) }
@@ -414,11 +414,13 @@ private fun DetailPane(
     back: FocusRequester,
     tile: (String) -> FocusRequester,
     enter: FocusRequester,
+    alone: Boolean,
     modifier: Modifier,
     onPick: (PerfItem) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val scroll = rememberDpadScroll()
+    var held by remember { mutableStateOf(false) }
     // Each item's page opens at its top, not where the one before was left scrolled.
     LaunchedEffect(item) { scroll.state.scrollTo(0) }
     // Picks [to] and puts focus on its list item once it is there (just added, or after a removal).
@@ -447,8 +449,13 @@ private fun DetailPane(
             return@Box
         }
         Column(
-            // Live has no control: the pane itself is the stop, so Up and Down scroll it.
-            Modifier.fillMaxSize().dpadScrollPane(scroll).then(if (item == PerfItem.Live) Modifier.focusable() else Modifier)
+            // Live has no control: the pane itself is the stop, so Up and Down scroll it. It draws no ring, so while all of
+            // it is in view the ring stays on the list item, if that is there too (not [alone]). It never stops being one
+            // while it has the focus, which would be lost. Not yet measured, maxValue is Int.MAX_VALUE.
+            Modifier.fillMaxSize().dpadScrollPane(scroll).then(
+                if (item != PerfItem.Live) Modifier
+                else Modifier.onFocusChanged { held = it.isFocused }.focusable(alone || held || scroll.state.maxValue in 1 until Int.MAX_VALUE),
+            )
                 .verticalScroll(scroll.state).padding(bottom = PaneEnd).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
