@@ -33,11 +33,13 @@
   above that mode's own limit (3.36 instead of 2.96 GHz on the DMG). It now goes back to the mode's value, also if you
   changed it in AYANEO's app.
 - **If Pocket Nuts closes or is updated** while it holds clocks, fan, refresh rate or charging, an older helper of its own
-  could put old values back. Only the newest one runs now, and an update waits for the old ones to finish.
+  could put old values back. Only the newest one runs now, and after an update Pocket Nuts waits for the
+  old ones to finish.
 - **Maintenance**: each action shows its result under its own button.
-- **Performance**: moving a core slider no longer pushes the page down. The overlay's Move button has its own line.
-- **Without system access**, every closed section on Home gives the same reason, and the controller stops offering
-  sections that do not open. With Shizuku stopped, Home starts at the button that starts it.
+- **Performance**: at the normal text size, moving a core slider no longer pushes the page down. The overlay's Move
+  button has its own line.
+- **Without system access**, every closed section on Home gives the same reason, and the button hints show L1/R1 only
+  when another section opens. With Shizuku stopped, Home starts at the button that starts it.
 - **Setup**: the last page's button keeps its text on one line.
 
 ## 0.9.14
