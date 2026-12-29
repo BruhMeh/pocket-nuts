@@ -187,7 +187,7 @@ private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Bo
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 when {
-                    s.noAccess -> Muted(stringResource(R.string.debloat_no_access))
+                    s.noAccess -> Muted(stringResource(R.string.hero_access_none))
                     s.loadFailed && s.items.isEmpty() -> Muted(stringResource(R.string.opt_load_failed))
                     // The Device screen can have no fixes for this model, only the display card.
                     s.items.isEmpty() && (s.loading || !fixes) -> Muted(stringResource(R.string.loading))

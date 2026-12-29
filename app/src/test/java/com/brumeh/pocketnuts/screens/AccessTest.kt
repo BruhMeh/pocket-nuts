@@ -86,7 +86,20 @@ class AccessTest(private val size: Size, private val lang: String, private val s
 
     @Test fun homeWithYtsuAsksForAccessOnly() = device(true, setup = false) { assertTrue(tile(), text("hero_access_none") in tile()) }
 
-    @Test fun homeWithoutYtsuAsksForRoot() = device(false, setup = false) { assertTrue(tile(), text("tool_performance_no_root") in tile()) }
+    /** Without any access every closed section says that, once each, and nothing offers the way to them. */
+    @Test fun homeWithoutAccessSaysItOnEveryClosedTile() = device(false, setup = false) {
+        val none = text("hero_access_none")
+        for (tool in listOf("tool_optimize", "tool_performance", "tool_battery", "tool_device")) {
+            val t = page().first { it.label.startsWith(text(tool) + " ") }
+            assertTrue("$t", none in t.label && !t.enabled)
+        }
+        assertTrue("no L1/R1: ${texts()}", shows(text("hint_bar_setup_back")) && !shows(text("hint_bar")))
+        fun said() = texts().count { (t, r, _) -> t == none && r.left < 204 * density() }
+        val closed = said()
+        press(android.view.KeyEvent.KEYCODE_DPAD_LEFT)
+        assertTrue("in the side menu: ${focused()}", focused()?.rail == true)
+        assertEquals("the side menu says it once", closed + 1, said())
+    }
 
     private fun shizuku(app: PocketNutsApp) {
         shadowOf(app.packageManager).installPackage(PackageInfo().apply { packageName = ShizukuShell.SHIZUKU_PACKAGE })

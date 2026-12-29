@@ -712,8 +712,6 @@ private fun ToolTiles(
             Icons.Default.Tune,
             stringResource(R.string.tool_performance),
             when {
-                // Shizuku is all that is missing: it gives root through ytsu, or AYANEO's mode file takes the clocks.
-                !state.backends.hasShell && (state.backends.ytsu || state.profile?.clocksViaAyaneoMode == true) -> stringResource(R.string.hero_access_none)
                 !state.canPerformance -> stringResource(R.string.tool_performance_no_root)
                 tdp.enabled -> pluralStringResource(R.plurals.tool_performance_on, tdp.games.size, tdp.games.size)
                 else -> pluralStringResource(R.plurals.tool_performance_off, tdp.games.size, tdp.games.size)
@@ -753,7 +751,12 @@ private fun ToolTiles(
             Screen.DEVICE,
         ),
         Tool(Icons.Default.Save, stringResource(R.string.backup_title), stringResource(R.string.backup_short), Mark.NONE, onBackup),
-    )
+    ).map {
+        // Without any access that is what every closed tool lacks first; a preset that does not exist and charging that
+        // did not come back are said all the same.
+        val own = (it.opens == Screen.DEBLOAT && state.debloatCount == null) || (it.opens == Screen.BATTERY && state.chargeIssue == ChargeIssue.NOT_RESUMED)
+        if (state.backends.hasShell || it.onClick != null || own) it else Tool(it.icon, it.title, stringResource(R.string.hero_access_none), Mark.NONE, null, it.opens)
+    }
     val choice = homeStart(state.backends.hasShell, tools.map { it.onClick != null }, columns, cardsAbove, tools.indexOfFirst { it.opens != null && it.opens == back }.takeIf { it >= 0 })
     val first = choice.tile?.let { tools[it] }
     // Read again on each change (a card above the tiles going away), not only when the tile's focus changes.
@@ -791,6 +794,8 @@ internal fun homeStart(hasShell: Boolean, opens: List<Boolean>, columns: Int, ca
 private fun ToolTile(tool: Tool, modifier: Modifier, selected: Boolean) {
     val enabled = tool.onClick != null
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    // Closed: dimmed as in the side menu, but for the line that says why.
+    val name = if (enabled) MaterialTheme.colorScheme.onSurface else muted.copy(alpha = 0.38f)
     NoFocusFill { Row(
         modifier
             .focusRing(16)
@@ -801,10 +806,10 @@ private fun ToolTile(tool: Tool, modifier: Modifier, selected: Boolean) {
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(tool.icon, null, tint = if (enabled) MaterialTheme.colorScheme.onSurface else muted)
+        Icon(tool.icon, null, tint = name)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(tool.title, style = MaterialTheme.typography.titleSmall, color = if (enabled) MaterialTheme.colorScheme.onSurface else muted)
+            Text(tool.title, style = MaterialTheme.typography.titleSmall, color = name)
             Text(tool.state, style = MaterialTheme.typography.bodySmall, color = muted)
         }
         when (tool.mark) {
