@@ -87,6 +87,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.focusRequester
 import com.brumeh.pocketnuts.ui.LocalPageStart
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.gestures.stopScroll
 import androidx.compose.runtime.setValue
 import androidx.compose.material3.Slider
 import kotlin.math.roundToInt
@@ -213,7 +216,7 @@ private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Bo
                         if (fixes) DisplayCard(s, vm, displayStart)
                         // Below Display: at the top it was three lines to scroll past on every visit.
                         if (fixes && s.dualScreen) SectionCard(stringResource(R.string.ds_screens_title)) { Muted(stringResource(R.string.ds_screens_desc)) }
-                        if (!fixes) MaintenanceCard(s, vm)
+                        if (!fixes) MaintenanceCard(s, vm, scroll.state)
                     }
                 }
             }
@@ -678,7 +681,14 @@ private fun GuideSteps(item: OptimizationItem, turnOn: Boolean, onDone: () -> Un
 }
 
 @Composable
-private fun MaintenanceCard(s: OptimizeUiState, vm: OptimizeViewModel) {
+private fun MaintenanceCard(s: OptimizeUiState, vm: OptimizeViewModel, scroll: ScrollState) {
+    // The control with the ring leaves as a run starts or ends, and Android focuses the page's first one in its place
+    // for a moment: the scroll to that one is stopped, or it would go on with the ring already placed here.
+    suspend fun FocusRequester.takeRing() {
+        withFrameNanos { }
+        scroll.stopScroll()
+        placeFocus()
+    }
     // The action started with the ring on it: its Run button takes the ring back when the work ends, unless the ring
     // was moved off Cancel meanwhile.
     var back by remember { mutableStateOf<MaintenanceAction?>(null) }
@@ -706,7 +716,7 @@ private fun MaintenanceCard(s: OptimizeUiState, vm: OptimizeViewModel) {
                 if (it.isFocused) back = running else if (onCancel[0] && vm.state.value.maintenanceRunning != null) back = null
                 onCancel[0] = it.isFocused
             }, onClick = vm::cancelMaintenance) { Text(stringResource(R.string.cancel)) }
-            LaunchedEffect(running) { cancel.placeFocus() }
+            LaunchedEffect(running) { cancel.takeRing() }
             return@SectionCard
         }
         // The last run's outcome, until the section is left.
@@ -738,7 +748,10 @@ private fun MaintenanceCard(s: OptimizeUiState, vm: OptimizeViewModel) {
                 }
             }
             LaunchedEffect(back, s.maintenanceResult) {
-                if (back == action && vm.state.value.maintenanceRunning == null) { run.placeFocus(); back = null }
+                if (back == action && vm.state.value.maintenanceRunning == null) {
+                    run.takeRing()
+                    back = null
+                }
             }
             if (result != null) {
                 val outcome = when {

@@ -58,6 +58,32 @@ class MaintenanceTest(private val size: Size, private val lang: String, private 
     /** Every app fails: ten of them under the row. */
     @Test fun compileFailed() = result(0, "maint_compile_title", answers = mapOf("pm list packages -e" to (1..20).joinToString("\n") { "package:com.app.n$it" })) { text("result_failures", 0, 20) }
 
+    @Test fun compileDone() = result(0, "maint_compile_title", answers = apps(20) + ("cmd package compile" to "Success")) { text("result_ok", 20) }
+
+    private fun apps(n: Int) = mapOf("pm list packages -e" to (1..n).joinToString("\n") { "package:com.app.n$it" })
+
+    /** Cancelled a few seconds into [row]'s action, as on a device: the ring is on its Run button, all of it on screen, and stays there. */
+    private fun cancelled(row: Int) = screen(rule, name, size, lang, scale, prefs = { FakeShell.answers = apps(77) }) {
+        open(OPTIMIZE)
+        press(KeyEvent.KEYCODE_DPAD_DOWN, 40)
+        repeat(12) { if (runButtons().getOrNull(row)?.focused != true) press(KeyEvent.KEYCODE_DPAD_UP) }
+        frames(400)
+        FakeShell.takes = if (row == 0) 100 else 60_000
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        frames(1_500)
+        FakeShell.takes = 60_000
+        frames(1_500)
+        assertTrue("on Cancel: ${focused()}", focused()?.run { label == text("cancel") && whole } == true)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        frames(2_000)
+        val f = focused()
+        assertTrue("the ring: $f", f != null && f.whole && ringOn(f) && runButtons()[row].focused)
+    }
+
+    @Test fun compileCancelled() = cancelled(0)
+
+    @Test fun trimCancelled() = cancelled(1)
+
     /** Cancelled is not failed, the ring is back on Run, and what is started right after is left alone. */
     @Test fun cancelSaysNothingAndLeavesTheNextOneAlone() = screen(rule, name, size, lang, scale) {
         open(OPTIMIZE)
@@ -84,6 +110,6 @@ class MaintenanceTest(private val size: Size, private val lang: String, private 
 
     companion object {
         @JvmStatic @ParameterizedRobolectricTestRunner.Parameters(name = "{0} {1} {2}")
-        fun windows() = Screens.windows("BLOCK en 1.0,BLOCK pt-rBR 1.3,MICRO es 1.0")
+        fun windows() = Screens.windows("BLOCK en 1.0,BLOCK pt-rBR 1.3,MICRO es 1.0,MICRO en 1.0")
     }
 }
