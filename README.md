@@ -43,14 +43,14 @@ be undone from the app.
   - no screen wake when a charger is plugged in or unplugged.
 
   Plus, in Tweaks: **Warm tone** (Android's Night Light where it has one, or Pocket Nuts' own tint
-  with a Quick Settings tile on the Pocket DMG and Pocket S), and color saturation, black level and
-  contrast sliders (root) for IPS screens.
+  with a Quick Settings tile on the Pocket DMG, Pocket S and Pocket ACE), and color saturation,
+  black level and contrast sliders (root) for IPS screens. On the Pocket DS they change both screens.
 
   Items that Android resets on reboot are re-applied: after the device is unlocked with xsu or
   root, or the first time you open the app after starting Shizuku.
 - **Maintenance:** compile all apps (speed), trim storage, clear app caches.
-- **Device fixes** (in Tweaks): Vsync fix for emulators that freeze at 0 FPS (Pocket S2 Pro, Vert, Konkr Pocket
-  FIT), hide the navigation bar (Pocket MICRO 2), reduce screen ghosting (Pocket Air Mini, Pocket S mini), finer
+- **Device fixes** (in Tweaks): Vsync fix for emulators that freeze at 0 FPS (Pocket S2, S2 Pro, Vert, Konkr
+  Pocket FIT), hide the navigation bar (Pocket MICRO 2), reduce screen ghosting (Pocket Air Mini, Pocket S mini), finer
   volume steps for the wheel (Konkr Pocket Advance, with Shizuku).
 - **Performance (xsu, AYANEO's root daemon on the Pocket MICRO 2, Shizuku on the Konkr Pocket Block and Pocket Micro Classic, or root):** CPU and GPU limits per
   game, switched automatically when the game in front changes:
@@ -76,7 +76,7 @@ be undone from the app.
 - **Automation:** Tasker, ES-DE, Daijisho and similar apps can switch clock control, the overlay and
   a profile's AutoTDP and fan with a token-protected intent (off by default).
 - **Settings backup:** export the profiles, charge limit and optimizations to a file and import them
-  after a reset or on another device.
+  after a reset or on another device; Import asks before it replaces anything.
 - **Hardware view:** CPU and GPU clocks and the limits currently in place.
 - **Standby:** screen-off battery use since the last charge (hours, deep sleep, % and mAh, days a
   full battery lasts), from Android's battery stats.

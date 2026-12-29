@@ -97,12 +97,14 @@ press on a page lands on its main button. Confirmations open in place, on the bu
   Needs Shizuku, xsu or root.
 - **Settings backup:** **Export** saves your performance profiles (clock limits, AutoTDP, fan,
   overlay, refresh rate), the charge limit and the optimizations you turned on to a `.json` file
-  where you choose (Downloads by default). **Import** puts them back, for example after a factory
-  reset or on a new device: Pocket Nuts hands the clocks back first, applies the file's
-  optimizations that are not on yet, and starts again with the imported profiles. Clock limits
-  only fit the model that exported them, so a file from another model brings its AutoTDP, fan,
-  overlay and refresh settings but leaves the clocks to the system. Debloat is not in the file:
-  use the debloat list for your model.
+  where you choose (Downloads by default), with the Display settings. **Import** puts them back, for
+  example after a factory reset or on a new device. It asks first, because it replaces your profiles
+  and your performance, overlay, battery and display settings: to keep them, cancel and export them.
+  After **Replace**, Pocket Nuts hands the clocks back, starts again with the imported profiles and
+  applies the file's optimizations that are not on yet. Clock limits only fit the model that exported
+  them, so a file from another model brings its AutoTDP, fan, overlay and refresh settings, and the
+  Default profile and each game in the file keep the clock limits they have on this device, if any.
+  Debloat is not in the file: use the debloat list for your model.
 
 ## 3. Debloat
 
@@ -159,8 +161,9 @@ other wake keys stop working. Works with Shizuku.
 everything off. Undo returns each
 setting to the value it had before Pocket Nuts changed it, or to the stock value.
 
-**Display** (in **Tweaks**). Saturation, black level and contrast need xsu or root and are
-re-applied after a reboot; **Back to stock** undoes each:
+**Display** (in **Tweaks**). Saturation, black level and contrast need xsu or root and come back
+after a restart while **Re-apply after reboot** is on. **Back to stock**, under a slider you moved,
+undoes that one only.
 
 <p align="center"><img src="media/warm-tone-pocket-s.png" width="800" alt="Tweaks, Display on a Pocket S: Warm tone on at 83% intensity; Android has no Night Light on this model, so Pocket Nuts draws it. Color saturation and black level below"></p>
 
@@ -168,19 +171,35 @@ re-applied after a reboot; **Back to stock** undoes each:
 - **Warm tone:** less blue light, easier on the eyes at night: one switch and an **Intensity**
   slider. Where Android has Night Light, it drives Night Light, so its schedule and its Quick
   Settings tile keep working, and **Open Night Light** goes to Android's own page; without root,
-  set the intensity there. On the Pocket DMG and Pocket S, which have no Night Light, Pocket Nuts
-  draws the tint itself (needs root) and adds a **Warm tone** Quick Settings tile; it has no
-  schedule there yet.
+  set the intensity there. On the Pocket DMG, Pocket S and Pocket ACE, which have no Night Light,
+  Pocket Nuts draws the tint itself (needs root) and adds a **Warm tone** Quick Settings tile. It has
+  no schedule there yet, and comes back after a restart like the sliders below.
 - **Color saturation** from 0.50 to 1.50 (1.00 is stock): softer colors below 1, stronger above,
   mostly useful on IPS screens.
 - **Black level** from 0 to 10%: turns near-black tones into black, for deeper shadows on IPS
   screens. True black on the panel does not get darker, and high values hide detail in dark scenes;
-  2 to 5% is a good start. It comes back by itself after Night Light or Extra dim change; color
-  inversion and color correction replace it while they are on.
+  2 to 5% is a good start. It comes back by itself a few seconds after Night Light changes. While
+  Extra dim, color inversion or color correction is on, that replaces it, and it comes back once you
+  turn that off.
 - **Contrast** from 0.90 to 1.10 (1.00 is stock): stretches the tones around mid-grey. Above 1,
   shadows get darker and highlights brighter; small steps go a long way, so 1.02 to 1.05 is a good
   start, and higher values hide detail in dark scenes. Below 1 softens the image. It works together
-  with the black level and behaves the same way with Night Light and color inversion.
+  with the black level and behaves the same way with Night Light, Extra dim and color inversion.
+
+On the **Pocket DMG, Pocket S, Pocket DS and Pocket ACE** these four controls work in another way:
+
+- Up to version 0.9.14 they changed nothing on the screen. If you had moved them, the values you
+  saved start to show after the update. Put back the ones you do not want.
+- Android's color inversion and color correction do not replace them.
+- On the Pocket DS they change both screens. Its warm tone is Android's Night Light, with its
+  schedule and tile, but Pocket Nuts draws the color, so it needs root there. It follows a change
+  made in Android after a few seconds, and comes back after a restart even with **Re-apply after
+  reboot** off.
+- **Undo all**, in System optimization, also puts the three sliders back to stock and turns Pocket
+  Nuts' own warm tone off. On the Pocket DS it leaves Night Light as it is. On other models Undo all
+  does not touch Display.
+- If a firmware has display software Pocket Nuts does not know, the controls are off and the page
+  says so.
 
 **Maintenance** (bottom of the screen):
 
@@ -199,12 +218,12 @@ In **Tweaks**, only the fixes for your model:
   OpenGL games waiting for vsync, which can tear a little; restart a game that is already open.
   The Air Mini does not let apps change it, so Pocket Nuts opens Developer options and shows you
   which switch to tap; there it resets on reboot.
-- **Vsync fix** (Pocket S2 Pro, Vert, Konkr Pocket FIT): with vsync off, some emulators (Dolphin, AetherSX2/ARMSX2/NetherSX2,
+- **Vsync fix** (Pocket S2, S2 Pro, Vert, Konkr Pocket FIT): with vsync off, some emulators (Dolphin, AetherSX2/ARMSX2/NetherSX2,
   Vita3K, Azahar, RPCSX) freeze at 0 FPS after a few minutes. While one of them is in front, Pocket
   Nuts watches for that freeze and quickly opens and closes the notification shade, which gets the
   game running again. You may see the shade blink. A paused game is left alone. Needs xsu or root,
   and starts again after a reboot when "Re-apply after reboot" is on.
-- **Keep the controller on in short sleeps** (Pocket Micro, Micro Classic, S2 Pro, Konkr Pocket FIT): the
+- **Keep the controller on in short sleeps** (Pocket Micro, Micro Classic, S2, S2 Pro, Konkr Pocket FIT): the
   system turns the built-in controller off when the screen goes off, so after waking it takes a few
   seconds to come back, and games and frontends see it disconnect and reconnect. With this on, the
   controller stays connected for the first 10 minutes of sleep (on the Micro and Micro Classic it
@@ -214,7 +233,7 @@ In **Tweaks**, only the fixes for your model:
   about 10 more, because the device only checks the time when it wakes up briefly. It starts again after a reboot
   when "Re-apply after reboot" is on.
   - Pocket Micro, Micro Classic: it only acts while GamePad Mode (quick settings) is on.
-  - Pocket S2 Pro, Konkr Pocket FIT: needs xsu or root; without it, the fix is not listed. Pocket Nuts
+  - Pocket S2, S2 Pro, Konkr Pocket FIT: needs xsu or root; without it, the fix is not listed. Pocket Nuts
     looks up the controller's power pin in the firmware and only lists the fix when every check
     matches.
 - **Keep AYANEO's equalizer after a restart** (Pocket ACE, Pocket S, Pocket Micro, Pocket Micro Classic):
@@ -235,7 +254,8 @@ In **Tweaks**, only the fixes for your model:
   sound effect on the output through Shizuku. While Shizuku is not running (after a reboot until
   you start it), the wheel works as usual. **Standard** turns it all off.
   If you force-stop Pocket Nuts, Android turns that service off; it comes back when you open the app,
-  unless you turned it off yourself in Android's settings.
+  unless you turned it off yourself in Android's settings. While it is off there, Tweaks says so:
+  pick the same number of steps again to turn it back on.
 
 ## 6. Performance: CPU and GPU limits per game
 
@@ -310,8 +330,9 @@ for every profile, for full speed when power does not matter; they come back as 
 Fan, overlay and refresh rate keep following the profile.
 
 Pocket Nuts checks the app in front every 2 seconds and switches profiles on its own. **Active
-now** shows which profile is applied. Turning **Clock control** off puts every clock back as it
-was. After a reboot, control comes back by itself once you unlock the device.
+now** shows which profile is applied. When you turn **Clock control** off
+or lift a limit, the CPU goes back to what AYANEO's current mode sets, and the GPU to no limit from
+Pocket Nuts. After a reboot, control comes back by itself once you unlock the device.
 
 **Live** shows each cluster's clock and limit, GPU clock and load, temperatures and battery draw
 (only while not charging, since the reading on the charger is the charger's).
@@ -383,6 +404,10 @@ What to expect:
 - If a game drops frames even with AutoTDP off or the profile at Max, that is the game or emulator's
   limit on your device; AutoTDP cannot add performance above the maximum.
 
+If a game runs as fast as the screen, far above its target, AutoTDP waits and saves nothing. After
+about 30 seconds the game's profile says so and offers up to two ways out: a lower screen rate for
+that game, where the screen has one that fits, or a higher target.
+
 ### Overlay
 
 To see AutoTDP at work over the game, pick a level in the **Overlay** card on the Performance
@@ -445,8 +470,8 @@ These tiles change things without leaving the game. Add them by editing the Quic
   overlay. A game without a profile gets one, from the default profile, on its first change. It
   works with the D-pad, **L1** and **R1** jump between its sections and **B** closes it. It also
   has **Move overlay**. The same panel opens from **Quick panel** in Pocket Nuts' notification.
-- **Warm tone** (Pocket DMG and Pocket S): turns Pocket Nuts' warm tone on and off (see section 4).
-  On other models use Android's Night Light tile.
+- **Warm tone** (Pocket DMG, Pocket S and Pocket ACE): turns Pocket Nuts' warm tone on and off (see section 4).
+  On models with Night Light, the Pocket DS too, use Android's own tile.
 
 <p align="center"><img src="media/quick-panel.png" width="640" alt="The quick panel over a homebrew game in RetroArch: AutoTDP on with the 60 FPS target and the Balanced mode, then the fan modes"></p>
 
@@ -553,10 +578,11 @@ Open an issue on GitHub with the **Device report** form and attach the file.
 
 | Problem | What to do |
 |---|---|
-| **Performance** is greyed out | Needs xsu or root. With xsu, unlock the device once after a reboot and tap refresh. |
+| **Performance** is greyed out | Needs xsu or root. On the Konkr Pocket Block, Pocket Micro Classic, Konkr Pocket Advance and Pocket Air Mini, Shizuku is enough. With xsu, unlock the device once after a reboot and tap refresh. |
 | GPU never goes above a certain clock | AyaSettings' **GPU Limit** for the current mode. Set AyaSettings to Max. |
 | **Another tool raised the clocks N times** | AyaWindow's underclock or an AyaSettings mode change is writing the same clocks. Turn off the underclock for that game. |
-| After switching AyaSettings from Max to Gaming while a profile limits the clocks, they stay higher | Pocket Nuts does not learn that switch while it holds a limit (both modes use the same governor). Turn **Clock control** off and on. |
+| After switching AyaSettings from Max to Gaming while a profile limits the clocks, they stay higher | Where Pocket Nuts can read AYANEO's mode it follows the switch by itself. Where it cannot, turn **Clock control** off and on. |
+| Pocket DMG or Pocket VERT in AYANEO's Max mode: the fastest core still goes above the mode's limit | Up to version 0.9.14, turning **Clock control** off or lifting a limit left it there. If you had turned it off before the update, turn **Clock control** on and off once. |
 | **Root (su)** stays unavailable after you denied Magisk | Allow Pocket Nuts in Magisk's Superuser list, then tap refresh on the home screen. |
 | Shizuku stopped working | It stops on every reboot; start it again from the home screen. |
 | The launcher still shows the old app icon after an update | The AYANEO launcher keeps icons until it restarts: reboot the device. |
