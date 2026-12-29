@@ -334,6 +334,16 @@ class TdpTest {
             java.io.File(dir, ".aya").mkdir()
             java.io.File(dir, ".aya/aya_performance_mode_v1.config").writeText("""{"currentMode" : 3, "modeConfigurations":{}}""")
             assertEquals("3", run(dir.path.replace('\\', '/')))
+            // When it was saved, finer than a second; a stat that fails takes nothing else with it.
+            val script = AyaMode.indexScript(dir.path.replace('\\', '/'))
+            fun output(before: String = ""): Pair<Int, String> {
+                val f = java.io.File.createTempFile("idx", ".sh").apply { writeText("$before\n$script\n") }
+                val p = ProcessBuilder("sh", f.path).start()
+                return (p.inputStream.bufferedReader().readText() to p.waitFor()).let { (o, rc) -> rc to o }.also { f.delete() }
+            }
+            assertTrue(output().second, Regex("""\d\d:\d\d:\d\d\.\d+""").containsMatchIn(AyaMode.time(output().second).orEmpty()))
+            val (rc, out) = output("stat() { return 1; }")
+            assertEquals(listOf(0, "3", null), listOf(rc, AyaMode.index(out), AyaMode.time(out)))
         } finally {
             dir.deleteRecursively()
         }

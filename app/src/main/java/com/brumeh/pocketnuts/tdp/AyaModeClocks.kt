@@ -579,7 +579,7 @@ object AyaMode {
      */
     fun indexScript(root: String = "/sdcard"): String = """
 f=${'$'}(ls -t $root/.aya/aya_performance_mode* 2>/dev/null | head -1)
-if [ -n "${'$'}f" ]; then echo "ayamode|${'$'}(sed -n '/"currentMode"/{s/.*"currentMode"[[:space:]]*:[[:space:]]*\([0-9]*\).*/\1/p;q;}' "${'$'}f")"; stat -c 'ayatime|%Y' "${'$'}f" 2>/dev/null
+if [ -n "${'$'}f" ]; then echo "ayamode|${'$'}(sed -n '/"currentMode"/{s/.*"currentMode"[[:space:]]*:[[:space:]]*\([0-9]*\).*/\1/p;q;}' "${'$'}f")"; stat -c 'ayatime|%y' "${'$'}f" 2>/dev/null || true
 elif [ -d $root/.aya ]; then echo 'ayamode|unknown'
 elif ls $root >/dev/null 2>&1; then echo 'ayamode|none'
 else echo 'ayamode|unknown'; fi
