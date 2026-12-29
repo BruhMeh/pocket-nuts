@@ -12,8 +12,8 @@
   while you search. The side effects question shows the picked apps that have one.
 - **Display**: black level and contrast come back by themselves after you turn colour inversion or colour
   correction off.
-- **Display**: On the Pocket DMG, Pocket S and Pocket DS, warm tone, black level, contrast and saturation now
-  change the screen. If you had already moved them, the saved values start to show.
+- **Display**: On the Pocket DMG, Pocket S, Pocket DS and Pocket ACE, warm tone, black level, contrast and
+  saturation now change the screen. If you had already moved them, the saved values start to show.
 - **Konkr Pocket Advance**: Tweaks says when the volume steps service is off in Android's accessibility
   settings. Picking the same number turns it back on.
 - **Live and overlay**: where the clock limit cannot be read, they show the clock alone instead of "0 MHz".
