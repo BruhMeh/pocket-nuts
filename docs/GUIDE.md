@@ -580,7 +580,7 @@ Open an issue on GitHub with the **Device report** form and attach the file.
 | GPU never goes above a certain clock | AyaSettings' **GPU Limit** for the current mode. Set AyaSettings to Max. |
 | **Another tool raised the clocks N times** | AyaWindow's underclock or an AyaSettings mode change is writing the same clocks. Turn off the underclock for that game. |
 | After switching AyaSettings from Max to Gaming while a profile limits the clocks, they stay higher | Where Pocket Nuts can read AYANEO's mode it follows the switch by itself. Where it cannot, turn **Clock control** off and on. |
-| Pocket DMG or Pocket VERT in AYANEO's Max mode: the fastest core still goes above the mode's limit | Up to version 0.9.14, turning **Clock control** off or lifting a limit left it there. If you had turned it off before the update, turn **Clock control** on and off once. |
+| Pocket DMG in AYANEO's Max mode, perhaps the Pocket VERT too: the fastest core still goes above the mode's limit | Up to version 0.9.14, turning **Clock control** off or lifting a limit left it there. If you had turned it off before the update, turn **Clock control** on and off once. |
 | **Root (su)** stays unavailable after you denied Magisk | Allow Pocket Nuts in Magisk's Superuser list, then tap refresh on the home screen. |
 | Shizuku stopped working | It stops on every reboot; start it again from the home screen. |
 | The launcher still shows the old app icon after an update | The AYANEO launcher keeps icons until it restarts: reboot the device. |

@@ -29,9 +29,9 @@
 - **Setup and Home**: the Konkr Pocket Block and Pocket Micro Classic no longer offer the root script, which
   they do not need. Install Shizuku keeps its progress on the screen.
 - **Send device report** shows all its choices, and the controller reaches every card in Live.
-- **Pocket DMG, Pocket VERT**: in AYANEO's Max mode, turning clock control off or lifting a limit left the fastest core
-  above that mode's own limit (3.36 instead of 2.96 GHz on the DMG). It now goes back to the mode's value, also if you
-  changed it in AYANEO's app.
+- **Pocket DMG, Pocket VERT**: turning clock control off or lifting a limit now puts the fastest core back at the limit
+  of AYANEO's mode, also if you changed it in AYANEO's app. On the DMG in Max mode it stayed above it (3.36 instead of
+  2.96 GHz).
 - **If Pocket Nuts closes or is updated** while it holds clocks, fan, refresh rate or charging, an older helper of its own
   could put old values back. Only the newest one runs now, and after an update Pocket Nuts waits for the
   old ones to finish.
