@@ -532,8 +532,10 @@ data class UninstallAppTweak(val app: String) : Tweak {
             "if [ \"\$n\" = 1 ] && ${shared("\$UU", "\$I")}; then echo $SHARED; else echo \$n; fi; else echo $ABSENT; fi"
     override fun isApplied(value: String) = value.trim() == "0"
     override fun isNotApplicable(value: String) = value.trim() == SHARED
-    // -k keeps the app's data, as Debloat does.
-    override fun applyCmd() = "pm uninstall -k --user 0 $app"
+    // -k keeps the app's data, as Debloat does. An app already gone for the user makes pm fail, but it is what was asked
+    // for: done when the list, whole enough to have Android itself, is without it.
+    override fun applyCmd() = "pm uninstall -k --user 0 $app || { l=\$(pm list packages --user 0) && " +
+        "echo \"\$l\" | grep -qx package:android && ! echo \"\$l\" | grep -qx package:$app; }"
     override fun undoCmd(snapshot: String?) =
         if (snapshot?.trim() == "1") RESTORE.replace("@", app)
         else "I=\$(pm list packages --user 0); UU=\$(pm list packages -U -u --user 0); " +

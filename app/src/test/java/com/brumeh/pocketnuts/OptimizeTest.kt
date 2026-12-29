@@ -173,7 +173,7 @@ class OptimizationRepositoryTest {
 
     @Test fun uninstallTweakUndoesOnlyWhatItRemoved() {
         val t = UninstallAppTweak("com.qti.pasrservice")
-        assertEquals("pm uninstall -k --user 0 com.qti.pasrservice", t.applyCmd())
+        assertTrue(t.applyCmd().startsWith("pm uninstall -k --user 0 com.qti.pasrservice || "))
         // Installed before the first apply: put back and enabled.
         assertEquals("cmd package install-existing com.qti.pasrservice >/dev/null; pm enable --user 0 com.qti.pasrservice", t.undoCmd("1"))
         // Already uninstalled (Debloat, or by hand): undo puts it back only when its shared uid needs it.
@@ -184,6 +184,27 @@ class OptimizationRepositoryTest {
         val status = OptimizationRepository.statusScript(listOf(t), 34)
         assertTrue("U=\$(pm list packages -u --user 0)" in status && "UU=\$(pm list packages -U -u --user 0)" in status)
         assertEquals(null, t.pkg)
+    }
+
+    @Test fun removingAnAppAlreadyGoneIsDoneAndARefusalIsNot() {
+        assumeTrue("needs sh", runCatching { ProcessBuilder("sh", "-c", "true").start().waitFor() == 0 }.getOrDefault(false))
+        // pm stands in for the package manager: how its uninstall ends, and what its list then says.
+        fun ok(uninstall: String, list: String): Boolean {
+            val f = java.io.File.createTempFile("gone", ".sh").apply {
+                writeText("pm() { case \"\$1\" in uninstall) $uninstall;; list) $list;; esac; }\n" + UninstallAppTweak("com.qti.dpmserviceapp").applyCmd() + "\n")
+            }
+            val p = ProcessBuilder("sh", f.path).redirectErrorStream(true).start()
+            p.inputStream.readBytes()
+            return (p.waitFor() == 0).also { f.delete() }
+        }
+        val without = "printf 'package:android\\npackage:com.qti.dpmserviceapp.other\\n'"
+        val with = "printf 'package:android\\npackage:com.qti.dpmserviceapp\\n'"
+        assertTrue("removed", ok("echo Success", without))
+        assertTrue("already gone", ok("echo 'Failure [not installed for 0]'; return 1", without))
+        assertFalse("refused", ok("echo 'Failure [DELETE_FAILED_INTERNAL_ERROR]'; return 1", with))
+        // No package manager to ask: a failure, also when its empty answer comes without an error.
+        assertFalse("pm down", ok("return 20", "return 20"))
+        assertFalse("empty list", ok("return 1", ":"))
     }
 
     @Test fun cneGoesWithTheCertificateServerOnlyWithRootNeverKilledAndWritten() {
