@@ -732,7 +732,7 @@ private fun ToolTiles(
             Icons.Default.Tune,
             stringResource(R.string.tool_performance),
             when {
-                !state.canPerformance -> stringResource(R.string.tool_performance_no_root)
+                state.backends.checked && !state.canPerformance -> stringResource(R.string.tool_performance_no_root)
                 tdp.enabled -> pluralStringResource(R.plurals.tool_performance_on, tdp.games.size, tdp.games.size)
                 else -> pluralStringResource(R.plurals.tool_performance_off, tdp.games.size, tdp.games.size)
             },
