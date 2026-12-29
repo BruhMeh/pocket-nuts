@@ -263,7 +263,7 @@ class TdpTest {
     }
 
     @Test fun gamingUnderTheHardwareTopIsKept() {
-        // Pocket DS Gaming: policy3 at 2707200, under its 2803200 top (here the middle cluster).
+        // Pocket DMG Gaming: policy3 at 2707200, under its 2803200 top (here the middle cluster).
         val gaming = modeMax + (3..6).associateWith { 2707200 }
         assertEquals("2707200", ClockPlan.floor(hw, gaming, "performance", hasModeFile = true)[p3])
     }
@@ -397,16 +397,18 @@ class TdpTest {
     }
 
     @Test fun theBoostCheckFollowsTheSameGamingSpec() {
-        // Pocket DS: mid cluster table top 2707200, boost 2803200 (cpuinfo_max), held at the table top now.
-        val ds = HardwareProbe.parse(
+        // DMG and DS: mid cluster table top 2707200, boost 2803200 (cpuinfo_max), held at the table top now.
+        val mid = HardwareProbe.parse(
             "cpu|id=3|cpus=3 4 5 6|gov=walt|hwmin=499200|hwmax=2803200|curmin=499200|curmax=2707200|avail=499200 1708800 2707200",
         )
         val p3 = ClockPlan.cpuMaxPath(3)
         val now = mapOf(p3 to "2707200")
-        // The static spec (2707200) reads the table top as AYANEO's Gaming cap: the system keeps it.
-        assertEquals("2707200", ClockPlan.initialState(ds, now, PresetSpec(mapOf(3 to 2707200))).system[p3])
-        // The firmware's Gaming (2803200) does not: the table top is the boost limit, the system's is 2803200.
-        assertEquals("2803200", ClockPlan.initialState(ds, now, PresetSpec(mapOf(3 to 2803200))).system[p3])
+        val catalog = DeviceCatalog.parse(java.io.File("src/main/assets/devices/devices.json").readText())
+        fun kept(id: String) = ClockPlan.initialState(mid, now, catalog.profiles.single { it.id == id }.presets.getValue("gaming")).system[p3]
+        // The DMG's Gaming sets the table top itself: the system keeps it.
+        assertEquals("2707200", kept("pocket_dmg"))
+        // The DS's sets the boost top: the table top is a momentary limit there.
+        assertEquals("2803200", kept("pocket_ds"))
     }
 
     @Test fun everyModelHasAGamingPreset() {

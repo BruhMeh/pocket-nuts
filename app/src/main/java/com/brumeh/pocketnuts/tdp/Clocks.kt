@@ -232,7 +232,7 @@ object ClockPlan {
      * A CPU node that reads the top regular step while boost steps sit above it is taken at its
      * boost top: that reading is a momentary limit (Pocket S2 Pro: the prime read 3052800 instead of
      * 3302400), and keeping it would leave the core below the system after a release. The model's
-     * Gaming mode is the exception when it sets exactly that step (Pocket DS: 2707200 on policy3).
+     * Gaming mode is the exception when it sets exactly that step (Pocket DMG: 2707200 on policy3).
      * shortcut: where AYANEO's mode file cannot be read, a mode other than Gaming that sets exactly that
      * step is released one boost bin higher; with the file, [sanitized] puts the mode's value here.
      */
@@ -334,7 +334,7 @@ object ClockPlan {
      * The system's own CPU limits, from a source other than what the nodes read: the
      * current mode in AYANEO's mode file ([modeCpus], cpu → kHz). On a model without a mode file, the
      * hardware top while the governor is AyaSettings' Gaming/Max one (`performance`). Empty otherwise:
-     * a model with the file that could not be read (its Gaming mode can sit under the top, Pocket DS
+     * a model with the file that could not be read (its Gaming mode can sit under the top, Pocket DMG
      * 2707200 on policy3), or a slower mode known only from the nodes.
      */
     fun floor(hw: HardwareSnapshot, modeCpus: Map<Int, Int>?, governor: String?, hasModeFile: Boolean): Map<String, String> = hw.cpu.mapNotNull { p ->
