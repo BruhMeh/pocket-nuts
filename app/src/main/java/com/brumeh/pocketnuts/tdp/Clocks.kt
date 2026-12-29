@@ -232,9 +232,9 @@ object ClockPlan {
      * A CPU node that reads the top regular step while boost steps sit above it is taken at its
      * boost top: that reading is a momentary limit (Pocket S2 Pro: the prime read 3052800 instead of
      * 3302400), and keeping it would leave the core below the system after a release. The model's
-     * Gaming mode is the exception when it sets exactly that step (Pocket DS: 2707200 on policy3).
-     * shortcut: an AyaSettings mode other than Gaming that sets exactly that step is released one
-     * boost bin higher; read the mode's values if a model turns out to have one.
+     * Gaming mode is the exception when it sets exactly that step (Pocket DMG: 2707200 on policy3).
+     * shortcut: where AYANEO's mode file cannot be read, a mode other than Gaming that sets exactly that
+     * step is released one boost bin higher; with the file, [sanitized] puts the mode's value here.
      */
     fun initialState(hw: HardwareSnapshot, current: Map<String, String>, gaming: PresetSpec? = null): ControlState {
         val boostTop = hw.cpu.mapNotNull { p ->
@@ -273,13 +273,15 @@ object ClockPlan {
      * - A slower AyaSettings mode is recognised by its governor (Eco powersave, Balanced walt,
      *   Gaming/Max performance): when it changes, every CPU node takes its new reading, which is
      *   what AyaSettings just wrote (it rewrites all of them, over our caps too).
+     * - A node in [mode] (the mode file's values, already in [state]) has its system value from there: no
+     *   reading changes it, not even a higher one (3360000 written by an older version stayed for good).
      * - When a cap goes away, the node goes back to the system's value.
      * - The GPU's system value stays the top step: its reading includes AyaSettings' thermal level,
      *   which applies on its own.
      *
-     * shortcut: Max → Gaming keeps the governor, so that slower switch is not seen; turning clock
-     * control off and on picks up the new values.
-     * shortcut: likewise a same-governor switch to a mode under the system's value but above our cap is
+     * shortcut: without the mode file, Max → Gaming keeps the governor, so that slower switch is not seen;
+     * turning clock control off and on picks up the new values.
+     * shortcut: likewise, without the file, a same-governor switch to a mode under the system's value but above our cap is
      * not learned while the cap is held (only re-asserted), so clock control off gives back the previous
      * mode's value; follow such writes if a model shows one.
      */
@@ -289,6 +291,7 @@ object ClockPlan {
         current: Map<String, String>,
         gpuFreqs: List<Long>,
         governor: String? = null,
+        mode: Map<String, String> = emptyMap(),
     ): Step {
         val held = state.ours
         val overridden = held.filter { (path, cap) -> current[path]?.let { num(it) > num(cap) } == true }.keys
@@ -296,7 +299,7 @@ object ClockPlan {
         val system = state.system.mapValues { (path, sys) ->
             val now = current[path]
             when {
-                now == null || path == GPU_MAX_FREQ -> sys
+                now == null || path == GPU_MAX_FREQ || path in mode -> sys
                 num(now) > num(sys) -> now
                 modeSwitched -> now
                 else -> sys
@@ -318,47 +321,45 @@ object ClockPlan {
     }
 
     /**
-     * What to write when control stops: every node we hold goes back to the system's value, never
-     * below [floor]. With a known floor every CPU node gets it too, held or not: a write that applied
+     * What to write when control stops: every node we hold goes back to the system's value, or to its value
+     * in [floor], the mode in force. With a known floor every CPU node gets it too, held or not: a write that applied
      * but reported a failure (a timed-out call through AYANEO's root daemon) is not in [ControlState.ours].
      */
     fun release(state: ControlState, floor: Map<String, String> = emptyMap()): Map<String, String> {
-        val held = state.ours.keys.associateWith { atLeast(state.system.getValue(it), floor[it]) }
-        val rest = floor.filterKeys { it in state.system && it !in held }.mapValues { (path, f) -> atLeast(state.system.getValue(path), f) }
-        return held + rest
+        val held = state.ours.keys.associateWith { floor[it] ?: state.system.getValue(it) }
+        return held + floor.filterKeys { it in state.system }
     }
 
     /**
-     * The lowest the system's own CPU limits can be, from a source other than what the nodes read: the
+     * The system's own CPU limits, from a source other than what the nodes read: the
      * current mode in AYANEO's mode file ([modeCpus], cpu → kHz). On a model without a mode file, the
      * hardware top while the governor is AyaSettings' Gaming/Max one (`performance`). Empty otherwise:
-     * a model with the file that could not be read (its Gaming mode can sit under the top, Pocket DS
+     * a model with the file that could not be read (its Gaming mode can sit under the top, Pocket DMG
      * 2707200 on policy3), or a slower mode known only from the nodes.
      */
     fun floor(hw: HardwareSnapshot, modeCpus: Map<Int, Int>?, governor: String?, hasModeFile: Boolean): Map<String, String> = hw.cpu.mapNotNull { p ->
-        val f = if (modeCpus != null) p.cpus.firstNotNullOfOrNull { modeCpus[it] }
+        // A value the cluster cannot have (0, MHz) says nothing: written as root it would pin the cores at their lowest.
+        val f = if (modeCpus != null) p.cpus.firstNotNullOfOrNull { modeCpus[it] }?.takeIf { it > 0 && it in p.hwMin..p.hwMax }
         else p.hwMax.takeIf { !hasModeFile && governor?.trim() == "performance" }
         f?.let { cpuMaxPath(p.id) to it.toString() }
     }.toMap()
 
     /**
-     * [state] with every system value at least [floor]. A saved value can be one of our own caps
-     * (builds before this rule followed a node held above our cap), and nothing reads above it while
-     * the node stays there, so it would never heal. A raised node counts as held at its old value, so
-     * the next [step] writes it back up even with no cap (Max).
+     * [state] with the system values of [floor]. A saved value can be one of our own caps (builds before
+     * this rule followed a node held above our cap), the boost top over a mode that ends below it (Pocket
+     * DMG: Max sets 2956800 of 3360000), or the mode before this one: no reading would ever heal those. A
+     * corrected node counts as held at its old value, so the next [step] writes it even with no cap (Max).
      */
     fun sanitized(state: ControlState, floor: Map<String, String>): ControlState {
-        val system = state.system.mapValues { (path, v) -> atLeast(v, floor[path]) }
-        val raised = system.filter { (path, v) -> v != state.system[path] }.keys
-        if (raised.isEmpty()) return state
-        return state.copy(system = system, ours = raised.associateWith { state.system.getValue(it) } + state.ours)
+        val system = state.system.mapValues { (path, v) -> floor[path] ?: v }
+        val corrected = system.filter { (path, v) -> num(v) != num(state.system.getValue(path)) }.keys
+        if (corrected.isEmpty()) return state
+        return state.copy(system = system, ours = corrected.associateWith { state.system.getValue(it) } + state.ours)
     }
 
     /** After a write that reported a failure: it may still have applied, so its nodes stay held. */
     fun afterFailedWrite(before: ControlState, next: ControlState): ControlState =
         next.copy(ours = before.ours + next.ours)
-
-    private fun atLeast(v: String, floor: String?) = if (floor != null && num(floor) > num(v)) floor else v
 
     /**
      * Caps of a preset. MAX sets nothing. BALANCED/ECONOMY put each domain at the fastest real step
@@ -455,7 +456,7 @@ object ClockPlan {
 
 /**
  * The current AYANEO mode's CPU limits for [ClockPlan.floor], read from its mode file again whenever
- * the mode's index or the governor changes. Old values are dropped first, so a failed read leaves no
+ * the mode's index, the file's time (its table edited) or the governor changes. Old values are dropped first, so a failed read leaves no
  * floor rather than the previous mode's (Max values over a slower mode).
  */
 class ModeTracker {
@@ -463,26 +464,26 @@ class ModeTracker {
         private set
     private var key: String? = null
 
-    /** Whether the file must be read for [index] (see [AyaMode.INDEX_SCRIPT]) and [governor]. */
-    fun stale(index: String?, governor: String?): Boolean {
+    /** Whether the file must be read for [index] and [time] (see [AyaMode.INDEX_SCRIPT]) and [governor]. */
+    fun stale(index: String?, governor: String?, time: String? = null): Boolean {
         val known = !index.isNullOrEmpty() && index != AyaMode.NO_MODE_FILE && index != "unknown"
-        if (known && key == key(index, governor)) return false
+        if (known && key == key(index, governor, time)) return false
         cpus = null
         key = null
         return known
     }
 
-    /** The values read for [index] and [governor]; null (a failed read) keeps no floor. */
-    fun read(index: String?, governor: String?, values: Map<Int, Int>?) {
+    /** The values read for [index], [governor] and [time]; null (a failed read) keeps no floor. */
+    fun read(index: String?, governor: String?, values: Map<Int, Int>?, time: String? = null) {
         if (values == null) return
         cpus = values
-        key = key(index, governor)
+        key = key(index, governor, time)
     }
 
     fun floor(hw: HardwareSnapshot, index: String?, governor: String?): Map<String, String> =
         ClockPlan.floor(hw, cpus, governor, hasModeFile = index != AyaMode.NO_MODE_FILE)
 
-    private fun key(index: String?, governor: String?) = "$index|${governor?.trim()}"
+    private fun key(index: String?, governor: String?, time: String?) = "$index|${governor?.trim()}|$time"
 }
 
 /**

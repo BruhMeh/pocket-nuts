@@ -253,17 +253,17 @@ class TdpTest {
     }
 
     @Test fun aSlowerModesFloorIsItsOwnValues() {
-        // AyaSettings Balanced in the file, below the hardware top: the floor never lifts a node above it.
+        // AyaSettings Balanced in the file, below the hardware top: its values are the system's, not the top.
         val balanced = (0..2).associateWith { 1612800 } + (3..6).associateWith { 2227200 } + mapOf(7 to 2131200)
         val floor = ClockPlan.floor(hw, balanced, "walt", hasModeFile = true)
         assertEquals("2131200", floor[p7])
-        val st = ControlState(system = start.system + (p3 to "2227200") + (p7 to "2131200"))
+        val st = ControlState(system = start.system + (ClockPlan.cpuMaxPath(0) to "1612800") + (p3 to "2227200") + (p7 to "2131200"))
         assertEquals(st, ClockPlan.sanitized(st, floor))
         assertEquals("2131200", ClockPlan.release(st, floor)[p7])
     }
 
     @Test fun gamingUnderTheHardwareTopIsKept() {
-        // Pocket DS Gaming: policy3 at 2707200, under its 2803200 top (here the middle cluster).
+        // Pocket DMG Gaming: policy3 at 2707200, under its 2803200 top (here the middle cluster).
         val gaming = modeMax + (3..6).associateWith { 2707200 }
         assertEquals("2707200", ClockPlan.floor(hw, gaming, "performance", hasModeFile = true)[p3])
     }
@@ -334,6 +334,16 @@ class TdpTest {
             java.io.File(dir, ".aya").mkdir()
             java.io.File(dir, ".aya/aya_performance_mode_v1.config").writeText("""{"currentMode" : 3, "modeConfigurations":{}}""")
             assertEquals("3", run(dir.path.replace('\\', '/')))
+            // When it was saved, finer than a second; a stat that fails takes nothing else with it.
+            val script = AyaMode.indexScript(dir.path.replace('\\', '/'))
+            fun output(before: String = ""): Pair<Int, String> {
+                val f = java.io.File.createTempFile("idx", ".sh").apply { writeText("$before\n$script\n") }
+                val p = ProcessBuilder("sh", f.path).start()
+                return (p.inputStream.bufferedReader().readText() to p.waitFor()).let { (o, rc) -> rc to o }.also { f.delete() }
+            }
+            assertTrue(output().second, Regex("""\d\d:\d\d:\d\d\.\d+""").containsMatchIn(AyaMode.time(output().second).orEmpty()))
+            val (rc, out) = output("stat() { return 1; }")
+            assertEquals(listOf(0, "3", null), listOf(rc, AyaMode.index(out), AyaMode.time(out)))
         } finally {
             dir.deleteRecursively()
         }
@@ -397,16 +407,18 @@ class TdpTest {
     }
 
     @Test fun theBoostCheckFollowsTheSameGamingSpec() {
-        // Pocket DS: mid cluster table top 2707200, boost 2803200 (cpuinfo_max), held at the table top now.
-        val ds = HardwareProbe.parse(
+        // DMG and DS: mid cluster table top 2707200, boost 2803200 (cpuinfo_max), held at the table top now.
+        val mid = HardwareProbe.parse(
             "cpu|id=3|cpus=3 4 5 6|gov=walt|hwmin=499200|hwmax=2803200|curmin=499200|curmax=2707200|avail=499200 1708800 2707200",
         )
         val p3 = ClockPlan.cpuMaxPath(3)
         val now = mapOf(p3 to "2707200")
-        // The static spec (2707200) reads the table top as AYANEO's Gaming cap: the system keeps it.
-        assertEquals("2707200", ClockPlan.initialState(ds, now, PresetSpec(mapOf(3 to 2707200))).system[p3])
-        // The firmware's Gaming (2803200) does not: the table top is the boost limit, the system's is 2803200.
-        assertEquals("2803200", ClockPlan.initialState(ds, now, PresetSpec(mapOf(3 to 2803200))).system[p3])
+        val catalog = DeviceCatalog.parse(java.io.File("src/main/assets/devices/devices.json").readText())
+        fun kept(id: String) = ClockPlan.initialState(mid, now, catalog.profiles.single { it.id == id }.presets.getValue("gaming")).system[p3]
+        // The DMG's Gaming sets the table top itself: the system keeps it.
+        assertEquals("2707200", kept("pocket_dmg"))
+        // The DS's sets the boost top: the table top is a momentary limit there.
+        assertEquals("2803200", kept("pocket_ds"))
     }
 
     @Test fun everyModelHasAGamingPreset() {
