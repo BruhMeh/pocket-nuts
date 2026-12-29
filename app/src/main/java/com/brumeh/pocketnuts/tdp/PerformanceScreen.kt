@@ -9,6 +9,7 @@ import com.brumeh.pocketnuts.ui.placeFocus
 import com.brumeh.pocketnuts.ui.PageLoading
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -428,7 +429,16 @@ private fun DetailPane(
     Box(
         modifier
             .focusRequester(enter)
-            .focusProperties { exit = { dir -> if (dir == FocusDirection.Left) back else FocusRequester.Default } }
+            .focusProperties {
+                exit = { dir ->
+                    when {
+                        dir == FocusDirection.Left -> back
+                        // Live, one stop as tall as the pane: Up scrolls it to its top before leaving for the title line.
+                        dir == FocusDirection.Up && item == PerfItem.Live && scroll.state.canScrollBackward -> FocusRequester.Cancel
+                        else -> FocusRequester.Default
+                    }
+                }
+            }
             .focusGroup()
             .dpadScrollKeys(scroll),
     ) {
@@ -437,7 +447,9 @@ private fun DetailPane(
             return@Box
         }
         Column(
-            Modifier.fillMaxSize().dpadScrollPane(scroll).verticalScroll(scroll.state).padding(bottom = PaneEnd).padding(16.dp),
+            // Live has no control: the pane itself is the stop, so Up and Down scroll it.
+            Modifier.fillMaxSize().dpadScrollPane(scroll).then(if (item == PerfItem.Live) Modifier.focusable() else Modifier)
+                .verticalScroll(scroll.state).padding(bottom = PaneEnd).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             when (item) {

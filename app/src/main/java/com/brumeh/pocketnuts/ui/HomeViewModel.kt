@@ -62,6 +62,8 @@ data class HomeState(
     /** Settings backup: busy, and the last result to show. */
     val backupBusy: Boolean = false,
     val backupResult: BackupResult? = null,
+    /** The settings file just read, waiting for the user's answer: nothing of it is in use yet. */
+    val importAsk: SettingsFile? = null,
 )
  {
     val canDebloat: Boolean get() = debloatCount != null && backends.hasShell
@@ -324,6 +326,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
         BackupResult.Exported
     }
 
+    /** Reads the file and asks ([HomeState.importAsk]): [replaceSettings] puts it in use, [dropImport] forgets it. */
     fun importSettings(uri: Uri) = backup {
         val text = withContext(Dispatchers.IO) {
             // A settings file is a few KB: anything far larger is not one.
@@ -342,20 +345,32 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             SettingsBackup.Read.NotSettings -> BackupResult.NotSettings
             SettingsBackup.Read.TooNew -> BackupResult.TooNew
             is SettingsBackup.Read.Ok -> {
-                val device = com.brumeh.pocketnuts.device.DeviceInfo.current().device
-                val f = SettingsBackup.sanitize(read.file, device, OptimizationCatalog.items.map { it.id }.toSet())
-                deps.tdp.importSettings(f.performance, f.pcGames)
-                val ctx = getApplication<Application>()
-                if (f.performance.serviceNeeded) runCatching { TdpService.start(ctx) } else TdpService.stop(ctx)
-                val o = f.optimizations
-                val failed = if (_state.value.backends.hasShell) deps.optimizations.importSettings(o.wanted, o.saturation, o.blackLevel, o.contrast, o.reapplyAtBoot, o.warmTone, o.warmIntensity) else o.wanted.size
-                refresh()
-                BackupResult.Imported(otherModel = read.file.device != device, failedOptimizations = failed)
+                _state.update { it.copy(importAsk = read.file) }
+                null
             }
         }
     }
 
-    private fun backup(work: suspend () -> BackupResult) {
+    fun dropImport() = _state.update { it.copy(importAsk = null) }
+
+    fun replaceSettings() {
+        val file = _state.value.importAsk ?: return
+        dropImport()
+        backup {
+            val device = com.brumeh.pocketnuts.device.DeviceInfo.current().device
+            val f = SettingsBackup.sanitize(file, device, OptimizationCatalog.items.map { it.id }.toSet(), deps.tdp.settings.value)
+            deps.tdp.importSettings(f.performance, f.pcGames)
+            val ctx = getApplication<Application>()
+            if (f.performance.serviceNeeded) runCatching { TdpService.start(ctx) } else TdpService.stop(ctx)
+            val o = f.optimizations
+            val failed = if (_state.value.backends.hasShell) deps.optimizations.importSettings(o.wanted, o.saturation, o.blackLevel, o.contrast, o.reapplyAtBoot, o.warmTone, o.warmIntensity) else o.wanted.size
+            refresh()
+            BackupResult.Imported(otherModel = file.device != device, failedOptimizations = failed)
+        }
+    }
+
+    /** [work]'s result is shown in the card; null shows none. */
+    private fun backup(work: suspend () -> BackupResult?) {
         if (_state.value.backupBusy) return
         _state.update { it.copy(backupBusy = true, backupResult = null) }
         viewModelScope.launch {

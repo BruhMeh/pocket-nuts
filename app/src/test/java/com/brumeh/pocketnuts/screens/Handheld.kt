@@ -72,6 +72,8 @@ class FakeShell {
         var onPanel: (suspend (String) -> String)? = null
         /** The system's own display settings, as [com.brumeh.pocketnuts.optimize.DisplayState.COMMAND] reads them. */
         var display = ""
+        /** Other answers, by a part of the command. */
+        var answers: Map<String, String> = emptyMap()
         val commands: MutableList<String> = java.util.concurrent.CopyOnWriteArrayList()
 
         fun answer(command: String): String = when {
@@ -85,7 +87,7 @@ class FakeShell {
             "service call SurfaceFlinger" in command -> "Result: Parcel(NULL)"
             "display.qservice" in command -> panel
             command == com.brumeh.pocketnuts.optimize.DisplayState.COMMAND -> display
-            else -> ""
+            else -> answers.entries.firstOrNull { it.key in command }?.value.orEmpty()
         }
     }
 }
@@ -134,6 +136,7 @@ class Handheld(
         FakeShell.on = root
         FakeShell.charge = charge
         FakeShell.packages = preset().associateWith { it !in removed }
+        FakeShell.answers = emptyMap()
         FakeShell.commands.clear()
         // Home counts the preset's apps this firmware ships through the package manager, removed ones included.
         FakeShell.packages.keys.forEach { pkg ->

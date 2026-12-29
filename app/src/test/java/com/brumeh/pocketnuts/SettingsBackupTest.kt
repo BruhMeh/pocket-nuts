@@ -107,6 +107,21 @@ class SettingsBackupTest {
     }
 
     @Test
+    fun anotherModelsFileLeavesTheClockLimitsInUse() {
+        val mine = ClockCaps(cpu = mapOf(0 to 1_000_000), gpuLevel = 2, autoFps = 30, fan = FanMode.AYANEO)
+        val current = TdpSettings(default = mine.copy(gpuLevel = 5), games = mapOf(witch to mine, "com.mine.only" to mine))
+        val from = file.copy(performance = file.performance.copy(default = ClockCaps(cpu = mapOf(7 to 1), autoFps = 40)))
+        val p = SettingsBackup.sanitize(from, "PocketS2Pro", known, current).performance
+        // The limits are this model's, the rest is the file's; a profile without limits here gets none.
+        assertEquals(ClockCaps(cpu = mine.cpu, gpuLevel = 5, autoFps = 40), p.default)
+        assertEquals(acePrime.copy(cpu = mine.cpu, gpuLevel = 2), p.games.getValue(witch))
+        assertEquals(ClockCaps(refreshHz = 60), p.games.getValue("org.ppsspp.ppsspp"))
+        assertEquals(from.performance.games.keys, p.games.keys)
+        // The same model's file brings its own, also where it has none.
+        assertEquals(from.performance, SettingsBackup.sanitize(from, "PocketACE", known, current).performance)
+    }
+
+    @Test
     fun dropsWhatTheFileShouldNotSet() {
         val bad = file.copy(
             performance = file.performance.copy(

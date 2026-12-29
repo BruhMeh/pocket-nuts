@@ -84,6 +84,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import android.content.Intent
@@ -265,8 +269,23 @@ private fun BackupCard(state: HomeState, vm: HomeViewModel) {
     ) { uri -> uri?.let(vm::importSettings) }
     SectionCard(stringResource(R.string.backup_title)) {
         Text(stringResource(R.string.backup_desc), style = MaterialTheme.typography.bodySmall)
+        val ask = rememberConfirm()
+        val back = remember { booleanArrayOf(false) }
+        LaunchedEffect(state.importAsk) { if (state.importAsk != null) ask.ask() }
+        // Cancelled, or the card left with the question open: the file is forgotten.
+        LaunchedEffect(ask.open) { if (!ask.open) vm.dropImport() }
+        DisposableEffect(Unit) { onDispose { vm.dropImport() } }
+        if (ask.open) {
+            ConfirmBlock(ask, stringResource(R.string.backup_replace_ask), stringResource(R.string.backup_replace_detail), stringResource(R.string.backup_replace)) {
+                ask.refocus = true
+                vm.replaceSettings()
+            }
+            return@SectionCard
+        }
+        // Closed either way, the ring goes back to Import, also while the file is put in use.
+        if (ask.refocus) { ask.refocus = false; back[0] = true }
         val exportRing = busyRing(state.backupBusy)
-        val importRing = busyRing(state.backupBusy)
+        val importRing = busyRing(state.backupBusy, back)
         ButtonGroup {
             OutlinedButton(modifier = Modifier.control().weight(1f).then(exportRing.modifier), onClick = { if (!state.backupBusy) export.launch(vm.backupName) }, enabled = exportRing.enabled) {
                 Text(stringResource(R.string.backup_export))
@@ -456,9 +475,10 @@ private fun DeviceHero(state: HomeState, send: SendActions) {
 /**
  * Send device report: the button, then in place where to send it ([github]: GitHub among them). Any of them or B closes
  * them and the ring goes back to the button, as a placing: their focused button left and nothing else asked for it (a
- * second A opened a Home tile). While the report is made the disabled button keeps it ([busyRing]).
+ * second A opened a Home tile). The choices come into view together: opened near the page's end, their last ones
+ * were below it. While the report is made the disabled button keeps it ([busyRing]).
  */
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 private fun SendReport(state: HomeState, send: SendActions, modifier: Modifier = Modifier, github: Boolean = true) {
     var asking by remember { mutableStateOf(false) }
@@ -467,18 +487,19 @@ private fun SendReport(state: HomeState, send: SendActions, modifier: Modifier =
     fun close() { RingHold.take(); asking = false; back[0] = true; FocusPlaced.now() }
     if (!asking) {
         val ring = busyRing(state.reportBusy, back)
-        OutlinedButton(onClick = { if (!state.reportBusy) asking = true }, enabled = ring.enabled, modifier = modifier.control().then(ring.modifier)) { Text(stringResource(R.string.send_report)) }
+        OutlinedButton(onClick = { if (!state.reportBusy) { RingHold.take(); asking = true } }, enabled = ring.enabled, modifier = modifier.control().then(ring.modifier)) { Text(stringResource(R.string.send_report)) }
         return
     }
     androidx.activity.compose.BackHandler { close() }
     val first = remember { FocusRequester() }
-    ButtonGroup {
+    val choices = remember { BringIntoViewRequester() }
+    Box(Modifier.bringIntoViewRequester(choices)) { ButtonGroup {
         OutlinedButton(onClick = { close(); send.share() }, enabled = !state.reportBusy, modifier = Modifier.control().weight(1f).focusRequester(first)) { Text(stringResource(R.string.share_report)) }
         OutlinedButton(onClick = { close(); send.save() }, enabled = !state.reportBusy, modifier = Modifier.control().weight(1f)) { Text(stringResource(R.string.save_report)) }
         if (github) OutlinedButton(onClick = { close(); send.github() }, enabled = !state.reportBusy, modifier = Modifier.control().weight(1f)) { Text(stringResource(R.string.open_issue)) }
         OutlinedButton(onClick = { close() }, modifier = Modifier.control().weight(1f)) { Text(stringResource(R.string.cancel)) }
-    }
-    LaunchedEffect(Unit) { first.placeFocus() }
+    } }
+    LaunchedEffect(Unit) { first.placeFocus(); withFrameNanos { }; choices.bringIntoView() }
 }
 
 /** Report a bug and Send device report, the links the hero carried on every visit. */
@@ -597,13 +618,15 @@ private fun ShizukuSetup(state: HomeState, setup: ShizukuSetupState, vm: HomeVie
     when (b.shizuku) {
         ShizukuState.NOT_INSTALLED -> if (!b.hasRoot || b.agentd) {
             Muted(stringResource(R.string.shizuku_install_desc))
-            Button(modifier = Modifier.control(), onClick = vm::installShizuku, enabled = !busy) { Text(stringResource(R.string.shizuku_install)) }
+            val ring = busyRing(busy)
+            Button(modifier = Modifier.control().then(ring.modifier), onClick = { if (!busy) vm.installShizuku() }, enabled = ring.enabled) { Text(stringResource(R.string.shizuku_install)) }
         }
         ShizukuState.NOT_RUNNING -> {
             // Not with AYANEO's root daemon: plain Shizuku is all it needs there, and a Shizuku started
             // through it runs in the daemon's SELinux domain, which SurfaceFlinger may not write to.
             if (b.hasRoot && !b.agentd) {
-                Button(modifier = Modifier.control(), onClick = vm::startShizukuWithRoot, enabled = !busy) {
+                val ring = busyRing(busy)
+                Button(modifier = Modifier.control().then(ring.modifier), onClick = { if (!busy) vm.startShizukuWithRoot() }, enabled = ring.enabled) {
                     Text(stringResource(R.string.shizuku_start_root))
                 }
             } else {
