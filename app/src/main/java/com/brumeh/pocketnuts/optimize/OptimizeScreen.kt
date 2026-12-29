@@ -89,6 +89,7 @@ import androidx.compose.ui.focus.focusRequester
 import com.brumeh.pocketnuts.ui.LocalPageStart
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.MutatePriority
 import androidx.compose.foundation.gestures.stopScroll
 import androidx.compose.runtime.setValue
 import androidx.compose.material3.Slider
@@ -685,10 +686,12 @@ private fun MaintenanceCard(s: OptimizeUiState, vm: OptimizeViewModel, scroll: S
     // The control with the ring leaves as a run starts or ends, and Android focuses the page's first one in its place
     // for a moment: the scroll to that one is stopped, or it would go on with the ring already placed here.
     // Not by touch, where no control takes the ring and the scroll is the finger's.
+    // At the highest priority: when that first one also starts its card, a second scroll brings the card's title in a
+    // frame later, and at the same priority it interrupted the stop, so this ended before the ring was placed.
     val input = LocalInputModeManager.current
     suspend fun FocusRequester.takeRing() {
         withFrameNanos { }
-        if (input.inputMode == InputMode.Keyboard) scroll.stopScroll()
+        if (input.inputMode == InputMode.Keyboard) scroll.stopScroll(MutatePriority.PreventUserInput)
         placeFocus()
     }
     // The action started with the ring on it: its Run button takes the ring back when the work ends, unless the ring
