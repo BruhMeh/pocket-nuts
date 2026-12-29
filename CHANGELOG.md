@@ -38,6 +38,8 @@
 - **Maintenance**: each action shows its result under its own button.
 - **Performance**: at the normal text size, moving a core slider no longer pushes the page down. The overlay's Move
   button has its own line.
+- **System optimization**: Disable phone and SMS services no longer says "Failed" when one of its apps was
+  already removed.
 - **Without system access**, every closed section on Home gives the same reason, and the button hints show L1/R1 only
   when another section opens. With Shizuku stopped, Home starts at the button that starts it.
 - **Setup**: the last page's button keeps its text on one line.
