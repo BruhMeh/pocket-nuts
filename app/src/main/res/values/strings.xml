@@ -634,7 +634,7 @@
     <string name="ob_rootsz_sub">On some models AYANEO\'s own Root Script can start Shizuku as root, which adds Performance. No PC needed. If Shizuku does not start that way, use the steps above.</string>
     <string name="ob_rootsz_save">Save root script</string>
     <string name="ob_rootsz_need_shizuku">Install Shizuku first (step 1 above).</string>
-    <string name="ob_rootsz_steps">Saved to %1$s. Open AyaSettings or Handheld Settings, go to Device and Root Script, and pick that file. Shizuku then runs as root. Come back and allow Pocket Nuts.</string>
+    <string name="ob_rootsz_steps">Saved to %1$s. Open AyaSettings or Handheld Settings, go to Device and Root Script, and pick that file. If your model allows it, Shizuku then runs as root. Come back and allow Pocket Nuts.</string>
     <string name="tile_auto">AutoTDP</string>
     <string name="tile_auto_off">Set an FPS target</string>
     <string name="tile_all_games">All games</string>
@@ -656,7 +656,7 @@
     <string name="backup_export">Export</string>
     <string name="backup_import">Import</string>
     <string name="backup_replace_ask">Replace your settings with this file?</string>
-    <string name="backup_replace_detail">Your profiles and your performance, overlay, battery and display settings are replaced. To keep them, cancel and export first.</string>
+    <string name="backup_replace_detail">Your profiles and your performance, overlay, battery and display settings are replaced. To keep them, cancel and export first. Optimizations in the file are turned on.</string>
     <string name="backup_replace">Replace</string>
     <string name="backup_exported">Settings saved.</string>
     <string name="backup_imported">Settings imported.</string>
