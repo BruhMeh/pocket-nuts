@@ -108,7 +108,7 @@ class AccessTest(private val size: Size, private val lang: String, private val s
         assertTrue(text("hero_access_none") in tile())
         state.value = state.value.copy(backends = com.brumeh.pocketnuts.shell.BackendsStatus())
         frames(100)
-        val none = page().filter { text("hero_access_none") in it.label }
+        val none = page().filter { text("hero_access_none") in it.label || text("tool_performance_no_root") in it.label }
         assertTrue("$none", none.isEmpty() && page().any { it.label.startsWith(text("tool_performance") + " ") })
     }
 
