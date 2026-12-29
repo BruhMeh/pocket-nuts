@@ -173,6 +173,20 @@ class ModeLimitsTest {
         down.is7("lowered", 2592000)
     }
 
+    /** A value the cluster cannot have is never written; the cores with a good one keep it. */
+    @Test fun aSenselessTableIsLikeNoTable() {
+        for (bad in listOf(0, 2956, 33600000)) {
+            val file = max + (7 to bad)
+            assertEquals(setOf(ClockPlan.cpuMaxPath(0), p3), ClockPlan.floor(dmg, file, "performance", hasModeFile = true).keys)
+            val d = Device(dmg, 0 to 2016000, 3 to 2707200, 7 to 1593600)
+            d.cycle(file, cut)
+            assertFalse(d.watchdog(), "echo $bad > " in d.watchdog())
+            d.stop(file)
+            d.is7("$bad", 1593600)
+            assertEquals("2707200", d.nodes[p3])
+        }
+    }
+
     @Test fun anEditedFileIsReadAgainInTheSameMode() {
         val t = ModeTracker()
         assertTrue(t.stale("4", "performance", "100"))

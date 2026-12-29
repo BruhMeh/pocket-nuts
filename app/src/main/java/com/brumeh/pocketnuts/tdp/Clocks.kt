@@ -338,7 +338,8 @@ object ClockPlan {
      * 2707200 on policy3), or a slower mode known only from the nodes.
      */
     fun floor(hw: HardwareSnapshot, modeCpus: Map<Int, Int>?, governor: String?, hasModeFile: Boolean): Map<String, String> = hw.cpu.mapNotNull { p ->
-        val f = if (modeCpus != null) p.cpus.firstNotNullOfOrNull { modeCpus[it] }
+        // A value the cluster cannot have (0, MHz) says nothing: written as root it would pin the cores at their lowest.
+        val f = if (modeCpus != null) p.cpus.firstNotNullOfOrNull { modeCpus[it] }?.takeIf { it > 0 && it in p.hwMin..p.hwMax }
         else p.hwMax.takeIf { !hasModeFile && governor?.trim() == "performance" }
         f?.let { cpuMaxPath(p.id) to it.toString() }
     }.toMap()
