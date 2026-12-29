@@ -420,9 +420,9 @@ screen:
 
 <p align="center">
   <img src="media/overlay-mini.png" width="49%" alt="Mini overlay over a homebrew game: only the FPS, 60, in the top-left corner">
-  <img src="media/overlay-compact.png" width="49%" alt="Compact overlay over a homebrew game: FPS against the target, AutoTDP state, battery draw and temperature on one line">
+  <img src="media/overlay-compact.png" width="49%" alt="Compact overlay over a homebrew game: 60 FPS against the 60 target, AutoTDP state, battery draw and temperature on one line">
 </p>
-<p align="center"><img src="media/overlay-full.png" width="800" alt="Full overlay over a homebrew game: FPS, 1% low, the frame-time chart, the profile and what AutoTDP does, then each CPU cluster and the GPU with clock, cap and load, temperatures, battery draw, time left and fan speed"></p>
+<p align="center"><img src="media/overlay-full.png" width="800" alt="Full overlay over a homebrew game: 60 FPS, 1% low, the frame-time chart, the profile and what AutoTDP does, then each CPU cluster and the GPU with clock, cap and load, temperatures, battery draw, time left and fan speed"></p>
 
 Battery draw and time left show only on battery: while charging the reading is the charger's. FPS
 is the average of the last 2 seconds, so it takes a moment to follow a menu or a scene change. It
