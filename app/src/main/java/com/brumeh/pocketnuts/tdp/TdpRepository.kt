@@ -238,7 +238,7 @@ class TdpRepository(
         // The key (profile, learning, sessions, /live) and the package in front (frames are read by package).
         val (key, profile) = ClockPlan.active(inFront, game, settings.games.keys, ::quiet)
         val fg = key?.let { PcGames.split(it).first }
-        val floor = if (settings.enabled) modeFloor(hw, governor, AyaMode.index(r.output)) else emptyMap()
+        val floor = if (settings.enabled) modeFloor(hw, governor, r.output) else emptyMap()
         val before = ClockPlan.sanitized(state.takeIf { it.system.isNotEmpty() } ?: ClockPlan.initialState(hw, current, resolveGaming()), floor)
         val caps = settings.effectiveCaps(profile, plugged)
         // Shared by AutoTDP and the overlay.
@@ -266,7 +266,7 @@ class TdpRepository(
         }
         val auto = if (!control || viaMode || frames == null) null else caps.autoFps?.takeIf { fg != null }?.let { autoCaps(hw, caps, before, fg!!, key!!, it, frames, sample) }
         // The overlay alone: no clock is touched.
-        val step = if (control && !viaMode) ClockPlan.step(auto?.caps ?: caps, before, current, hw.gpu?.frequencies.orEmpty(), governor) else null
+        val step = if (control && !viaMode) ClockPlan.step(auto?.caps ?: caps, before, current, hw.gpu?.frequencies.orEmpty(), governor, floor.takeIf { modeTracker.cpus != null }.orEmpty()) else null
         if (step != null) {
             // Clock control turned off since this cycle began: its writes would land after the restore.
             val wrote = gate.write(epoch) {
@@ -669,7 +669,7 @@ class TdpRepository(
             shell.exec(shell.readPrivilege, "sed 's/^/gov|/' ${governorPath(hw)} 2>/dev/null\n${AyaMode.INDEX_SCRIPT}")
         }.getOrNull()?.takeIf { it.ok } ?: return null
         val governor = r.output.lineSequence().firstOrNull { it.startsWith("gov|") }?.removePrefix("gov|")
-        return modeFloor(hw, governor, AyaMode.index(r.output))
+        return modeFloor(hw, governor, r.output)
     }
 
     /**
@@ -839,11 +839,13 @@ class TdpRepository(
     /** The last floor, for the watchdog's restore script. */
     private var lastFloor: Map<String, String> = emptyMap()
 
-    /** [index]: the mode index this cycle's read printed ([AyaMode.INDEX_SCRIPT]). */
-    private suspend fun modeFloor(hw: HardwareSnapshot, governor: String?, index: String?): Map<String, String> {
-        if (modeTracker.stale(index, governor)) {
+    /** [output]: this cycle's read, with what [AyaMode.INDEX_SCRIPT] printed. */
+    private suspend fun modeFloor(hw: HardwareSnapshot, governor: String?, output: String): Map<String, String> {
+        val index = AyaMode.index(output)
+        val time = AyaMode.time(output)
+        if (modeTracker.stale(index, governor, time)) {
             val r = runCatching { shell.exec(shell.readPrivilege, AyaMode.READ_NEWEST) }.getOrNull()
-            modeTracker.read(index, governor, r?.takeIf { it.ok }?.let { AyaMode.currentCpus(it.output) })
+            modeTracker.read(index, governor, r?.takeIf { it.ok }?.let { AyaMode.currentCpus(it.output) }, time)
         }
         return modeTracker.floor(hw, index, governor).also { lastFloor = it }
     }

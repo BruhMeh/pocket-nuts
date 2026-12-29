@@ -579,7 +579,7 @@ object AyaMode {
      */
     fun indexScript(root: String = "/sdcard"): String = """
 f=${'$'}(ls -t $root/.aya/aya_performance_mode* 2>/dev/null | head -1)
-if [ -n "${'$'}f" ]; then echo "ayamode|${'$'}(sed -n '/"currentMode"/{s/.*"currentMode"[[:space:]]*:[[:space:]]*\([0-9]*\).*/\1/p;q;}' "${'$'}f")"
+if [ -n "${'$'}f" ]; then echo "ayamode|${'$'}(sed -n '/"currentMode"/{s/.*"currentMode"[[:space:]]*:[[:space:]]*\([0-9]*\).*/\1/p;q;}' "${'$'}f")"; stat -c 'ayatime|%Y' "${'$'}f" 2>/dev/null
 elif [ -d $root/.aya ]; then echo 'ayamode|unknown'
 elif ls $root >/dev/null 2>&1; then echo 'ayamode|none'
 else echo 'ayamode|unknown'; fi
@@ -590,6 +590,10 @@ else echo 'ayamode|unknown'; fi
     /** What [INDEX_SCRIPT] printed; null when its line is missing. */
     fun index(output: String): String? =
         output.lineSequence().firstOrNull { it.startsWith("ayamode|") }?.removePrefix("ayamode|")?.trim()
+
+    /** When the mode file was last written, from [INDEX_SCRIPT]: the current mode's table can be edited without a mode change. */
+    fun time(output: String): String? =
+        output.lineSequence().firstOrNull { it.startsWith("ayatime|") }?.removePrefix("ayatime|")?.trim()
 
     const val NO_MODE_FILE = "none"
 

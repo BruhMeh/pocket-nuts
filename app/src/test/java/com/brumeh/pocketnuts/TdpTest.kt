@@ -253,11 +253,11 @@ class TdpTest {
     }
 
     @Test fun aSlowerModesFloorIsItsOwnValues() {
-        // AyaSettings Balanced in the file, below the hardware top: the floor never lifts a node above it.
+        // AyaSettings Balanced in the file, below the hardware top: its values are the system's, not the top.
         val balanced = (0..2).associateWith { 1612800 } + (3..6).associateWith { 2227200 } + mapOf(7 to 2131200)
         val floor = ClockPlan.floor(hw, balanced, "walt", hasModeFile = true)
         assertEquals("2131200", floor[p7])
-        val st = ControlState(system = start.system + (p3 to "2227200") + (p7 to "2131200"))
+        val st = ControlState(system = start.system + (ClockPlan.cpuMaxPath(0) to "1612800") + (p3 to "2227200") + (p7 to "2131200"))
         assertEquals(st, ClockPlan.sanitized(st, floor))
         assertEquals("2131200", ClockPlan.release(st, floor)[p7])
     }
