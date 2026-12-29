@@ -63,7 +63,7 @@ move a slider one step at a time. The bar at the bottom shows these buttons, and
 press on a page lands on its main button. Confirmations open in place, on the button you pressed.
 
 <p align="center">
-  <img src="screenshots/home-pocket-s.png" height="320" alt="Home on a Pocket S: the device card says Recognized and Root, all features, with one tile per tool and what each has done">
+  <img src="screenshots/home-pocket-s.png" height="320" alt="Home on a Pocket S: the device card says Recognized and Root, all features, with one tile per tool and what each has done, then Report a bug (public) and Send device report">
   <img src="media/home-pocket-dmg.png" height="320" alt="The same Home on the near-square Pocket DMG: the tiles go in two columns beside the icon rail; Clock control on with 3 game profiles">
 </p>
 
@@ -111,10 +111,7 @@ press on a page lands on its main button. Confirmations open in place, on the bu
 Removes preinstalled apps your handheld does not use, such as phone services and Google extras,
 from a list made for your model. Fewer apps run in the background; it does not raise FPS by itself.
 
-<p align="center">
-  <img src="screenshots/debloat-pocket-s.png" height="320" alt="Debloat on a Pocket S: the first card removes the 90 apps with no side effects in one press; the list beside it says what each app does">
-  <img src="media/debloat-pocket-dmg.png" height="320" alt="Debloat on the near-square Pocket DMG: 6 apps left with no side effects and Remove 6 apps, then 20 with side effects and All 111 apps below">
-</p>
+<p align="center"><img src="media/debloat-pocket-dmg.png" height="320" alt="Debloat on a Pocket DMG: 5 apps left with no side effects, 84 of 89 already removed, and Remove 5 apps, then 20 with side effects and All 111 apps below"></p>
 
 1. Open **Debloat**. The first card has the apps with **no side effects**: **Remove N apps** removes
    all of them at once, after a confirm in place.
@@ -150,7 +147,7 @@ sleep managers during long sessions or standby. Undo turns it back on.
 of memory while the device sleeps and does not turn them back on, so less RAM is free for games
 until a reboot (3 of 16 GB on a Pocket S). This switch turns that power saver off; restart afterwards.
 
-<p align="center"><img src="media/keep-ram-pocket-s.png" width="800" alt="System optimization on a Pocket S: Keep all RAM after sleep is on, with the Needs reboot label"></p>
+<p align="center"><img src="media/keep-ram-pocket-s.png" width="800" alt="System optimization on a Pocket S: Keep all RAM after sleep is on"></p>
 
 **No wake on the charger:** plugging in or unplugging a charger no longer turns the screen on, which
 helps with a cover over the screen. The power button and the fingerprint still wake the device.
@@ -422,10 +419,10 @@ screen:
   speed, battery draw and time left.
 
 <p align="center">
-  <img src="media/overlay-mini.png" width="49%" alt="Mini overlay over a homebrew game: only the FPS, in the top-left corner">
-  <img src="media/overlay-compact.png" width="49%" alt="Compact overlay over a homebrew game: FPS against the target, AutoTDP state, battery draw and temperature on one line">
+  <img src="media/overlay-mini.png" width="49%" alt="Mini overlay over a homebrew game: only the FPS, 60, in the top-left corner">
+  <img src="media/overlay-compact.png" width="49%" alt="Compact overlay over a homebrew game: 60 FPS against the 60 target, AutoTDP state, battery draw and temperature on one line">
 </p>
-<p align="center"><img src="media/overlay-full.png" width="800" alt="Full overlay over a homebrew game: FPS, 1% low, the frame-time chart, the profile and what AutoTDP does, then each CPU cluster and the GPU with clock, cap and load, temperatures, battery draw, time left and fan speed"></p>
+<p align="center"><img src="media/overlay-full.png" width="800" alt="Full overlay over a homebrew game: 60 FPS, 1% low, the frame-time chart, the profile and what AutoTDP does, then each CPU cluster and the GPU with clock, cap and load, temperatures, battery draw, time left and fan speed"></p>
 
 Battery draw and time left show only on battery: while charging the reading is the charger's. FPS
 is the average of the last 2 seconds, so it takes a moment to follow a menu or a scene change. It
@@ -474,7 +471,7 @@ These tiles change things without leaving the game. Add them by editing the Quic
 - **Warm tone** (Pocket DMG, Pocket S and Pocket ACE): turns Pocket Nuts' warm tone on and off (see section 4).
   On models with Night Light, the Pocket DS too, use Android's own tile.
 
-<p align="center"><img src="media/quick-panel.png" width="640" alt="The quick panel over a homebrew game in RetroArch: AutoTDP on with the 60 FPS target and the Balanced mode, then the fan modes"></p>
+<p align="center"><img src="media/quick-panel.png" width="640" alt="The quick panel over a homebrew game in RetroArch: 60 FPS now, AutoTDP on with the 60 FPS target and the Balanced mode"></p>
 
 ### Automation
 
