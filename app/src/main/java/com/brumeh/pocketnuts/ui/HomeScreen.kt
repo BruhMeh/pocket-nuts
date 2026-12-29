@@ -274,7 +274,7 @@ private fun BackupCard(state: HomeState, vm: HomeViewModel) {
         LaunchedEffect(state.importAsk) { if (state.importAsk != null) ask.ask() }
         // Cancelled, or the card left with the question open: the file is forgotten.
         LaunchedEffect(ask.open) { if (!ask.open) vm.dropImport() }
-        DisposableEffect(Unit) { onDispose { vm.dropImport() } }
+        DisposableEffect(Unit) { onDispose { vm.leaveImport() } }
         if (ask.open) {
             ConfirmBlock(ask, stringResource(R.string.backup_replace_ask), stringResource(R.string.backup_replace_detail), stringResource(R.string.backup_replace)) {
                 ask.refocus = true

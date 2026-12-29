@@ -328,6 +328,7 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Reads the file and asks ([HomeState.importAsk]): [replaceSettings] puts it in use, [dropImport] forgets it. */
     fun importSettings(uri: Uri) = backup {
+        val from = cardLeft
         val text = withContext(Dispatchers.IO) {
             // A settings file is a few KB: anything far larger is not one.
             getApplication<Application>().contentResolver.openInputStream(uri)!!.use { input ->
@@ -345,13 +346,22 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             SettingsBackup.Read.NotSettings -> BackupResult.NotSettings
             SettingsBackup.Read.TooNew -> BackupResult.TooNew
             is SettingsBackup.Read.Ok -> {
-                _state.update { it.copy(importAsk = read.file) }
+                if (cardLeft == from) _state.update { it.copy(importAsk = read.file) }
                 null
             }
         }
     }
 
     fun dropImport() = _state.update { it.copy(importAsk = null) }
+
+    /** How often the backup card was left: a file still being read then (a slow provider) asks nothing any more. */
+    private var cardLeft = 0
+
+    /** The backup card went away. Not at its first showing: a file picked before Android recreated the activity stays. */
+    fun leaveImport() {
+        cardLeft++
+        dropImport()
+    }
 
     fun replaceSettings() {
         val file = _state.value.importAsk ?: return
