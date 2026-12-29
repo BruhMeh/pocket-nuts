@@ -101,6 +101,17 @@ class AccessTest(private val size: Size, private val lang: String, private val s
         assertEquals("the side menu says it once", closed + 1, said())
     }
 
+    /** While access is still being checked no tile says it is missing. */
+    @Test fun homeSaysNothingBeforeTheCheck() = device(false, setup = false) {
+        val vm = androidx.lifecycle.ViewModelProvider(activity)[com.brumeh.pocketnuts.ui.HomeViewModel::class.java]
+        val state = ReflectionHelpers.getField<MutableStateFlow<com.brumeh.pocketnuts.ui.HomeState>>(vm, "_state")
+        assertTrue(text("hero_access_none") in tile())
+        state.value = state.value.copy(backends = com.brumeh.pocketnuts.shell.BackendsStatus())
+        frames(100)
+        val none = page().filter { text("hero_access_none") in it.label }
+        assertTrue("$none", none.isEmpty() && page().any { it.label.startsWith(text("tool_performance") + " ") })
+    }
+
     private fun shizuku(app: PocketNutsApp) {
         shadowOf(app.packageManager).installPackage(PackageInfo().apply { packageName = ShizukuShell.SHIZUKU_PACKAGE })
         FakeShizuku.up = true

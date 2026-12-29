@@ -419,10 +419,9 @@ private fun DetailPane(
     onPick: (PerfItem) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    val scroll = rememberDpadScroll()
+    // One for each item: its page opens at its top, and how far the one before could scroll says nothing about it.
+    val scroll = key(item) { rememberDpadScroll() }
     var held by remember { mutableStateOf(false) }
-    // Each item's page opens at its top, not where the one before was left scrolled.
-    LaunchedEffect(item) { scroll.state.scrollTo(0) }
     // Picks [to] and puts focus on its list item once it is there (just added, or after a removal).
     fun pickAndFocus(to: PerfItem) {
         onPick(to)

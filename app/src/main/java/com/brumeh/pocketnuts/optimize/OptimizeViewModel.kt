@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 data class OptimizeUiState(
@@ -366,8 +367,10 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(maintenanceRunning = action, maintenanceProgress = null, maintenanceResult = null) }
         maintenanceJob = viewModelScope.launch {
             val result = runCatching {
-                maintenance.run(action) { p -> _state.update { it.copy(maintenanceProgress = p) } }
+                maintenance.run(action) { p -> if (isActive) _state.update { it.copy(maintenanceProgress = p) } }
             }.getOrElse { e -> MaintenanceResult(0, listOf(e.message ?: e.toString())) }
+            // Cancelled: [cancelMaintenance] cleared it, and another action may be running by now.
+            if (!isActive) return@launch
             _state.update {
                 it.copy(maintenanceRunning = null, maintenanceProgress = null, maintenanceResult = action to result)
             }

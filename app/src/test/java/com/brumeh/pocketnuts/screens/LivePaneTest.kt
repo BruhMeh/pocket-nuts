@@ -78,6 +78,26 @@ class LivePaneTest(private val size: Size, private val lang: String, private val
         assertTrue("B: ${focused()}", onItem())
     }
 
+    /** From a profile's long page straight to a Live that fits: the ring stays in sight, whichever way the pane is asked for. */
+    private fun fromALongPage(key: Int) = screen(rule, name, size, lang, scale, prefs = { FakeShell.answers = HARDWARE }) {
+        org.junit.Assume.assumeTrue(scale == 1f)
+        open(PERFORMANCE)
+        val vm = androidx.lifecycle.ViewModelProvider(activity)[PerformanceViewModel::class.java]
+        val state = ReflectionHelpers.getField<MutableStateFlow<PerformanceUiState>>(vm, "_state")
+        state.update { it.copy(hw = it.hw!!.copy(cpu = emptyList(), gpu = null)) }
+        settle()
+        goTo(text("tdp_live"))
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        assertTrue("A: ${focused()}", focused()?.label?.startsWith(text("tdp_live")) == true)
+        press(key)
+        val f = focused()
+        assertTrue("then: $f", f != null && f.clickable && f.whole && ringOn(f))
+    }
+
+    @Test fun fromALongPageThenA() = fromALongPage(KeyEvent.KEYCODE_BUTTON_A)
+
+    @Test fun fromALongPageThenRight() = fromALongPage(KeyEvent.KEYCODE_DPAD_RIGHT)
+
     companion object {
         /** Three CPU clusters and a GPU, as the clock tables and the live reading are answered. */
         val HARDWARE = mapOf(
