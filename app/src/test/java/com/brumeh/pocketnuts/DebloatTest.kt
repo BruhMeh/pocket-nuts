@@ -7,6 +7,7 @@ import com.brumeh.pocketnuts.debloat.DebloatUiState
 import com.brumeh.pocketnuts.debloat.DebloatRules
 import com.brumeh.pocketnuts.debloat.PkgGroup
 import com.brumeh.pocketnuts.debloat.PkgState
+import com.brumeh.pocketnuts.device.CantaPreset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -98,6 +99,40 @@ class DebloatTest {
         assertEquals(listOf("com.android.cellbroadcastreceiver"), s.toRestore)
         // The removal itself drops them too; a restore takes them.
         assertEquals(listOf("com.x.y"), DebloatRepository.removable(listOf("com.android.carrierconfig", "com.x.y", "com.android.cellbroadcastreceiver")))
+    }
+
+    /** AYANEO's own service disables Wellbeing at boot; removed, that change closes AYANEO's home. */
+    @Test fun presetsWithWellbeingNeverRemoveIt() {
+        val pkg = "com.google.android.apps.wellbeing"
+        val presets = File("src/main/assets/debloat").listFiles()!!
+            .map { f -> CantaPreset.parse(f.readText()).apps.map { it.packageName } }.filter { pkg in it }
+        assertTrue(presets.isNotEmpty())
+        presets.forEach { apps ->
+            val entries = apps.map {
+                DebloatEntry(it, null, PkgGroup.of(it), PkgState.INSTALLED, DebloatRules.locked(it, "com.brumeh.pocketnuts", PkgState.INSTALLED), DebloatRules.caution(it))
+            }
+            val s = DebloatUiState(entries = entries, selected = apps.toSet())
+            assertTrue(s.safeToRemove.isNotEmpty())
+            assertFalse(pkg in s.safeToRemove)
+            assertFalse(pkg in s.toRemove)
+            assertFalse(pkg in DebloatRepository.removable(apps))
+        }
+    }
+
+    /** Removed by an older version: Android's own lists say so, the app keeps no history of removals. */
+    @Test fun removedWellbeingIsRestorableFromTheSystemListsAlone() {
+        val pkg = "com.google.android.apps.wellbeing"
+        val sep = "---AYA-SEP---"
+        // AYANEO's service disabled it while removed: Android may list it as disabled too.
+        val lists = DebloatRepository.parseLists("package:com.a.b\npackage:$pkg\n$sep\npackage:com.a.b\n$sep\npackage:$pkg")
+        val state = lists.stateOf(pkg)
+        assertEquals(PkgState.REMOVED, state)
+        val s = DebloatUiState(
+            entries = listOf(DebloatEntry(pkg, null, PkgGroup.of(pkg), state, DebloatRules.locked(pkg, "com.brumeh.pocketnuts", state), DebloatRules.caution(pkg))),
+            selected = setOf(pkg),
+        )
+        assertEquals(listOf(pkg), s.safeToRestore) // Restore all
+        assertEquals(listOf(pkg), s.toRestore) // picked in the list
     }
 
     @Test fun theCardRemovesOnlyAppsWithoutSideEffects() {
