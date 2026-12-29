@@ -22,6 +22,11 @@
 - **Controller**: A no longer presses a control that has scrolled off the screen, such as Limit charging on
   Battery. The first A brings it back into view and the next one presses it.
 - **Device report**: it includes the GPU clock on MediaTek models, or says it cannot be read.
+- **Settings backup**: Import asks before it replaces your settings. A file from another model no longer
+  removes this device's clock limits.
+- **Setup and Home**: the Konkr Pocket Block and Pocket Micro Classic no longer offer the root script, which
+  they do not need. Install Shizuku keeps its progress on the screen.
+- **Send device report** shows all its choices, and the controller reaches every card in Live.
 
 ## 0.9.14
 
