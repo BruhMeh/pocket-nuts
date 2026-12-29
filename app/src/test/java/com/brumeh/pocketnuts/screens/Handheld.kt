@@ -192,6 +192,9 @@ class Handheld(
         org.robolectric.shadows.ShadowLooper.getAllLoopers().filter { it.thread.javaClass.simpleName == "BackdropFrameRenderer" }.forEach { it.quit() }
         controller.pause().stop().destroy()
         shadowOf(Looper.getMainLooper()).idle()
+        // Shared with tests that build no Handheld: a slow or failing shell must not reach them.
+        FakeShell.takes = 0
+        FakeShell.fails = null
         // State written while closing: left pending, the next test waits for it without end.
         androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
     }
