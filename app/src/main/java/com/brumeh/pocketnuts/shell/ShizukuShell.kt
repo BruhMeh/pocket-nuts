@@ -3,6 +3,7 @@ package com.brumeh.pocketnuts.shell
 import android.content.Context
 import android.content.pm.PackageManager
 import androidx.annotation.StringRes
+import androidx.core.content.edit
 import com.brumeh.pocketnuts.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -90,13 +91,23 @@ class ShizukuShell(private val context: Context) : PrivilegedShell {
         return hasYtsu()
     }
 
+    private val ytsu = java.io.File(YTSU)
     @Volatile private var ytsuRoot: Boolean? = null
+
+    /** On disk: ytsu can only be tried while Shizuku runs, and the way around it is shown while it does not. */
+    private val prefs = context.getSharedPreferences("shell", Context.MODE_PRIVATE)
+
+    /** The firmware ships `ytsu`, and it did not fail the last time it was tried: Shizuku is all that root needs. */
+    val rootsByYtsu: Boolean get() = ytsu.exists() && !prefs.getBoolean(KEY_YTSU_FAILED, false)
 
     private suspend fun hasYtsu(): Boolean {
         ytsuRoot?.let { return it }
-        if (!java.io.File(YTSU).exists() || !isReady()) return false
-        val uid = run(ytsuArgv("id -u"), 5_000).output.trim()
-        return (uid == "0").also { ytsuRoot = it }
+        if (!ytsu.exists() || !isReady()) return false
+        val r = run(ytsuArgv("id -u"), 5_000)
+        val root = r.output.trim() == "0"
+        // A slow answer, or Shizuku stopping meanwhile, says nothing about ytsu.
+        if (root || (!r.timedOut && isReady())) prefs.edit { putBoolean(KEY_YTSU_FAILED, !root) }
+        return root.also { ytsuRoot = it }
     }
 
     /**
@@ -135,6 +146,7 @@ class ShizukuShell(private val context: Context) : PrivilegedShell {
     companion object {
         const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
         private const val YTSU = "/system/bin/ytsu"
+        private const val KEY_YTSU_FAILED = "ytsu_failed"
         private const val PERMISSION_REQUEST_CODE = 4210
     }
 }

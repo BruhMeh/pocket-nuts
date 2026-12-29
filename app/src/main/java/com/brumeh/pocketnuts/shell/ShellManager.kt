@@ -16,6 +16,8 @@ data class BackendsStatus(
     val shizuku: ShizukuState = ShizukuState.NOT_INSTALLED,
     /** Shizuku was started as root, so it grants ROOT-level commands too. */
     val shizukuRoot: Boolean = false,
+    /** Shizuku is all that root needs here: see [ShizukuShell.rootsByYtsu]. */
+    val ytsu: Boolean = false,
     val checked: Boolean = false,
 ) {
     val hasRoot: Boolean get() = xsu || agentd || root || shizukuRoot
@@ -65,6 +67,8 @@ class ShellManager(context: Context) {
                 shizuku.state.value
             },
             shizukuRoot = shizuku.isReady() && shizuku.isRoot(),
+            // After isRoot, which tries it.
+            ytsu = shizuku.rootsByYtsu,
             checked = true,
         )
         _status.value = s

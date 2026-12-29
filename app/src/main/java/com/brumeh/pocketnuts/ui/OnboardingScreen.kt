@@ -423,8 +423,8 @@ private fun Access(s: HomeState, vm: HomeViewModel, action: FocusRequester, onDo
             }
         }
     }
-    // AYANEO/Konkr with no app root: offer the root-Shizuku path, which unlocks every feature.
-    if (s.info.isAyaneoFamily && !s.backends.hasRoot) {
+    // AYANEO/Konkr with no app root: offer the root-Shizuku path. Not where the steps above already give root.
+    if (s.info.isAyaneoFamily && !s.backends.hasRoot && !s.backends.ytsu) {
         Panel(tint = HeroTint) {
             Text(stringResource(R.string.ob_rootsz_title), style = MaterialTheme.typography.titleMedium)
             Muted(stringResource(R.string.ob_rootsz_sub))
