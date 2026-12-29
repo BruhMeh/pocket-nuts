@@ -73,7 +73,8 @@ class ImportTest(private val size: Size, private val lang: String, private val s
         settle()
         assertEquals(text("cancel"), focused()?.label)
         listOf(text("cancel"), text("backup_replace")).forEach { b -> assertTrue("$b in view", page().any { it.label == b && it.whole }) }
-        assertTrue("the question in view: ${texts()}", texts().any { (t, _, whole) -> t == text("backup_replace_ask") && whole })
+        listOf("backup_replace_ask", "backup_replace_detail").forEach { q -> assertTrue("$q in view: ${texts()}", texts().any { (t, _, whole) -> t == text(q) && whole }) }
+        assertTrue("the ring is drawn: ${focused()}", ringOn(focused()!!))
         frames(400)
     }
 
@@ -186,6 +187,6 @@ class ImportTest(private val size: Size, private val lang: String, private val s
         private val OTHER = file("PocketX")
 
         @JvmStatic @ParameterizedRobolectricTestRunner.Parameters(name = "{0} {1} {2}")
-        fun windows() = Screens.windows("BLOCK en 1.0,BLOCK pt-rBR 1.3,MICRO es 1.0")
+        fun windows() = Screens.windows("BLOCK en 1.0,BLOCK pt-rBR 1.3,BLOCK es 1.3,MICRO es 1.0,MICRO pt-rBR 1.3,MICRO es 1.3")
     }
 }
