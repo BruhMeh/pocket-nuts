@@ -133,7 +133,7 @@ class AccessTest(private val size: Size, private val lang: String, private val s
 
     /**
      * Install Shizuku keeps the ring while it works, with its progress in view, and has it when the work ends: after a
-     * failure, with Android's own dialog over the app, and back from it. Once installed, the next step's button has it (on Home, the guide's).
+     * failure, with Android's own dialog over the app, and back from it. Once installed, the next step's button has it.
      */
     private fun install(setup: Boolean, button: String, next: String) = device(false, setup = setup) {
         val app = activity.application as PocketNutsApp
@@ -177,7 +177,28 @@ class AccessTest(private val size: Size, private val lang: String, private val s
 
     @Test fun setupInstallKeepsTheRing() = install(true, "ob_s1_do", "ob_s2_do")
 
-    @Test fun homeInstallKeepsTheRing() = install(false, "shizuku_install", "access_guide")
+    @Test fun homeInstallKeepsTheRing() = install(false, "shizuku_install", "shizuku_open")
+
+    /** Shizuku only has to be started: the button for that has the first focus, whole; once it runs, a control of the page has the ring. */
+    private fun stopped(allowed: Boolean, button: String) = device(false, setup = false, before = {
+        shizuku(it)
+        FakeShizuku.up = false
+        if (allowed) shadowOf(it).grantPermissions(android.Manifest.permission.WRITE_SECURE_SETTINGS)
+    }) {
+        val f = focused()
+        assertTrue("first: $f", f != null && f.label == text(button) && f.whole)
+        assertTrue("the ring is drawn: $f", ringOn(f!!))
+        FakeShizuku.up = true
+        resume()
+        until("access") { (activity.application as PocketNutsApp).shell.status.value.hasShell }
+        settle()
+        val after = focused()
+        assertTrue("started: $after", after != null && !after.rail && after.whole && after.label.startsWith(text("tool_debloat")))
+    }
+
+    @Test fun homeStoppedStartsOnOpenShizuku() = stopped(false, "shizuku_open")
+
+    @Test fun homeStoppedStartsOnWirelessDebugging() = stopped(true, "reboot_start")
 
     /** The setup's last page: the note beside the button wraps, the button keeps its one line. */
     @Test fun setupsLastButtonKeepsItsLine() = screen(rule, name, size, "pt-rBR", 1.3f, prefs = {
