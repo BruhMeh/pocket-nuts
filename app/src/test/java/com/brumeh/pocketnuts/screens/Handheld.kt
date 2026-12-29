@@ -54,10 +54,11 @@ class FakeShell {
 
     @Implementation suspend fun exec(command: String, timeoutMs: Long): ShellResult {
         commands += command
+        if (takes > 0) kotlinx.coroutines.delay(takes)
         // Android's Night Light reads back the temperature written last.
         Regex("put secure night_display_color_temperature (\\d+)").find(command)?.let { k -> display = display.lines().mapIndexed { i, l -> if (i == 1) k.groupValues[1] else l }.joinToString("\n") }
         onPanel?.takeIf { "display.qservice" in command }?.let { return ShellResult(0, it(command)) }
-        return ShellResult(0, answer(command))
+        return ShellResult(if (fails?.let { it in command } == true) 1 else 0, answer(command))
     }
 
     companion object {
@@ -74,6 +75,10 @@ class FakeShell {
         var display = ""
         /** Other answers, by a part of the command. */
         var answers: Map<String, String> = emptyMap()
+        /** Commands holding this end with an error. */
+        var fails: String? = null
+        /** How long a command takes, in ms: at 0 it ends within a frame, before the screen can show it running. */
+        var takes = 0L
         val commands: MutableList<String> = java.util.concurrent.CopyOnWriteArrayList()
 
         fun answer(command: String): String = when {
@@ -137,6 +142,8 @@ class Handheld(
         FakeShell.charge = charge
         FakeShell.packages = preset().associateWith { it !in removed }
         FakeShell.answers = emptyMap()
+        FakeShell.fails = null
+        FakeShell.takes = 0
         FakeShell.commands.clear()
         // Home counts the preset's apps this firmware ships through the package manager, removed ones included.
         FakeShell.packages.keys.forEach { pkg ->
@@ -181,6 +188,8 @@ class Handheld(
     }
 
     override fun close() {
+        // Keep screen on (maintenance) makes Android's window start its resize thread; Robolectric's reset waits for it without end.
+        org.robolectric.shadows.ShadowLooper.getAllLoopers().filter { it.thread.javaClass.simpleName == "BackdropFrameRenderer" }.forEach { it.quit() }
         controller.pause().stop().destroy()
         shadowOf(Looper.getMainLooper()).idle()
         // State written while closing: left pending, the next test waits for it without end.

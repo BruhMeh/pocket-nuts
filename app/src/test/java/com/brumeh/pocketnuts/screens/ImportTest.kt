@@ -39,7 +39,7 @@ class ImportTest(private val size: Size, private val lang: String, private val s
         listOf("tdp", "opt_prefs", "opt_snapshots", "charge", "aya_mode_clocks", "volume_keys").map { app.getSharedPreferences(it, 0).all.toMap() }
 
     /** Home with settings of the user's own, the picker answered with [file], and what [settings] were before it. */
-    private fun picked(file: String, test: Handheld.(PocketNutsApp, List<Any?>) -> Unit) =
+    private fun picked(file: String, stream: java.io.InputStream = file.byteInputStream(), test: Handheld.(PocketNutsApp, List<Any?>) -> Unit) =
         screen(rule, name, size, lang, scale, prefs = {
             it as PocketNutsApp
             FakeShell.answers = mapOf("SurfaceFlinger" to "Result: Parcel(00000000    '....')")
@@ -53,7 +53,7 @@ class ImportTest(private val size: Size, private val lang: String, private val s
             val before = settings(app)
             press(KeyEvent.KEYCODE_BUTTON_A)
             val uri = Uri.parse("content://t/settings.json")
-            shadowOf(app.contentResolver).registerInputStream(uri, file.byteInputStream())
+            shadowOf(app.contentResolver).registerInputStream(uri, stream)
             shadowOf(activity).receiveResult(shadowOf(activity).nextStartedActivityForResult.intent, Activity.RESULT_OK, Intent().setData(uri))
             resume()
             settle()
@@ -73,7 +73,8 @@ class ImportTest(private val size: Size, private val lang: String, private val s
         settle()
         assertEquals(text("cancel"), focused()?.label)
         listOf(text("cancel"), text("backup_replace")).forEach { b -> assertTrue("$b in view", page().any { it.label == b && it.whole }) }
-        assertTrue("the question in view: ${texts()}", texts().any { (t, _, whole) -> t == text("backup_replace_ask") && whole })
+        listOf("backup_replace_ask", "backup_replace_detail").forEach { q -> assertTrue("$q in view: ${texts()}", texts().any { (t, _, whole) -> t == text(q) && whole }) }
+        assertTrue("the ring is drawn: ${focused()}", ringOn(focused()!!))
         frames(400)
     }
 
@@ -99,6 +100,36 @@ class ImportTest(private val size: Size, private val lang: String, private val s
         press(KeyEvent.KEYCODE_BUTTON_L1)
         assertFalse("asked again", asks())
         assertEquals(before, settings(app))
+    }
+
+    /** A slow file, read to its end only after the page was left. */
+    @Test fun aFileReadAfterLeavingAsksNothing() {
+        val ready = java.util.concurrent.CountDownLatch(1)
+        val read = java.util.concurrent.CountDownLatch(1)
+        val slow = object : java.io.FilterInputStream(SAME.byteInputStream()) {
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                ready.await(20, java.util.concurrent.TimeUnit.SECONDS)
+                return super.read(b, off, len)
+            }
+
+            override fun close() {
+                super.close()
+                read.countDown()
+            }
+        }
+        picked(SAME, slow) { app, before ->
+            assertFalse(asks())
+            press(KeyEvent.KEYCODE_BUTTON_R1)
+            ready.countDown()
+            assertTrue(read.await(5, java.util.concurrent.TimeUnit.SECONDS))
+            settle()
+            press(KeyEvent.KEYCODE_BUTTON_L1)
+            goTo(text("backup_title"))
+            if (!shows(text("backup_import"))) press(KeyEvent.KEYCODE_BUTTON_A)
+            until("the card is free") { page().any { it.label == text("backup_import") && it.enabled } }
+            assertFalse("asked by itself", asks())
+            assertEquals(before, settings(app))
+        }
     }
 
     @Test fun replacePutsTheFileInUse() = picked(SAME) { app, _ ->
@@ -156,6 +187,6 @@ class ImportTest(private val size: Size, private val lang: String, private val s
         private val OTHER = file("PocketX")
 
         @JvmStatic @ParameterizedRobolectricTestRunner.Parameters(name = "{0} {1} {2}")
-        fun windows() = Screens.windows("BLOCK en 1.0,BLOCK pt-rBR 1.3,MICRO es 1.0")
+        fun windows() = Screens.windows("BLOCK en 1.0,BLOCK pt-rBR 1.3,BLOCK es 1.3,MICRO es 1.0,MICRO pt-rBR 1.3,MICRO es 1.3")
     }
 }

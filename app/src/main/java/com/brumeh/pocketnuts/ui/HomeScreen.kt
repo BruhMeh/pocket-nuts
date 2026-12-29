@@ -198,7 +198,7 @@ fun HomeScreen(onOpen: (Screen) -> Unit, back: Screen? = null, vm: HomeViewModel
                 val backendsCard = state.backends.checked && (!state.backends.hasShell || agentdNeedsShizuku)
                 if (backendsCard) {
                     BackendsCard(state, start, onGrantShizuku = vm::requestShizukuPermission, onGuide = { onOpen(Screen.SETUP) }, onGranted = { startAgain = true }) {
-                        ShizukuSetup(state, setup, vm)
+                        ShizukuSetup(state, setup, vm, start, onStarted = { startAgain = true })
                     }
                 }
                 var backup by rememberSaveable { mutableStateOf(false) }
@@ -274,7 +274,7 @@ private fun BackupCard(state: HomeState, vm: HomeViewModel) {
         LaunchedEffect(state.importAsk) { if (state.importAsk != null) ask.ask() }
         // Cancelled, or the card left with the question open: the file is forgotten.
         LaunchedEffect(ask.open) { if (!ask.open) vm.dropImport() }
-        DisposableEffect(Unit) { onDispose { vm.dropImport() } }
+        DisposableEffect(Unit) { onDispose { vm.leaveImport() } }
         if (ask.open) {
             ConfirmBlock(ask, stringResource(R.string.backup_replace_ask), stringResource(R.string.backup_replace_detail), stringResource(R.string.backup_replace)) {
                 ask.refocus = true
@@ -552,9 +552,14 @@ private fun BackendsCard(
         }
         val available = stringResource(R.string.available)
         val unavailable = stringResource(R.string.unavailable)
-        StatusLine(b.xsu, stringResource(R.string.xsu_status, if (b.xsu) available else unavailable))
-        if (b.agentd) StatusLine(true, stringResource(R.string.agentd_status, available))
-        if (!b.xsu && !b.agentd) StatusLine(b.root, stringResource(R.string.root_status, if (b.root) available else unavailable))
+        val roots = @Composable {
+            StatusLine(b.xsu, stringResource(R.string.xsu_status, if (b.xsu) available else unavailable))
+            if (b.agentd) StatusLine(true, stringResource(R.string.agentd_status, available))
+            if (!b.xsu && !b.agentd) StatusLine(b.root, stringResource(R.string.root_status, if (b.root) available else unavailable))
+        }
+        val stopped = b.shizukuStopped
+        // Starting it is all that is left to do: the ways to do that come first.
+        if (!stopped) roots()
         StatusLine(
             when (b.shizuku) {
                 ShizukuState.READY -> true
@@ -571,7 +576,13 @@ private fun BackendsCard(
         }
         setup()
         // 16 dp under the Install Shizuku button when that is above it.
-        // Without access it is the page's primary control and its first focus (homeStart).
+        // Without access it is the page's primary control and its first focus (homeStart), unless Shizuku only has to be
+        // started: then the button that does it is ([ShizukuSetup]).
+        if (stopped) {
+            OutlinedButton(modifier = Modifier.padding(top = RingGap - Gap).control(), onClick = onGuide) { Text(stringResource(R.string.access_guide)) }
+            roots()
+            return@SectionCard
+        }
         if (!b.hasShell) Button(modifier = Modifier.padding(top = RingGap - Gap).control().startable(start), onClick = onGuide) { Text(stringResource(R.string.access_guide)) }
         val summary = when {
             b.hasRoot -> R.string.access_full
@@ -582,12 +593,17 @@ private fun BackendsCard(
     }
 }
 
+/** Installed, and all that is missing for access is to start it. */
+private val com.brumeh.pocketnuts.shell.BackendsStatus.shizukuStopped get() = !hasShell && shizuku == ShizukuState.NOT_RUNNING
+
 /**
  * Install and start Shizuku from the app. Shown when Shizuku is needed (no root backend), or when
- * it is installed but stopped and root can start it.
+ * it is installed but stopped and root can start it. While it only has to be started, the button that helps most is
+ * the page's first focus ([start]) and the one filled button; [onStarted]: it, or
+ * Install Shizuku, left with the ring on it.
  */
 @Composable
-private fun ShizukuSetup(state: HomeState, setup: ShizukuSetupState, vm: HomeViewModel) {
+private fun ShizukuSetup(state: HomeState, setup: ShizukuSetupState, vm: HomeViewModel, start: FocusRequester, onStarted: () -> Unit) {
     val b = state.backends
     if (!b.checked) return
     val clipboard = LocalClipboardManager.current
@@ -619,7 +635,7 @@ private fun ShizukuSetup(state: HomeState, setup: ShizukuSetupState, vm: HomeVie
         ShizukuState.NOT_INSTALLED -> if (!b.hasRoot || b.agentd) {
             Muted(stringResource(R.string.shizuku_install_desc))
             val ring = busyRing(busy)
-            Button(modifier = Modifier.control().then(ring.modifier), onClick = { if (!busy) vm.installShizuku() }, enabled = ring.enabled) { Text(stringResource(R.string.shizuku_install)) }
+            Button(modifier = Modifier.control().then(ring.modifier).ringOnLeave(onStarted), onClick = { if (!busy) vm.installShizuku() }, enabled = ring.enabled) { Text(stringResource(R.string.shizuku_install)) }
         }
         ShizukuState.NOT_RUNNING -> {
             // Not with AYANEO's root daemon: plain Shizuku is all it needs there, and a Shizuku started
@@ -630,8 +646,11 @@ private fun ShizukuSetup(state: HomeState, setup: ShizukuSetupState, vm: HomeVie
                     Text(stringResource(R.string.shizuku_start_root))
                 }
             } else {
-                if (vm.canStartWirelessDebugging) {
-                    Button(modifier = Modifier.control(), onClick = vm::startWirelessDebugging) { Text(stringResource(R.string.reboot_start)) }
+                val stopped = b.shizukuStopped
+                val wireless = vm.canStartWirelessDebugging
+                val first = if (stopped) Modifier.startable(start).ringOnLeave(onStarted) else Modifier
+                if (wireless) {
+                    Button(modifier = Modifier.control().then(first), onClick = vm::startWirelessDebugging) { Text(stringResource(R.string.reboot_start)) }
                     Muted(stringResource(R.string.reboot_start_hint))
                 }
                 Muted(stringResource(R.string.shizuku_start_hint))
@@ -639,7 +658,8 @@ private fun ShizukuSetup(state: HomeState, setup: ShizukuSetupState, vm: HomeVie
                     Text(cmd, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
                 }
                 ButtonGroup {
-                    Button(modifier = Modifier.control().weight(1f), onClick = vm::openShizuku) { Text(stringResource(R.string.shizuku_open)) }
+                    if (stopped && wireless) OutlinedButton(modifier = Modifier.control().weight(1f), onClick = vm::openShizuku) { Text(stringResource(R.string.shizuku_open)) }
+                    else Button(modifier = Modifier.control().weight(1f).then(if (wireless) Modifier else first), onClick = vm::openShizuku) { Text(stringResource(R.string.shizuku_open)) }
                     vm.shizukuAdbCommand?.let { cmd ->
                         OutlinedButton(modifier = Modifier.control().weight(1f), onClick = { clipboard.setText(AnnotatedString(cmd)) }) {
                             Text(stringResource(R.string.shizuku_copy_cmd))
@@ -712,8 +732,6 @@ private fun ToolTiles(
             Icons.Default.Tune,
             stringResource(R.string.tool_performance),
             when {
-                // Shizuku is all that is missing: it gives root through ytsu, or AYANEO's mode file takes the clocks.
-                !state.backends.hasShell && (state.backends.ytsu || state.profile?.clocksViaAyaneoMode == true) -> stringResource(R.string.hero_access_none)
                 !state.canPerformance -> stringResource(R.string.tool_performance_no_root)
                 tdp.enabled -> pluralStringResource(R.plurals.tool_performance_on, tdp.games.size, tdp.games.size)
                 else -> pluralStringResource(R.plurals.tool_performance_off, tdp.games.size, tdp.games.size)
@@ -753,7 +771,12 @@ private fun ToolTiles(
             Screen.DEVICE,
         ),
         Tool(Icons.Default.Save, stringResource(R.string.backup_title), stringResource(R.string.backup_short), Mark.NONE, onBackup),
-    )
+    ).map {
+        // Without any access that is what every closed tool lacks first; a preset that does not exist and charging that
+        // did not come back are said all the same.
+        val own = (it.opens == Screen.DEBLOAT && state.debloatCount == null) || (it.opens == Screen.BATTERY && state.chargeIssue == ChargeIssue.NOT_RESUMED)
+        if (state.backends.hasShell || it.onClick != null || own) it else Tool(it.icon, it.title, stringResource(R.string.hero_access_none), Mark.NONE, null, it.opens)
+    }
     val choice = homeStart(state.backends.hasShell, tools.map { it.onClick != null }, columns, cardsAbove, tools.indexOfFirst { it.opens != null && it.opens == back }.takeIf { it >= 0 })
     val first = choice.tile?.let { tools[it] }
     // Read again on each change (a card above the tiles going away), not only when the tile's focus changes.
@@ -771,12 +794,12 @@ private fun ToolTiles(
     }
 }
 
-/** Home's first focus: [tile], an index into the tools, or null for the access guide; [scrollTop] keeps Home at its top while it has focus. */
+/** Home's first focus: [tile], an index into the tools, or null for the access card's button; [scrollTop] keeps Home at its top while it has focus. */
 internal data class HomeStart(val tile: Int?, val scrollTop: Boolean)
 
 /**
- * Without access the page's primary control is the guide to set it up (in the access card above the
- * tiles), not the one tile that still opens (Settings backup, the last). With access, the first tile
+ * Without access the page's primary control is in the access card above the tiles (the guide to
+ * set it up, or the way to start a stopped Shizuku), not the one tile that still opens (Settings backup, the last). With access, the first tile
  * that opens; Home is held at its top for it only when it is near the top: in the first row, with no
  * card ([cardsAbove]: update, reboot, access) between the hero and the tiles. [back]: the tile that opened
  * the section B came back from, while it still opens.
@@ -791,6 +814,8 @@ internal fun homeStart(hasShell: Boolean, opens: List<Boolean>, columns: Int, ca
 private fun ToolTile(tool: Tool, modifier: Modifier, selected: Boolean) {
     val enabled = tool.onClick != null
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    // Closed: dimmed as in the side menu, but for the line that says why.
+    val name = if (enabled) MaterialTheme.colorScheme.onSurface else muted.copy(alpha = 0.38f)
     NoFocusFill { Row(
         modifier
             .focusRing(16)
@@ -801,10 +826,10 @@ private fun ToolTile(tool: Tool, modifier: Modifier, selected: Boolean) {
             .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(tool.icon, null, tint = if (enabled) MaterialTheme.colorScheme.onSurface else muted)
+        Icon(tool.icon, null, tint = name)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(tool.title, style = MaterialTheme.typography.titleSmall, color = if (enabled) MaterialTheme.colorScheme.onSurface else muted)
+            Text(tool.title, style = MaterialTheme.typography.titleSmall, color = name)
             Text(tool.state, style = MaterialTheme.typography.bodySmall, color = muted)
         }
         when (tool.mark) {

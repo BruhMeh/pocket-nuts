@@ -2,6 +2,11 @@ package com.brumeh.pocketnuts.screens
 
 import android.view.KeyEvent
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import com.brumeh.pocketnuts.device.HardwareSnapshot
+import com.brumeh.pocketnuts.tdp.PerformanceUiState
+import com.brumeh.pocketnuts.tdp.PerformanceViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -10,6 +15,7 @@ import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.util.ReflectionHelpers
 
 /** Performance's Live has no control: the D-pad still goes into it and shows all of it. */
 @RunWith(ParameterizedRobolectricTestRunner::class)
@@ -43,9 +49,38 @@ class LivePaneTest(private val size: Size, private val lang: String, private val
         assertTrue("B: ${focused()}", focused()?.label?.startsWith(live) == true)
     }
 
+    /** With all of it in view there is nothing to go in for: the ring stays on the list item. */
+    @Test fun aStopOnlyWhileItScrolls() = screen(rule, name, size, lang, scale, prefs = { FakeShell.answers = HARDWARE }) {
+        open(PERFORMANCE)
+        val live = text("tdp_live")
+        goTo(live)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        until("the clocks are read") { end() != null }
+        press(KeyEvent.KEYCODE_BUTTON_B)
+        val vm = androidx.lifecycle.ViewModelProvider(activity)[PerformanceViewModel::class.java]
+        val state = ReflectionHelpers.getField<MutableStateFlow<PerformanceUiState>>(vm, "_state")
+        val full = state.value.hw!!
+        fun show(hw: HardwareSnapshot) { state.update { it.copy(hw = hw) }; settle(); frames(400) }
+        fun onItem() = focused()?.label?.startsWith(live) == true
+        fun inPane() = focused()?.let { !it.clickable && !it.rail } == true
+        val short = full.copy(cpu = emptyList(), gpu = null)
+        show(short)
+        // With a large font even the least there is to show is taller than the smallest pages.
+        org.junit.Assume.assumeTrue(scale == 1f)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        assertTrue("all in view: ${focused()}", onItem())
+        show(full)
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        assertTrue("taller than the page: ${focused()}", inPane())
+        show(short)
+        assertTrue("the focus is kept: ${focused()}", inPane())
+        press(KeyEvent.KEYCODE_BUTTON_B)
+        assertTrue("B: ${focused()}", onItem())
+    }
+
     companion object {
         /** Three CPU clusters and a GPU, as the clock tables and the live reading are answered. */
-        private val HARDWARE = mapOf(
+        val HARDWARE = mapOf(
             "scaling_available_frequencies" to listOf("0" to "0 1 2", "3" to "3 4 5 6", "7" to "7").joinToString("\n") { (id, cpus) ->
                 "cpu|id=$id|cpus=$cpus|gov=walt|hwmin=307200|hwmax=2016000|curmin=307200|curmax=2016000|avail=307200 2016000"
             } + "\ngpu|model=Adreno740v2|freqs=680000000 220000000|max=680000000|maxlvl=0|minlvl=1",

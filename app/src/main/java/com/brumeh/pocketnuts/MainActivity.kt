@@ -19,6 +19,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.platform.LocalFocusManager
 import com.brumeh.pocketnuts.ui.HintBar
+import com.brumeh.pocketnuts.ui.WarnLine
 import com.brumeh.pocketnuts.ui.openConfirms
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
@@ -389,7 +390,7 @@ class MainActivity : ComponentActivity() {
                                             }
                                             .focusTarget(),
                                     ) { CompositionLocalProvider(LocalPageStart provides pageStart, LocalRailShown provides true, LocalPageControls provides controls, LocalPageLoading provides loading, content = content) }
-                                    HintBar(stringResource(hintBar(openConfirms.intValue > 0, screen, setupAtAccess)))
+                                    HintBar(stringResource(hintBar(openConfirms.intValue > 0, screen, setupAtAccess, hs.opensAnother(screen))))
                                 }
                             }
                             // The open rail draws over the page, which never reflows; the scrim says so.
@@ -424,7 +425,7 @@ class MainActivity : ComponentActivity() {
                     } else {
                         Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                             Box(Modifier.weight(1f)) { content() }
-                            HintBar(stringResource(hintBar(openConfirms.intValue > 0, screen, setupAtAccess)))
+                            HintBar(stringResource(hintBar(openConfirms.intValue > 0, screen, setupAtAccess, hs.opensAnother(screen))))
                         }
                     }
                 }
@@ -525,10 +526,14 @@ private val RAIL_WIDTH = 64.dp
 /** How many times (100 ms apart) a page's first focus is tried while its start control is not there yet. */
 private const val START_TRIES = 50
 
-/** The hint bar's text: Back in the setup only when its Access step was opened from Home ([setupFromHome]). */
-internal fun hintBar(confirm: Boolean, screen: Screen, setupFromHome: Boolean): Int = when {
+/**
+ * The hint bar's text: Back in the setup only when its Access step was opened from Home ([setupFromHome]), L1/R1 only
+ * while there is another section to go to ([sections]).
+ */
+internal fun hintBar(confirm: Boolean, screen: Screen, setupFromHome: Boolean, sections: Boolean = true): Int = when {
     confirm -> R.string.hint_bar_confirm
     screen == Screen.SETUP -> if (setupFromHome) R.string.hint_bar_setup_back else R.string.hint_bar_setup
+    !sections -> R.string.hint_bar_setup_back
     else -> R.string.hint_bar
 }
 
@@ -544,6 +549,9 @@ private fun HomeState.canOpen(s: Screen) = when (s) {
     Screen.DEVICE -> canDevice
     else -> true
 }
+
+/** Whether L1/R1 lead anywhere from [s]; not known, so yes, until access is checked. */
+private fun HomeState.opensAnother(s: Screen) = !backends.checked || SECTIONS.any { it.first != s && canOpen(it.first) }
 
 /** The rail's sections, their names and icons. */
 private val SECTIONS = listOf(
@@ -634,6 +642,10 @@ private fun SideRail(
                     Text(stringResource(label), style = MaterialTheme.typography.labelLarge, color = tint, maxLines = 1)
                 }
             }
+        }
+        // Why they are dimmed, once.
+        if (width > 120.dp && hs.backends.checked && !hs.backends.hasShell) {
+            WarnLine(stringResource(R.string.hero_access_none), modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
         }
     }
 }

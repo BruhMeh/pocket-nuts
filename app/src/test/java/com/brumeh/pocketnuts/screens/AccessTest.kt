@@ -86,7 +86,20 @@ class AccessTest(private val size: Size, private val lang: String, private val s
 
     @Test fun homeWithYtsuAsksForAccessOnly() = device(true, setup = false) { assertTrue(tile(), text("hero_access_none") in tile()) }
 
-    @Test fun homeWithoutYtsuAsksForRoot() = device(false, setup = false) { assertTrue(tile(), text("tool_performance_no_root") in tile()) }
+    /** Without any access every closed section says that, once each, and nothing offers the way to them. */
+    @Test fun homeWithoutAccessSaysItOnEveryClosedTile() = device(false, setup = false) {
+        val none = text("hero_access_none")
+        for (tool in listOf("tool_optimize", "tool_performance", "tool_battery", "tool_device")) {
+            val t = page().first { it.label.startsWith(text(tool) + " ") }
+            assertTrue("$t", none in t.label && !t.enabled)
+        }
+        assertTrue("no L1/R1: ${texts()}", shows(text("hint_bar_setup_back")) && !shows(text("hint_bar")))
+        fun said() = texts().count { (t, r, _) -> t == none && r.left < 204 * density() }
+        val closed = said()
+        press(android.view.KeyEvent.KEYCODE_DPAD_LEFT)
+        assertTrue("in the side menu: ${focused()}", focused()?.rail == true)
+        assertEquals("the side menu says it once", closed + 1, said())
+    }
 
     private fun shizuku(app: PocketNutsApp) {
         shadowOf(app.packageManager).installPackage(PackageInfo().apply { packageName = ShizukuShell.SHIZUKU_PACKAGE })
@@ -120,7 +133,7 @@ class AccessTest(private val size: Size, private val lang: String, private val s
 
     /**
      * Install Shizuku keeps the ring while it works, with its progress in view, and has it when the work ends: after a
-     * failure, with Android's own dialog over the app, and back from it. Once installed, the next step's button has it (on Home, the guide's).
+     * failure, with Android's own dialog over the app, and back from it. Once installed, the next step's button has it.
      */
     private fun install(setup: Boolean, button: String, next: String) = device(false, setup = setup) {
         val app = activity.application as PocketNutsApp
@@ -164,7 +177,40 @@ class AccessTest(private val size: Size, private val lang: String, private val s
 
     @Test fun setupInstallKeepsTheRing() = install(true, "ob_s1_do", "ob_s2_do")
 
-    @Test fun homeInstallKeepsTheRing() = install(false, "shizuku_install", "access_guide")
+    @Test fun homeInstallKeepsTheRing() = install(false, "shizuku_install", "shizuku_open")
+
+    /** Shizuku only has to be started: the button for that has the first focus, whole; once it runs, a control of the page has the ring. */
+    private fun stopped(allowed: Boolean, button: String) = device(false, setup = false, before = {
+        shizuku(it)
+        FakeShizuku.up = false
+        if (allowed) shadowOf(it).grantPermissions(android.Manifest.permission.WRITE_SECURE_SETTINGS)
+    }) {
+        val f = focused()
+        assertTrue("first: $f", f != null && f.label == text(button) && f.whole)
+        assertTrue("the ring is drawn: $f", ringOn(f!!))
+        FakeShizuku.up = true
+        resume()
+        until("access") { (activity.application as PocketNutsApp).shell.status.value.hasShell }
+        settle()
+        val after = focused()
+        assertTrue("started: $after", after != null && !after.rail && after.whole && after.label.startsWith(text("tool_debloat")))
+    }
+
+    @Test fun homeStoppedStartsOnOpenShizuku() = stopped(false, "shizuku_open")
+
+    @Test fun homeStoppedStartsOnWirelessDebugging() = stopped(true, "reboot_start")
+
+    /** The setup's last page: the note beside the button wraps, the button keeps its one line. */
+    @Test fun setupsLastButtonKeepsItsLine() = screen(rule, name, size, "pt-rBR", 1.3f, prefs = {
+        it.getSharedPreferences("ui", 0).edit().putBoolean("onboarded", false).putInt("onboarding_step", 2).commit()
+    }) {
+        settle()
+        val button = page().first { it.label == text("ob_home") }
+        val note = texts().first { (t, _, _) -> t == text("ob_later") }
+        val px = density()
+        assertTrue("one line: $button", button.full.height < 60 * px)
+        assertTrue("16 dp apart: $note, $button", button.full.left - note.second.right >= 15 * px)
+    }
 
     companion object {
         private val NO_ROOT = DeviceInfo("AYANEO", "AYANEO", "Pocket Block", "Pocket_Block", "Pocket_Block", "MT8786", "12", 33, "test")

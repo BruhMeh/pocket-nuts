@@ -229,7 +229,7 @@ fun PerformanceScreen(onBack: () -> Unit, vm: PerformanceViewModel = viewModel()
                     // already whole on screen leaves the pane at its top (the focus margin scrolled the heading away, S2 Pro).
                     val enterPane = { Arrival.start(); scope.launch { enter.focusWhenThere() }; Unit }
                     val pane: @Composable (Modifier) -> Unit = { m ->
-                        DetailPane(s, vm, hw, item, back = tile(picked), tile = ::tile, enter = enter, modifier = m) { picked = it.code() }
+                        DetailPane(s, vm, hw, item, back = tile(picked), tile = ::tile, enter = enter, alone = maxWidth < maxHeight, modifier = m) { picked = it.code() }
                     }
                     if (maxWidth < maxHeight) {
                         var open by rememberSaveable { mutableStateOf(false) }
@@ -414,11 +414,13 @@ private fun DetailPane(
     back: FocusRequester,
     tile: (String) -> FocusRequester,
     enter: FocusRequester,
+    alone: Boolean,
     modifier: Modifier,
     onPick: (PerfItem) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val scroll = rememberDpadScroll()
+    var held by remember { mutableStateOf(false) }
     // Each item's page opens at its top, not where the one before was left scrolled.
     LaunchedEffect(item) { scroll.state.scrollTo(0) }
     // Picks [to] and puts focus on its list item once it is there (just added, or after a removal).
@@ -447,8 +449,13 @@ private fun DetailPane(
             return@Box
         }
         Column(
-            // Live has no control: the pane itself is the stop, so Up and Down scroll it.
-            Modifier.fillMaxSize().dpadScrollPane(scroll).then(if (item == PerfItem.Live) Modifier.focusable() else Modifier)
+            // Live has no control: the pane itself is the stop, so Up and Down scroll it. It draws no ring, so while all of
+            // it is in view the ring stays on the list item, if that is there too (not [alone]). It never stops being one
+            // while it has the focus, which would be lost. Not yet measured, maxValue is Int.MAX_VALUE.
+            Modifier.fillMaxSize().dpadScrollPane(scroll).then(
+                if (item != PerfItem.Live) Modifier
+                else Modifier.onFocusChanged { held = it.isFocused }.focusable(alone || held || scroll.state.maxValue in 1 until Int.MAX_VALUE),
+            )
                 .verticalScroll(scroll.state).padding(bottom = PaneEnd).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -516,19 +523,12 @@ private fun ProfilePane(s: PerformanceUiState, vm: PerformanceViewModel, cpu: Li
         Muted(stringResource(if (key == null) R.string.tdp_every_app else R.string.tdp_this_game))
     }
     Text(stringResource(R.string.tdp_profiles), style = MaterialTheme.typography.titleSmall)
-    // Selected = the preset the sliders match; moving one makes it Custom.
-    val matching = vm.matchingPreset(s)
-    // Custom (null) shows only while the sliders match no preset; picking it does nothing.
+    // Selected = the preset the sliders match; none while they match no preset. A chip of its own for that
+    // would come and go under the slider being moved, and push it down a line.
     ChoiceChips(
-        listOfNotNull(
-            Preset.MAX to presetLabel(Preset.MAX),
-            Preset.GAMING to presetLabel(Preset.GAMING),
-            Preset.BALANCED to presetLabel(Preset.BALANCED),
-            Preset.ECONOMY to presetLabel(Preset.ECONOMY),
-            (null to R.string.tdp_preset_custom).takeIf { matching == null },
-        ).map { (preset, label) -> preset to stringResource(label) },
-        matching,
-        { it?.let(vm::applyPreset) },
+        listOf(Preset.MAX, Preset.GAMING, Preset.BALANCED, Preset.ECONOMY).map { it to stringResource(presetLabel(it)) },
+        vm.matchingPreset(s),
+        vm::applyPreset,
     )
     val caps = s.editingCaps
     var each by rememberSaveable(key) { mutableStateOf(false) }
@@ -864,8 +864,9 @@ private fun OverlayCard(s: PerformanceUiState, vm: PerformanceViewModel) {
         val landscape = LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }
         val spot = s.settings.overlaySpot(landscape, vm.dualScreen)
         val where = if (spot.dx != 0f || spot.dy != 0f) stringResource(R.string.ov_custom_spot) else stringResource(anchorName(spot.anchor))
-        Row(Modifier.padding(top = RingGap - Gap), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.weight(1f)) {
+        // The button under the text: beside it, a narrow card left the text a few words a line.
+        Column(Modifier.padding(top = RingGap - Gap), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column {
                 Text(stringResource(R.string.ov_position))
                 Muted(stringResource(if (landscape) R.string.ov_position_land else R.string.ov_position_port, where))
             }
