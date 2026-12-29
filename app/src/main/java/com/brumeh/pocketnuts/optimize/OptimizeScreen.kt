@@ -684,9 +684,11 @@ private fun GuideSteps(item: OptimizationItem, turnOn: Boolean, onDone: () -> Un
 private fun MaintenanceCard(s: OptimizeUiState, vm: OptimizeViewModel, scroll: ScrollState) {
     // The control with the ring leaves as a run starts or ends, and Android focuses the page's first one in its place
     // for a moment: the scroll to that one is stopped, or it would go on with the ring already placed here.
+    // Not by touch, where no control takes the ring and the scroll is the finger's.
+    val input = LocalInputModeManager.current
     suspend fun FocusRequester.takeRing() {
         withFrameNanos { }
-        scroll.stopScroll()
+        if (input.inputMode == InputMode.Keyboard) scroll.stopScroll()
         placeFocus()
     }
     // The action started with the ring on it: its Run button takes the ring back when the work ends, unless the ring
