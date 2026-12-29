@@ -141,6 +141,7 @@ class AyaModeClocks(context: Context, private val shell: ShellManager, private v
     /** A note left by a killed process: finished at the start, with any access and with Clock control off too. */
     private suspend fun recover() {
         if (prefs.getString(KEY_UNDO, null) == null) return
+        watchdog.settle()
         lock.withLock { undoLocked { homeInFrontNow() } }
     }
 

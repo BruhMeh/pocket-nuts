@@ -1,5 +1,6 @@
 package com.brumeh.pocketnuts.tdp
 
+import com.brumeh.pocketnuts.shell.NoBackendException
 import com.brumeh.pocketnuts.shell.Privilege
 import com.brumeh.pocketnuts.shell.ShellManager
 import com.brumeh.pocketnuts.shell.ShellResult
@@ -28,28 +29,33 @@ class Watchdog(private val exec: suspend (Privilege, String) -> ShellResult, pri
     /**
      * Waits for the watchdogs of an earlier process (killed, or replaced by an update) to finish: they look
      * every 2 s and may restart AYANEO Home, and would undo what this process writes meanwhile. Not ended
-     * instead: with nothing saved here, nobody else would hand back what they hold. True if there were any.
+     * instead: with nothing saved here, nobody else would hand back what they hold. True if there were any,
+     * null if it could not be told (no access): asked again at the next call.
      */
-    suspend fun settle(): Boolean = lock.withLock { settleLocked() }
+    suspend fun settle(): Boolean? = lock.withLock { settleLocked() }
 
-    private suspend fun settleLocked(): Boolean {
+    private suspend fun settleLocked(): Boolean? {
         earlier?.let { return it }
         var seen = false
         repeat(SETTLE_LOOKS) {
-            // No access yet: looked for again at the next call.
-            val r = runCatching { exec(Privilege.SHELL, AT_WORK) }.getOrNull()?.takeIf { it.ok } ?: return seen
-            if (r.output.isBlank()) return seen.also { earlier = it }
-            seen = true
+            val look = runCatching { exec(Privilege.SHELL, AT_WORK) }
+            if (look.exceptionOrNull() is NoBackendException) return null
+            // A look that failed says nothing: the next one may tell.
+            look.getOrNull()?.takeIf { it.ok }?.let { r ->
+                if (r.output.isBlank()) return seen.also { earlier = it }
+                seen = true
+            }
             delay(1_000)
         }
-        earlier = true
-        return true
+        if (seen) earlier = true
+        return earlier
     }
 
     /** [script] restores [part] (null: nothing to restore); [privilege] is what it needs. */
     suspend fun set(part: String, privilege: Privilege, script: String?) = lock.withLock {
-        settleLocked()
         if (script.isNullOrBlank()) parts.remove(part) else parts[part] = privilege to script
+        // Starting one ends the others: not before theirs is known to be done.
+        settleLocked() ?: return@withLock
         val all = parts.values.joinToString("\n") { it.second }
         val priv = if (parts.values.any { it.first == Privilege.ROOT }) Privilege.ROOT else Privilege.SHELL
         val want = all.takeIf { it.isNotEmpty() }?.let { priv to it }

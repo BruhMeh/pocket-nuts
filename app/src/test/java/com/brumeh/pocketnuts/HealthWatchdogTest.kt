@@ -137,17 +137,36 @@ class HealthWatchdogTest {
         }
     }
 
+    /** No answer is not "nobody there": looked again, and no watchdog is started (which ends the others) before it is known. */
+    @Test fun aFailedLookIsNotTakenForNobody() = kotlinx.coroutines.runBlocking {
+        val answers = ArrayDeque(listOf(ShellResult(1, ""), ShellResult(0, "/proc/9"), ShellResult(0, "")))
+        val ran = mutableListOf<String>()
+        val dog = Watchdog({ _, c -> ran += c; answers.removeFirstOrNull() ?: ShellResult(0, "") }, 1)
+        assertEquals(true, dog.settle())
+        assertEquals(3, ran.size)
+        var access = false
+        val late = Watchdog({ p, c -> if (!access) throw com.brumeh.pocketnuts.shell.NoBackendException(p); ran += c; ShellResult(0, "") }, 1)
+        ran.clear()
+        assertNull(late.settle())
+        late.set("a", Privilege.SHELL, "echo x")
+        assertTrue(ran.isEmpty())
+        access = true
+        late.set("a", Privilege.SHELL, "echo x")
+        assertTrue("$ran", ran.size == 2 && "setsid" !in ran[0] && "setsid" in ran[1])
+        assertEquals(false, late.settle())
+    }
+
     /** The first write waits for the watchdogs of a process that is gone, and lets them hand back. */
     @Test fun anEarlierProcesssWatchdogFinishesFirst() = kotlinx.coroutines.runBlocking {
         needsProc()
         val dog = Watchdog({ _, c -> sh(c) }, 1)
-        assertFalse(dog.settle())
+        assertEquals(false, dog.settle())
         old(99999999, "sleep 3; echo old >> $o")
         val next = Watchdog({ _, c -> sh(c) }, 1)
-        assertTrue(next.settle())
+        assertEquals(true, next.settle())
         assertEquals(listOf("old"), lines())
         // Looked for once per process.
-        assertFalse(dog.settle())
+        assertEquals(false, dog.settle())
         dir.deleteRecursively()
         Unit
     }

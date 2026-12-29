@@ -369,8 +369,11 @@ class TdpRepository(
      */
     private suspend fun settle() {
         if (settled) return
+        // Screen off at the start: no cycle has looked for access or read the clocks yet.
+        if (!shell.status.value.checked) runCatching { shell.refresh() }
+        runCatching { hardware() }
         val updated = runCatching { packages.getPackageInfo(ownPackage, 0).lastUpdateTime }.getOrDefault(0)
-        val left = watchdog.settle() || System.currentTimeMillis() - updated in 0..UPDATED_MS
+        val left = (watchdog.settle() ?: return) || System.currentTimeMillis() - updated in 0..UPDATED_MS
         settled = true
         if (left) handBack().takeIf { it.isNotEmpty() }?.let { runCatching { shell.exec(Privilege.ROOT, it.joinToString("\n")) } }
     }
@@ -700,6 +703,7 @@ class TdpRepository(
      * [cycle] takes both back.
      */
     suspend fun pause() {
+        gate.write(gate.epoch) { settle() }
         releaseFan()
         stopTimestats()
         // The first cycle after waking has no load to compare with; AutoTDP holds on its few frames.
@@ -764,6 +768,7 @@ class TdpRepository(
     suspend fun releaseStaleRefresh() {
         gate.write(gate.epoch) {
             if (TdpService.alive || refreshApplied != -1) return@write
+            settle()
             val saved = prefs.getString(KEY_REFRESH_ORIGINAL, null) ?: return@write
             if (shell.exec(Privilege.ROOT, refreshBack(saved)).ok) prefs.edit(commit = true) { remove(KEY_REFRESH_ORIGINAL) }
         }
