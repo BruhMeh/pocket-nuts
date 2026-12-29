@@ -1,6 +1,8 @@
 package com.brumeh.pocketnuts
 
 import com.brumeh.pocketnuts.device.HealthStats
+import com.brumeh.pocketnuts.shell.Privilege
+import com.brumeh.pocketnuts.shell.ShellResult
 import com.brumeh.pocketnuts.tdp.Watchdog
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -75,10 +77,78 @@ class HealthWatchdogTest {
         val b64 = java.util.Base64.getEncoder().encodeToString("echo 1 > /x".toByteArray())
         assertTrue(cmd, cmd.contains("while [ -d /proc/1234 ]"))
         assertTrue(cmd.contains("echo $b64 | base64 -d | sh"))
-        // The launching command must not contain the name pkill looks for, or it kills itself.
-        assertFalse(cmd.contains(Watchdog.NAME))
+        // The name comes before the script, however long that is.
+        val long = Watchdog.command(1234, "echo 1 > /x\n".repeat(400)).substringAfter("setsid ")
+        assertTrue(long.length > 4096 && long.indexOf(Watchdog.NAME) in 0..200)
         assertFalse(Watchdog.command(1234, "").contains("setsid"))
         // Nothing inherited from the backend stays open, or its call waits for the watchdog to end.
         assertTrue((3..9).all { cmd.contains(" $it>&-") } && cmd.contains("</dev/null >/dev/null 2>&1"))
+    }
+
+    private val dir = java.nio.file.Files.createTempDirectory("watchdog").toFile()
+    private val out = java.io.File(dir, "out")
+    private val o = out.path.replace('\\', '/')
+
+    /** A real sh with /proc; setsid is left out where it is missing. */
+    private fun sh(command: String): ShellResult {
+        val p = ProcessBuilder("sh", "-c", "command -v setsid >/dev/null || setsid() { \"\$@\"; }; $command").redirectErrorStream(true).start()
+        val text = p.inputStream.bufferedReader().readText()
+        return ShellResult(p.waitFor(), text)
+    }
+
+    private fun needsProc() = org.junit.Assume.assumeTrue(
+        "needs sh with /proc", runCatching { sh("grep -qz . /proc/\$\$/cmdline && echo yes").output.trim() == "yes" }.getOrDefault(false),
+    )
+
+    private fun spawn(command: String): Int = sh("$command </dev/null >/dev/null 2>&1 & echo \$!").output.trim().toInt()
+
+    /** As versions up to 0.9.14 started it: the name after the script. */
+    private fun old(app: Int, script: String) {
+        val b64 = java.util.Base64.getEncoder().encodeToString(script.toByteArray())
+        spawn("sh -c 'while [ -d /proc/$app ]; do sleep 2; done; echo $b64 | base64 -d | sh' ${Watchdog.NAME}")
+    }
+
+    private fun lines() = out.takeIf { it.exists() }?.readLines().orEmpty().map { it.trim() }
+
+    /** However many an older version left, only the newest values are written, once; others' processes stay. */
+    @Test fun aNewWatchdogEndsTheOldOnes() = kotlinx.coroutines.runBlocking {
+        needsProc()
+        val app = spawn("sleep 120")
+        val others = listOf(
+            spawn("sh -c 'while [ -d /proc/$app ]; do sleep 1; done; sleep 120' ${Watchdog.NAME}2"),
+            spawn("sh -c 'while [ -d /proc/$app ]; do sleep 1; done; sleep 120' pockethelper_watchdog"),
+            spawn("sh -c 'sleep 120; true' ${Watchdog.NAME}"),
+        )
+        try {
+            old(app, "echo first >> $o\n" + "# padding\n".repeat(400))
+            old(app, "echo second >> $o")
+            val dog = Watchdog({ _, c -> sh(c) }, app)
+            dog.set("a", Privilege.SHELL, "echo third >> $o\n" + "# padding\n".repeat(400))
+            assertTrue(dog.alive())
+            dog.set("a", Privilege.SHELL, "echo newest >> $o\n" + "# padding\n".repeat(400))
+            assertTrue(dog.alive())
+            sh("kill $app")
+            Thread.sleep(6_000)
+            assertEquals(listOf("newest"), lines())
+            others.forEach { assertTrue("$it", sh("[ -d /proc/$it ]").ok) }
+        } finally {
+            sh("kill $app ${others.joinToString(" ")}")
+            dir.deleteRecursively()
+        }
+    }
+
+    /** The first write waits for the watchdogs of a process that is gone, and lets them hand back. */
+    @Test fun anEarlierProcesssWatchdogFinishesFirst() = kotlinx.coroutines.runBlocking {
+        needsProc()
+        val dog = Watchdog({ _, c -> sh(c) }, 1)
+        assertFalse(dog.settle())
+        old(99999999, "sleep 3; echo old >> $o")
+        val next = Watchdog({ _, c -> sh(c) }, 1)
+        assertTrue(next.settle())
+        assertEquals(listOf("old"), lines())
+        // Looked for once per process.
+        assertFalse(dog.settle())
+        dir.deleteRecursively()
+        Unit
     }
 }

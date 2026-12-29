@@ -199,6 +199,7 @@ class TdpRepository(
             rootCheckIn = ROOT_CHECK_EVERY
         }
         val hw = hardware() ?: return
+        gate.write(epoch) { settle() } ?: return
         val nodes = ClockPlan.nodes(hw)
         val zones = if (readsTelemetry(_settings.value, HingeWatch.active())) telemetry.zones() else null
         // A ps costs ~70 ms with a game running (ACE): look for a Windows game every few cycles, and
@@ -359,12 +360,32 @@ class TdpRepository(
         gate.write(epoch) { guard() }
     }
 
-    /** What [watchdog] runs if the app dies now: the nodes we hold, the fan curve and the refresh rate back. */
-    private suspend fun guard() {
+    private var settled = false
+
+    /**
+     * Before this process's first read or write: the watchdogs the last one left have finished, and what it held is
+     * handed back as last saved. Several could be left, and an older one that ended last put back older values
+     * (the fan's would be taken for the user's new curve). Right after an update they may be gone before the first look.
+     */
+    private suspend fun settle() {
+        if (settled) return
+        val updated = runCatching { packages.getPackageInfo(ownPackage, 0).lastUpdateTime }.getOrDefault(0)
+        val left = watchdog.settle() || System.currentTimeMillis() - updated in 0..UPDATED_MS
+        settled = true
+        if (left) handBack().takeIf { it.isNotEmpty() }?.let { runCatching { shell.exec(Privilege.ROOT, it.joinToString("\n")) } }
+    }
+
+    /** The nodes we hold, the fan curve and the refresh rate back. */
+    private fun handBack(): List<String> {
         val clocks = state.let { s -> ClockPlan.release(s, lastFloor).takeIf { it.isNotEmpty() }?.let { writeScript(it, s.system) } }
         val fan = fanDriver?.let { d -> FanPlan.release(fanState)?.let { FanPlan.writeScript(d, it) } }
         val refresh = prefs.getString(KEY_REFRESH_ORIGINAL, null)?.let(::refreshBack)
-        val rooted = listOfNotNull(clocks, fan, refresh)
+        return listOfNotNull(clocks, fan, refresh)
+    }
+
+    /** What [watchdog] runs if the app dies now. */
+    private suspend fun guard() {
+        val rooted = handBack()
         // AYANEO's mode file sets its own part (AyaModeClocks): it changes inside an apply, not only per cycle.
         watchdog.set("tdp", if (rooted.isEmpty()) Privilege.SHELL else Privilege.ROOT, rooted.joinToString("\n"))
     }
@@ -646,6 +667,7 @@ class TdpRepository(
      * no cycle that began before writes after it (see [ControlGate]).
      */
     suspend fun restore() = gate.stop {
+        settle()
         ayaMode?.apply(emptyMap(), homeInFront = false)
         releaseFan()
         val s = state
@@ -927,6 +949,9 @@ class TdpRepository(
             hingeWatching || s.anyOverlay || s.record || (s.games.values + s.default).any { it.autoFps != null || it.fan == FanMode.AUTO }
 
         private const val TAG = "PocketNutsTdp"
+
+        /** An update ends the app, and its watchdogs run within seconds. */
+        private const val UPDATED_MS = 60_000L
         private const val KEY_SETTINGS = "settings"
         private const val KEY_STATE = "control_state"
         private const val KEY_STATE_BOOT = "control_state_boot"
