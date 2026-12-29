@@ -558,8 +558,9 @@ private fun Ready(s: HomeState, home: FocusRequester, onFinish: (Screen) -> Unit
             }
         }
     }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Muted(stringResource(R.string.ob_later))
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        // The text takes what the button leaves: before, a long one squeezed the button's label.
+        Box(Modifier.weight(1f)) { Muted(stringResource(R.string.ob_later)) }
         Button(onClick = { onFinish(Screen.HOME) }, modifier = Modifier.control().focusRequester(home).testTag("ob_home")) { Text(stringResource(R.string.ob_home)) }
     }
 }

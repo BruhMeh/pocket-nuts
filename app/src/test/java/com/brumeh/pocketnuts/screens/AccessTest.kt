@@ -179,6 +179,18 @@ class AccessTest(private val size: Size, private val lang: String, private val s
 
     @Test fun homeInstallKeepsTheRing() = install(false, "shizuku_install", "access_guide")
 
+    /** The setup's last page: the note beside the button wraps, the button keeps its one line. */
+    @Test fun setupsLastButtonKeepsItsLine() = screen(rule, name, size, "pt-rBR", 1.3f, prefs = {
+        it.getSharedPreferences("ui", 0).edit().putBoolean("onboarded", false).putInt("onboarding_step", 2).commit()
+    }) {
+        settle()
+        val button = page().first { it.label == text("ob_home") }
+        val note = texts().first { (t, _, _) -> t == text("ob_later") }
+        val px = density()
+        assertTrue("one line: $button", button.full.height < 60 * px)
+        assertTrue("16 dp apart: $note, $button", button.full.left - note.second.right >= 15 * px)
+    }
+
     companion object {
         private val NO_ROOT = DeviceInfo("AYANEO", "AYANEO", "Pocket Block", "Pocket_Block", "Pocket_Block", "MT8786", "12", 33, "test")
         private val MT6785 = DeviceInfo("ARBOR", "ARBOR", "GT78-VN", "GT78-VN", "GT78-VN", "MT6785V/CD", "12", 33, "BW03_test")
