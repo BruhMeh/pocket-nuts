@@ -89,11 +89,16 @@ object DebloatRules {
     fun isProtected(pkg: String, ownPackage: String): Boolean = pkg == ownPackage || pkg in PROTECTED
 
     /**
-     * Packages the app no longer removes but still restores, for those who removed them before. Once one is
-     * removed the system reports a change to it (its overlay), and AYANEO's home (1.0.43, Pocket DMG) asks for its
-     * info, finds it gone and crashes. Disabling it (telephony optimization) keeps the info, so that stays.
+     * Packages the app no longer removes but still restores, for those who removed them before. When the system
+     * reports a change to a package removed for the user, AYANEO's home (1.0.43 and 1.0.50, Pocket DMG) asks for its
+     * info, finds it gone and crashes. The first two get that change from their overlay, Wellbeing from AYANEO's
+     * gamewindow service, which disables it at boot. Disabling one (optimizations) keeps the info, so that stays.
      */
-    val KEPT = setOf("com.android.carrierconfig", "com.android.cellbroadcastreceiver")
+    val KEPT = setOf(
+        "com.android.carrierconfig",
+        "com.android.cellbroadcastreceiver",
+        "com.google.android.apps.wellbeing",
+    )
 
     fun isKept(pkg: String): Boolean = pkg in KEPT
 
