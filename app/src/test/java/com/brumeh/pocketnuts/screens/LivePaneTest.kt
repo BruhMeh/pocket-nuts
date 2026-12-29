@@ -45,7 +45,7 @@ class LivePaneTest(private val size: Size, private val lang: String, private val
 
     companion object {
         /** Three CPU clusters and a GPU, as the clock tables and the live reading are answered. */
-        private val HARDWARE = mapOf(
+        val HARDWARE = mapOf(
             "scaling_available_frequencies" to listOf("0" to "0 1 2", "3" to "3 4 5 6", "7" to "7").joinToString("\n") { (id, cpus) ->
                 "cpu|id=$id|cpus=$cpus|gov=walt|hwmin=307200|hwmax=2016000|curmin=307200|curmax=2016000|avail=307200 2016000"
             } + "\ngpu|model=Adreno740v2|freqs=680000000 220000000|max=680000000|maxlvl=0|minlvl=1",

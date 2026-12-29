@@ -516,19 +516,12 @@ private fun ProfilePane(s: PerformanceUiState, vm: PerformanceViewModel, cpu: Li
         Muted(stringResource(if (key == null) R.string.tdp_every_app else R.string.tdp_this_game))
     }
     Text(stringResource(R.string.tdp_profiles), style = MaterialTheme.typography.titleSmall)
-    // Selected = the preset the sliders match; moving one makes it Custom.
-    val matching = vm.matchingPreset(s)
-    // Custom (null) shows only while the sliders match no preset; picking it does nothing.
+    // Selected = the preset the sliders match; none while they match no preset. A chip of its own for that
+    // would come and go under the slider being moved, and push it down a line.
     ChoiceChips(
-        listOfNotNull(
-            Preset.MAX to presetLabel(Preset.MAX),
-            Preset.GAMING to presetLabel(Preset.GAMING),
-            Preset.BALANCED to presetLabel(Preset.BALANCED),
-            Preset.ECONOMY to presetLabel(Preset.ECONOMY),
-            (null to R.string.tdp_preset_custom).takeIf { matching == null },
-        ).map { (preset, label) -> preset to stringResource(label) },
-        matching,
-        { it?.let(vm::applyPreset) },
+        listOf(Preset.MAX, Preset.GAMING, Preset.BALANCED, Preset.ECONOMY).map { it to stringResource(presetLabel(it)) },
+        vm.matchingPreset(s),
+        vm::applyPreset,
     )
     val caps = s.editingCaps
     var each by rememberSaveable(key) { mutableStateOf(false) }
