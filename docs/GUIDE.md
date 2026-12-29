@@ -101,9 +101,9 @@ press on a page lands on its main button. Confirmations open in place, on the bu
   example after a factory reset or on a new device. It asks first, because it replaces your profiles
   and your performance, overlay, battery and display settings: to keep them, cancel and export them.
   After **Replace**, Pocket Nuts hands the clocks back, starts again with the imported profiles and
-  applies the file's optimizations that are not on yet. Clock limits only fit the model that exported
-  them, so a file from another model brings its AutoTDP, fan, overlay and refresh settings, and the
-  Default profile and each game in the file keep the clock limits they have on this device, if any.
+  applies the file's optimizations that are not on yet. A file from another model brings its AutoTDP,
+  fan, overlay and refresh settings, but not its clock limits: the Default profile and the games in
+  the file keep the limits they have on this device.
   Debloat is not in the file: use the debloat list for your model.
 
 ## 3. Debloat
@@ -210,7 +210,8 @@ On the **Pocket DMG, Pocket S, Pocket DS and Pocket ACE** these four controls wo
 
 ## 5. Device fixes
 
-In **Tweaks**, only the fixes for your model:
+In **Tweaks**, only the fixes for your model. The Pocket S2's come from a device report; no unit was
+tested yet:
 
 - **Hide the navigation bar** (Pocket MICRO 2): switches to gesture navigation, which draws no bar.
 - **Reduce screen ghosting** (Pocket Air Mini, Pocket S mini): turns on "Disable HW overlays". On the
