@@ -42,6 +42,6 @@ class ProfilePaneTest(private val size: Size, private val lang: String, private 
     companion object {
         @JvmStatic @ParameterizedRobolectricTestRunner.Parameters(name = "{0} {1} {2}")
         // At 1.0: larger, a slider's name can lose a line itself as its value gets shorter.
-        fun windows() = Screens.windows("BLOCK en 1.0,BLOCK pt-rBR 1.0,MICRO es 1.0")
+        fun windows() = Screens.windows("BLOCK en 1.0,BLOCK pt-rBR 1.0,MICRO es 1.0,VERT en 1.0")
     }
 }
