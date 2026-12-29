@@ -83,6 +83,8 @@ class FakeShell {
 
         fun answer(command: String): String = when {
             command.trim() == "id -u" -> "0"
+            // No watchdog of an earlier process.
+            com.brumeh.pocketnuts.tdp.Watchdog.LOOKED in command -> com.brumeh.pocketnuts.tdp.Watchdog.LOOKED
             // The charge limit's detection: one switch found, or none.
             "restrict_chg" in command && "echo qcom" in command -> if (charge) "qcom" else ""
             // Debloat's one read: all packages, the installed ones, the disabled ones.

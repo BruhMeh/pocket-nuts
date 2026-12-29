@@ -25,11 +25,11 @@ class SlowLeftovers {
 
     @Implementation suspend fun exec(command: String, timeoutMs: Long): ShellResult {
         commands += command
-        return ShellResult(0, if (LOOK in command && looks-- > 0) "/proc/99999999" else "")
+        return ShellResult(0, if (LOOK !in command) "" else if (looks-- > 0) "/proc/99999999\n$LOOK" else LOOK)
     }
 
     companion object {
-        const val LOOK = "[ -d \$p ] || echo"
+        const val LOOK = com.brumeh.pocketnuts.tdp.Watchdog.LOOKED
         var looks = 0
         val commands: MutableList<String> = java.util.concurrent.CopyOnWriteArrayList()
     }

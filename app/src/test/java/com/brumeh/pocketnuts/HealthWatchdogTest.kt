@@ -122,7 +122,7 @@ class HealthWatchdogTest {
         try {
             old(app, "echo first >> $o\n" + "# padding\n".repeat(400))
             old(app, "echo second >> $o")
-            val dog = Watchdog({ _, c -> sh(c) }, app)
+            val dog = Watchdog({ _, c, _ -> sh(c) }, app)
             dog.set("a", Privilege.SHELL, "echo third >> $o\n" + "# padding\n".repeat(400))
             assertTrue(dog.alive())
             dog.set("a", Privilege.SHELL, "echo newest >> $o\n" + "# padding\n".repeat(400))
@@ -139,13 +139,13 @@ class HealthWatchdogTest {
 
     /** No answer is not "nobody there": looked again, and no watchdog is started (which ends the others) before it is known. */
     @Test fun aFailedLookIsNotTakenForNobody() = kotlinx.coroutines.runBlocking {
-        val answers = ArrayDeque(listOf(ShellResult(1, ""), ShellResult(0, "/proc/9"), ShellResult(0, "")))
+        val answers = ArrayDeque(listOf(ShellResult(1, ""), ShellResult(0, ""), ShellResult(0, "/proc/9\n${Watchdog.LOOKED}"), ShellResult(0, Watchdog.LOOKED)))
         val ran = mutableListOf<String>()
-        val dog = Watchdog({ _, c -> ran += c; answers.removeFirstOrNull() ?: ShellResult(0, "") }, 1)
+        val dog = Watchdog({ _, c, _ -> ran += c; answers.removeFirst() }, 1)
         assertEquals(true, dog.settle())
-        assertEquals(3, ran.size)
+        assertEquals(4, ran.size)
         var access = false
-        val late = Watchdog({ p, c -> if (!access) throw com.brumeh.pocketnuts.shell.NoBackendException(p); ran += c; ShellResult(0, "") }, 1)
+        val late = Watchdog({ p, c, _ -> if (!access) throw com.brumeh.pocketnuts.shell.NoBackendException(p); ran += c; ShellResult(0, Watchdog.LOOKED) }, 1)
         ran.clear()
         assertNull(late.settle())
         late.set("a", Privilege.SHELL, "echo x")
@@ -156,13 +156,25 @@ class HealthWatchdogTest {
         assertEquals(false, late.settle())
     }
 
+    /** Looks that keep failing cost one round: then a watchdog starts all the same, and nothing waits again. */
+    @Test fun aLookThatNeverWorksHoldsNothingUp() = kotlinx.coroutines.runBlocking {
+        val ran = mutableListOf<String>()
+        val dog = Watchdog({ _, c, _ -> ran += c; ShellResult(if (Watchdog.LOOKED in c) 1 else 0, "") }, 1, settleMs = 1_500)
+        dog.set("a", Privilege.SHELL, "echo x")
+        assertEquals(1, ran.count { "setsid" in it })
+        assertTrue(ran.count { Watchdog.LOOKED in it } in 1..2)
+        ran.clear()
+        dog.set("a", Privilege.SHELL, "echo y")
+        assertTrue("$ran", ran.size == 1 && "setsid" in ran[0])
+    }
+
     /** The first write waits for the watchdogs of a process that is gone, and lets them hand back. */
     @Test fun anEarlierProcesssWatchdogFinishesFirst() = kotlinx.coroutines.runBlocking {
         needsProc()
-        val dog = Watchdog({ _, c -> sh(c) }, 1)
+        val dog = Watchdog({ _, c, _ -> sh(c) }, 1)
         assertEquals(false, dog.settle())
         old(99999999, "sleep 3; echo old >> $o")
-        val next = Watchdog({ _, c -> sh(c) }, 1)
+        val next = Watchdog({ _, c, _ -> sh(c) }, 1)
         assertEquals(true, next.settle())
         assertEquals(listOf("old"), lines())
         // Looked for once per process.
