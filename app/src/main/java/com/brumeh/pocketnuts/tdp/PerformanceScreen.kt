@@ -864,8 +864,9 @@ private fun OverlayCard(s: PerformanceUiState, vm: PerformanceViewModel) {
         val landscape = LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }
         val spot = s.settings.overlaySpot(landscape, vm.dualScreen)
         val where = if (spot.dx != 0f || spot.dy != 0f) stringResource(R.string.ov_custom_spot) else stringResource(anchorName(spot.anchor))
-        Row(Modifier.padding(top = RingGap - Gap), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.weight(1f)) {
+        // The button under the text: beside it, a narrow card left the text a few words a line.
+        Column(Modifier.padding(top = RingGap - Gap), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column {
                 Text(stringResource(R.string.ov_position))
                 Muted(stringResource(if (landscape) R.string.ov_position_land else R.string.ov_position_port, where))
             }
