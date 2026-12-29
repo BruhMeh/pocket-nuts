@@ -29,7 +29,7 @@ be undone from the app.
 - **Debloat:** a preset per model (Canta format). The apps without side effects go in one press;
   the ones with side effects are their own list, each saying what stops working; plus search and
   per-app restore. Packages are removed with `pm uninstall --user 0` and can be restored at any
-  time. Packages the system needs are protected.
+  time. Packages the system or AYANEO's home needs are protected.
 - **System optimization:** 18 items, each with its own on/off switch:
   - background restrictions for Google apps;
   - telemetry and error reports off;

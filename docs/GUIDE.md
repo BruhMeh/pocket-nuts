@@ -123,7 +123,8 @@ from a list made for your model. Fewer apps run in the background; it does not r
 
 Nothing is deleted from the system partition: apps are uninstalled for your user only and keep
 their data. Bring one back from the list, or all of them with **Restore all**. Packages the system
-needs are protected and cannot be selected.
+or AYANEO's home needs are protected and cannot be selected. **Digital Wellbeing** is one of them:
+**Disable unneeded apps** in System optimization turns it off without removing it.
 
 ## 4. System optimization
 

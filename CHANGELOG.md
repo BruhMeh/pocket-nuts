@@ -6,8 +6,10 @@
   debloat preset and device fixes. Not tested on a unit yet.
 - **AutoTDP**: when a game runs at the screen's rate, far above its target, AutoTDP waits and saves nothing.
   The game's profile now says so and offers two ways out: a lower screen rate or a higher target.
-- **Debloat**: AYANEO's home no longer closes after a Debloat. The two system packages it needs now stay
-  installed; if you removed them before, you can restore them.
+- **Debloat**: AYANEO's home no longer closes after a Debloat. The three packages it asks
+  for (carrier settings, cell broadcasts and Digital Wellbeing) now stay installed. If you removed
+  them with an older version, it can still close after a restart: pick them in Debloat's app list and
+  press Restore.
 - **Debloat on small screens**: more of the app list fits, and Restore and Remove no longer disappear
   while you search. The side effects question shows the picked apps that have one.
 - **Display**: black level and contrast come back by themselves after you turn colour inversion or colour
