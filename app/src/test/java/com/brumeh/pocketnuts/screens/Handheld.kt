@@ -88,8 +88,8 @@ class FakeShell {
             com.brumeh.pocketnuts.tdp.Watchdog.LOOKED in command -> (if (leftovers-- > 0) "/proc/99999999\n" else "") + com.brumeh.pocketnuts.tdp.Watchdog.LOOKED
             // The charge limit's detection: one switch found, or none.
             "restrict_chg" in command && "echo qcom" in command -> if (charge) "qcom" else ""
-            // Debloat's one read: all packages, the installed ones, the disabled ones.
-            "pm list packages -u" in command -> listOf(
+            // Debloat's one read: all packages, the installed ones, the disabled ones. (The optimizations' read lists packages too.)
+            "pm list packages -u" in command && "cgroup.freeze" !in command -> listOf(
                 packages.keys, packages.filterValues { it }.keys, emptySet(),
             ).joinToString("\n---AYA-SEP---\n") { set -> set.joinToString("\n") { "package:$it" } }
             "service call SurfaceFlinger" in command -> "Result: Parcel(NULL)"

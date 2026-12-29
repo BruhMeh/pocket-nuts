@@ -3,6 +3,8 @@ package com.brumeh.pocketnuts.screens
 import android.view.KeyEvent
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import com.brumeh.pocketnuts.optimize.MaintenanceAction
+import com.brumeh.pocketnuts.optimize.OptimizationCatalog
+import com.brumeh.pocketnuts.optimize.Requirement
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -83,6 +85,36 @@ class MaintenanceTest(private val size: Size, private val lang: String, private 
     @Test fun compileCancelled() = cancelled(0)
 
     @Test fun trimCancelled() = cancelled(1)
+
+    /** What the device answers for the optimizations when it has no root: those that need it are not listed. */
+    private fun noRootItems() = OptimizationCatalog.items.flatMap { item -> item.tweaks.map { item.requirement } }
+        .mapIndexed { i, needs -> if (needs == Requirement.ROOT || needs == Requirement.CGROUP_FREEZER) "$i|__ABSENT__" else "$i|" }.joinToString("\n")
+
+    /**
+     * The first run on a page just opened: the ring is on Cancel, all of it on screen, and then on
+     * Run again. The control Android focuses in between is its card's first one, whose title is then scrolled in too.
+     */
+    private fun firstRun(row: Int) = screen(rule, name, size, lang, scale, prefs = { FakeShell.answers = apps(77) + ("cgroup.freeze" to noRootItems()) }) {
+        open(OPTIMIZE)
+        // To Trim, then up for Compile: the last optimization is at the page's top edge in both.
+        repeat(40) { if (runButtons().getOrNull(1)?.focused != true) press(KeyEvent.KEYCODE_DPAD_DOWN) }
+        if (row == 0) press(KeyEvent.KEYCODE_DPAD_UP)
+        assertTrue("on Run: ${focused()}", runButtons()[row].focused)
+        frames(400)
+        FakeShell.takes = if (row == 0) 100 else 60_000
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        frames(2_000)
+        val c = focused()
+        assertTrue("on Cancel: $c", c != null && c.label == text("cancel") && c.whole && ringOn(c))
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        frames(2_000)
+        val f = focused()
+        assertTrue("the ring: $f", f != null && f.whole && ringOn(f) && runButtons()[row].focused)
+    }
+
+    @Test fun compileFirstRun() = firstRun(0)
+
+    @Test fun trimFirstRun() = firstRun(1)
 
     /** Cancelled is not failed, the ring is back on Run, and what is started right after is left alone. */
     @Test fun cancelSaysNothingAndLeavesTheNextOneAlone() = screen(rule, name, size, lang, scale) {
