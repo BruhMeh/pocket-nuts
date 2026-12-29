@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.9.15
 
 - **AYANEO Pocket S2** (not the Pro) gets its own profile, made from a device report: the S2 Pro's
   debloat preset and device fixes. Not tested on a unit yet.
