@@ -4,6 +4,8 @@ import android.view.Display
 import android.view.KeyEvent
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import com.brumeh.pocketnuts.PocketNutsApp
+import com.brumeh.pocketnuts.optimize.OptimizationRepository
+import com.brumeh.pocketnuts.optimize.PanelColor
 import com.brumeh.pocketnuts.tdp.AutoTdp
 import com.brumeh.pocketnuts.tdp.ClockCaps
 import com.brumeh.pocketnuts.tdp.LastAbove
@@ -246,9 +248,181 @@ class NoticesTest(private val size: Size, private val lang: String, private val 
         assertTrue("a line with the steps off", texts().none { it.first.startsWith(opening) })
     }
 
+    // --- the display controls of a Pocket DMG, whose colors go through the vendor's display service ---
+
+    /** Tweaks with inversion on; [route]: the DMG's own route (else SurfaceFlinger's), whose service answers [answer]. */
+    private fun display(route: Boolean, answer: String = "panel=ok", test: Handheld.() -> Unit) {
+        FakeShell.panel = answer
+        FakeShell.display = "0\n2850\n0\n0\n0\n0\n1\n0"
+        try {
+            screen(rule, name, size, lang, scale, prefs = { app ->
+                val repo = OptimizationRepository(app, (app as PocketNutsApp).shell, profileId = if (route) "pocket_dmg" else null)
+                ReflectionHelpers.setField(app, "optimizations", repo)
+            }) {
+                open(TWEAKS)
+                arrived()
+                test()
+            }
+        } finally {
+            FakeShell.panel = "panel=ok"
+            FakeShell.display = ""
+        }
+    }
+
+    /** Inversion does not replace the matrix on this route: no line says so. Elsewhere it does. */
+    @Test fun inversionLineOnlyWhereItReplacesOurs() {
+        display(route = true) {
+            assertTrue("inversion is said to replace the values", !shows(text("warm_inversion")))
+            assertEquals(3, page().count { it.slider && it.enabled })
+            assertTrue("a reason with nothing wrong", !shows(text("disp_unknown_firmware")))
+        }
+    }
+
+    @Test fun inversionLineStaysOnTheOldRoute() = display(route = false) { assertTrue(shows(text("warm_inversion"))) }
+
+    /** Undo all, on another page, turns the matrix off; Tweaks, opened before, then shows stock. */
+    @Test fun undoAllTurnsTheDisplayMatrixOff() = display(route = true) {
+        val repo = (activity.application as PocketNutsApp).optimizations
+        kotlinx.coroutines.runBlocking { repo.setSaturation(1.2f); repo.setWarm(true, 100) }
+        press(KeyEvent.KEYCODE_BUTTON_L1, TWEAKS - OPTIMIZE)
+        press(KeyEvent.KEYCODE_BUTTON_R1, TWEAKS - OPTIMIZE)
+        assertTrue("the new values are not on the page", shows("1.20×"))
+        press(KeyEvent.KEYCODE_BUTTON_L1, TWEAKS - OPTIMIZE)
+        FakeShell.commands.clear()
+        goTo(text("opt_undo_all"))
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        until("the matrix is off") { !repo.ownsMatrix }
+        settle()
+        assertEquals(listOf(PanelColor().script()), FakeShell.commands.filter { "display.qservice" in it })
+        press(KeyEvent.KEYCODE_BUTTON_R1, TWEAKS - OPTIMIZE)
+        assertTrue("Tweaks still shows the old value", !shows("1.20×"))
+    }
+
+    /** Off this route Undo all has nothing to do with the display: a failure Tweaks shows stays there. */
+    @Test fun undoAllLeavesTheOtherModelsFailureLine() = display(route = false) {
+        for (route in listOf(false, true)) {
+            val vm = com.brumeh.pocketnuts.optimize.OptimizeViewModel(activity.application)
+            val state = ReflectionHelpers.getField<kotlinx.coroutines.flow.MutableStateFlow<com.brumeh.pocketnuts.optimize.OptimizeUiState>>(vm, "_state")
+            state.value = state.value.copy(displayFailed = true, panelRoute = route)
+            vm.applyAll(true)
+            assertEquals(!route, state.value.displayFailed)
+        }
+    }
+
+    /** The matrix did not turn off: the page says so beside Undo all, until the next try takes it. */
+    @Test fun undoAllSaysWhenTheDisplayDidNotFollow() = display(route = true) {
+        val repo = (activity.application as PocketNutsApp).optimizations
+        kotlinx.coroutines.runBlocking { repo.setSaturation(1.2f) }
+        press(KeyEvent.KEYCODE_BUTTON_L1, TWEAKS - OPTIMIZE)
+        goTo(text("opt_undo_all"))
+        FakeShell.panel = "panel=failed"
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        until("the failure is on screen") { texts().any { it.first == text("disp_failed") && it.third } }
+        FakeShell.panel = "panel=ok"
+        settle()
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        until("the matrix is off") { !repo.ownsMatrix }
+        settle()
+        assertTrue("the failure stays after it worked", !shows(text("disp_failed")))
+    }
+
+    /** The Tweaks sliders with a panel that takes [WRITE] ms per write; returns with everything written. */
+    private fun sliders(test: Handheld.(OptimizationRepository, MutableList<String>) -> Unit) = display(route = true) {
+        val running = java.util.concurrent.atomic.AtomicInteger()
+        val written = java.util.concurrent.CopyOnWriteArrayList<String>()
+        FakeShell.onPanel = {
+            assertEquals("writes at once", 1, running.incrementAndGet())
+            kotlinx.coroutines.delay(WRITE)
+            running.decrementAndGet()
+            written += it
+            "panel=ok"
+        }
+        try { test((activity.application as PocketNutsApp).optimizations, written) } finally { FakeShell.onPanel = null }
+    }
+
+    /** [n] presses [ms] apart; every one shows at once, whatever the panel is doing. */
+    private fun Handheld.quick(code: Int, n: Int, ms: Long = 100, shown: (Int) -> String) = repeat(n) { i ->
+        tap(code)
+        val end = System.nanoTime() + ms * 1_000_000
+        do { frame(); Thread.sleep(2); assertTrue("press ${i + 1}: no ${shown(i + 1)} in ${texts().map { it.first }}", i == 0 || shows(shown(i + 1))) } while (System.nanoTime() < end)
+    }
+
+    /** Down to the first slider, the saturation: 0.05 a step from 0.50 to 1.50. */
+    private fun Handheld.saturationSlider() {
+        repeat(20) { if (focused()?.slider == true) return; press(KeyEvent.KEYCODE_DPAD_DOWN) }
+        error("not on the saturation: ${focused()}")
+    }
+
+    private fun x(v: Int) = "%.2f\u00d7".format(v / 100f)
+
+    /** Quick presses, then a held key, then right and left: no step is lost, few writes, the last value is the one saved. */
+    @Test fun quickPressesOnASliderAllCount() = sliders { repo, written ->
+        saturationSlider()
+        fun ends(v: Int) {
+            val start = System.nanoTime()
+            until("${x(v)} is saved") { repo.saturation == v / 100f }
+            assertTrue("too slow", System.nanoTime() - start < 1_500_000_000)
+            settle()
+            assertTrue("not ${x(v)} on the page", shows(x(v)))
+            assertEquals(PanelColor(saturation = v / 100f).script(), written.last())
+        }
+        quick(KeyEvent.KEYCODE_DPAD_LEFT, 10) { x(100 - 5 * it) }
+        ends(50)
+        assertTrue("${written.size} writes", written.size < 9)
+        quick(KeyEvent.KEYCODE_DPAD_RIGHT, 20, ms = 50) { x(50 + 5 * it) }
+        ends(150)
+        quick(KeyEvent.KEYCODE_DPAD_RIGHT, 3) { x(150) }
+        quick(KeyEvent.KEYCODE_DPAD_LEFT, 5) { x(150 - 5 * it) }
+        ends(125)
+    }
+
+    /** The last of them fails: what is saved shows again, with the line that says so. */
+    @Test fun aFailedLastWriteShowsWhatIsSaved() = sliders { repo, _ ->
+        saturationSlider()
+        quick(KeyEvent.KEYCODE_DPAD_LEFT, 1) { x(95) }
+        until("the first is saved") { repo.saturation == .95f }
+        FakeShell.onPanel = { kotlinx.coroutines.delay(WRITE); "panel=failed" }
+        quick(KeyEvent.KEYCODE_DPAD_LEFT, 4) { x(95 - 5 * it) }
+        until("the saved value is back") { shows(x(95)) }
+        settle()
+        assertEquals(.95f, repo.saturation)
+        val vm = androidx.lifecycle.ViewModelProvider(activity)[com.brumeh.pocketnuts.optimize.FixesViewModel::class.java]
+        assertTrue("no failure line", vm.state.value.displayFailed)
+    }
+
+    /** Undo all from any page: Tweaks, open, shows stock without being opened again. */
+    @Test fun undoAllShowsAtOnceOnAnOpenTweaks() = display(route = true) {
+        val app = activity.application
+        val repo = (app as PocketNutsApp).optimizations
+        kotlinx.coroutines.runBlocking { repo.setSaturation(1.2f); repo.setContrast(.9f) }
+        resume()
+        assertTrue("the values are not on the page", shows("0.90\u00d7") && shows("1.20\u00d7"))
+        val vm = com.brumeh.pocketnuts.optimize.FixesViewModel(app)
+        assertEquals(.9f, vm.state.value.contrast)
+        vm.applyAll(false)
+        until("the matrix is off") { !repo.ownsMatrix }
+        settle()
+        assertEquals(1f to 1f, vm.state.value.contrast to vm.state.value.saturation)
+        assertTrue("the old values stay", !shows("0.90\u00d7") && !shows("1.20\u00d7"))
+    }
+
+    /** A display service the app does not know: the reason, and every control off. */
+    @Test fun unknownDisplayServiceTurnsTheControlsOff() = display(route = true) {
+        // Read again once the page is there: with nothing to use, a page that opens so may focus nothing until a key.
+        goTo(text("refresh"))
+        FakeShell.panel = "panel=unknown"
+        press(KeyEvent.KEYCODE_BUTTON_A)
+        until("the controls are blocked") { shows(text("disp_unknown_firmware")) }
+        settle()
+        assertTrue("no reason on screen", shows(text("disp_unknown_firmware")))
+        assertTrue("root is not what is missing", !shows(text("warm_needs_root")))
+        assertTrue("a control still on: ${page()}", page().none { it.enabled && (it.slider || it.label.startsWith(text("warm_title"))) })
+    }
+
     companion object {
         const val GAME = "org.ppsspp.ppsspp"
         const val LABEL = "PPSSPP"
+        const val WRITE = 250L
 
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0} {1} x{2}")

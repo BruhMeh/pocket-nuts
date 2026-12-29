@@ -54,6 +54,7 @@ class FakeShell {
 
     @Implementation suspend fun exec(command: String, timeoutMs: Long): ShellResult {
         commands += command
+        onPanel?.takeIf { "display.qservice" in command }?.let { return ShellResult(0, it(command)) }
         return ShellResult(0, answer(command))
     }
 
@@ -63,6 +64,12 @@ class FakeShell {
         var charge = false
         /** Packages on the device and whether each is installed for the user. */
         var packages: Map<String, Boolean> = emptyMap()
+        /** What the vendor display service's script answers. */
+        var panel = "panel=ok"
+        /** In its place, to act while a script runs or to answer each one in its own way. */
+        var onPanel: (suspend (String) -> String)? = null
+        /** The system's own display settings, as [com.brumeh.pocketnuts.optimize.DisplayState.COMMAND] reads them. */
+        var display = ""
         val commands: MutableList<String> = java.util.concurrent.CopyOnWriteArrayList()
 
         fun answer(command: String): String = when {
@@ -73,6 +80,9 @@ class FakeShell {
             "pm list packages -u" in command -> listOf(
                 packages.keys, packages.filterValues { it }.keys, emptySet(),
             ).joinToString("\n---AYA-SEP---\n") { set -> set.joinToString("\n") { "package:$it" } }
+            "service call SurfaceFlinger" in command -> "Result: Parcel(NULL)"
+            "display.qservice" in command -> panel
+            command == com.brumeh.pocketnuts.optimize.DisplayState.COMMAND -> display
             else -> ""
         }
     }

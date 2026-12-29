@@ -52,7 +52,7 @@ class PocketNutsApp : Application() {
         shell = ShellManager(this)
         devices = DeviceRepository(this)
         hardware = HardwareProbe(shell)
-        optimizations = OptimizationRepository(this, shell)
+        optimizations = OptimizationRepository(this, shell, profileId = devices.profile?.id)
         maintenance = MaintenanceRepository(shell)
         shizukuInstaller = ShizukuInstaller(this, shell)
         deviceReport = DeviceReport(this, shell, devices) {
@@ -92,6 +92,8 @@ class PocketNutsApp : Application() {
         // Nor does the matrix always survive the process being killed (force-stop, update).
         if (optimizations.ownsMatrix) {
             kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
+                // After what the boot puts back, which has 9 s; if it ran out of time this is what writes the color.
+                if (optimizations.colorWaitsForBoot) kotlinx.coroutines.delay(BOOT_COLOR_WAIT_MS)
                 if (shell.refresh().hasRoot) runCatching { optimizations.restoreMatrixOnStart() }
             }
         }
@@ -110,5 +112,6 @@ class PocketNutsApp : Application() {
     companion object {
         /** Time for a service started at boot or by the app to take the pin over before a stale one is released. */
         private const val STALE_PIN_WAIT_MS = 15_000L
+        private const val BOOT_COLOR_WAIT_MS = 15_000L
     }
 }

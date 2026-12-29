@@ -140,7 +140,7 @@ private fun OptimizeContent(onBack: () -> Unit, vm: OptimizeViewModel, fixes: Bo
         !fixes || s.noAccess || s.loading -> null
         s.resendButtons -> buttonsStart
         s.volumeSteps -> volumeStart
-        s.hasRoot || s.systemNightLight -> displayStart
+        s.systemNightLight || (s.hasRoot && !s.panelBlocked) -> displayStart
         else -> null
     }
     DisposableEffect(start) {
@@ -236,6 +236,8 @@ private fun SummaryCard(s: OptimizeUiState, vm: OptimizeViewModel, fixes: Boolea
             Button(modifier = Modifier.control().weight(1f).startable(applyAll), onClick = { if (!s.anyRunning) vm.applyAll(true) }) { Text(stringResource(R.string.opt_apply_all)) }
             OutlinedButton(modifier = Modifier.control().weight(1f), onClick = { if (!s.anyRunning) vm.applyAll(false) }) { Text(stringResource(R.string.opt_undo_all)) }
         }
+        // Undo all could not turn the display's matrix off; Tweaks says it on its Display card.
+        if (!fixes && s.displayFailed) StatusLine(false, stringResource(R.string.disp_failed), small = true)
         if (s.rebootOffer) RebootOffer(s, vm, pluralStringResource(R.plurals.reboot_pending, s.pending.size, s.pending.size), back = applyAll, scroll = s.lastBulk)
         SwitchRow(s.reapplyAtBoot, vm::setReapplyAtBoot, modifier = Modifier.padding(top = RingGap - Gap)) {
             Text(stringResource(R.string.opt_reapply_boot))
@@ -467,7 +469,7 @@ private fun DisplayCard(s: OptimizeUiState, vm: OptimizeViewModel, start: FocusR
         // First: the one changed at night; the others are set once.
         WarmTone(s, vm, start)
         HorizontalDivider(color = MaterialTheme.colorScheme.surfaceContainerHigh)
-        val root = s.hasRoot
+        val root = s.hasRoot && !s.panelBlocked
         // "Back to stock" goes away once it has acted: focus goes back to the slider it reset, not to the top.
         val keys = LocalInputModeManager.current.inputMode == InputMode.Keyboard
         val satSlider = remember { FocusRequester() }
@@ -516,7 +518,7 @@ private fun DisplayCard(s: OptimizeUiState, vm: OptimizeViewModel, start: FocusR
                 vm.setBlackLevel(b)
             },
         )
-        DescWithMore(R.string.disp_black_level_desc, R.string.disp_black_level_more)
+        DescWithMore(R.string.disp_black_level_desc, s.blackLevelMore)
         if (root && s.blackLevel != 0f) TextButton(onClick = { reset(blackSlider) { vm.setBlackLevel(0f) } }, modifier = Modifier.padding(top = RingGap - Gap).control()) { Text(stringResource(R.string.disp_reset)) }
 
         var g by remember(s.contrast) { mutableFloatStateOf(s.contrast) }
@@ -539,8 +541,8 @@ private fun DisplayCard(s: OptimizeUiState, vm: OptimizeViewModel, start: FocusR
         )
         DescWithMore(R.string.disp_contrast_desc, R.string.disp_contrast_more)
         if (root && s.contrast != 1f) TextButton(onClick = { reset(contrastSlider) { vm.setContrast(1f) } }, modifier = Modifier.padding(top = RingGap - Gap).control()) { Text(stringResource(R.string.disp_reset)) }
-        if (s.displayFailed) StatusLine(false, stringResource(R.string.disp_failed), small = true)
-        if (root && s.display?.colorOverride == true) WarnLine(stringResource(R.string.warm_inversion))
+        if (s.displayFailed && !s.panelBlocked) StatusLine(false, stringResource(R.string.disp_failed), small = true)
+        if (root && !s.panelRoute && s.display?.colorOverride == true) WarnLine(stringResource(R.string.warm_inversion))
     }
 }
 
@@ -551,8 +553,9 @@ private fun DisplayCard(s: OptimizeUiState, vm: OptimizeViewModel, start: FocusR
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun WarmTone(s: OptimizeUiState, vm: OptimizeViewModel, start: FocusRequester) {
-    val usable = s.systemNightLight || s.hasRoot
-    if (!usable) WarnLine(stringResource(R.string.warm_needs_root))
+    val usable = s.systemNightLight || (s.hasRoot && !s.panelBlocked)
+    // One reason for the whole card: all its controls share the matrix this display service takes.
+    if (!usable) WarnLine(stringResource(if (s.panelBlocked) R.string.disp_unknown_firmware else R.string.warm_needs_root))
     // Stays enabled during the fade: a focused control that turns disabled drops the focus.
     SwitchRow(
         checked = s.warmTone,

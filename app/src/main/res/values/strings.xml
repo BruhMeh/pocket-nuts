@@ -587,7 +587,9 @@
     <string name="disp_contrast_more">Stretches the tones around mid-grey: above 1 darkens shadows and brightens highlights, below 1 softens the image. Small steps go a long way: 1.02 to 1.05 is a good start, and higher values hide detail in dark scenes. Re-applied after a reboot (root).</string>
     <string name="disp_reset">Back to stock</string>
     <string name="disp_black_level_more">Pushes near-black to black, so IPS screens show deeper shadows; high values hide detail in dark scenes. Re-applied after a reboot (root). Color inversion and color correction replace it while on.</string>
+    <string name="disp_black_level_more_panel">Pushes near-black to black, so IPS screens show deeper shadows; high values hide detail in dark scenes. Re-applied after a reboot (root).</string>
     <string name="disp_needs_root">Saturation, black level and contrast need root on this model.</string>
+    <string name="disp_unknown_firmware">Pocket Nuts does not know this firmware\'s display software, so these controls are off. Please send a bug report (Home › Report a bug).</string>
     <string name="warm_title">Warm tone</string>
     <string name="warm_desc">Less blue light, easier on the eyes at night.</string>
     <string name="warm_intensity">Intensity</string>

@@ -38,11 +38,11 @@ class DisplayMatrixJob : JobService() {
     companion object {
         private const val ID = 1015
 
-        /** Watches the settings while a black level or contrast is set; cancels itself at stock. */
+        /** Watches the settings while a black level or contrast is set; cancels itself at stock, and where the system's matrix never reaches the panel. */
         fun schedule(context: Context) {
             val jobs = context.getSystemService(JobScheduler::class.java) ?: return
             val app = context.applicationContext as PocketNutsApp
-            if (!app.optimizations.ownsMatrix) return jobs.cancel(ID)
+            if (!app.optimizations.ownsMatrix || app.optimizations.panelRoute) return jobs.cancel(ID)
             val job = JobInfo.Builder(ID, ComponentName(context, DisplayMatrixJob::class.java)).apply {
                 DisplayState.MATRIX_KEYS.forEach { addTriggerContentUri(JobInfo.TriggerContentUri(Settings.Secure.getUriFor(it), 0)) }
                 // After the system's fade, which writes the matrix for 3 s.

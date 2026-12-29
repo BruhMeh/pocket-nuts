@@ -599,7 +599,9 @@
     <string name="disp_contrast_more">Estira los tonos alrededor del gris medio: por encima de 1 oscurece las sombras y aclara las luces, por debajo de 1 suaviza la imagen. Pasos pequeños ya cambian mucho: entre 1,02 y 1,05 es un buen comienzo, y valores más altos ocultan detalles en escenas oscuras. Se vuelve a aplicar tras reiniciar (root).</string>
     <string name="disp_reset">Volver al original</string>
     <string name="disp_black_level_more">Lleva el casi negro a negro, para sombras más profundas en pantallas IPS; valores altos ocultan detalles en escenas oscuras. Se vuelve a aplicar tras reiniciar (root). La inversión y la corrección de color lo reemplazan mientras están activas.</string>
+    <string name="disp_black_level_more_panel">Lleva el casi negro a negro, para sombras más profundas en pantallas IPS; valores altos ocultan detalles en escenas oscuras. Se vuelve a aplicar tras reiniciar (root).</string>
     <string name="disp_needs_root">Saturación, nivel de negro y contraste necesitan root en este modelo.</string>
+    <string name="disp_unknown_firmware">Pocket Nuts no conoce el software de pantalla de este firmware, así que estos controles están desactivados. Envía un informe de error (Inicio › Reportar un error).</string>
     <string name="warm_title">Tono cálido</string>
     <string name="warm_desc">Menos luz azul, más cómodo para los ojos de noche.</string>
     <string name="warm_intensity">Intensidad</string>

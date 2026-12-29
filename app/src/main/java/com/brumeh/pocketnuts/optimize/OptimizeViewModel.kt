@@ -6,6 +6,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.brumeh.pocketnuts.BuildConfig
 import com.brumeh.pocketnuts.PocketNutsApp
+import com.brumeh.pocketnuts.R
 import android.database.ContentObserver
 import android.os.Handler
 import android.os.Looper
@@ -23,6 +24,9 @@ import kotlinx.coroutines.launch
 data class OptimizeUiState(
     /** The last display change was refused or not run: root does not reach SurfaceFlinger here. */
     val displayFailed: Boolean = false,
+    /** The display controls bypass the system's matrix here, see [PanelColor]; [panelBlocked]: its service is not the known one. */
+    val panelRoute: Boolean = false,
+    val panelBlocked: Boolean = false,
     val loading: Boolean = true,
     val noAccess: Boolean = false,
     val loadFailed: Boolean = false,
@@ -88,6 +92,8 @@ data class OptimizeUiState(
     val rebootOffer: Boolean get() = pending.isNotEmpty() && !anyRunning &&
         items.none { s -> s.item.tweaks.any { it is QtiDataServicesTweak && QtiDataServicesTweak.halfGone(s.values[it.key]) } }
 
+    val blackLevelMore: Int get() = if (panelRoute) R.string.disp_black_level_more_panel else R.string.disp_black_level_more
+
     /** The row's own button: only for the last item changed, and not when it failed. */
     fun rowOffer(id: String): Boolean = rebootOffer && lastChanged == id && id in pending && failedItem != id
 }
@@ -102,7 +108,7 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
     private val _state = MutableStateFlow(
         OptimizeUiState(
             reapplyAtBoot = repo.reapplyAtBoot, saturation = repo.saturation, blackLevel = repo.blackLevel, contrast = repo.contrast,
-            systemNightLight = repo.systemNightLight, warmTone = repo.warmTone, warmIntensity = repo.warmIntensity,
+            panelRoute = repo.panelRoute, systemNightLight = repo.systemNightLight, warmTone = repo.warmTone, warmIntensity = repo.warmIntensity,
         ),
     )
     val state: StateFlow<OptimizeUiState> = _state.asStateFlow()
@@ -119,6 +125,13 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
     init {
         if (fixesMode) DisplayState.KEYS.forEach {
             app.contentResolver.registerContentObserver(Settings.Secure.getUriFor(it), false, displayObserver)
+        }
+        if (repo.panelRoute) {
+            viewModelScope.launch { repo.panelBlocked.collect { b -> _state.update { it.copy(panelBlocked = b) } } }
+            // Whoever changes them: this page, Undo all on any page, the tile.
+            viewModelScope.launch {
+                repo.panelShown.collect { c -> _state.update { it.with(c) } }
+            }
         }
         load()
         val profile = deps.devices.profile
@@ -161,6 +174,7 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
             }
             // The Display card lives here: undo a Night Light toggle that replaced its matrix.
             if (fixesMode && backends.hasRoot) repo.reapplyColorMatrix()
+            if (fixesMode && backends.hasRoot) repo.checkPanel()
             if (fixesMode) readDisplay()
             val items = runCatching { visible(repo.status()) }.getOrNull()
             _state.update {
@@ -182,22 +196,39 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(saturation = v) }
         viewModelScope.launch {
             val ok = repo.setSaturation(v)
-            _state.update { it.copy(saturation = repo.saturation, displayFailed = !ok) }
+            if (repo.panelRoute) panelWritten(ok) else _state.update { it.copy(saturation = repo.saturation, displayFailed = !ok) }
         }
+    }
+
+    private fun OptimizeUiState.with(c: PanelColor) = copy(
+        saturation = c.saturation, blackLevel = c.blackLevel, contrast = c.contrast,
+        warmTone = if (systemNightLight) warmTone else c.warm,
+        warmIntensity = if (systemNightLight) warmIntensity else c.warmIntensity,
+    )
+
+    /**
+     * With a newer change on its way, how this one went does not matter. The values are read here too: one that failed
+     * before the page heard of it ends where [OptimizationRepository.panelShown] was, which says nothing.
+     */
+    private fun panelWritten(ok: Boolean) {
+        if (!repo.panelBusy) _state.update { it.with(repo.panelShown.value).copy(displayFailed = !ok) }
     }
 
     fun setContrast(v: Float) {
         _state.update { it.copy(contrast = v) }
         viewModelScope.launch {
             val ok = repo.setContrast(v)
-            _state.update { it.copy(contrast = repo.contrast, displayFailed = !ok) }
+            if (repo.panelRoute) panelWritten(ok) else _state.update { it.copy(contrast = repo.contrast, displayFailed = !ok) }
         }
     }
 
     private suspend fun readDisplay() {
         val d = repo.displayState()
         if (d != null && repo.systemNightLight) repo.rememberWarm(d.nightLight, DisplayState.percentFor(d.kelvin))
-        _state.update { it.copy(display = d ?: it.display, warmTone = repo.warmTone, warmIntensity = repo.warmIntensity) }
+        _state.update {
+            if (repo.panelBusy) it.copy(display = d ?: it.display)
+            else it.copy(display = d ?: it.display, warmTone = repo.warmTone, warmIntensity = repo.warmIntensity)
+        }
     }
 
     /** Turning Android's Night Light on or off fades over 3 s, rewriting the matrix: no write meanwhile. */
@@ -208,9 +239,11 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(warmTone = on, warmIntensity = intensity, warmFading = fade) }
         viewModelScope.launch {
             val ok = repo.setWarm(on, intensity)
+            // Our own tint: no fade, and nothing of Android's to read back.
+            if (repo.panelRoute && !repo.systemNightLight) return@launch panelWritten(ok)
             // Nothing written, no fade to wait for.
             if (fade && ok) delay(FADE_MS)
-            _state.update { it.copy(warmFading = false, displayFailed = !ok) }
+            _state.update { it.copy(warmFading = false, displayFailed = if (repo.panelBusy) it.displayFailed else !ok) }
             readDisplay()
         }
     }
@@ -223,7 +256,7 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(blackLevel = v) }
         viewModelScope.launch {
             val ok = repo.setBlackLevel(v)
-            _state.update { it.copy(blackLevel = repo.blackLevel, displayFailed = !ok) }
+            if (repo.panelRoute) panelWritten(ok) else _state.update { it.copy(blackLevel = repo.blackLevel, displayFailed = !ok) }
         }
     }
 
@@ -297,7 +330,7 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
 
     fun applyAll(apply: Boolean) {
         if (_state.value.rebooting) return
-        _state.update { it.copy(bulkRunning = true, failedItem = null, lastChanged = null, lastBulk = true, rebootFailed = false, rebootByHand = false) }
+        _state.update { it.copy(bulkRunning = true, failedItem = null, lastChanged = null, lastBulk = true, rebootFailed = false, rebootByHand = false, displayFailed = it.displayFailed && !it.panelRoute) }
         viewModelScope.launch {
             val available = _state.value.items.filter { it.status != ItemStatus.UNAVAILABLE && (!apply || it.item.inApplyAll) }
             // Already applied: no command, but re-apply it after reboots.
@@ -310,6 +343,7 @@ open class OptimizeViewModel(app: Application) : AndroidViewModel(app) {
                     runCatching { if (apply) repo.apply(s.item) else repo.undo(s.item) }
                     _state.update { it.copy(busy = it.busy - s.item.id) }
                 }
+            if (!apply && !repo.panelToStock()) _state.update { it.copy(displayFailed = true) }
             changed()
             refreshItems()
             _state.update { it.copy(bulkRunning = false) }
