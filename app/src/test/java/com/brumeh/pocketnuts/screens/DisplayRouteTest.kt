@@ -6,6 +6,7 @@ import com.brumeh.pocketnuts.device.DeviceInfo
 import com.brumeh.pocketnuts.optimize.DisplayState
 import com.brumeh.pocketnuts.optimize.OptimizationRepository
 import com.brumeh.pocketnuts.optimize.PanelColor
+import com.brumeh.pocketnuts.optimize.RebootPending
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -20,11 +21,24 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
 import org.robolectric.util.ReflectionHelpers
+
+/** The kernel's boot id, given by the test: read from the machine, it would not change when a test restarts the device. */
+@Implements(RebootPending::class)
+class FakeBootId {
+    @Implementation fun bootId(raw: String?): String? = id
+
+    companion object {
+        /** Null: it cannot be read, and the boot count names the boot. */
+        var id: String? = null
+    }
+}
 
 /** What the display controls send, per model, through the real repository. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33], shadows = [FakeShell::class], instrumentedPackages = ["com.brumeh.pocketnuts.shell"])
+@Config(sdk = [33], shadows = [FakeShell::class, FakeBootId::class], instrumentedPackages = ["com.brumeh.pocketnuts.shell", "com.brumeh.pocketnuts.optimize"])
 class DisplayRouteTest {
     private val app get() = RuntimeEnvironment.getApplication() as PocketNutsApp
 
@@ -377,6 +391,7 @@ class DisplayRouteTest {
         FakeShell.onPanel = null
         FakeShell.on = true
         bootCount(0)
+        FakeBootId.id = null
         FakeShell.display = ""
     }
 
@@ -415,16 +430,17 @@ class DisplayRouteTest {
 
     /** The matrix does not outlive a restart, so neither does a write that was not settled before it. */
     @Test fun aRestartSettlesAPendingWrite() = runBlocking {
-        for (boot in listOf(false, true)) {
-            bootCount(0)
+        for (byId in listOf(false, true)) for (boot in listOf(false, true)) {
+            fun startBoot(n: Int) { bootCount(n); FakeBootId.id = if (byId) "01234567-89ab-cdef-0123-0000000000%02d".format(n) else null }
+            startBoot(0)
             withContrast("", "").run { reapplyAtBoot = boot; assertFalse(setBlackLevel(.05f)) }
-            bootCount(41)
+            startBoot(41)
             // Not re-applied when the user does not want it.
             sent()
             restarted().restoreMatrixOnStart()
             assertEquals(if (boot) listOf(contrast.script()) else emptyList(), sent())
             // The firmware was updated: nothing is on, and nothing is owed.
-            bootCount(42)
+            startBoot(42)
             val r = restarted()
             answer("panel=unknown", "panel=unknown")
             r.reapplyColorMatrix()
